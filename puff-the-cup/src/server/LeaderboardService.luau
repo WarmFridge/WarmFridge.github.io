@@ -1,6 +1,7 @@
 --!strict
 -- Fills the standing leaderboards in the lobby (doc 7.1): avatar headshot,
--- rank medal, name and value for the top 10 on each board. Uses
+-- rank medal, name and value for the top 10 on each board. Wins and streaks
+-- count matches against real players only; bot wins never reach a board. Uses
 -- OrderedDataStores; in Studio without API access it ranks the players in
 -- the server instead, so the boards still show something while testing.
 
@@ -30,9 +31,9 @@ local weekly: { [Player]: number } = {}
 local BOARDS: { BoardDef } = {
 	{
 		board = "TopWins",
-		store = "LB_Wins",
+		store = "LB_PvpWins",
 		stat = function(d)
-			return d.Wins
+			return d.PvpWins
 		end,
 		format = function(n)
 			return Format.number(n)
@@ -40,7 +41,7 @@ local BOARDS: { BoardDef } = {
 	},
 	{
 		board = "WeeklyWins",
-		store = "LB_WeeklyWins",
+		store = "LB_PvpWeeklyWins",
 		weekly = true,
 		stat = function(_d)
 			return 0 -- filled from the weekly counter below
@@ -51,9 +52,9 @@ local BOARDS: { BoardDef } = {
 	},
 	{
 		board = "BestStreak",
-		store = "LB_BestStreak",
+		store = "LB_PvpBestStreak",
 		stat = function(d)
-			return d.BestStreak
+			return d.BestPvpStreak
 		end,
 		format = function(n)
 			return Format.number(n)

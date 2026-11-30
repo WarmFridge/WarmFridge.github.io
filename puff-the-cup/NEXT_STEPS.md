@@ -14,6 +14,7 @@ with Roblox Studio). Last updated with commit `b8135d3` on branch `ccr-6531d147-
 | `builder/build_map.luau` | Lune script that builds the whole place (map + embedded scripts) and runs the flicker check |
 | `builder/audit_models.luau` | Flicker check for every chair, balloon and gift model |
 | `tests/match_sim.luau` | Simulation of the match rules (bots, simulated players, pass-out, aim) |
+| `tests/stats_test.luau` | Win/streak rules: bot wins never reach the leaderboards |
 | `textures/square_stud.png` | Square-stud texture, not uploaded yet |
 
 The game design spec is the user's Claude Doc "Puff the Cup: Full Build Prompt (Map First)".
@@ -24,6 +25,7 @@ The game design spec is the user's Claude Doc "Puff the Cup: Full Build Prompt (
 lune run builder/build_map.luau PuffTheCup.rbxl    # must print "Flicker check: 0 ..."
 lune run builder/audit_models.luau                 # must print "0 of 32 models"
 lune run tests/match_sim.luau                      # must end with "ALL CHECKS PASSED"
+lune run tests/stats_test.luau                     # win/streak rules (bot wins stay off leaderboards)
 ```
 
 Scripts are `--!strict` and were type-checked clean with luau-lsp. Script names follow
@@ -32,7 +34,8 @@ If you fix something inside Studio, copy the change back into `src/` so the next
 
 ## Rules from the user (keep these)
 
-- Bots appear only when someone sits alone and nobody joins (PLAY BOTS button). Only Hard and Extreme bot wins count as wins.
+- Bots appear only when someone sits alone and nobody joins (PLAY BOTS button). Only Hard and Extreme bot wins count as wins (and toward Pro).
+- Bot wins never count toward the leaderboards. The boards use PvP-only stats (`PvpWins`, `BestPvpStreak`, weekly PvP wins).
 - VIP tables pay the most ($2,500). Pro tables need 50+ wins and pay a bit less ($1,000). Normal tables pay $300.
 - Chevrons pointing to a table are a client-side effect shown when you join, not part of the map.
 - Puffing is a timing mini-game, not instant. The lung meter makes you pass out for 2.5 s if you blow too long. Blowing is an air stream you aim at the cup.
@@ -57,7 +60,7 @@ Nothing has run inside Roblox yet. Start Play (F5), watch Output, and work throu
 - [ ] Gates: set `Config.StudioGrantsVip`/`StudioGrantsPro` to false to test that VIP and Pro tables refuse entry.
 - [ ] Store, Inventory, Daily, VIP, Starter Pack, 2x Cash panels open and close. Buying and equipping a chair changes the seat.
 - [ ] Lucky Wheel: free spin, the wheel lands on the prize the server picked, the prize is granted, and the timer counts down.
-- [ ] Leaderboards fill with avatars and names (with API access on; otherwise they rank players in the server).
+- [ ] Leaderboards fill with avatars and names (with API access on; otherwise they rank players in the server). A win against a bot must not change them; a win against a player must.
 - [ ] Mystery Gift follows the player and opens. The Daily altar works. The "don't leave" popup shows once when opening the Roblox menu.
 - [ ] Quick Play seats you at the nearest free table.
 - [ ] Data saves and loads after rejoining (Game Settings → Security → Enable Studio Access to API Services).
@@ -96,7 +99,6 @@ push strength, overtime) and the bot profiles there. `tests/match_sim.luau` show
 - **Cup skins and win effects** as cosmetics. The Effects stage exists in the map, but there are no effect items yet.
   Inventory should get Cups, Effects and Trolls tabs.
 - **Social (7.4):** spectator emotes, friends at tables with a Join button, and report/block on player cards.
-- **Check with the user:** the doc says bot matches don't count toward leaderboards, but Hard and Extreme bot wins currently add to Wins.
 
 ## 5. Housekeeping
 

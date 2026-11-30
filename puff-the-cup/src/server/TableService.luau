@@ -91,7 +91,7 @@ local TableService = {}
 
 local tables: { [string]: TableRec } = {}
 local seated: { [Player]: { rec: TableRec, side: Side } } = {}
-local matchEndCallbacks: { (Player, boolean, boolean) -> () } = {}
+local matchEndCallbacks: { (Player, boolean, boolean, boolean) -> () } = {}
 local inputBudget: { [Player]: number } = {}
 local botFolder: Folder
 
@@ -397,13 +397,13 @@ local function finishMatch(rec: TableRec, winnerSide: Side, reason: string)
 				DataService.addCash(player, cash)
 			end
 			local cups = if m then (if side == "A" then m.scoreA else m.scoreB) else 0
-			DataService.recordMatch(player, won, countsAsWin, cups)
+			DataService.recordMatch(player, won, countsAsWin, cups, vsBot)
 			local data = DataService.get(player)
 			if won and data then
 				streakShown = data.Streak
 			end
 			for _, cb in matchEndCallbacks do
-				task.spawn(cb, player, won, countsAsWin)
+				task.spawn(cb, player, won, countsAsWin, vsBot)
 			end
 			MatchEvent:FireClient(player, "MatchEnd", {
 				won = won,
@@ -880,7 +880,8 @@ local function register(model: Model)
 	end
 end
 
-function TableService.onMatchEnd(callback: (Player, boolean, boolean) -> ())
+-- callback(player, won, countsAsWin, vsBot)
+function TableService.onMatchEnd(callback: (Player, boolean, boolean, boolean) -> ())
 	table.insert(matchEndCallbacks, callback)
 end
 

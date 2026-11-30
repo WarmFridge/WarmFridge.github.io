@@ -542,6 +542,9 @@ function MatchHud.init(screen: ScreenGui, ctl: Controls)
 			elseif payload.wins < Config.ProWinsRequired then
 				table.insert(info, string.format("Pro tables: %d / %d wins", payload.wins, Config.ProWinsRequired))
 			end
+			if payload.won and payload.vsBot then
+				table.insert(info, "Bot wins don't go on the leaderboards")
+			end
 			resultsInfo.Text = table.concat(info, "   ·   ")
 			rematchLabel.Text = if payload.vsBot then "PLAY AGAIN" else "REMATCH"
 			resultsTotal = payload.rematchSeconds or Config.RematchWindowSeconds

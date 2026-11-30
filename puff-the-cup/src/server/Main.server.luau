@@ -20,8 +20,9 @@ TableService.start()
 LeaderboardService.start()
 WheelService.start()
 
-TableService.onMatchEnd(function(player, won, countsAsWin)
-	if won and countsAsWin then
+-- leaderboards only count wins against real players, never bots
+TableService.onMatchEnd(function(player, won, _countsAsWin, vsBot)
+	if won and not vsBot then
 		LeaderboardService.recordWin(player)
 	end
 end)

@@ -23,6 +23,7 @@ Config.ProWinsRequired = 50
 
 -- Bots are only offered while you sit alone. Harder bots pay more.
 -- CountsAsWin: whether beating this bot adds to your Wins (and Pro progress).
+-- Bot wins never count toward the leaderboards, whatever the difficulty.
 Config.BotDifficulties = {
 	{ Id = "Easy", Label = "EASY", PrizeMultiplier = 0.25, CountsAsWin = false, Color = "#50C85A" },
 	{ Id = "Normal", Label = "NORMAL", PrizeMultiplier = 0.5, CountsAsWin = false, Color = "#3C96FF" },

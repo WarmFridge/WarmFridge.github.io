@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Stats = require(Shared:WaitForChild("Stats"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 export type Data = {
@@ -19,6 +20,10 @@ export type Data = {
 	Cups: number,
 	Streak: number,
 	BestStreak: number,
+	-- player-vs-player only: these feed the leaderboards (bot wins never do)
+	PvpWins: number,
+	PvpStreak: number,
+	BestPvpStreak: number,
 	OwnedChairs: { [string]: boolean },
 	OwnedBalloons: { [string]: boolean },
 	Chair: string,
@@ -41,6 +46,9 @@ local function defaultData(): Data
 		Cups = 0,
 		Streak = 0,
 		BestStreak = 0,
+		PvpWins = 0,
+		PvpStreak = 0,
+		BestPvpStreak = 0,
 		OwnedChairs = { ComfyChair = true, WoodenStool = true },
 		OwnedBalloons = { ClassicBlue = true },
 		Chair = "ComfyChair",
@@ -238,21 +246,10 @@ function DataService.trySpend(player: Player, amount: number): boolean
 	return true
 end
 
--- Records the end of a match for a real player.
-function DataService.recordMatch(player: Player, won: boolean, countsAsWin: boolean, cups: number)
+-- Records the end of a match for a real player (rules in Shared.Stats).
+function DataService.recordMatch(player: Player, won: boolean, countsAsWin: boolean, cups: number, vsBot: boolean)
 	DataService.update(player, function(d)
-		d.Matches += 1
-		d.Cups += cups
-		if won then
-			if countsAsWin then
-				d.Wins += 1
-			end
-			d.Streak += 1
-			d.BestStreak = math.max(d.BestStreak, d.Streak)
-		else
-			d.Losses += 1
-			d.Streak = 0
-		end
+		Stats.recordResult(d, won, countsAsWin, cups, vsBot)
 	end)
 end
 
