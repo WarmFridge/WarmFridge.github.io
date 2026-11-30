@@ -865,6 +865,7 @@ end
 ------------------------------------------------------------------------
 local TABLE_TOP = 2.9 -- tabletop height above the floor the table stands on
 local HALF = 6
+local TABLE_W = 6 -- 12 x 6: a standard 2:1 table
 local SEAT_X = 9.4
 local Tables = folder(Map, "Tables")
 
@@ -905,29 +906,29 @@ local function buildTable(parent, name, T, tier, tableId)
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local trim = TIER_TRIM[tier]
 
-	local track = part(m, "Track", Vector3.new(12, 0.6, 4), T * CFrame.new(0, TABLE_TOP - 0.3, 0), C.wood)
+	local track = part(m, "Track", Vector3.new(HALF * 2, 0.6, TABLE_W), T * CFrame.new(0, TABLE_TOP - 0.3, 0), C.wood)
 	m.PrimaryPart = track
 	local decor = model(m, "Decor")
 	for sx = -1, 1, 2 do
 		for sz = -1, 1, 2 do
-			part(decor, "Leg", Vector3.new(0.8, TABLE_TOP - 0.6, 0.8), T * CFrame.new(sx * 5.1, (TABLE_TOP - 0.6) / 2, sz * 1.45), C.woodDark)
+			part(decor, "Leg", Vector3.new(0.8, TABLE_TOP - 0.6, 0.8), T * CFrame.new(sx * 5.1, (TABLE_TOP - 0.6) / 2, sz * (TABLE_W / 2 - 0.55)), C.woodDark)
 		end
 	end
 	for sz = -1, 1, 2 do
-		part(decor, "Lip", Vector3.new(12, 0.3, 0.25), T * CFrame.new(0, TABLE_TOP + 0.15, sz * 1.875), trim)
+		part(decor, "Lip", Vector3.new(HALF * 2, 0.3, 0.25), T * CFrame.new(0, TABLE_TOP + 0.15, sz * (TABLE_W / 2 - 0.125)), trim)
 	end
 	-- red-and-white danger stripes: five bands side by side, none overlapping
 	for _, e in { { "EdgeA", -1 }, { "EdgeB", 1 } } do
 		local sx = e[2]
 		local function band(k, col, parentPart)
-			return part(parentPart, "Stripe", Vector3.new(0.3, 0.08, 3.5), T * CFrame.new(sx * (HALF - 0.15 - k * 0.3), TABLE_TOP + 0.04, 0), col, { collide = false })
+			return part(parentPart, "Stripe", Vector3.new(0.3, 0.08, TABLE_W - 0.5), T * CFrame.new(sx * (HALF - 0.15 - k * 0.3), TABLE_TOP + 0.04, 0), col, { collide = false })
 		end
 		local edge = band(0, C.cup, m)
 		edge.Name = e[1]
 		for k = 1, 4 do
 			band(k, if k % 2 == 1 then C.white else C.cup, edge)
 		end
-		part(decor, "FallZone" .. string.sub(e[1], -1), Vector3.new(1.9, 0.15, 4.6), T * CFrame.new(sx * (HALF + 0.95), 0.075, 0), C.grass[1], { collide = false, shadow = false })
+		part(decor, "FallZone" .. string.sub(e[1], -1), Vector3.new(1.9, 0.15, TABLE_W + 0.6), T * CFrame.new(sx * (HALF + 0.95), 0.075, 0), C.grass[1], { collide = false, shadow = false })
 	end
 	buildCup(m, T * CFrame.new(0, TABLE_TOP, 0))
 
@@ -942,13 +943,13 @@ local function buildTable(parent, name, T, tier, tableId)
 		prompt(seat, "Play", TIER_OBJECT[tier], { Name = "PlayPrompt", Distance = 8 })
 	end
 
-	local camPos = (T * CFrame.new(0, TABLE_TOP + 6, 14)).Position
+	local camPos = (T * CFrame.new(0, TABLE_TOP + 6.5, 15)).Position
 	marker(m, "CameraAnchor", lookAt(camPos, (T * CFrame.new(0, TABLE_TOP + 0.6, 0)).Position))
 	local bbPart = marker(m, "Billboard", T * CFrame.new(0, TABLE_TOP + 7, 0))
 	local bb = billboard(bbPart, "Label", 10, 3.4, 0, 110)
 	label(bb, "Players", "0/2 Players", UDim2.new(1, 0, 0.55, 0), nil, C.pureWhite, 3)
 	label(bb, "Prize", "Win " .. money(Config.Tiers[tier].Prize), UDim2.new(1, 0, 0.45, 0), UDim2.new(0, 0, 0.55, 0), hex(Config.Tiers[tier].Color), 3)
-	marker(m, "QuickPlayAnchor", T * CFrame.new(0, 3, 5))
+	marker(m, "QuickPlayAnchor", T * CFrame.new(0, 3, TABLE_W / 2 + 3))
 	return m
 end
 
