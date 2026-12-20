@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:attachable": {
+    "description": {
+      "identifier": "morph:ab_ambush",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/items/morph_blank"
+      },
+      "geometry": {
+        "default": "geometry.morph_empty"
+      },
+      "render_controllers": [
+        "controller.render.morph_simple"
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "morph:gear_pile",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/morph_gear_pile"
+      },
+      "geometry": {
+        "default": "geometry.morph_gear_pile"
+      },
+      "render_controllers": [
+        "controller.render.morph_simple"
+      ]
+    }
+  }
+}

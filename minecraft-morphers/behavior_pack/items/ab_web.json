@@ -1,0 +1,23 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "morph:ab_web",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": "morph_ab_web",
+      "minecraft:display_name": {
+        "value": "§eSilk Trap"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": false,
+      "minecraft:cooldown": {
+        "category": "morph_ab_web",
+        "duration": 10.0
+      }
+    }
+  }
+}

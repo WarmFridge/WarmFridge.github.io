@@ -1,0 +1,96 @@
+{
+  "resource_pack_name": "morphers",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "morph_cube": {
+      "textures": "textures/items/morph_cube"
+    },
+    "morph_blank": {
+      "textures": "textures/items/morph_blank"
+    },
+    "morph_ab_howl": {
+      "textures": "textures/items/bone"
+    },
+    "morph_ab_track": {
+      "textures": "textures/items/rabbit_foot"
+    },
+    "morph_ab_purr": {
+      "textures": "textures/items/fish_raw"
+    },
+    "morph_ab_stalk": {
+      "textures": "textures/items/string"
+    },
+    "morph_ab_hide": {
+      "textures": "textures/items/rabbit_hide"
+    },
+    "morph_ab_thump": {
+      "textures": "textures/items/rabbit_foot"
+    },
+    "morph_ab_ram": {
+      "textures": "textures/items/goat_horn"
+    },
+    "morph_ab_scream": {
+      "textures": "textures/items/record_11"
+    },
+    "morph_ab_roar": {
+      "textures": "textures/items/armadillo_scute"
+    },
+    "morph_ab_maul": {
+      "textures": "textures/items/leather"
+    },
+    "morph_ab_web": {
+      "textures": "textures/items/string"
+    },
+    "morph_ab_venom": {
+      "textures": "textures/items/spider_eye"
+    },
+    "morph_ab_burrow": {
+      "textures": "textures/items/flint"
+    },
+    "morph_ab_harden": {
+      "textures": "textures/items/armadillo_scute"
+    },
+    "morph_ab_mimic": {
+      "textures": "textures/items/feather"
+    },
+    "morph_ab_updraft": {
+      "textures": "textures/items/wind_charge"
+    },
+    "morph_ab_echo": {
+      "textures": "textures/items/echo_shard"
+    },
+    "morph_ab_roost": {
+      "textures": "textures/items/phantom_membrane"
+    },
+    "morph_ab_sting": {
+      "textures": "textures/items/honeycomb"
+    },
+    "morph_ab_pollinate": {
+      "textures": "textures/items/seeds_wheat"
+    },
+    "morph_ab_swoop": {
+      "textures": "textures/items/phantom_membrane"
+    },
+    "morph_ab_terror": {
+      "textures": "textures/items/ender_eye"
+    },
+    "morph_ab_breach": {
+      "textures": "textures/items/heartofthesea_closed"
+    },
+    "morph_ab_gift": {
+      "textures": "textures/items/nautilus"
+    },
+    "morph_ab_play_dead": {
+      "textures": "textures/items/glow_berries"
+    },
+    "morph_ab_ambush": {
+      "textures": "textures/items/prismarine_shard"
+    },
+    "morph_ab_focus": {
+      "textures": "textures/items/book_normal"
+    },
+    "morph_ab_demorph": {
+      "textures": "textures/items/totem"
+    }
+  }
+}

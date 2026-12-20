@@ -1,0 +1,23 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "morph:ab_ram",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": "morph_ab_ram",
+      "minecraft:display_name": {
+        "value": "§eRam"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": false,
+      "minecraft:cooldown": {
+        "category": "morph_ab_ram",
+        "duration": 6.0
+      }
+    }
+  }
+}

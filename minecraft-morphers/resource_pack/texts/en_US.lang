@@ -1,0 +1,17 @@
+pack.name=Morphers
+pack.description=Acquire DNA, become animals, fight their instincts.
+entity.morph:gear_pile.name=Gear Pile
+action.interact.morph_reclaim=Reclaim gear
+entity.morph:body_wolf.name=Wolf
+entity.morph:body_cat.name=Cat
+entity.morph:body_rabbit.name=Rabbit
+entity.morph:body_goat.name=Goat
+entity.morph:body_polar_bear.name=Polar Bear
+entity.morph:body_spider.name=Spider
+entity.morph:body_silverfish.name=Silverfish
+entity.morph:body_parrot.name=Parrot
+entity.morph:body_bat.name=Bat
+entity.morph:body_bee.name=Bee
+entity.morph:body_phantom.name=Phantom
+entity.morph:body_dolphin.name=Dolphin
+entity.morph:body_axolotl.name=Axolotl

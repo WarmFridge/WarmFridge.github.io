@@ -1,0 +1,39 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Morphers RP",
+    "description": "Models and icons for Morphers.",
+    "uuid": "42dd1e29-605c-4f3c-9e96-8919d61923aa",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      80
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "5d1c2f43-8a7e-4b8e-9c63-2f0c7c1e9a11",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "cefeadd6-27c0-4421-b6f0-59b0c5a353e9",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}

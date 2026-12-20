@@ -1,0 +1,23 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:item": {
+    "description": {
+      "identifier": "morph:ab_burrow",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": "morph_ab_burrow",
+      "minecraft:display_name": {
+        "value": "§eBurrow"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": false,
+      "minecraft:cooldown": {
+        "category": "morph_ab_burrow",
+        "duration": 3.0
+      }
+    }
+  }
+}
