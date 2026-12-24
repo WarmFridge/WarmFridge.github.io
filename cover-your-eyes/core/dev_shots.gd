@@ -11,7 +11,7 @@ var hand := Vector3.INF
 var hold := .6                            # --hold  how long each press lasts
 var grip := -1.0                          # --grip=sec  the hands stay closed until then
 var claw := false                        # --claw  the hands scratch back and forth
-var reach: Array = []                    # --reach=sec:x:y:z:shut,...  the right hand goes from point to point in the scene, open (0) or closed (1)
+var reach: Array = []                    # --reach=sec:x:y:z:shut,...  the right hand goes from point to point in the scene, open (0), closed (1) or closed and out of sight (2)
 var walk: Array = []                     # --walk=sec:x:y:z,...  the head moves about, from where it was put
 var _t := 0.0
 var _i := 0
@@ -64,7 +64,8 @@ func _process(dt: float) -> void:
 	if not reach.is_empty():
 		var w := _along(reach); var h := p.hands[1]; var b := Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK).rotated(Vector3.RIGHT, .25); var to := Vector3(w[1], w[2], w[3])
 		if h.seen: _aim += (to - h.grip()).limit_length(.05) * .5
-		h.set_meta("pose", Transform3D(b, to + _aim)); h.set_meta("hold", w[4] > .5); h.set_meta("curl", lerpf(.25, .95, w[4]))
+		h.set_meta("pose", Transform3D(b, to + _aim)); h.set_meta("hold", w[4] > .5); h.set_meta("curl", lerpf(.25, .95, minf(w[4], 1.0)))
+		if w[4] > 1.5: h.set_meta("hold", false); h.remove_meta("pose")      # 2: closed, and out of the cameras' sight
 	if _wait > 0:
 		_wait -= 1
 		if _wait == 0:
