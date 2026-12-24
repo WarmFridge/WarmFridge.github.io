@@ -1,0 +1,149 @@
+{
+ "_note": "Who says what in Warning Light. Moss runs the winch and talks over a handheld radio. Control is a long way off.",
+ "speakers": {
+  "moss": {
+   "voice": "en_US-bryce-medium",
+   "pace": 1.1,
+   "pitch": -1.4,
+   "room": "radio"
+  },
+  "moss_fast": {
+   "voice": "en_US-bryce-medium",
+   "pace": 0.92,
+   "pitch": -0.6,
+   "room": "radio"
+  },
+  "control": {
+   "voice": "en_GB-cori-high",
+   "pace": 1.12,
+   "pitch": -0.6,
+   "room": "radio"
+  }
+ },
+ "lines": {
+  "m1": [
+   "moss",
+   "Evening. The red light's gone out, right at the top. I need you to go up and change the bulb."
+  ],
+  "m2": [
+   "moss",
+   "Yellow hook, on the rail in front of you. Clip it onto the steel wire."
+  ],
+  "m3": [
+   "moss",
+   "That's you clipped on. That strap would hold a car."
+  ],
+  "m3b": [
+   "moss",
+   "Near enough. That's you clipped on. That strap would hold a car."
+  ],
+  "m4": [
+   "moss",
+   "Right, up you go. Three hundred metres."
+  ],
+  "m5": [
+   "moss",
+   "You're higher than the church already."
+  ],
+  "m6": [
+   "moss",
+   "Hang on. She does that. It's an old winch."
+  ],
+  "m7": [
+   "moss",
+   "Don't look at your feet. Everybody looks at their feet."
+  ],
+  "m8": [
+   "moss",
+   "That's the top. I'll drop the front for you, so you can get at the bulb."
+  ],
+  "m9": [
+   "moss",
+   "You'll have to lean out for it. Give the old one a quarter turn."
+  ],
+  "m9b": [
+   "moss",
+   "It's only stiff. Give it a pull, it'll come."
+  ],
+  "m10": [
+   "moss",
+   "Got it? Just let it go. There's nobody under you."
+  ],
+  "m11": [
+   "moss",
+   "There it is. Eight seconds. I always count."
+  ],
+  "m12": [
+   "moss",
+   "The new one's in the bag, on your left."
+  ],
+  "m12b": [
+   "moss",
+   "That was the new one, wasn't it? There's a spare in the bag."
+  ],
+  "m13": [
+   "moss",
+   "There she is. I can see that from here."
+  ],
+  "m13b": [
+   "moss",
+   "Leave it. We'll do it tomorrow."
+  ],
+  "m14": [
+   "moss",
+   "Wind's getting up. Hold tight, I'm bringing you down."
+  ],
+  "m15": [
+   "moss",
+   "What's that ticking?"
+  ],
+  "m16": [
+   "moss_fast",
+   "That's not the winch. That's one of the stays. Keep still. Keep still!"
+  ],
+  "m17": [
+   "moss_fast",
+   "Oh, God. Are you there? I can see you moving. It's all right. It's still up."
+  ],
+  "m18": [
+   "moss",
+   "It's only the top stay that's gone. The others are holding."
+  ],
+  "m19": [
+   "moss",
+   "I can't bring you down. The cage has jammed. I've rung them. Forty minutes, they said."
+  ],
+  "m20": [
+   "moss",
+   "You're clipped on. You just hang on there."
+  ],
+  "m21": [
+   "moss",
+   "That's the next one."
+  ],
+  "m22": [
+   "moss_fast",
+   "I've got to move. I'm right underneath it. I'm sorry. I'm so sorry."
+  ],
+  "k1": [
+   "control",
+   "Control to mast site. We've lost the top lamp again."
+  ],
+  "k1b": [
+   "control",
+   "Control to mast site. There's still no light on the top."
+  ],
+  "k2": [
+   "control",
+   "Could somebody go up and have a look?"
+  ],
+  "m0": [
+   "moss",
+   "Moss to the mast. Pick up, would you? I'm on your hip."
+  ],
+  "m5b": [
+   "moss",
+   "It does creak. It's meant to. It's when it stops, I worry."
+  ]
+ }
+}

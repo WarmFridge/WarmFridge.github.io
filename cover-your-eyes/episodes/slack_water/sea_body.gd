@@ -6,6 +6,9 @@ var p: Player
 var boat: Node3D                         # sitting in this, or null when you are in the water
 var pull := 0.0                          # how hard something has your right ankle
 var kick := 1.0
+var ground := INF                        # standing on a floor at this height
+var hip_at := Vector3.ZERO               # for things that hang on your belt
+var face := Basis.IDENTITY
 var ankle := Vector3.ZERO                # where the rope goes round
 
 var _torso: Node3D
@@ -14,6 +17,8 @@ var _shin: Array[Node3D] = []
 var _neck := Vector3.INF
 var _yaw := 0.0
 var _t := 0.0
+var _foot: Array[Vector3] = [Vector3.INF, Vector3.INF]
+var _step := -1
 
 func setup(player: Player) -> void:
 	p = player; top_level = true; process_priority = 20
@@ -31,7 +36,8 @@ func _process(dt: float) -> void:
 	_yaw = lerp_angle(_yaw, want, 1.0 - exp(-dt * 1.4))
 	if _neck == Vector3.INF: _neck = neck; _yaw = 0.0
 	_neck = neck
-	var face := Basis(Vector3.UP, _yaw); var hip: Vector3
+	face = Basis(Vector3.UP, _yaw); var hip: Vector3
+	if ground != INF: _stand(face, dt); return
 	if boat: hip = boat.global_transform * Vector3(0, .33, .60)
 	else: hip = _neck + face * Vector3(sin(_t * .6) * .02, -.565, .02 + sin(_t * .43) * .03)
 	var up := (_neck - hip).normalized(); _aim(_torso, hip + up * .79, up, face.z)
@@ -48,5 +54,19 @@ func _process(dt: float) -> void:
 		var z := (h - k).normalized(); var x := face.x; var y := z.cross(x).normalized(); x = y.cross(z); _thigh[i].global_transform = Transform3D(Basis(x, y, z), h)
 		_aim(_shin[i], k, k - a, -toe)
 		if i == 1: ankle = k + (a - k).normalized() * .345
+
+## On your own two feet. They stay where they are until you have moved away from them, then follow one at a time.
+func _stand(f: Basis, dt: float) -> void:
+	var hip := _neck + Vector3(0, -.565, 0) + f.z * .05; hip.y = maxf(hip.y, ground + .30); hip_at = hip; var up := (_neck - hip).normalized(); _aim(_torso, hip + up * .79, up, f.z)
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0; var h := hip + f * Vector3(s * .088, -.01, 0); var want := Vector3(hip.x, ground, hip.z) + f * Vector3(s * .115, 0, .015)
+		if _foot[i] == Vector3.INF: _foot[i] = want
+		if _step == -1 and _foot[i].distance_to(want) > .16: _step = i
+		if _step == i:
+			_foot[i] = _foot[i].lerp(want, 1.0 - exp(-dt * 14.0))
+			if _foot[i].distance_to(want) < .025: _step = -1
+		var lift := .05 if _step == i and _foot[i].distance_to(want) > .05 else 0.0; var a := Vector3(_foot[i].x, ground + .062 + lift, _foot[i].z)
+		var d := a - h; var L := clampf(d.length(), .30, .853); var dir := d.normalized(); var x := (L * L + .425 * .425 - .43 * .43) / (2.0 * L); var out := sqrt(maxf(.425 * .425 - x * x, .0001)); var fw := (-f.z - dir * dir.dot(-f.z)).normalized(); var k := h + dir * x + fw * out
+		var z := (h - k).normalized(); var y := z.cross(f.x).normalized(); _thigh[i].global_transform = Transform3D(Basis(y.cross(z), y, z), h); _aim(_shin[i], k, k - a, f.z)
 
 func hidden(v: bool) -> void: visible = not v

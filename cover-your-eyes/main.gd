@@ -3,10 +3,12 @@ extends Node3D
 
 const LIE := "Lie down on your back."
 const EPISODES := [
-	{"name": "Claustrophobia", "about": "Cold Storage. About five minutes, lying down.", "script": "res://episodes/cold_storage/cold_storage.gd", "window": "brick", "sound": "brick_loop",
+	{"name": "Claustrophobia", "about": "Dead to the World. About five minutes, lying down.", "script": "res://episodes/cold_storage/cold_storage.gd", "window": "brick", "sound": "brick_loop",
 		"lying": true, "first": LIE, "how": "If you can't, sit back, look straight ahead, and pinch again."},
-	{"name": "Thalassophobia", "about": "Slack Water. About six minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "lap_loop",
+	{"name": "Thalassophobia", "about": "Out of Your Depth. About six minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "lap_loop",
 		"lying": false, "first": "Sit down.", "how": "Somewhere you can lean and reach out to both sides. Then pinch."},
+	{"name": "Acrophobia", "about": "The Bigger They Are... About six minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "wind_loop",
+		"lying": false, "stand": true, "first": "Stand up.", "how": "With clear space all around you, and something soft to sit on nearby. Then pinch."},
 ]
 
 var p: Player
@@ -81,7 +83,7 @@ func _process(dt: float) -> void:
 			if pinch or _calm > 1.2:
 				_flat = _calm > 1.2; _step = STILL; _calm = 0.0; _aim = p.cam.transform.basis.z
 				if down: _prompt("Don't move.", "Look straight up. Hands by your sides." if _flat else "Look straight ahead. Hands in your lap.")
-				else: _prompt("Look straight ahead.", "Hands on your knees. Keep still for a moment.")
+				else: _prompt("Look straight ahead.", "Stand where you are. Keep still for a moment." if EPISODES[which].has("stand") else "Hands on your knees. Keep still for a moment.")
 		STILL:
 			if _flat and not _lying(): _step = SETTLE; _calm = 0.0; _prompt(EPISODES[which]["first"], EPISODES[which]["how"])
 			# Counts only while your head really is still.

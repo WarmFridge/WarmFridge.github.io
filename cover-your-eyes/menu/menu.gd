@@ -129,6 +129,12 @@ func _window(i: int) -> void:
 			_tell.append(func(k: float, t: float):
 				l2.light_energy = (1.5 + 1.3 * k) * (1.0 + .10 * sin(t * 1.3) + .06 * sin(t * 2.9)); m.set_shader_parameter("awake", k); m.set_shader_parameter("bright", .74 + .30 * k))
 
+		"height":
+			var m := ShaderMaterial.new(); m.shader = load("res://menu/height_window.gdshader"); m.set_shader_parameter("to_window", inv)
+			Build.panel(n, Vector3(0, SILL + H * .5, -.135), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m)
+			var l3 := Build.soft_light(n, Vector3(0, SILL + .55, .30), Color(1.0, .56, .34), .5, 3.0); glow(n, Vector3(0, SILL + .50, .02), 2.0, Color(.80, .38, .20), .08)
+			_tell.append(func(k: float, _t3: float): l3.light_energy = .8 + .8 * k; m.set_shader_parameter("awake", k))
+
 func _shuttered(i: int, pale: Material, trim: Material) -> void:
 	var n := _walls[ORDER[i]]; var r := RandomNumberGenerator.new(); r.seed = 40 + i; var s := Node3D.new(); n.add_child(s)
 	var tints := [Color(.55, .42, .22), Color(.22, .30, .42), Color(.40, .22, .16), Color(.30, .40, .28), Color(.27, .25, .21)]

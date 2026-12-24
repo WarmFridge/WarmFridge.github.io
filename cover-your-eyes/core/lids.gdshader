@@ -5,7 +5,8 @@ uniform float open : hint_range(0, 1) = 1.0;
 uniform float dark : hint_range(0, 1) = 0.0;
 uniform vec4 glare : source_color = vec4(1.0, 0.97, 0.9, 0.0);
 varying vec3 dir;
-void vertex() { dir = VERTEX; }
+// The depth is set by hand, so an episode can move the near clipping plane without cutting holes in your eyelids.
+void vertex() { dir = VERTEX; vec4 c = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)); POSITION = vec4(c.xy, c.w * 0.5, c.w); }
 void fragment() {
 	vec3 d = normalize(dir);
 	float el = atan(d.y, length(d.xz)) * 57.3;

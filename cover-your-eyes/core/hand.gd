@@ -182,6 +182,13 @@ func holding() -> bool:
 	if not seen or tracker == null or not tracker.has_tracking_data: return false
 	var c := palm(); return pinching() or (real[14].distance_to(c) < .062 and real[19].distance_to(c) < .062)
 
+## Where something you are holding would be: between finger and thumb, or in your fist.
+func grip() -> Vector3:
+	if tracker != null and tracker.has_tracking_data and not pinching(): return (shown[6] + shown[21]) * .5 + palm_normal() * .035
+	return (shown[4] + shown[9]) * .5
+
+func turned() -> Basis: return _palm(shown).orthonormalized()
+
 ## Back to an ordinary pair of hands between episodes.
 func reset() -> void:
 	solids.clear(); raw = 0.0; _mesh.material_override = _mat
