@@ -19,7 +19,7 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 
 **12, being watched.** You are watching television in your living room. Small things are not where you left them. By the end you understand that someone has been living in the house the whole time.
 
-Finished so far: numbers 1, 2 and 10. The rest is a plan, not a promise.
+Finished so far: numbers 1, 2, 6 and 10. The rest is a plan, not a promise.
 
 **8, birds.** Strongly inspired by Hitchcock's *The Birds*: no music, no reason given, ordinary birds that simply gather. More of them each time you look away, and the quiet is worse than the noise. At one point it seems to be over, and you are allowed to believe it.
 

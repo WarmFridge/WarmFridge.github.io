@@ -1,0 +1,17 @@
+{
+ "_note": "Who says what in No Vacancy. The front desk only ever talks through the phone on the kitchen wall.",
+ "speakers": {
+  "desk": {"voice": "en_US-ljspeech-high", "pace": 1.14, "pitch": -2.0, "room": "phone"}
+ },
+ "lines": {
+  "n1": ["desk", "Hi, it's the front desk. Just checking you got in all right. You've got our last room."],
+  "n2": ["desk", "I know it isn't much. We keep meaning to get somebody in to do the kitchen."],
+  "n2b": ["desk", "The shower works. You just have to give the tap a good hard turn. It coughs a bit first."],
+  "n3": ["desk", "If you hear anything in the walls, that's only the pipes."],
+  "n4": ["desk", "Sleep well."],
+  "n8": ["desk", "Hi, it's only me again. If you do get anything crawling on you, it washes right off."],
+  "n5": ["desk", "Hi, it's the front desk again. Did you leave the shower running?"],
+  "n6": ["desk", "Only the people downstairs say there's something coming through their ceiling."],
+  "n7": ["desk", "Hello?"]
+ }
+}

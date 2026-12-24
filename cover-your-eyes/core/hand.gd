@@ -31,6 +31,11 @@ var raw := 0.0:                          # 0 whole, 1 ruined
 		raw = clampf(v, 0.0, 1.0)
 		if _mat: _mat.set_shader_parameter("raw", raw)
 
+var alive := 1.0:                        # 0 is morgue pale
+	set(v):
+		alive = v
+		if _mat: _mat.set_shader_parameter("alive", v)
+
 var _skel: Skeleton3D
 var _mesh: MeshInstance3D
 var _shift := Vector3.ZERO
@@ -191,7 +196,7 @@ func turned() -> Basis: return _palm(shown).orthonormalized()
 
 ## Back to an ordinary pair of hands between episodes.
 func reset() -> void:
-	solids.clear(); raw = 0.0; _mesh.material_override = _mat
+	solids.clear(); raw = 0.0; alive = 1.0; _mesh.material_override = _mat
 	for s in [hit, slid, scraped]:
 		for c in s.get_connections(): s.disconnect(c["callable"])
 

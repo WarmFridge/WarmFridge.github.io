@@ -56,6 +56,7 @@ var _watch := false
 var _penning := 0.0
 
 func run() -> void:
+	for h in p.hands: h.alive = 0.0
 	_build()
 	p.wants_out.connect(func(): set_process(false))
 	for h in p.hands:

@@ -1,12 +1,13 @@
 # Cover Your Eyes
 
-Short, grounded VR episodes about common fears, for Meta Quest 3. Each one is its own small story. You stay in one spot, you can lean and look anywhere, and there is very little to do except be there. No monsters, nothing supernatural.
+Short, grounded VR episodes about common fears, for Meta Quest 3. Each one is its own small story. In most of them you stay in one spot, you can lean and look anywhere, and there is very little to do except be there. No monsters, nothing supernatural.
 
 You start in a room full of windows, one for each fear. Look at one, pinch, and lift it open.
 
 - **Dead to the World** (claustrophobia, about five minutes, lying down). You wake up under a sheet, on something with wheels.
 - **Out of Your Depth** (thalassophobia, about six minutes, sitting down). A rowing boat on a clear day.
 - **The Bigger They Are...** (heights, about six minutes, standing up). A quick job for the radio people: one red bulb needs changing.
+- **No Vacancy** (entomophobia, about four minutes, standing up and walking). The last room in a cheap motel. You need about two metres by two of clear floor.
 
 ## Install
 
@@ -36,7 +37,7 @@ To look at an episode without a headset:
     godot --path . --xr-mode off -- --episode=0 --from=tag
     godot --path . --xr-mode off -- --episode=1 --from=wave --shots=/some/folder --at=5,12
 
-The folders under `episodes/` keep their working names. Sections of `cold_storage` (episode 0): `ride`, `table`, `tag`, `slide`, `ajar`, `dark`. Of `slack_water` (episode 1): `line`, `deep`, `wave`, `under`, `drag`, `dark`, `eye`. Of `warning_light` (episode 2): `ride`, `top`, `down`, `snap`, `falls`. After adding textures, run `python3 tools/set_imports.py` once Godot has seen them.
+The folders under `episodes/` keep their working names. Sections of `cold_storage` (episode 0): `ride`, `table`, `tag`, `slide`, `ajar`, `dark`. Of `slack_water` (episode 1): `line`, `deep`, `wave`, `under`, `drag`, `dark`, `eye`. Of `warning_light` (episode 2): `ride`, `top`, `down`, `snap`, `falls`. Of `no_vacancy` (episode 3): `wall`, `burst`, `bath`, `tap`, `pour`. After adding textures, run `python3 tools/set_imports.py` once Godot has seen them.
 
 ## Credits
 

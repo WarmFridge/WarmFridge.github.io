@@ -5,8 +5,11 @@ uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D tex_r : filter_linear_mipmap;
 uniform sampler2D tex_w : source_color, filter_linear_mipmap_anisotropic;      // the wound, and in alpha how early each spot goes
 uniform float raw : hint_range(0, 1) = 0.0;
+uniform float alive : hint_range(0, 1) = 1.0;                                  // 0 is how you look in the morgue
 void fragment() {
 	vec3 c = texture(tex_a, UV).rgb; vec3 r = texture(tex_r, UV).rgb;
+	float l = dot(c, vec3(0.20, 0.55, 0.25)) / 0.150; float red = smoothstep(1.9, 3.2, c.r / max(c.g, 0.004)); l = mix(l, 0.85, red);      // no old cuts either
+	c = mix(c, vec3(0.42, 0.300, 0.243) * mix(vec3(1.05, 0.90, 0.86), vec3(1.0), smoothstep(0.3, 1.2, l)) * pow(clamp(l, 0.10, 1.7), 0.75), alive);
 	float wet = 0.0;
 	if (raw > 0.0) {
 		vec4 w = texture(tex_w, UV);

@@ -9,6 +9,8 @@ const EPISODES := [
 		"lying": false, "first": "Sit down.", "how": "Somewhere you can lean and reach out to both sides. Then pinch."},
 	{"name": "Acrophobia", "about": "The Bigger They Are... About six minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "wind_loop",
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With clear space all around you, and something soft to sit on nearby. Then pinch."},
+	{"name": "Entomophobia", "about": "No Vacancy. About four minutes, standing up and walking.", "script": "res://episodes/no_vacancy/no_vacancy.gd", "window": "neon", "sound": "neon_loop",
+		"lying": false, "stand": true, "first": "You will be walking.", "how": "Clear two metres by two. Stand at the back of it, facing in. Then pinch."},
 ]
 
 var p: Player

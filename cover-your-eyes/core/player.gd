@@ -150,5 +150,5 @@ func _body(dt: float) -> void:
 
 func _flat(_dt: float) -> void:
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): flat_look -= Input.get_last_mouse_velocity() * 0.00004
-	flat_look = flat_look.clamp(Vector2(-1.5, -1.35), Vector2(1.5, 1.35))
+	flat_look = flat_look.clamp(Vector2(-3.2, -1.35), Vector2(3.2, 1.35))
 	cam.transform.basis = Basis.from_euler(Vector3(flat_look.y, flat_look.x, 0))
