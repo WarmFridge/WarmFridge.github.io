@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""Sculpts and paints the cast of "Cold Storage" into ../art.
+
+Usage: python3 tools/build_morgue_models.py [hand head_a head_b gown roach foot]
+"""
+import sys
+import numpy as np
+from sculpt import *
+
+# ---------------------------------------------------------------- hands
+# Right hand, palm down, fingers towards -z: the same frame WebXR uses for its hand joints.
+J = {
+    'wrist': (0, 0, 0),
+    'thumb-metacarpal': (-0.024, -0.014, -0.028), 'thumb-phalanx-proximal': (-0.043, -0.021, -0.058),
+    'thumb-phalanx-distal': (-0.056, -0.026, -0.089), 'thumb-tip': (-0.064, -0.029, -0.114),
+    'index-finger-metacarpal': (-0.017, 0.0, -0.034), 'index-finger-phalanx-proximal': (-0.026, 0.001, -0.095),
+    'index-finger-phalanx-intermediate': (-0.029, 0.000, -0.135), 'index-finger-phalanx-distal': (-0.030, -0.003, -0.160), 'index-finger-tip': (-0.030, -0.007, -0.182),
+    'middle-finger-metacarpal': (-0.003, 0.001, -0.034), 'middle-finger-phalanx-proximal': (-0.004, 0.003, -0.097),
+    'middle-finger-phalanx-intermediate': (-0.004, 0.002, -0.142), 'middle-finger-phalanx-distal': (-0.004, -0.002, -0.171), 'middle-finger-tip': (-0.004, -0.006, -0.194),
+    'ring-finger-metacarpal': (0.010, 0.0, -0.033), 'ring-finger-phalanx-proximal': (0.016, 0.001, -0.091),
+    'ring-finger-phalanx-intermediate': (0.019, 0.000, -0.132), 'ring-finger-phalanx-distal': (0.020, -0.004, -0.159), 'ring-finger-tip': (0.021, -0.008, -0.181),
+    'pinky-finger-metacarpal': (0.021, -0.002, -0.031), 'pinky-finger-phalanx-proximal': (0.034, -0.002, -0.082),
+    'pinky-finger-phalanx-intermediate': (0.039, -0.004, -0.114), 'pinky-finger-phalanx-distal': (0.041, -0.007, -0.134), 'pinky-finger-tip': (0.043, -0.010, -0.153),
+}
+F = {'thumb': ('metacarpal', 'phalanx-proximal', 'phalanx-distal', 'tip')}
+for f in ('index', 'middle', 'ring', 'pinky'): F[f] = ('metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip')
+def chain(f): return [J[(f if f == 'thumb' else f + '-finger') + '-' + s] for s in F[f]]
+R = {'thumb': (.0150, .0118, .0102, .0070), 'index': (.0110, .0104, .0088, .0077, .0058), 'middle': (.0110, .0106, .0090, .0079, .0060),
+     'ring': (.0105, .0100, .0085, .0074, .0057), 'pinky': (.0100, .0088, .0073, .0064, .0050)}
+
+def lerp(a, b, t): return tuple(np.asarray(a) * (1 - t) + np.asarray(b) * t)
+def off(a, *d): return tuple(np.asarray(a) + np.asarray(d))
+
+def hand_sdf(p, glove=False):
+    # forearm stub and palm
+    d = ellipsoid(p, (0.001, -0.001, 0.030), (0.0265, 0.0195, 0.075))
+    d = smin(d, capsule(p, (0.0, 0, 0.01), (0.0, 0, 0.13), 0.0, 0.0) - (0.0205 + 0.004 * clamp(np.abs(p[..., 0]) / 0.02, 0, 1)), 0.012)
+    d = smin(d, ellipsoid(p, (0.001, -0.006, -0.055), (0.0400, 0.0145, 0.050)), 0.014)
+    for f in ('index', 'middle', 'ring', 'pinky'):
+        c, r = chain(f), R[f]
+        d = smin(d, capsule(p, off(c[0], 0, -.002, 0), off(c[1], 0, -.003, .006), .0115, r[1] * 1.02), 0.010)
+    # heel of the hand, thumb pad
+    d = smin(d, ellipsoid(p, (0.024, -0.012, -0.034), (0.0150, 0.0125, 0.033)), 0.012)
+    d = smin(d, ellipsoid(p, (-0.025, -0.014, -0.040), (0.0165, 0.0140, 0.030)), 0.014)
+    d = smin(d, capsule(p, J['thumb-metacarpal'], J['thumb-phalanx-proximal'], .0150, .0125), 0.012)
+    d = smin(d, capsule(p, (-0.034, -0.014, -0.055), (-0.026, -0.004, -0.080), 0.007, 0.007), 0.018)       # web of the thumb
+    if not glove:
+        for f, k in (('index', -.007), ('middle', -.002), ('ring', .004), ('pinky', .010)):                 # tendons
+            c = chain(f)
+            d = smin(d, capsule(p, (k, .0125, -.012), off(c[1], 0, .0075, .004), .0026, .0034), 0.008)
+    fingers = np.full(p.shape[:-1], 1.0)
+    for f in F:
+        c, r = chain(f), R[f]
+        s = 1 if f != 'thumb' else 1
+        g = np.full(p.shape[:-1], 1.0)
+        for i in range(s, len(c) - 1):
+            g = smin(g, capsule(p, c[i], c[i + 1], r[i] * .95, r[i + 1] * .97), 0.004)
+            g = smin(g, sphere(p, off(c[i], 0, .0004, 0), r[i] * .97), 0.005)                               # knuckles
+            m = lerp(c[i], c[i + 1], .5)
+            g = smin(g, ellipsoid(p, off(m, 0, -r[i] * .20, 0), (r[i] * .86, r[i] * .86, r[i] * 1.5)), 0.006)                             # pads
+        end = lerp(c[-2], c[-1], .80)
+        g = smin(g, ellipsoid(p, off(end, 0, -.0012, 0), (r[-1] * 1.12, r[-1] * 1.0, .0105)), 0.003)
+        if not glove:
+            n = lerp(c[-2], c[-1], .92)
+            nail = ellipsoid(p, off(n, 0, r[-1] * .62, 0), (r[-1] * .84, .0022, .0068))
+            g = smin(g, nail + .0003, .0010)
+        fingers = smin(fingers, g, .0022) if f != 'thumb' else np.minimum(fingers, g)
+    d = smin(d, fingers, 0.0075)
+    if glove:
+        cuff = np.exp(-((p[..., 2] - .075) / .004) ** 2) * .0035
+        wr = np.sin(p[..., 2] * 420 + 9 * noise(p * 60)) * .0006 * clamp((p[..., 2] + .02) / .05, 0, 1)
+        return d - .0012 - cuff + wr
+    return d
+
+LINES = ((-.030, -.070, .012, -.050), (-.018, -.084, .034, -.068), (-.022, -.066, -.006, -.020), (.004, -.075, .010, -.030))
+def hand_fine(p, _=0):
+    d = np.zeros(p.shape[:-1])
+    for f in F:
+        c, r = chain(f), R[f]
+        for i in range(1, len(c) - 1):
+            ax = V(*c[i + 1]) - V(*c[i]); ax /= np.linalg.norm(ax)
+            q = p - V(*c[i]); z = q @ ax; near = clamp(2.2 - length(q) / r[i], 0, 1)
+            top = clamp(q[..., 1] / r[i] * 2 + .3, 0, 1)
+            for k in (-.0046, -.0026, -.0009, .0009, .0026, .0046):
+                d += near * (.00016 * top + .0001) * np.exp(-((z - k - .0008 * np.sin(q[..., 0] * 900)) / .00042) ** 2)
+        n = off(lerp(c[-2], c[-1], .92), 0, r[-1] * .62, 0)
+        nail = ellipsoid(p, n, (r[-1] * .84, .0022, .0068))
+        d += .00030 * np.exp(-(nail / .00045) ** 2) * clamp((p[..., 1] - n[1] + r[-1] * .5) / .002, 0, 1)
+    for x0, z0, x1, z1 in LINES:
+        d += .0005 * np.exp(-(capsule(p, (x0, -.021, z0), (x1, -.021, z1), 0.0) / .0013) ** 2) + .00025 * np.exp(-(np.hypot(*segdist(p, x0, z0, x1, z1)) / .0007) ** 2) * (p[..., 1] < -.012)
+    d += (noise(p * 1500) - .5) * .00007 + (noise(p * 3300) - .5) * .000035
+    d += .00006 * np.sin((p[..., 0] + .3 * p[..., 2]) * 3200 + 6 * noise(p * 260)) * clamp((p[..., 1]) / .01, 0, 1)
+    return d
+def segdist(p, x0, z0, x1, z1):
+    a = np.array([x0, z0]); b = np.array([x1, z1]) - a
+    q = p[..., [0, 2]] - a; h = clamp((q @ b) / (b @ b), 0, 1)
+    r = q - h[..., None] * b
+    return r[..., 0], r[..., 1]
+
+def nail_mask(v):
+    m = np.zeros(len(v))
+    for f in F:
+        c, r = chain(f), R[f]
+        n = off(lerp(c[-2], c[-1], .92), 0, r[-1] * .62, 0)
+        m = np.maximum(m, clamp(1.6 - length((v - V(*n)) / V(r[-1] * .84, .0060, .0068)), 0, 1))
+    return m
+
+def mix(a, b, w): return a * (1 - w[:, None]) + np.asarray(b) * w[:, None]
+def ridge(p, w): return np.exp(-((noise(p) - .5) / w) ** 2)
+
+def dead_skin(p, n, ao, cav, red, extra=0):
+    """Cold, waterlogged and grubby."""
+    big = fbm(p * 28 + 3, 3); mid = fbm(p * 120, 3); hi = noise(p * 900)
+    c = mix(np.tile([.655, .560, .500], (len(p), 1)), [.560, .515, .505], clamp((big - .30) * 3, 0, 1))
+    c = mix(c, [.455, .365, .415], clamp((fbm(p * 19 + 9, 3) - .47) * 5, 0, .55))              # pooled blood
+    c = mix(c, [.600, .385, .365], clamp(red, 0, 1) * .42)
+    vein = ridge(p * V(62, 62, 34) + .8 * noise(p * 90)[:, None], .035) * clamp(n[:, 1] * 2, 0, 1) * clamp((p[:, 2] + .10) / .03, 0, 1)
+    c = mix(c, [.400, .455, .490], vein * .34)
+    c *= (1 + (mid - .45) * .35 + (hi - .5) * .10)[:, None]
+    dirt = clamp((fbm(p * 34 + 21, 4) - .46) * 1.5, 0, 1) * .30 + clamp((.93 - cav) * 4, 0, 1) * .55
+    c = mix(c, [.205, .165, .125], clamp(dirt, 0, .8))
+    return c * (.42 + .58 * ao)[:, None], .56 + .16 * dirt - .08 * vein
+
+def hand():
+    f = lambda p: hand_sdf(p)
+    v, t = mesh_region(f, (-.085, -.050, -.212), (.066, .040, .118), 0.00130, 9000)
+    t, n = orient(f, v, t)
+    names = list(J); bones = []
+    for i, k in enumerate(names):
+        nxt = names[i + 1] if i + 1 < len(names) and k != 'wrist' and 'tip' not in k else None
+        b = J[nxt] if nxt else (off(J[k], 0, 0, .10) if k == 'wrist' else off(J[k], 0, -.001, -.004))
+        bones.append({'n': k, 'p': -1 if i == 0 else (0 if 'metacarpal' in k else i - 1), 'a': J[k], 'b': b})
+    def paint(p, n, ao, cav, sh):
+        red = np.zeros(len(p))
+        for k, q in J.items():
+            if 'wrist' in k or 'metacarpal' in k: continue
+            red = np.maximum(red, clamp(1 - length(p - V(*q)) / .015, 0, 1) * (1 if 'tip' in k else .7))
+        c, r = dead_skin(p, n, ao, cav, red)
+        for f in F:
+            ch, rr = chain(f), R[f]
+            nc = off(lerp(ch[-2], ch[-1], .92), 0, rr[-1] * .62, 0)
+            q = (p - V(*nc)) / V(rr[-1] * .84, .0060, .0068)
+            inn = clamp((1.0 - length(q)) * 9, 0, 1) * (n[:, 1] > .1)
+            nail = np.tile([.585, .505, .530], (len(p), 1)) * (.9 + .2 * noise(p * V(1800, 300, 120)))[:, None]
+            nail = mix(nail, [.70, .64, .60], clamp((-q[:, 2] - .55) * 6, 0, 1))
+            nail = mix(nail, [.12, .09, .07], clamp((-q[:, 2] - .74) * 9, 0, 1) * clamp(noise(p * 700) * 1.6, 0, 1))
+            c = c * (1 - inn[:, None]) + nail * inn[:, None]; r = r * (1 - inn) + .30 * inn
+        for (a, b) in (((-.012, -.040), (.010, -.062)), ((-.008, -.036), (.016, -.057)), ((.020, -.070), (.024, -.050))):     # scrapes
+            w = np.exp(-(np.hypot(*segdist(p, a[0], a[1], b[0], b[1])) / .0007) ** 2) * (n[:, 1] > .2) * clamp(noise(p * 500) * 2.2 - .4, 0, 1)
+            c = mix(c, [.30, .08, .07], w * .85)
+        return c, r
+    bake('hand', [(0, f, v, t, n)], 2048, paint, hand_fine, bones, .0075, .35, detail=.6)
+
+# ---------------------------------------------------------------- masked doctors
+# Head frame: origin between the ears, +z is the face. Colour: x occlusion, y cloth (0 skin, .5 mask, 1 cap), z brow and flush.
+EYE = (0.0315, 0.0080, 0.0745)
+def head_sdf(p, age=0.0, seed=0.0):
+    q = p.copy(); q[..., 0] = np.abs(q[..., 0])
+    d = ellipsoid(p, (0, 0.042, -0.016), (0.0745, 0.0850, 0.0960))
+    d = smin(d, ellipsoid(p, (0, -0.022, 0.028), (0.0600, 0.0820, 0.0600)), 0.03)
+    d = smin(d, capsule(q, (0.054, -0.040, 0.004), (0.020, -0.099, 0.062), 0.016, 0.017), 0.025)
+    d = smin(d, sphere(p, (0, -0.101, 0.067), 0.0175), 0.02)
+    # brow, bridge, cheekbones
+    d = smin(d, capsule(q, (0.010, 0.0275, 0.0845), (0.050, 0.0265, 0.0640), 0.0092, 0.0098), 0.014)
+    d = smin(d, capsule(p, (0, 0.022, 0.0850), (0, -0.020, 0.1060), 0.0068, 0.0115), 0.013)
+    d = smin(d, capsule(q, (0.036, -0.020, 0.0720), (0.064, -0.006, 0.0350), 0.0120, 0.0110), 0.022)
+    # sockets are left open: the game adds eyeballs and lids that can blink
+    d = smax(d, -ellipsoid(q, (0.0320, 0.0085, 0.0960), (0.0190, 0.0120, 0.0160)), 0.010)
+    d = smax(d, -sphere(q, EYE, 0.0139), 0.0030)
+    # folds: lid crease, bags, forehead
+    crease = np.abs(length(q - V(EYE[0], EYE[1] - 0.001, EYE[2] - 0.002)) - 0.0188)
+    d = d + 0.0011 * np.exp(-(crease / 0.0011) ** 2) * (q[..., 1] > EYE[1] + 0.004) * (q[..., 2] > 0.06)
+    bag = np.abs(length((q - V(EYE[0], EYE[1] + 0.002, EYE[2])) / V(1.1, 1, 1)) - 0.0195)
+    d = d + (0.0006 + 0.0010 * age) * np.exp(-(bag / 0.0012) ** 2) * (q[..., 1] < EYE[1] - 0.004) * (q[..., 2] > 0.06)
+    for i, y in enumerate((0.042, 0.049, 0.056)):
+        w = np.abs(p[..., 1] - y - 0.0025 * np.cos(p[..., 0] * 60 + i))
+        d = d + 0.0008 * age * np.exp(-(w / 0.0009) ** 2) * (p[..., 2] > 0.05)
+    for k in (0.55, 0.0, -0.55):
+        w = capsule(q, (0.051, 0.006, 0.062), (0.066, 0.006 + 0.012 * k, 0.046), 0.0)
+        d = d + 0.0007 * age * np.exp(-(w / 0.0009) ** 2)
+    # ears and neck
+    ear = smax(ellipsoid(q, (0.0790, -0.002, -0.012), (0.0085, 0.0310, 0.0190)), -ellipsoid(q, (0.0880, 0.001, -0.007), (0.0080, 0.0200, 0.0110)), 0.004)
+    d = smin(d, ear, 0.005)
+    d = smin(d, capsule(p, (0, -0.050, -0.022), (0, -0.20, -0.040), 0.0540, 0.0580), 0.03)
+    d = smin(d, capsule(q, (0.052, -0.060, -0.030), (0.018, -0.185, 0.012), 0.0095, 0.0105), 0.014)
+    return d
+
+def brows(v):
+    q = v.copy(); q[:, 0] = np.abs(q[:, 0])
+    return clamp(1.35 - capsule(q, (0.013, 0.0265, 0.0930), (0.050, 0.0300, 0.0760), 0.0) / 0.0072, 0, 1)
+
+def mask_sdf(p):
+    y = p[..., 1]
+    q = p.copy(); q[..., 0] = np.abs(q[..., 0])
+    d = ellipsoid(p, (0, -0.050, 0.052), (0.0610, 0.0600, 0.0630))
+    d = smin(d, capsule(p, (0, -0.004, 0.0960), (0, -0.030, 0.1100), 0.0100, 0.0150), 0.02)
+    d = smin(d, ellipsoid(p, (0, -0.098, 0.058), (0.0360, 0.0220, 0.0330)), 0.02)
+    pleat = np.abs(((y + 0.112) % 0.0215) / 0.0215 - .5) * 2
+    d = d - 0.0012 * pleat ** 2 * clamp((0.060 - np.abs(y + 0.055)) / 0.02, 0, 1)
+    d = d + 0.0016 * np.sin(q[..., 0] * 210 + y * 60) * clamp((q[..., 0] - 0.030) / 0.02, 0, 1)
+    d = d - 0.0016                                            # sits proud of the chin and cheeks
+    top = y - (0.0010 - 0.55 * np.maximum(q[..., 0] - 0.010, 0))
+    d = smax(d, top, 0.003)
+    d = smax(d, 0.018 - p[..., 2], 0.004)
+    for a, b in (((0.055, -0.026, 0.050), (0.081, 0.018, -0.010)), ((0.052, -0.086, 0.034), (0.080, -0.030, -0.016))):
+        d = np.minimum(d, capsule(q, a, b, 0.0016))
+    return d
+
+def cap_sdf(p):
+    d = ellipsoid(p, (0, 0.048, -0.020), (0.0830, 0.0930, 0.1050))
+    fold = np.sin(np.arctan2(p[..., 0], p[..., 2] + .02) * 17 + 3 * noise(p * 22)) * 0.0021 * clamp((0.125 - p[..., 1]) / 0.05, 0, 1)
+    d = d + fold + (fbm(p * 30, 2) - .4) * 0.006
+    edge = 0.066 + 0.40 * (p[..., 2] - 0.08)
+    d = smax(d, edge - 0.022 - p[..., 1] - 0.018 * (p[..., 2] > .02), 0.004)
+    band = np.exp(-((p[..., 1] - edge + 0.018) / 0.005) ** 2) * 0.0022
+    return d - band
+
+def head_fine(p, k):
+    if k == 0:
+        d = (noise(p * 1700) - .5) * .00010 + (noise(p * 3600) - .5) * .00005
+        w = clamp((brows(p.reshape(-1, 3)).reshape(p.shape[:-1])) * 1.4, 0, 1)
+        return d - w * .0007 * np.maximum(np.sin((p[..., 1] - .45 * np.abs(p[..., 0])) * 5200 + 7 * noise(p * 420)), 0)
+    f = 2600 if k == 1 else 2200                                                                 # woven or spun fibre
+    return .00006 * np.sin(p[..., 0] * f) * np.sin(p[..., 1] * f) + (noise(p * V(500, 1500, 500)) - .5) * .00012
+
+def head(name, age, seed, hair, tone):
+    sk = lambda p: head_sdf(p, age, seed)
+    shells = []
+    for k, f, lo, hi, st, tgt in ((0, sk, (-.092, -.19, -.13), (.092, .080, .125), .0019, 8000),
+                                  (1, mask_sdf, (-.092, -.13, -.03), (.092, .030, .135), .0019, 4000),
+                                  (2, cap_sdf, (-.100, -.05, -.145), (.100, .155, .105), .0026, 3000)):
+        v, t = mesh_region(f, lo, hi, st, tgt)
+        t, n = orient(f, v, t); shells.append((k, f, v, t, n))
+    def paint(p, n, ao, cav, sh):
+        e = p.copy(); e[:, 0] = np.abs(e[:, 0])
+        big, mid = fbm(p * 30 + seed, 3), fbm(p * 140 + seed, 3)
+        c = np.tile(tone, (len(p), 1)) * (1 + (big - .45) * .22 + (mid - .45) * .26)[:, None]
+        nose = clamp(1.1 - length(p - V(0, -.010, .100)) / .030, 0, 1); cheek = clamp(1 - length(e - V(.048, -.020, .070)) / .034, 0, 1)
+        ear = clamp((e[:, 0] - .073) / .006, 0, 1)
+        c = mix(c, [.62, .30, .25], clamp(nose * .30 + cheek * .22 + ear * .34, 0, 1) * (.6 + .4 * age))
+        rim = clamp(1 - np.abs(length(e - V(*EYE)) - .0150) / .0075, 0, 1)
+        c = mix(c, [.50, .24, .23], rim * (.30 + .30 * age))
+        bag = clamp(1 - np.abs(length(e - V(EYE[0], EYE[1] - .003, EYE[2])) - .0205) / .006, 0, 1) * (p[:, 1] < EYE[1])
+        c = mix(c, [.38, .27, .30], bag * .35)
+        spots = clamp((noise(p * 210 + seed) - .80) * 9, 0, 1) * clamp((fbm(p * 40, 2) - .3) * 4, 0, 1)
+        c = mix(c, [.40, .25, .17], spots * (.25 + .5 * age))
+        hb = brows(p); strand = np.maximum(np.sin((p[:, 1] - .45 * e[:, 0]) * 5200 + 7 * noise(p * 420)), 0)
+        c = mix(c, hair, clamp(hb * 1.6 - .15, 0, 1) * (.55 + .45 * strand))
+        sb = clamp(1.3 - length((e - V(.0745, .012, .012)) / V(1, 2.4, 1)) / .012, 0, 1)
+        c = mix(c, hair, sb * (.45 + .5 * np.maximum(np.sin(p[:, 2] * 4200 + 5 * noise(p * 300)), 0)))
+        c = mix(c, [.25, .13, .11], clamp((.92 - cav) * 3, 0, .6))
+        r = .50 + .10 * mid
+        damp = clamp(1 - p[:, 2] / .12, 0, 1)
+        m = np.tile([.555, .665, .675], (len(p), 1)) * (.93 + .16 * fbm(p * V(60, 260, 60), 3))[:, None]
+        m = mix(m, [.44, .50, .50], clamp(1 - np.abs(p[:, 1] + .036) / .03, 0, 1) * .22)
+        k2 = np.tile([.165, .325, .335], (len(p), 1)) * (.85 + .35 * fbm(p * V(80, 200, 80) + 4, 3))[:, None]
+        c = np.where((sh == 1)[:, None], m, np.where((sh == 2)[:, None], k2, c)); r = np.where(sh == 0, r, .92)
+        return c * (.38 + .62 * ao)[:, None], r
+    bake(name, shells, 2048, paint, head_fine, ao_scale=.9, detail=.8)
+def head_a(): head('head_a', 1.0, 0.0, [.42, .40, .38], [.735, .535, .435])
+def head_b(): head('head_b', 0.12, 9.0, [.105, .070, .055], [.640, .435, .335])
+
+# Surgical gown with gloved hands. T-pose, 1.78 m, facing +z. Colour: y = glove.
+SH, EL, WR = (0.185, 1.445, -0.02), (0.462, 1.445, -0.025), (0.715, 1.445, -0.015)
+def to_hand(q): return np.stack([-(q[..., 2] - WR[2]), q[..., 1] - WR[1], -(q[..., 0] - WR[0])], -1)
+def from_hand(j): return (WR[0] - j[2], WR[1] + j[1], WR[2] - j[0])
+
+def gown_sdf(p):
+    q = p.copy(); q[..., 0] = np.abs(q[..., 0]); y = p[..., 1]
+    d = ellipsoid(p, (0, 1.29, -0.012), (0.182, 0.225, 0.128))
+    d = smin(d, capsule(p, (0, 1.10, 0.0), (0, 0.55, 0.01), 0.150, 0.205) * .9, 0.09)
+    d = smin(d, capsule(q, (0.05, 1.455, -0.02), SH, 0.066, 0.068), 0.06)
+    d = smin(d, capsule(p, (0, 1.44, -0.025), (0, 1.515, -0.012), 0.074, 0.066), 0.045)
+    d = smax(d, -capsule(p, (0, 1.50, -0.010), (0, 1.62, 0.01), 0.056, 0.062), 0.006)
+    arm = capsule(q, SH, EL, 0.066, 0.056)
+    arm = smin(arm, capsule(q, EL, WR, 0.056, 0.036), 0.03)
+    x = q[..., 0]
+    fold = np.sin((x + .35 * y + .25 * p[..., 2]) * 105 + 5 * noise(p * 9)) * (.0055 * np.exp(-((x - .462) / .085) ** 2) + .0030 * np.exp(-((x - .22) / .06) ** 2))
+    d = smin(d, arm + fold, 0.05)
+    drape = np.sin(np.arctan2(p[..., 0], p[..., 2]) * 11 + 4 * noise(p * V(3, 1.1, 3))) * .012 * clamp((1.20 - y) / .5, 0, 1)
+    d = d + drape + (fbm(p * V(13, 7, 13), 3) - .45) * .021 * clamp((1.62 - y) / .1, 0, 1)
+    tie = np.exp(-((y - 1.075) / .010) ** 2) * .006
+    d = d + tie
+    neckband = np.exp(-((length(np.stack([p[..., 0], (p[..., 2] + .012) * 1.05], -1)) - .066) / .006) ** 2) * np.exp(-((y - 1.512) / .012) ** 2) * .004
+    cuff = np.exp(-((x - .690) / .014) ** 2) * .003
+    return smax(d - neckband - cuff, .42 - y, .01)
+
+def gown():
+    glove = lambda p: hand_sdf(to_hand(np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)), True)
+    shells = []
+    for k, f, lo, hi, st, tgt in [(0, gown_sdf, (-.30, .40, -.26), (.30, 1.58, .28), .0085, 7000), (0, gown_sdf, (.29, 1.34, -.13), (.76, 1.55, .10), .0052, 3400), (0, gown_sdf, (-.76, 1.34, -.13), (-.29, 1.55, .10), .0052, 3400),
+                                  (1, glove, (.64, 1.38, -.09), (.94, 1.50, .09), .0021, 4200), (1, glove, (-.94, 1.38, -.09), (-.64, 1.50, .09), .0021, 4200)]:
+        v, t = mesh_region(f, lo, hi, st, tgt)
+        t, n = orient(f, v, t); shells.append((k, f, v, t, n))
+    b = []
+    def add(nm, p, a, z): b.append({'n': nm, 'p': p, 'a': tuple(a), 'b': tuple(z)}); return len(b) - 1
+    hips = add('hips', -1, (0, .95, 0), (0, 1.08, 0)); spine = add('spine', hips, (0, 1.08, 0), (0, 1.25, -.01))
+    chest = add('chest', spine, (0, 1.25, -.01), (0, 1.45, -.02)); neck = add('neck', chest, (0, 1.46, -.02), (0, 1.54, -.01))
+    add('head', neck, (0, 1.665, .02), (0, 1.75, .02))
+    for s, k in ((1, 'L'), (-1, 'R')):
+        m = lambda a: (a[0] * s, a[1], a[2])
+        cl = add('clav' + k, chest, m((.03, 1.45, -.02)), m((.15, 1.45, -.02)))
+        ua = add('arm' + k, cl, m(SH), m(EL)); fa = add('fore' + k, ua, m(EL), m(WR))
+        ha = add('hand' + k, fa, m(WR), m(from_hand((0, 0, -.07))))
+        for f in F:
+            ch = chain(f); prev = ha
+            for i in range(0 if f == 'thumb' else 1, len(ch) - 1):
+                prev = add(f'{f}{i}{k}', prev, m(from_hand(ch[i])), m(from_hand(ch[i + 1])))
+    def weights(v, bones, sid):
+        idx, w = skin(v, bones, .034); i2, w2 = skin(v, bones, .009)
+        hv = np.abs(v[:, 0]) > .70
+        idx[hv] = i2[hv]; w[hv] = w2[hv]
+        return idx, w
+    def paint(p, n, ao, cav, sh):
+        g = np.tile([.150, .310, .318], (len(p), 1)) * (.78 + .5 * fbm(p * V(24, 9, 24), 4))[:, None]
+        g = mix(g, [.10, .15, .14], clamp((fbm(p * 7 + 5, 3) - .50) * 5, 0, .45))
+        seam = np.exp(-(np.abs(np.abs(p[:, 0]) - .185) / .0025) ** 2) * (p[:, 1] > 1.30)
+        g *= (1 - .35 * seam)[:, None]
+        l = np.tile([.735, .705, .640], (len(p), 1)) * (.88 + .24 * fbm(p * 60, 3))[:, None]
+        l = mix(l, [.56, .45, .38], clamp(.75 - ao, 0, 1) * .8)
+        k = sh >= 3
+        c = np.where(k[:, None], l, g); r = np.where(k, .38, .90)
+        return c * (.36 + .64 * ao)[:, None], r
+    def fine(p, k):
+        if k == 1: return (noise(p * 420) - .5) * .00022
+        return (noise(p * V(90, 45, 90)) - .5) * .0030 + (noise(p * V(210, 100, 210)) - .5) * .0010
+    bake('gown', shells, 2048, paint, fine, b, .034, 1.0, weights, detail=2.0)
+
+# ---------------------------------------------------------------- the roach (centimetres, head towards +z). Colour: y leg weight, z leg phase, w wing case
+def roach_parts(p):
+    q = p.copy(); q[..., 0] = np.abs(q[..., 0])
+    body = ellipsoid(p, (0, .50, -.35), (.78, .34, 1.75))
+    wings = ellipsoid(p, (0, .64, -.55), (.80, .30, 1.85)) - .012 * np.sin(q[..., 0] * 34 + p[..., 2] * 2) - .03 * np.exp(-(p[..., 0] / .03) ** 2) * -1
+    shield = smax(ellipsoid(p, (0, .70, 1.05), (.72, .24, .56)), -(np.abs(length((q - V(.30, .92, 1.05)) / V(1, 1, 1.3)) - .22) - .004) * .5, .05)
+    hd = ellipsoid(p, (0, .46, 1.62), (.34, .28, .24))
+    d = smin(smin(body, wings, .05), smin(shield, hd, .06), .04)
+    legs = np.full(p.shape[:-1], 9.0); which = np.zeros(p.shape[:-1])
+    for i, (z0, x1, z1, x2, z2) in enumerate(((.95, 1.15, 1.55, 1.75, 2.25), (.25, 1.50, .15, 2.25, -.20), (-.35, 1.45, -1.05, 2.15, -2.35))):
+        a, b, e = (.42, .38, z0), (x1, .86, z1), (x2, .05, z2)
+        g = smin(capsule(q, a, b, .115, .085), capsule(q, b, e, .070, .030), .04)
+        for k in np.linspace(.15, .85, 5):
+            m = lerp(b, e, k); g = np.minimum(g, capsule(q, m, off(m, .10, .10, -.16), .020, .006))
+        which = np.where(g < legs, i, which); legs = np.minimum(legs, g)
+    return d, legs, which
+def roach_sdf(p):
+    d, l, _ = roach_parts(p)
+    return smin(d, l, .05)
+def roach():
+    v, t = mesh_region(roach_sdf, (-2.6, -.1, -2.7), (2.6, 1.4, 2.5), .030, 5200)
+    t, n = orient(roach_sdf, v, t)
+    def paint(p, n, ao, cav, sh):
+        d, l, _ = roach_parts(p); leg = l < d + .02
+        q = p.copy(); q[:, 0] = np.abs(q[:, 0])
+        wing = np.tile([.245, .095, .036], (len(p), 1)) * (.75 + .5 * fbm(p * V(3, 3, .8), 3))[:, None]
+        wing = mix(wing, [.13, .045, .02], ridge(p * V(7, 2, 1.3), .05) * .6)
+        ring = clamp(1 - np.abs(length((q - V(0, .7, 1.05)) / V(1.25, 1, 1)) - .46) / .16, 0, 1) * (p[:, 2] > .62) * (p[:, 1] > .5)
+        wing = mix(wing, [.52, .335, .135], ring * .85)
+        lg = np.tile([.330, .150, .060], (len(p), 1)); lg = mix(lg, [.12, .05, .025], clamp((q[:, 0] - 1.3), 0, 1))
+        c = np.where(leg[:, None], lg, wing); c = mix(c, [.05, .02, .012], clamp((p[:, 2] - 1.55) * 4, 0, .8))
+        return c * (.35 + .65 * ao)[:, None], np.where(leg, .42, .20 + .1 * noise(p * 6))
+    bake('roach', [(0, roach_sdf, v, t, n)], 1024, paint, lambda p, k: (noise(p * V(26, 26, 9)) - .5) * .012, ao_scale=6, detail=40)
+
+# ---------------------------------------------------------------- your feet, sole towards +z of the drawer, toes up. One foot, mirrored in the game.
+def foot_sdf(p):
+    d = capsule(p, (0, -.02, -.16), (0, .0, -.02), .046, .036)
+    d = smin(d, ellipsoid(p, (0, -.012, .012), (.033, .036, .038)), .02)
+    d = smin(d, capsule(p, (0, .01, .010), (.004, .130, .028), .033, .026), .03)
+    d = smin(d, ellipsoid(p, (.004, .128, .030), (.046, .030, .020)), .02)
+    d = smin(d, sphere(p, (.034, .000, -.030), .013), .012); d = smin(d, sphere(p, (-.034, -.004, -.034), .013), .012)
+    for i, (x, r, h) in enumerate(((-.034, .0145, .205), (-.012, .0098, .203), (.0075, .0092, .196), (.025, .0088, .187), (.0405, .0086, .176))):
+        d = smin(d, smin(capsule(p, (x * .85, .150, .024), (x, h - .016, .012), r * .9, r * .86), sphere(p, (x, h - .012, .014), r), .005), .006)
+        d = smin(d, ellipsoid(p, (x, h - .007, .014 - r * .80), (r * .72, r * .80, .0024)), .0012)
+    return d
+def foot():
+    v, t = mesh_region(foot_sdf, (-.06, -.06, -.17), (.062, .225, .065), .0018, 5200)
+    t, n = orient(foot_sdf, v, t)
+    def paint(p, n, ao, cav, sh):
+        return dead_skin(p, n, ao, cav, clamp((p[:, 1] - .13) / .07, 0, 1))
+    bake('foot', [(0, foot_sdf, v, t, n)], 1024, paint, lambda p, k: (noise(p * 900) - .5) * .00016, ao_scale=.7)
+
+if __name__ == '__main__':
+    for k in sys.argv[1:] or ['hand', 'head_a', 'head_b', 'gown', 'roach', 'foot']: globals()[k]()

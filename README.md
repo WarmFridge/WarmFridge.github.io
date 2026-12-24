@@ -74,3 +74,9 @@ Everything stays on your device (no account, no server). Use **Settings → Back
 - `android-app/`: Android wrapper (Capacitor). `native-src.js` adds scheduled notifications, the back button and backup sharing
 
 When you change app files, bump `CACHE` in `sw.js` so installed copies pick up the update.
+
+---
+
+## Also in this repository
+
+**[Cover Your Eyes](cover-your-eyes/)**: a VR horror anthology for Meta Quest 3. Its APKs are the pre-releases named *Cover Your Eyes* on the [releases page](https://github.com/WarmFridge/WarmFridge.github.io/releases).

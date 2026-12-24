@@ -1,0 +1,153 @@
+class_name Person
+extends Node3D
+## Someone in a gown and mask. Origin is on the floor between their feet, facing +z.
+
+const EYE := Vector3(0.0315, 0.0080, 0.0745)
+const EYE_R := 0.0122
+
+var lean := 0.0                          # radians, bending at the waist
+var twist := 0.0
+var look := Vector3.ZERO                 # world point they are looking at
+var hand_l := Transform3D()              # world wrist targets: x fingers, y back of the hand
+var hand_r := Transform3D()
+var curl_l := 0.35
+var curl_r := 0.35
+var pinch_l := 0.0
+var pinch_r := 0.0
+var elbow_out := 0.35
+var rest_later := false                  # let the arms hang
+
+var _s: Skeleton3D
+var _b := {}
+var _rest := {}
+var _head: Node3D
+var _eyes: Array[Node3D] = []
+var _lids: Array[ShaderMaterial] = []
+var _look := Vector3.ZERO
+var _t := randf() * 10.0
+var _blink := 2.0
+var _dart := Vector3.ZERO
+var _next_dart := 0.0
+
+func setup(head_id: String, skin: Color, iris: Color, glasses := false) -> void:
+	var body := Build.model(self, "gown", Mat.baked("gown", .4))
+	_s = body.find_children("*", "Skeleton3D", true, false)[0]
+	var mi: MeshInstance3D = body.find_children("*", "MeshInstance3D", true, false)[0]
+	mi.custom_aabb = AABB(Vector3(-1.2, -0.2, -1.2), Vector3(2.4, 2.4, 2.4))
+	for i in _s.get_bone_count():
+		_b[_s.get_bone_name(i)] = i
+		_rest[_s.get_bone_name(i)] = _s.get_bone_global_rest(i).origin
+	_head = Node3D.new(); add_child(_head)
+	Build.model(_head, head_id, Mat.baked(head_id, .55))
+	var eye_mat := ShaderMaterial.new(); eye_mat.shader = load("res://core/eye.gdshader"); eye_mat.set_shader_parameter("iris", iris)
+	var ball := SphereMesh.new(); ball.radius = EYE_R; ball.height = EYE_R * 2; ball.radial_segments = 24; ball.rings = 14
+	for sx in [1.0, -1.0]:
+		var c := Vector3(EYE.x * sx, EYE.y, EYE.z)
+		_eyes.append(Build.mesh(_head, ball, c, eye_mat))
+		for sd in [1.0, -1.0]:
+			var m := ShaderMaterial.new(); m.shader = load("res://core/eyelid.gdshader")
+			m.set_shader_parameter("side", sd); m.set_shader_parameter("skin", skin)
+			var g := PlaneMesh.new(); g.size = Vector2(1, 1); g.subdivide_width = 14; g.subdivide_depth = 6
+			var l := Build.mesh(_head, g, c, m)
+			l.custom_aabb = AABB(Vector3.ONE * -0.03, Vector3.ONE * 0.06)
+			_lids.append(m)
+	if glasses: _add_glasses()
+
+func _add_glasses() -> void:
+	var metal := Mat.plain(Color(.22, .20, .17), 0.28, 0.9)
+	var glass := Mat.plain(Color(.75, .85, .85, .10), 0.04, 0.0); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; glass.metallic_specular = 0.9
+	for sx in [1.0, -1.0]:
+		var t := TorusMesh.new(); t.inner_radius = 0.0215; t.outer_radius = 0.0232; t.rings = 32; t.ring_segments = 8
+		var r := Build.mesh(_head, t, Vector3(0.0335 * sx, 0.002, 0.103), metal)
+		r.basis = Basis(Vector3.UP, 0.12 * sx) * Basis(Vector3.RIGHT, PI / 2 - 0.10) * Basis.from_scale(Vector3(1.08, 1, 0.86))
+		var d := CylinderMesh.new(); d.top_radius = 0.0215; d.bottom_radius = 0.0215; d.height = 0.0006; d.radial_segments = 28; d.rings = 0
+		Build.mesh(_head, d, r.position, glass).basis = r.basis
+		Build.tube(_head, Vector3(0.0575 * sx, 0.006, 0.099), Vector3(0.0800 * sx, 0.010, -0.010), 0.0011, metal, 8)
+	Build.tube(_head, Vector3(-0.0115, 0.006, 0.106), Vector3(0.0115, 0.006, 0.106), 0.0012, metal, 8)
+
+func head_at() -> Vector3: return _head.global_position
+func wrist(left: bool) -> Vector3: return (hand_l if left else hand_r).origin
+
+## A wrist target: where, which way the fingers point, which way the palm faces.
+static func grip(at: Vector3, fingers: Vector3, palm: Vector3) -> Transform3D:
+	var f := fingers.normalized(); var up := -(palm - f * palm.dot(f)).normalized()
+	return Transform3D(Basis(f, up, f.cross(up)), at)
+
+func rest_hands() -> void:
+	hand_l = grip(global_transform * Vector3(.24, .98, .20), global_basis * Vector3(-.2, -.7, .5), global_basis * Vector3(-1, 0, 0))
+	hand_r = grip(global_transform * Vector3(-.24, .98, .20), global_basis * Vector3(.2, -.7, .5), global_basis * Vector3(1, 0, 0))
+
+func _process(dt: float) -> void:
+	if not is_visible_in_tree(): return
+	_t += dt
+	if rest_later: rest_hands()
+	var sway := Vector3(sin(_t * .61) * .006, 0, sin(_t * .43 + 1.0) * .006)
+	var br := sin(_t * 1.45) * 0.008
+	# trunk
+	var y := Basis(Vector3.UP, twist)
+	var g := {}
+	g["hips"] = Transform3D(y, _rest["hips"] + sway * .3)
+	g["spine"] = _child(g["hips"], "hips", "spine", y * Basis(Vector3.RIGHT, lean * .45))
+	g["chest"] = _child(g["spine"], "spine", "chest", y * Basis(Vector3.RIGHT, lean + br))
+	# head follows what it is looking at, eyes get there first
+	_look = look if _look == Vector3.ZERO else _look.lerp(look, 1.0 - exp(-dt * 5.0))
+	var inv := global_transform.affine_inverse()
+	var to: Vector3 = (inv * _look)
+	var neck0: Transform3D = _child(g["chest"], "chest", "neck", Basis.IDENTITY)
+	var d := (to - neck0.origin - Vector3(0, .12, .05)).normalized()
+	var yaw := clampf(atan2(d.x, d.z), -1.25, 1.25)
+	var pitch := clampf(-asin(clampf(d.y, -1, 1)), -.6, 1.15)
+	var hb := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, sin(_t * .37) * .03)
+	g["neck"] = Transform3D(Basis(Quaternion(g["chest"].basis.orthonormalized()).slerp(Quaternion(hb), .45)), neck0.origin)
+	g["head"] = _child(g["neck"], "neck", "head", hb)
+	_head.transform = g["head"]
+	for k in ["hips", "spine", "chest", "neck", "head"]: _s.set_bone_global_pose(_b[k], g[k])
+	_arm("L", 1.0, g["chest"], inv * hand_l, curl_l, pinch_l)
+	_arm("R", -1.0, g["chest"], inv * hand_r, curl_r, pinch_r)
+	_face(dt)
+
+func _child(parent: Transform3D, pn: String, n: String, b: Basis) -> Transform3D:
+	return Transform3D(b.orthonormalized(), parent * (_rest[n] - _rest[pn]))
+
+func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float, pinch: float) -> void:
+	var cl := _child(chest, "chest", "clav" + k, chest.basis)
+	var reach: Vector3 = (w.origin - cl * (_rest["arm" + k] - _rest["clav" + k]))
+	cl.basis = Basis(Vector3.BACK, clampf(reach.y * .35, -.12, .28) * sx) * Basis(Vector3.UP, clampf(-reach.z * .5, -.35, .2) * sx) * cl.basis
+	var s: Vector3 = cl * (_rest["arm" + k] - _rest["clav" + k])
+	var a: float = _rest["arm" + k].distance_to(_rest["fore" + k]); var b: float = _rest["fore" + k].distance_to(_rest["hand" + k])
+	var v: Vector3 = w.origin - s; var l := clampf(v.length(), .12, (a + b) * .995); var dir := v.normalized()
+	var wr: Vector3 = s + dir * l
+	var bend := (Vector3(sx * elbow_out, -1.0, -.35)); bend = (bend - dir * bend.dot(dir)).normalized()
+	var ca := (a * a + l * l - b * b) / (2 * a * l); var sa := sqrt(maxf(1 - ca * ca, 0))
+	var e: Vector3 = s + dir * a * ca + bend * a * sa
+	var rest := _frame(Vector3(sx, 0, 0), Vector3(0, 0, -1)).transposed()
+	_s.set_bone_global_pose(_b["clav" + k], cl)
+	_s.set_bone_global_pose(_b["arm" + k], Transform3D(_frame((e - s) / a, bend) * rest, s))
+	_s.set_bone_global_pose(_b["fore" + k], Transform3D(_frame((wr - e).normalized(), bend) * rest, e))
+	var hrest := Basis(Vector3(sx, 0, 0), Vector3.UP, Vector3(sx, 0, 0).cross(Vector3.UP)).transposed()
+	_s.set_bone_global_pose(_b["hand" + k], Transform3D((w.basis.orthonormalized() * hrest).orthonormalized(), wr))
+	var ax := Vector3(0, 0, -sx)
+	for f in ["index", "middle", "ring", "pinky"]:
+		for i in [1, 2, 3]:
+			var c := curl * (1.0 if i > 1 else .75)
+			if f == "index" or f == "middle": c = lerpf(c, [.62, .75, .35][i - 1], pinch)
+			_s.set_bone_pose_rotation(_b[f + str(i) + k], Quaternion(ax, c))
+	for i in [0, 1, 2]:
+		_s.set_bone_pose_rotation(_b["thumb" + str(i) + k], Quaternion(ax, lerpf(curl * .25, .30, pinch)) * Quaternion(Vector3.UP, sx * lerpf(curl * .30, .34, pinch)))
+
+func _frame(dir: Vector3, side: Vector3) -> Basis:
+	var x := dir.normalized(); var y := (side - x * side.dot(x)).normalized()
+	return Basis(x, y, x.cross(y))
+
+func _face(dt: float) -> void:
+	_next_dart -= dt
+	if _next_dart <= 0.0:
+		_next_dart = randf_range(.35, 1.7); _dart = Vector3(randfn(0, .014), randfn(0, .010), randfn(0, .014))
+	for e in _eyes:
+		var to := _head.global_transform.affine_inverse() * (look + _dart) - e.position
+		var ey := clampf(atan2(to.x, to.z), -.6, .6); var ep := clampf(-atan2(to.y, Vector2(to.x, to.z).length()), -.4, .5)
+		e.basis = Basis(Vector3.UP, ey) * Basis(Vector3.RIGHT, ep)
+	_blink -= dt
+	if _blink < -.16: _blink = randf_range(1.8, 5.5)
+	var c := 0.0 if _blink > 0 else sin(clampf(-_blink / .16, 0, 1) * PI)
+	for i in _lids.size(): _lids[i].set_shader_parameter("close", maxf(c, .13))

@@ -1,0 +1,155 @@
+class_name Player
+extends XROrigin3D
+## The headset, the hands, your eyelids and your breath.
+
+signal wants_out                         ## held both hands over the eyes, or B / Y
+
+var cam: XRCamera3D
+var hands: Array[Hand] = []
+var xr := false
+var flat_look := Vector2.ZERO            # desktop preview only
+var limits := AABB()                     # the head cannot leave this box
+var breathing := false
+var pulse := 0.0                         # heart rate, 0 = silent
+var breath := 0.0                        # -1..1, chest movement for the sheet
+
+var _lids: ShaderMaterial
+var _pads: Array[XRController3D] = []
+var _eye := Vector3(0, 1.5, 0)
+var _gaze := Vector3.FORWARD
+var _crown := Vector3.UP
+var _out := 0.0
+var _beat := 0.0
+var _next_breath := 0.0
+var _in := true
+var _breath_t := 0.0
+var _breath_len := 1.0
+var _bumped := false
+var still := 0.0                         # how much the hands have been moving, for people to notice
+
+func _ready() -> void:
+	cam = XRCamera3D.new(); cam.near = 0.02; cam.far = 60.0; cam.fov = 80
+	add_child(cam)
+	Snd.ear = cam
+	var ball := MeshInstance3D.new()
+	var s := SphereMesh.new(); s.radius = 0.06; s.height = 0.12; s.radial_segments = 48; s.rings = 32
+	ball.mesh = s
+	_lids = ShaderMaterial.new(); _lids.shader = load("res://core/lids.gdshader"); _lids.render_priority = 127
+	ball.material_override = _lids
+	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ball.extra_cull_margin = 10.0
+	cam.add_child(ball)
+	var skin := Mat.baked("hand", 0.38)
+	for i in 2:
+		var c := XRController3D.new()
+		c.tracker = "left_hand" if i == 0 else "right_hand"; c.pose = "grip"
+		add_child(c); _pads.append(c)
+		var h := Hand.new(); add_child(h); h.setup(i == 0, skin); h.controller = c
+		hands.append(h)
+	_start_xr()
+
+func _start_xr() -> void:
+	var o := XRServer.find_interface("OpenXR") as OpenXRInterface
+	if o == null or not o.is_initialized(): return
+	xr = true
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	get_viewport().use_xr = true
+	o.session_begun.connect(func():
+		var rates := o.get_available_display_refresh_rates()
+		if rates.has(72.0): o.display_refresh_rate = 72.0
+		Engine.physics_ticks_per_second = 72)
+	o.pose_recentered.connect(func(): place(_eye, _gaze, _crown))
+
+## Puts your eyes at a point in the scene, looking along gaze with the top of your head towards crown.
+## Works whether you are really lying down or sitting up.
+func place(eye: Vector3, gaze: Vector3, crown: Vector3) -> void:
+	_eye = eye; _gaze = gaze.normalized(); _crown = crown.normalized()
+	var h := cam.transform if xr else Transform3D.IDENTITY
+	var g := -h.basis.z
+	var up: Vector3
+	if g.y > 0.55:                         # flat on your back, looking at the ceiling
+		g = Vector3.UP
+		up = h.basis.y; up.y = 0.0; up = up.normalized()
+	else:                                  # upright: straight ahead is straight up at the lamp
+		g.y = 0.0; g = g.normalized(); up = Vector3.UP
+	var here := Basis(g.cross(up), up, -g)
+	var there := Basis(_gaze.cross(_crown), _crown, -_gaze)
+	global_basis = there * here.transposed()
+	global_position = eye - global_basis * h.origin
+
+func slide_by(v: Vector3) -> void: global_position += v; _eye += v; limits.position += v
+func eye() -> Vector3: return cam.global_position
+func lids(v: float) -> void: _lids.set_shader_parameter("open", clampf(v, 0.0, 1.0))
+func dark(v: float) -> void: _lids.set_shader_parameter("dark", clampf(v, 0.0, 1.0))
+func glare(v: float, c := Color(1, .97, .9)) -> void: c.a = clampf(v, 0.0, 1.0); _lids.set_shader_parameter("glare", c)
+func tween_lids(from: float, to: float, sec: float) -> void: create_tween().tween_method(lids, from, to, sec).set_trans(Tween.TRANS_SINE)
+func tween_dark(from: float, to: float, sec: float) -> void: create_tween().tween_method(dark, from, to, sec)
+
+func _process(dt: float) -> void:
+	if not xr: _flat(dt)
+	for i in 2:
+		if hands[i].tracker == null:
+			hands[i].tracker = XRServer.get_tracker("/user/hand_tracker/" + ("left" if i == 0 else "right")) as XRHandTracker
+		hands[i].update(global_transform, dt)
+	still = lerpf(still, maxf(hands[0].speed if hands[0].seen else 0.0, hands[1].speed if hands[1].seen else 0.0), 1.0 - exp(-dt * 3.0))
+	_keep_head_in()
+	_check_out(dt)
+	_body(dt)
+
+func _keep_head_in() -> void:
+	if limits.size == Vector3.ZERO: return
+	var e := cam.global_position
+	var q := e.clamp(limits.position, limits.end)
+	var d := q - e
+	if d.length() > 0.001:
+		global_position += d
+		if not _bumped:
+			Snd.play("thud1", cam.global_position - d.normalized() * 0.12, -9.0, "Steel", 0.3)
+			for h in hands: h.buzz(0.5, 0.06)
+		_bumped = true
+	elif e.distance_to(e.clamp(limits.position + Vector3.ONE * .02, limits.end - Vector3.ONE * .02)) < 0.001:
+		_bumped = false
+
+## Leaving never needs a menu: cover your eyes for a moment, or hold B or Y.
+func _check_out(dt: float) -> void:
+	var over := 0
+	for h in hands:
+		if h.seen:
+			var to := h.palm() - cam.global_position
+			h.near_eyes = to.length() < 0.19 and to.normalized().dot(-cam.global_basis.z) > 0.25 and h.palm_normal().dot(-to.normalized()) > 0.35
+		if h.near_eyes: over += 1
+	var held := over == 2 or _pads[0].is_button_pressed("by_button") or _pads[1].is_button_pressed("by_button") or Input.is_key_pressed(KEY_ESCAPE)
+	_out = _out + dt if held else maxf(_out - dt * 3.0, 0.0)
+	if _out > 2.2:
+		_out = -1000.0
+		wants_out.emit()
+
+func rearm() -> void:
+	_out = 0.0
+	for h in hands: h.near_eyes = false
+
+func _body(dt: float) -> void:
+	if pulse > 0.0:
+		_beat -= dt
+		if _beat <= 0.0:
+			_beat = 60.0 / pulse
+			Snd.play("heart", null, -13.0 + clampf((pulse - 60.0) * 0.14, 0.0, 9.0), "Body")
+	_breath_t += dt
+	var u := clampf(_breath_t / _breath_len, 0.0, 1.0)
+	breath = -cos(u * PI) * (1.0 if _in else -1.0)
+	if not breathing: return
+	_next_breath -= dt
+	if _next_breath <= 0.0:
+		_in = not _in
+		var fast := clampf((pulse - 62.0) / 50.0, 0.0, 1.0)
+		var id := ("breath_in" if _in else "breath_out") + str(randi() % 2)
+		var p := lerpf(0.86, 1.22, fast) * randf_range(0.97, 1.03)
+		Snd.play(id, null, lerpf(-17.0, -8.0, fast), "Body", 1.0, p)
+		_breath_len = Snd.length(id) / p
+		_breath_t = 0.0
+		_next_breath = _breath_len + (lerpf(0.25, 0.02, fast) if _in else lerpf(1.3, 0.12, fast))
+
+func _flat(_dt: float) -> void:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): flat_look -= Input.get_last_mouse_velocity() * 0.00004
+	flat_look = flat_look.clamp(Vector2(-1.5, -1.35), Vector2(1.5, 1.35))
+	cam.transform.basis = Basis.from_euler(Vector3(flat_look.y, flat_look.x, 0))
