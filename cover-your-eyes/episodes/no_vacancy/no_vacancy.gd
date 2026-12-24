@@ -15,6 +15,8 @@ const CRADLE := Vector3(-.062, 0, .082)
 const STRIP := Vector3(-.15, 1.83, 1.598)        # the top middle of the loose width of wallpaper
 const WIDE := .60
 const HIGH := 1.10
+const EAR := Vector3(.078, -.026, .082)          # the right ear, seen from between the eyes
+const MOUTH := Vector3(.034, -.100, -.052)       # and where the mouthpiece goes
 const HOLE := Vector3(-.17, 1.30, 1.60)
 const HEAD := Vector3(-.905, 1.945, -.75)        # the shower head
 const TAP := Vector3(-1.235, 1.10, -.75)
@@ -104,47 +106,32 @@ func _arrive() -> void:
 	Snd.play("tube_tick", tube, -4.0, "World", 1.2); _tube = .25; await wait(1.6)
 	_ringing = true; _ring(); await wait(1.2); _send(0)
 	if not await _until(func(): return _phone == 1, 20.0): _pick_up_for_you()
-	_ringing = false; _send(1)
-	# Somebody very quiet on the line, so you bring it to your ear. That is all it was waiting for.
+	_ringing = false; _send(1); _call = true
+	# Somebody very quiet on the line, so you bring it to your ear.
 	await wait(.45); Snd.play("n7", handset, -9.0, "World", .30); await _in_the_ear()
 	await wait(.6); await say("n1"); _lit_no(); await wait(.6)
 	await say("n2b"); await wait(.5)
 	Snd.play("scuttle2", HOLE + Vector3(0, .1, .05), -8.0, "World", .8, .9); await say("n3"); await wait(.9); await say("n4"); await wait(.4)
-	Snd.play("phone_up", handset, -8.0, "World", .5); _loop("dial", "dial_loop", handset, -16.0, .22)
+	Snd.play("phone_up", handset, -8.0, "World", .5); _loop("dial", "dial_loop", handset, -16.0, .22); _call = false
 
-## It has been living in the earpiece. Hold that to your ear and it walks in. Hold it away from you and it comes over.
+## Something has been living in the earpiece. There is never anything to see: you hear it, and then it is in.
 func _in_the_ear() -> void:
-	var bug := _guest; bug.visible = true
-	var at := func(): return handset.global_transform.orthonormalized() * Vector3(0, .082, .012)
-	var near := func(side: float): return at.call().distance_to(_ear_spot(side))
-	Snd.play("scuttle0", handset, 0.0, "World", .35); var t := 0.0; var by := 0.0
-	while t < 2.7 and by < .22:
-		var dt := get_process_delta_time(); t += dt; by = by + dt if minf(near.call(1.0), near.call(-1.0)) < .15 else 0.0
-		var b := handset.global_basis.orthonormalized(); var c0: Vector3 = handset.global_transform.orthonormalized() * Vector3(0, .082, -.004)
-		# It climbs over whichever edge is towards you and the ceiling, and right onto the back if the earpiece looks away.
-		var see := (p.eye() - c0).normalized(); var u := see * .7 + Vector3.UP; u -= b.z * u.dot(b.z); u = u.normalized() if u.length() > .15 else b.y; var w := b.z.cross(u)
-		var far := lerpf(2.45, .75, smoothstep(-.2, .5, b.z.dot(see)))
-		var a := lerpf(-.35, far, smoothstep(.15, 1.3, t)) + .03 * sin(t * 8.0); var n := (b.z * cos(a) * 1.3 + u * sin(a)).normalized(); var go := (u * cos(a) - b.z * sin(a) * .7 + w * .30 * sin(t * 1.9)); go = (go - n * go.dot(n)).normalized()
-		bug.global_transform = Transform3D(Basis(go.cross(n), n, -go), c0 + b.z * cos(a) * .0195 + u * sin(a) * .0290 - n * .014 * smoothstep(.35, .0, t)); await get_tree().process_frame
-	var side := 1.0 if near.call(1.0) < near.call(-1.0) else -1.0; _ear_at.position = Vector3(.095 * side, -.01, 0)
-	# At your ear it is one step. From further off it comes straight at your face and turns aside at the last moment.
-	var o := bug.global_position; var away: float = o.distance_to(_ear_spot(side)); var jumps := away > .17; var k := 0.0; var was := o
-	if jumps: Snd.play("flutter0", bug, 6.0, "World", .35)
-	while k < 1.0:
-		k = minf(k + get_process_delta_time() / (clampf(.55 + away * .6, .78, 1.2) if jumps else .30), 1.0); var c := o.lerp(_ear_spot(side), k)
-		if jumps:
-			var e := smoothstep(0.0, 1.0, k) * .55 + k * .45; var face: Vector3 = p.cam.global_transform * Vector3(0, .10, -.30)
-			c = o * (1.0 - e) * (1.0 - e) + face * 2.0 * e * (1.0 - e) + _ear_spot(side) * e * e + Vector3(sin(k * 31.0), cos(k * 27.0), 0) * .006 * (1.0 - k)
-		var f := (c - was) if c.distance_to(was) > .0005 else -bug.global_basis.z; was = c; f = f.normalized(); var r := f.cross(Vector3.UP).normalized(); bug.global_transform = Transform3D(Basis(r, r.cross(f), -f), c); await get_tree().process_frame
-	bug.visible = false; Snd.play("ear_in", _ear_at, 3.0, "Body", .10); _buzz(.35, .5); p.pulse = 92.0
+	if await _until(func(): return _stuck >= 1.0, 9.0 if not _have.is_empty() else 1.2):
+		Snd.play("scuttle0", handset, -4.0, "World", .11); _buzz(.10, .30); await wait(.55)
+	else:
+		# Nobody has the phone to their ear, so it comes across the room.
+		_side = 1.0 if handset.global_position.distance_to(_ear_spot(1.0)) < handset.global_position.distance_to(_ear_spot(-1.0)) else -1.0
+		var fly := Node3D.new(); add_child(fly); var o: Vector3 = handset.global_transform * Vector3(0, .082, 0); fly.global_position = o; Snd.play("flutter0", fly, 4.0, "World", .35); var k := 0.0
+		while k < 1.0: k = minf(k + get_process_delta_time() / .9, 1.0); fly.global_position = o.lerp(_ear_spot(_side), k * k); await get_tree().process_frame
+		fly.queue_free()
+	_ear_at.position = Vector3(.095 * _side, -.01, 0); Snd.play("ear_in", _ear_at, 3.0, "Body", .10); _buzz(.35, .5); p.pulse = 92.0
 	create_tween().tween_method(func(v): Snd.muffle(v), 18000.0, 1500.0, 1.5).set_trans(Tween.TRANS_EXPO); await wait(2.3)
 	_loops["ear"] = Snd.play("ear_loop", _ear_at, -3.0, "Body", .10); Snd.fade(_loops["ear"], -10.0, 8.0)
 	create_tween().tween_method(func(v): Snd.muffle(v), 1500.0, 9000.0, 5.0).set_trans(Tween.TRANS_EXPO); _tenant = true; _next_tick = _now + 9.0
 
 ## Where an ear is. side: 1 right, -1 left.
-func _ear_spot(side: float) -> Vector3: return p.cam.global_transform * Vector3(.082 * side, -.012, .012)
+func _ear_spot(side: float) -> Vector3: return p.cam.global_transform * Vector3(EAR.x * side, EAR.y, EAR.z)
 var _ear_at: Node3D
-var _guest: MultiMeshInstance3D
 var _pan: Node3D                         # the toilet bowl
 var _tenant := false                     # somebody has moved in
 var _next_tick := 0.0
@@ -168,6 +155,7 @@ func _wall() -> void:
 
 func _burst() -> void:
 	if from == "burst": _black = 0.0; _room_loops(); _phone = 2; _can_peel = true; _off = .7; _end = Vector3(0, -.95, .16); _loop("inwall", "inwall_loop", HOLE + Vector3(0, 0, .05), -9.0, .9)
+	if _stuck > 0.0: _drop_phone()
 	_amount("hole", 1.0); Snd.fade(_loops["inwall"], 6.0, 2.5); p.pulse = 96.0; p.breathing = true
 	await wait(1.6)
 	Snd.play("tube_die", tube, 4.0, "World", 1.2); _tube_to = 0.0; Snd.stop(_loops.get("tube")); await wait(.9)
@@ -243,7 +231,7 @@ func _after() -> void:
 
 # ---------------------------------------------------------------- small helpers for the script
 
-func say(id: String, at = handset, vol := -2.0) -> void: Snd.play(id, at, vol, "World", .42 if at is Node3D else 1.0); await wait(Snd.length(id))
+func say(id: String, at = handset, vol := -2.0) -> void: Snd.play(id, at, vol, "World", 1.0 if not at is Node3D else (.13 if _stuck > 0.0 else .42)); await wait(Snd.length(id))
 
 func _until(f: Callable, sec: float) -> bool:
 	var end := _now + sec
@@ -367,18 +355,8 @@ var _bath_on := false
 # ---------------------------------------------------------------- the phone
 
 func _hold(_dt: float) -> void:
-	_dt_now = _dt
-	for h in p.hands:
-		if _have.has(h):
-			if h.holding():
-				# It settles across the palm, as a phone does: the ear end by your thumb, both cups looking out of the hand.
-				_settle = minf(_settle + _dt / .16, 1.0); var held: Transform3D = _have[h]; handset.global_transform = Transform3D(h.turned(), h.grip()) * held.interpolate_with(_across(h), smoothstep(0.0, 1.0, _settle))
-			elif not h.seen and _by_the_head(): pass                              # the headset cannot see a hand beside your head, so it stays at your ear
-			else: _have.erase(h); _phone = 2; Snd.play("phone_drop", handset, -4.0); _fall_v = Vector3.ZERO
-		elif _phone != 1 and h.seen and h.holding() and _reaches(h, handset.global_position, handset.global_basis.y * .10, .12) and _have.is_empty():
-			_have[h] = Transform3D(h.turned(), h.grip()).affine_inverse() * handset.global_transform.orthonormalized(); h.buzz(.4, .05); _settle = 0.0
-			if _phone == 0: Snd.play("phone_up", PHONE, 0.0)
-			_phone = 1
+	if _stuck > 0.0: _on_the_ear(_dt)
+	else: _in_the_hand(_dt)
 	if _phone == 2 and _have.is_empty():                                   # hangs by its cord, turning
 		var rest := PHONE + Vector3(-.06, -.62, .10); _fall_v += ((rest - handset.global_position) * 30.0 - _fall_v * 2.2) * _dt; handset.global_position += _fall_v * _dt
 		var turn := Basis(Vector3.UP, .8 * sin(_now * 1.1)) * Basis(Vector3.BACK, PI + .12 * sin(_now * 2.0)); handset.global_basis = Basis(handset.global_basis.orthonormalized().get_rotation_quaternion().slerp(turn.get_rotation_quaternion(), 1.0 - exp(-_dt * 6.0)))
@@ -387,14 +365,48 @@ func _hold(_dt: float) -> void:
 	cord.set_shader_parameter("pts", pts)
 var _fall_v := Vector3.ZERO
 var _settle := 0.0
-var _dt_now := 0.0
+var _call := false                       # somebody is on the line
+var _held := 0.0                         # how long it has been in your hand
+var _lost := 0.0                         # and how long the hand has been out of the headset's sight
+var _stuck := 0.0                        # on its way to your ear, 1 there
+var _stuck_from := Transform3D.IDENTITY
+var _side := 1.0                         # 1 your right ear, -1 the left
 
-## Keeps the handset at the nearer ear, mouthpiece towards the mouth. False if it was never brought up there.
-func _by_the_head() -> bool:
-	var cam: Transform3D = p.cam.global_transform.orthonormalized(); var cup: Vector3 = handset.global_transform * Vector3(0, .082, 0)
-	if cup.distance_to(cam.origin) > .34: return false
-	var side := 1.0 if (cam.affine_inverse() * cup).x > 0.0 else -1.0; var y := Vector3(0, .84, .54); var z := Vector3(-side, 0, 0); var b := cam.basis * Basis(y.cross(z), y, z)
-	var to := Transform3D(b, _ear_spot(side) + cam.basis.x * side * .022 - b.y * .082); handset.global_transform = handset.global_transform.orthonormalized().interpolate_with(to, 1.0 - exp(-_dt_now * 14.0)); return true
+func _in_the_hand(dt: float) -> void:
+	for h in p.hands:
+		if _have.has(h):
+			var close: bool = _call and minf(handset.global_position.distance_to(_ear_spot(1.0)), handset.global_position.distance_to(_ear_spot(-1.0))) < .32; _held += dt
+			if h.holding():
+				# It settles across the palm, as a phone does: the ear end by your thumb, both cups looking out of the hand.
+				_lost = 0.0; _settle = minf(_settle + dt / .16, 1.0); var held: Transform3D = _have[h]; handset.global_transform = Transform3D(h.turned(), h.grip()) * held.interpolate_with(_across(h), smoothstep(0.0, 1.0, _settle))
+				if close or _call and _held > 3.5: _to_the_ear(h)
+			elif not h.seen and close: _to_the_ear(h)                              # the headset cannot see a hand beside your head
+			elif not h.seen and _lost < .4: _lost += dt
+			else: _drop_phone()
+		elif _have.is_empty() and h.seen and h.holding() and _reaches(h, handset.global_position, handset.global_basis.y * .10, .12):
+			_take(h); _held = 0.0
+			if _phone == 0: Snd.play("phone_up", PHONE, 0.0)
+			_phone = 1
+
+func _take(h: Hand) -> void: _have[h] = Transform3D(h.turned(), h.grip()).affine_inverse() * handset.global_transform.orthonormalized(); h.buzz(.4, .05); _settle = 0.0; _lost = 0.0
+func _drop_phone() -> void: _have.clear(); _stuck = 0.0; _phone = 2; Snd.play("phone_drop", handset, -4.0); _fall_v = Vector3.ZERO
+
+func _to_the_ear(h: Hand) -> void:
+	var cam: Transform3D = p.cam.global_transform.orthonormalized(); var x: float = (cam.affine_inverse() * h.grip()).x
+	_side = (-1.0 if h.left else 1.0) if absf(x) < .05 else signf(x); _stuck = .001; _stuck_from = cam.affine_inverse() * handset.global_transform.orthonormalized(); h.buzz(.2, .04)
+
+## For as long as somebody is talking it is part of your head: the earpiece flat on your ear, the other end at your mouth.
+## After that it leaves with your hand, or drops if your hand has already gone.
+func _on_the_ear(dt: float) -> void:
+	_stuck = minf(_stuck + dt / .28, 1.0); var cam: Transform3D = p.cam.global_transform.orthonormalized()
+	var cup := Vector3((EAR.x + .020) * _side, EAR.y, EAR.z); var y := (cup - Vector3(MOUTH.x * _side, MOUTH.y, MOUTH.z)).normalized(); var z := Vector3(-_side, 0, 0); z = (z - y * z.dot(y)).normalized()
+	handset.global_transform = cam * _stuck_from.interpolate_with(Transform3D(Basis(y.cross(z), y, z), cup - y * .082), smoothstep(0.0, 1.0, _stuck))
+	if _call: return
+	for h in _have.keys():
+		var off: float = h.grip().distance_to(handset.global_position)
+		if not h.seen or off < .14: continue
+		if h.holding() and off < .30: _stuck = 0.0; _take(h)
+		else: _drop_phone()
 
 ## Where the handset sits in a closed hand, seen from the hand.
 func _across(h: Hand) -> Transform3D:
@@ -727,7 +739,7 @@ func _make_bugs() -> void:
 	_roach([[PHONE + Vector3(.03, -.10, .002), S, .0], [PHONE + Vector3(.10, -.22, .002), S, .5], [PHONE + Vector3(.02, -.45, .002), S, .3], [PHONE + Vector3(.16, -.80, .002), S, 0.0], [Vector3(-.15, .11, w0 + .02), S, 0.0], [Vector3(-.15, .002, .12), UP, 0.0], [Vector3(-.60, .002, .10), UP, 9.0]], 3.0)
 	_roach([[Vector3(-.20, 1.34, w1 + .05), N, 0.0], [Vector3(-.12, 1.52, w1), N, .5], [Vector3(-.02, 1.75, w1), N, .3], [Vector3(.22, 1.95, w1), N, .2], [Vector3(.30, 2.34, w1), N, 9.0]], 2.6)
 	for i in 4: var o := _single(["roach", "beetle", "pede", "roach"][i], [1.15, 1.35, 1.2, .95][i], i); p.cam.add_child(o); _face.append(o)
-	_ear_at = Node3D.new(); p.cam.add_child(_ear_at); _ear_at.position = Vector3(.095, -.01, 0); _guest = _single("roach", .80, 2); add_child(_guest)
+	_ear_at = Node3D.new(); p.cam.add_child(_ear_at); _ear_at.position = Vector3(.095, -.01, 0)
 
 func _single(kind: String, big: float, i: int) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _bug_mesh(kind, "_hi"); mm.instance_count = 1; mm.set_instance_transform(0, Transform3D.IDENTITY); mm.set_instance_custom_data(0, Color(.3 + .1 * i, .5, 1.0, .5))
