@@ -10,6 +10,7 @@ vec3 sky_color(vec3 d, float disc) {
 	c += vec3(1.0, 0.86, 0.62) * (pow(s, 10.0) * 0.16 + pow(s, 90.0) * 0.30);
 	return c + vec3(1.0, 0.93, 0.78) * smoothstep(0.99972, 0.99990, s) * 30.0 * disc;
 }
+const vec3 FOOT = vec3(0.016, 0.050, 0.068);      // the colour of the sea where the big wave starts to lift it
 float swell(vec2 p, float t) {
 	return 0.045 * sin(p.x * 0.32 + p.y * 0.21 + t * 0.9) + 0.035 * sin(p.y * 0.46 - p.x * 0.17 + t * 1.17) + 0.012 * sin(p.x * 1.1 - p.y * 0.7 + t * 1.9);
 }

@@ -23,7 +23,8 @@ void fragment() {
 
 	// what the surface mirrors
 	vec3 r = reflect(d, n); r.y = abs(r.y) + 0.004; r = normalize(r); vec3 mirror = sky_color(r, 0.22);
-	if (r.z < 0.0) { float t = (wave_z - wp.z) / r.z; if (t > 0.0) mirror = mix(mirror, vec3(0.010, 0.075, 0.085), smoothstep(-6.0, 10.0, wave_h * 0.9 - r.y * t)); }
+	if (r.z < 0.0) { float t = (wave_z - wp.z) / r.z; if (t > 0.0) { float up = clamp(r.y * t / max(wave_h, 1.0), 0.0, 1.0); mirror = mix(mirror, mix(FOOT, vec3(0.034, 0.290, 0.260), pow(up, 1.3)), smoothstep(-6.0, 10.0, wave_h * 0.9 - r.y * t)); } }
+	float seam = wave_h > 0.0 ? smoothstep(34.0, 0.0, wp.z - wave_z - 48.0) : 0.0;
 	float f = 0.02 + 0.98 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
 
 	// what lies under it
@@ -47,6 +48,6 @@ void fragment() {
 		if (k > 0.0 && y > -line.z) under = mix(under, vec3(0.42, 0.52, 0.50), smoothstep(wide * 1.6, wide * 0.4, dd) * exp(-k * 0.055) * 0.75);
 		float m = length(vec3(o + rd.xz * k, y + line.z).xzy * vec3(1.0, 0.5, 1.0)); under = mix(under, vec3(0.05), step(m, 0.035) * step(0.0, k));
 	}
-	vec3 c = mix(under, mirror, f); c = mix(c, vec3(0.46, 0.63, 0.74), 1.0 - exp(-max(dist - 60.0, 0.0) * 0.0017));
-	ALBEDO = c * mix(1.0, 0.40, gloom);
+	vec3 c = mix(mix(under, mirror, f), FOOT, seam * 0.75); c = mix(c, vec3(0.46, 0.63, 0.74), 1.0 - exp(-max(dist - 60.0, 0.0) * 0.0017));
+	ALBEDO = c * mix(1.0, mix(0.62, 1.0, seam), gloom);
 }

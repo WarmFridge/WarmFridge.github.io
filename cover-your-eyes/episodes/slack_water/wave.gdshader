@@ -34,6 +34,7 @@ void fragment() {
 	float thin = smoothstep(0.42, 1.0, up) * step(s, 0.70);                          // sunlight comes through the top of it
 	vec3 c = mix(vec3(0.0035, 0.026, 0.036), vec3(0.010, 0.080, 0.090), up); c += vec3(0.020, 0.300, 0.250) * pow(thin, 1.7) * (0.45 + 0.9 * a.b);
 	c = mix(c, sky_color(r, 0.0) * 0.55, f * 0.55 * (1.0 - thin * 0.6));
+	c = mix(FOOT, c, smoothstep(0.0, 0.28, up));
 	float veins = smoothstep(0.050, 0.0, abs(a.a - 0.5 + (b.b - 0.5) * 0.10)) * smoothstep(0.15, 0.75, up) + smoothstep(0.035, 0.0, abs(b.a - 0.52)) * 0.6 * smoothstep(0.35, 0.9, up);
 	float top = smoothstep(0.535, 0.62, s + (b.b - 0.5) * 0.10 + (a.b - 0.5) * 0.06) * smoothstep(0.86, 0.70, s);
 	float foam = clamp(veins * 0.42 * (0.4 + 0.6 * close) + top * (0.65 + 0.5 * b.b), 0.0, 1.0); c = mix(c, vec3(0.50, 0.60, 0.62), foam);
