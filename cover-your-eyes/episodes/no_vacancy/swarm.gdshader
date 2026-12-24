@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 // Hundreds of insects in one draw. Each one works out where it is from four random numbers and the time, so nothing has to be moved by hand.
-uniform int mode = 0;                   // 0 on a wall or floor, 1 out of the shower, over and over, 2 wrapped round a body, 3 placed one by one, 4 flying round a light
+uniform int mode = 0;                   // 0 on a wall or floor, 1 out of the shower, over and over, 2 wrapped round a body, 3 placed one by one, 4 flying round a light, 5 up out of the toilet, over the rim and away across the floor
 uniform float now = 0.0;                // seconds since they started coming
 uniform float amount = 1.0;             // how many of them there are, 0 to 1
 uniform float spread = 6.0;             // they arrive over this many seconds
@@ -20,6 +20,7 @@ uniform vec3 lim = vec3(-9.0, 9.0, 9.0);
 uniform vec3 shoe0 = vec3(0.0, -9.0, 0.0);
 uniform vec3 shoe1 = vec3(0.0, -9.0, 0.0);
 uniform float shy = 0.13;               // how far they keep from your feet
+uniform float wide = 0.62;              // how far a spray opens out
 uniform vec3 aim = vec3(0.4, -0.6, 0.1);
 uniform vec3 you = vec3(0.0, -9.0, 0.0);
 uniform vec4 box = vec4(-1.0, 1.0, -1.0, 0.0);   // the bathroom floor
@@ -66,7 +67,7 @@ vec3 patch_at(float t, vec4 r, out vec3 n) {
 }
 vec3 shower_at(float t, vec4 r, out vec3 n, out float air) {
 	float tau = mod(max(t - spread * r.y, 0.0), spread); float a = r.x * 6.2832; float o = sqrt(h(r.w, 31.0));
-	vec3 v = aim * mix(0.55, 1.35, r.z) + vec3(cos(a), 0.0, sin(a)) * o * 0.62; vec3 s = origin + vec3(cos(a), 0.0, sin(a)) * o * 0.045; float down = (v.y + sqrt(v.y * v.y + 19.6 * max(s.y, 0.05))) / 9.8; n = vec3(0.0, 1.0, 0.0);
+	vec3 v = aim * mix(0.55, 1.35, r.z) + vec3(cos(a), 0.0, sin(a)) * o * wide; vec3 s = origin + vec3(cos(a), 0.0, sin(a)) * o * 0.045; float down = (v.y + sqrt(v.y * v.y + 19.6 * max(s.y, 0.05))) / 9.8; n = vec3(0.0, 1.0, 0.0);
 	if (tau < down) {
 		air = 1.0; vec3 p = s + v * tau - vec3(0.0, 4.9 * tau * tau, 0.0); float g = mix(0.20, 0.27, smoothstep(0.0, 0.35, you.y - p.y)) * smoothstep(0.42, 0.14, p.y - you.y); vec2 d = p.xz - you.xz; float l = max(length(d), 0.001); p.xz += d / l * max(g - l, 0.0); return p;
 	}
@@ -78,6 +79,18 @@ vec3 wrap_at(float t, vec4 r, out vec3 n) {
 	float tau = max(t - r.y * spread, 0.0); vec2 w = roam(t, r); float a = r.x * 6.2832 + w.x * 0.16; float to = mix(origin.x, origin.y, h(r.w, 31.0)); float y = max(origin.y - tau * mix(0.12, 0.30, r.z), to); if (gate.z < 0.0) y = to; y += w.y * 0.03;
 	float k = clamp((y - origin.x) / max(origin.y - origin.x, 0.001), 0.0, 1.0); vec2 s = size * mix(vec2(1.0), mid, k); s *= 1.0 - 0.30 * smoothstep(0.80, 1.0, k); vec2 c = vec2(cos(a), sin(a)); c = sign(c) * pow(abs(c), vec2(0.82)); n = normalize(vec3(c.x / s.x, 0.0, c.y / s.y)); return vec3(c.x * s.x, y, c.y * s.y);
 }
+// half width, half depth, height, and how far the middle has moved, from the water to the foot of the bowl
+const vec4 BOWL[11] = vec4[](vec4(0.030, 0.045, 0.288, 0.0), vec4(0.084, 0.114, 0.292, 0.0), vec4(0.122, 0.166, 0.360, 0.01), vec4(0.139, 0.177, 0.426, 0.005), vec4(0.171, 0.216, 0.431, 0.005), vec4(0.196, 0.247, 0.420, 0.005), vec4(0.188, 0.237, 0.385, 0.0), vec4(0.172, 0.222, 0.330, -0.01), vec4(0.122, 0.187, 0.240, -0.04), vec4(0.096, 0.168, 0.140, -0.07), vec4(0.118, 0.202, 0.003, -0.07));
+vec3 bowl_point(float s, float a, float far) {
+	vec2 c = vec2(cos(a), sin(a)); vec3 was = vec3(BOWL[0].x * c.x, BOWL[0].z, BOWL[0].y * c.y + BOWL[0].w);
+	for (int i = 1; i < 11; i++) { vec3 b = vec3(BOWL[i].x * c.x, BOWL[i].z, BOWL[i].y * c.y + BOWL[i].w); float l = length(b - was); if (s < l) return mix(was, b, s / l); s -= l; was = b; }
+	return was + vec3(c.x, 0.0, c.y) * min(s, far);
+}
+vec3 bowl_at(float t, vec4 r, out vec3 n) {
+	float tau = mod(max(t - spread * r.y, 0.0), spread); float s = tau * mix(0.17, 0.36, r.z) * pace; float a = mix(-1.05, 4.19, r.x) + 0.22 * sin(tau * 1.7 + r.w * 40.0); float far = mix(0.05, 0.75, h(r.w, 31.0));
+	vec3 p = bowl_point(s, a, far), q = bowl_point(s + 0.012, a, far + 0.012); vec3 round_it = vec3(-sin(a), 0.0, cos(a)); n = normalize(cross(round_it, q - p)); p += origin; if (p.y < origin.y + 0.02) { p.x = clamp(p.x, box.x, box.y); p.z = clamp(p.z, box.z, box.w); vec2 w = p.xz - shoe0.xz; float l = max(length(w), 0.001); p.xz += w / l * max(shy - l, 0.0); w = p.xz - shoe1.xz; l = max(length(w), 0.001); p.xz += w / l * max(shy - l, 0.0); }
+	return p;
+}
 vec3 fly_at(float t, vec4 r) { float a = r.x * 40.0, b = r.w * 40.0; float w = mix(2.2, 4.4, r.z); return origin + vec3(sin(t * w + a) + 0.6 * sin(t * w * 1.9 + b), 0.7 * sin(t * w * 1.37 + b) + 0.4 * sin(t * 7.7 + a), cos(t * w * 1.13 + a) + 0.5 * sin(t * w * 2.3 + b)) * size.x; }
 
 void vertex() {
@@ -86,6 +99,7 @@ void vertex() {
 	if (mode == 0) { p = patch_at(t, r, n); q = patch_at(t + e, r, n2); if (gate.z >= 0.0) show *= smoothstep(0.0, 0.25, t - r.y * spread); }
 	else if (mode == 1) { p = shower_at(t, r, n, air); q = shower_at(t + e, r, n2, air2); show *= step(spread * r.y, t) * last(t, r); }
 	else if (mode == 2) { p = wrap_at(t, r, n); q = wrap_at(t + e, r, n2); if (gate.z >= 0.0) show *= step(r.y * spread, t); }
+	else if (mode == 5) { p = bowl_at(t, r, n); q = bowl_at(t + e, r, n2); show *= step(spread * r.y, t) * last(t, r); if (length(q - p) > 0.2) q = p + vec3(0.0, 0.001, 0.0); }
 	else if (mode == 4) { p = fly_at(t, r); q = fly_at(t + e, r); }
 	vec3 d = q - p; float speed = length(d) / e; float go = clamp(speed / 0.06, 0.0, 1.3);
 	if (mode == 3) { go = r.z; }
