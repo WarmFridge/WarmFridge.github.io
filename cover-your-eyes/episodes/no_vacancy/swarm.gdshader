@@ -26,12 +26,20 @@ uniform vec4 box = vec4(-1.0, 1.0, -1.0, 0.0);   // the bathroom floor
 uniform vec3 back : source_color = vec3(0.20, 0.075, 0.025);
 uniform vec3 edge : source_color = vec3(0.32, 0.16, 0.05);
 uniform vec3 limb : source_color = vec3(0.16, 0.065, 0.025);
+uniform bool painted = true;
+uniform sampler2D skin_a : source_color, filter_linear_mipmap_anisotropic;      // left half from above, right half from below
+uniform sampler2D skin_n : filter_linear_mipmap_anisotropic;                    // slope across, slope along, roughness
+uniform vec3 ext = vec3(9.5, -22.0, 26.0);                                      // the millimetres the skin covers: half width, front, back
+uniform float relief = 1.5;
+uniform float bands = 0.0;              // striped legs
 uniform float big = 1.0;
 uniform float gloss = 0.32;
 uniform float hum = 0.0;                // a last-resort glow so they read in the dark
 varying vec3 tone;
 varying vec3 own;                      // where on the insect, in millimetres
 varying float part;
+varying vec3 sx;                        // across and along the insect, as you see it
+varying vec3 sz;
 varying float wing;
 float last(float t, vec4 r) { float tau = mod(max(t - spread * r.y, 0.0), spread); return smoothstep(spread, spread - 0.22, tau); }      // they shrink away before they fall again
 
@@ -90,23 +98,25 @@ void vertex() {
 	if (mode != 3) {
 		vec3 f = d - n * dot(d, n); if (length(f) < 1e-5) f = cross(n, vec3(0.31, 0.77, 0.55)); f = normalize(f);
 		if (air > 0.5) { float s = t * mix(9.0, 20.0, r.z) + r.x * 20.0; vec3 k = normalize(vec3(r.x, r.w, r.z) - 0.5); n = normalize(n * cos(s) + cross(k, n) * sin(s)); f = normalize(cross(n, k)); }
-		vec3 x = cross(f, n); VERTEX = p + x * v.x + n * v.y - f * v.z; NORMAL = normalize(x * NORMAL.x + n * NORMAL.y - f * NORMAL.z);
-	} else VERTEX = v;
+		vec3 x = cross(f, n); VERTEX = p + x * v.x + n * v.y - f * v.z; NORMAL = normalize(x * NORMAL.x + n * NORMAL.y - f * NORMAL.z); sx = normalize((MODELVIEW_MATRIX * vec4(x, 0.0)).xyz); sz = normalize((MODELVIEW_MATRIX * vec4(-f, 0.0)).xyz);
+	} else { VERTEX = v; sx = normalize(MODELVIEW_MATRIX[0].xyz); sz = normalize(MODELVIEW_MATRIX[2].xyz); }
 	// colour
 	if (u > 5.5) tone = mix(vec3(0.34, 0.29, 0.21), vec3(0.16, 0.12, 0.08), 0.5 + 0.5 * sin(UV.y * 17.0));
-	else if (u > 1.5) tone = limb * mix(1.15, 0.55, UV.y);
+	else if (u > 1.25) tone = limb * (u > 3.5 ? mix(1.1, 0.7, UV.y) : u < 1.5 ? 1.0 : mix(1.55, 0.62, smoothstep(0.15, 0.75, UV.y)));
 	else tone = vec3(1.0);
 	tone *= mix(0.65, 1.30, h(r.x, 13.0));
 }
 void fragment() {
-	vec3 c = tone;
-	if (part < 1.5) {
-		float belly = smoothstep(0.50, 0.30, UV.y); float x = own.x; float s = fract(part * 11.0 + 0.012 * x * x); float band = smoothstep(0.0, 0.16, s) * smoothstep(1.0, 0.86, s);
-		vec3 top = mix(back, edge, 0.75 * smoothstep(0.035, 0.0, abs(part - 0.215)) + 0.45 * smoothstep(0.24, 0.0, part) * (0.5 + 0.5 * cos(x * 1.1)));
-		if (part > 0.235) top *= 1.0 - 0.60 * smoothstep(0.42, 0.10, abs(x - 0.16 * sin(part * 9.0))) ; else top *= 0.62 + 0.5 * smoothstep(0.9, 2.6, abs(x));       // the wings meet down the middle
-		top *= 0.80 + 0.22 * sin(x * 5.0 + part * 14.0) * step(0.235, part);
-		vec3 low = mix(back * 1.25, edge * 1.1, band) * mix(0.35, 1.0, band); c *= mix(top, low, belly);
-		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz * (0.5 - s) * belly * 0.55 * (1.0 - band * 0.6));
+	vec3 c = tone; float rough = mix(gloss, 0.9, wing); float spec = 0.35;
+	if (part < 1.05) {
+		if (painted) {
+			vec2 u = vec2(clamp(own.x / (ext.x * 2.0) + 0.5, 0.01, 0.99) * 0.5 + (UV.y > 0.5 ? 0.0 : 0.5), (own.z - ext.y) / (ext.z - ext.y)); vec3 m = texture(skin_n, u).rgb; c *= texture(skin_a, u).rgb * (UV.y > 0.5 ? 0.62 : 0.44);
+			vec2 b = (m.xy - 0.502) * (UV.y > 0.5 ? relief : relief * 0.8); NORMAL = normalize(NORMAL + sx * b.x + sz * b.y); rough = clamp(m.z * gloss * 3.2, 0.10, 0.9); spec = 0.62;
+			float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0); c += c * edge * rim * rim * 2.2;                    // the edges let some light through
+		} else c *= back * (0.8 + 0.3 * sin(own.z * 2.4));
+	} else if (part < 1.25) { c = vec3(0.012, 0.009, 0.010); rough = 0.07; spec = 0.8; }
+	else if (part < 5.5) {
+		float v = UV.y; c *= mix(1.0, 0.20 + 1.5 * smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(v * 34.0)), bands); c *= 0.80 + 0.34 * h(floor(own.z * 3.0) + floor(own.x * 3.0) * 7.0, 0.317); rough = 0.34; spec = 0.45;
 	}
-	ALBEDO = c; ROUGHNESS = mix(gloss, 0.9, wing); SPECULAR = part < 1.5 ? 0.6 : 0.12; EMISSION = c * hum;
+	ALBEDO = c; ROUGHNESS = rough; SPECULAR = spec; EMISSION = c * hum;
 }

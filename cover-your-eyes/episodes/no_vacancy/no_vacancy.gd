@@ -87,7 +87,7 @@ func run() -> void:
 	p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
 	for h in p.hands: h.solids.append(_solid)
 	for _i in 4: await get_tree().process_frame
-	for n in ["hole", "burst", "gap", "fall", "pool", "chest", "lampbugs"]: _amount(n, 0.0)
+	for n in ["hole", "burst", "gap", "fall", "pool", "walls", "bowl", "chest", "lampbugs"]: _amount(n, 0.0)
 	if from == "": await _arrive()
 	if from in ["", "wall"]: await _wall()
 	if from in ["", "wall", "burst"]: await _burst()
@@ -102,26 +102,61 @@ func run() -> void:
 func _arrive() -> void:
 	_room_loops(); tween(3.0, func(v): _black = v, 1.0, 0.0); await wait(2.6)
 	Snd.play("tube_tick", tube, -4.0, "World", 1.2); _tube = .25; await wait(1.6)
-	_send(0); await wait(5.0)
-	Snd.play("tap_drip0", Vector3(-1.25, .92, .42), -4.0); await wait(1.6)
-	_ringing = true; _ring()
-	if not await _until(func(): return _phone == 1, 15.0): _pick_up_for_you()
+	_ringing = true; _ring(); await wait(1.2); _send(0)
+	if not await _until(func(): return _phone == 1, 20.0): _pick_up_for_you()
 	_ringing = false; _send(1)
 	await wait(1.0); await say("n1"); _lit_no(); await wait(.7)
-	await say("n2"); await wait(.5); await say("n2b"); await wait(.9)
-	_loop("inwall", "inwall_loop", HOLE + Vector3(0, 0, .05), -34.0, .9); Snd.fade(_loops["inwall"], -9.0, 7.0)
-	await say("n3"); await wait(.6); await say("n4"); await wait(.5)
+	await say("n2"); await wait(.5)
+	# There is something on the line.
+	Snd.play("scuttle1", handset, -12.0, "World", .30, .85); await say("n2b"); Snd.play("paper_tick", handset, -7.0, "World", .30, 1.4); await wait(.5)
+	Snd.play("scuttle2", handset, -7.0, "World", .30, .9); await say("n3"); await _in_the_ear()
+	await wait(1.6); await say("n4"); await wait(.5)
 	Snd.play("phone_up", handset, -8.0, "World", .5); _loop("dial", "dial_loop", handset, -16.0, .22)
 
+## It has been living in the earpiece. If the phone is at your ear it only has to walk in. If not, you see it first.
+func _in_the_ear() -> void:
+	var cup := Vector3(0, .082, .012); var bug := _guest; bug.visible = true; var ears := func(): return [_ear_spot(1.0), _ear_spot(-1.0)]
+	var at := func(): return handset.global_transform.orthonormalized() * cup
+	var gap := func(): return minf(at.call().distance_to(ears.call()[0]), at.call().distance_to(ears.call()[1]))
+	if gap.call() > .17:
+		# out through the holes, a feeler at a time, round the rim, and a look about
+		Snd.play("scuttle0", handset, 0.0, "World", .35); var t := 0.0
+		while t < 3.5 and gap.call() > .12:
+			t += get_process_delta_time(); var b := handset.global_basis.orthonormalized(); var c0: Vector3 = handset.global_transform.orthonormalized() * Vector3(0, .082, -.004)
+			var far := 2.15 if b.z.dot((p.eye() - c0).normalized()) < .35 else .75          # if the earpiece looks away from you, over the top of it and into sight
+			var a := lerpf(-.35, far, smoothstep(.7, 2.0, t)) + .03 * sin(t * 8.0); var n := (b.z * cos(a) * 1.3 + b.y * sin(a)).normalized(); var go := (b.y * cos(a) - b.z * sin(a) * .7 + b.x * .30 * sin(t * 1.9)); go = (go - n * go.dot(n)).normalized()
+			bug.global_transform = Transform3D(Basis(go.cross(n), n, -go), c0 + b.z * cos(a) * .0195 + b.y * sin(a) * .0290 - n * .014 * smoothstep(.7, .0, t)); await get_tree().process_frame
+	var side := 1.0 if at.call().distance_to(_ear_spot(1.0)) < at.call().distance_to(_ear_spot(-1.0)) else -1.0
+	_ear_at.position = Vector3(.095 * side, -.01, 0)
+	if gap.call() > .12:
+		# they can fly, when they want to
+		var o: Vector3 = bug.global_position; Snd.play("flutter0", bug, 6.0, "World", .35); var k := 0.0; var was := o
+		while k < 1.0:
+			k = minf(k + get_process_delta_time() / .62, 1.0); var c: Vector3 = o.lerp(_ear_spot(side), k * k * (3.0 - 2.0 * k)) + Vector3(0, .16 * sin(k * PI), 0) + p.cam.global_basis.x * side * .05 * sin(k * PI) + Vector3(sin(k * 31.0), cos(k * 27.0), 0) * .008 * (1.0 - k)
+			var f := (c - was) if c.distance_to(was) > .0005 else -bug.global_basis.z; was = c; f = f.normalized(); var r := f.cross(Vector3.UP).normalized(); bug.global_transform = Transform3D(Basis(r, r.cross(f), -f), c); await get_tree().process_frame
+	bug.visible = false; Snd.play("ear_in", _ear_at, 3.0, "Body", .10); _buzz(.35, .5); p.pulse = 92.0
+	create_tween().tween_method(func(v): Snd.muffle(v), 18000.0, 1500.0, 1.5).set_trans(Tween.TRANS_EXPO); await wait(2.3)
+	_loops["ear"] = Snd.play("ear_loop", _ear_at, -3.0, "Body", .10); Snd.fade(_loops["ear"], -10.0, 8.0)
+	create_tween().tween_method(func(v): Snd.muffle(v), 1500.0, 9000.0, 5.0).set_trans(Tween.TRANS_EXPO); _tenant = true; _next_tick = _now + 9.0
+
+## Where an ear is. side: 1 right, -1 left.
+func _ear_spot(side: float) -> Vector3: return p.cam.global_transform * Vector3(.082 * side, -.012, .012)
+var _ear_at: Node3D
+var _guest: MultiMeshInstance3D
+var _pan: Node3D                         # the toilet bowl
+var _tenant := false                     # somebody has moved in
+var _next_tick := 0.0
+
 func _wall() -> void:
-	if from == "wall": _black = 0.0; _room_loops(); _phone = 2; _loop("inwall", "inwall_loop", HOLE + Vector3(0, 0, .05), -9.0, .9)
-	p.pulse = 62.0; _can_peel = true
+	if from == "wall": _black = 0.0; _room_loops(); _phone = 2
+	_loop("inwall", "inwall_loop", HOLE + Vector3(0, 0, .05), -30.0, .9); Snd.fade(_loops["inwall"], -4.0, 5.0)
+	p.pulse = 74.0; _can_peel = true; _scuttling()
 	tween(9.0, func(v): _lumps = v, 0.0, 1.0)
 	await wait(2.2); Snd.play("paper_tick", HOLE, -2.0); await wait(1.0)
 	Snd.play("tube_tick", tube, -2.0, "World", 1.2); _tube = .3
 	if await _until(func(): return _pulled, 9.0): pass
 	else: Snd.play("paper_rip0", STRIP, -8.0); _curl(.12); await wait(.4); Snd.play("scuttle1", HOLE, 0.0)
-	_amount("hole", .55)
+	_amount("hole", .85)
 	if not await _until(func(): return _off > .52, 14.0):
 		Snd.play("paper_rip1", STRIP, -4.0); _curl(.60); await wait(1.4)
 	p.pulse = 84.0; _send(2); _creep = .10
@@ -181,26 +216,25 @@ func _pour() -> void:
 	_loop("pour", "pour_loop", HEAD + Vector3(.2, -.6, 0), -14.0, 1.0); Snd.fade(_loops["pour"], 17.0, 3.0); _start("chest", 0.0); _amount("chest", .45); _creep = 1.6
 	_pats(15.0); await wait(3.4)
 	_start("lampbugs", 0.0); _amount("lampbugs", 1.0); tween(8.0, func(v): _bulb = v, 1.0, .30)
-	await wait(2.0)
-	Snd.play("head_off", HEAD + Vector3(0, -.3, 0), 6.0, "World", 1.0); _head_comes_off(); _amount("fall", 1.0); _amount("chest", 1.0); Snd.fade(_loops["pour"], 21.0, .4); _loop("big", "swarm_big_loop", null, -26.0); Snd.fade(_loops["big"], 18.0, 5.0); _swing_v += Vector2(1.6, -1.1); p.pulse = 140.0
+	Snd.play("gurgle", _pan, 3.0, "World", 1.0, .72); _start("bowl", 0.0); _amount("bowl", 1.0); await wait(2.0)
+	Snd.play("head_off", HEAD + Vector3(0, -.3, 0), 6.0, "World", 1.0); _head_comes_off(); _start("walls", 0.0); _amount("walls", 1.0); _bang(); _amount("fall", 1.0); _amount("chest", 1.0); Snd.fade(_loops["pour"], 21.0, .4); _loop("big", "swarm_big_loop", null, -26.0); Snd.fade(_loops["big"], 18.0, 5.0); _swing_v += Vector2(1.6, -1.1); p.pulse = 140.0
 	await wait(3.6); _on_face(0); await wait(1.3); _on_face(1); await wait(.9); _on_face(2); _on_face(3)
 	await wait(1.7); _flick(); await wait(1.5)
 	Snd.play("tube_die", lamp, 3.0); _bulb = 0.0; _black = .0; await wait(1.1); tween(.7, func(v): _black = v, 0.0, 1.0); await wait(.9)
-	# One gets in.
-	Snd.play("ear_in", p.cam.global_transform * Vector3(.095, -.01, .0), 2.0, "Body", .10); create_tween().tween_method(func(v): Snd.muffle(v), 18000.0, 240.0, 2.0).set_trans(Tween.TRANS_EXPO); _buzz(.3, .5); await wait(2.1)
-	_ear = true; _loop("ear", "ear_loop", null, -1.0); for k in ["pour", "swarm", "big"]: Snd.fade(_loops[k], -10.0, 2.0)
+	# And one for the other ear.
+	_tenant = false; _ear_at.position.x *= -1.0; Snd.play("ear_in", _ear_at, 4.0, "Body", .10); create_tween().tween_method(func(v): Snd.muffle(v), 18000.0, 240.0, 2.0).set_trans(Tween.TRANS_EXPO); _buzz(.3, .5); await wait(2.1)
+	if _loops.has("ear"): Snd.stop(_loops["ear"])
+	_loops["ear"] = Snd.play("ear_loop", null, -1.0, "Body"); for k in ["pour", "swarm", "big"]: Snd.fade(_loops[k], -10.0, 2.0)
 	await wait(4.6)
 	for k in ["pour", "swarm", "big"]: Snd.fade(_loops[k], -50.0, 4.0, true)
 	p.pulse = 0.0; p.breathing = false; await wait(3.4); Snd.fade(_loops["ear"], -50.0, 1.4, true); await wait(1.8)
-
-var _ear := false
 
 func _after() -> void:
 	set_process(false); p.dark(1.0); Snd.stop_all(.6); await wait(1.8); Snd.muffle(20000.0)
 	for i in 2: Snd.play("phone_ring", null, -20.0); await wait(3.3)
 	Snd.play("machine_beep", null, -14.0); await wait(1.5)
 	await say("n5", null, -6.0); await wait(1.5); await say("n6", null, -6.0); await wait(2.6); await say("n7", null, -6.0); await wait(1.9)
-	Snd.play("ear_tick", p.cam.global_transform * Vector3(.095, -.01, .0), 0.0, "Body", .10); await wait(1.3)
+	Snd.play("ear_tick", _ear_at, 2.0, "Body", .10); await wait(.7); _ear_at.position.x *= -1.0; Snd.play("ear_tick", _ear_at, 2.0, "Body", .10, 1.1); await wait(1.3)
 
 # ---------------------------------------------------------------- small helpers for the script
 
@@ -222,6 +256,12 @@ func _room_loops() -> void:
 
 func _ring() -> void:
 	while _ringing: Snd.play("phone_ring", PHONE, -3.0, "World", 1.0); _buzz(.05, .05); await wait(3.4)
+
+## It moves behind the paper, and stops when it hears you.
+func _scuttling() -> void:
+	var i := 0
+	while _can_peel and _tube_to > 0.0:
+		Snd.play("scuttle%d" % (i % 3), HOLE + Vector3(randf_range(-.28, .28), randf_range(-.45, .5), -.02), lerpf(-3.0, 5.0, minf(i / 7.0, 1.0)), "World", .9, randf_range(.8, 1.1)); i += 1; await wait(randf_range(.8, 2.1))
 
 func _pick_up_for_you() -> void: _phone = 1; Snd.play("machine_beep", PHONE, -6.0); Snd.play("phone_up", PHONE, -4.0)
 func _lit_no() -> void:
@@ -258,6 +298,10 @@ func _head_comes_off() -> void:
 	while t < .62 and is_instance_valid(n): var dt := get_process_delta_time(); t += dt; v.y -= 9.8 * dt; n.global_position += v * dt; n.rotate_object_local(Vector3.RIGHT, 5.0 * dt); await get_tree().process_frame
 	Snd.play("head_off", Vector3(-.8, .1, -.7), 0.0)
 
+## The rest of them would like to come in too.
+func _bang() -> void:
+	for i in 4: await wait([.8, 1.1, 1.6, 1.0][i]); Snd.play("bathdoor_rattle", Vector3(.6, .8, 0), 2.0 + i, "World", 1.2, 1.0 - .05 * i); _buzz(.4, .08); _swing_v += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * .8; _shudder(.4)
+
 func _on_face(i: int) -> void:
 	var n := _face[i]; n.visible = true; n.set_meta("t", 0.0); Snd.play("pat%d" % (i % 5), p.cam.global_transform * Vector3(.06 - .04 * i, .05, -.08), 3.0, "Body", .12); Snd.play("scuttle%d" % (i % 3), p.cam.global_transform * Vector3(.06 - .04 * i, .03, -.08), 2.0, "Body", .12)
 
@@ -268,6 +312,8 @@ func _process(dt: float) -> void:
 	for k in _swarms: for m: ShaderMaterial in _swarms[k]: m.set_shader_parameter("now", _now - m.get_meta("t0", 0.0)); m.set_shader_parameter("shoe0", _shoe(0)); m.set_shader_parameter("shoe1", _shoe(1)); m.set_shader_parameter("you", p.eye())
 	for m: ShaderMaterial in _swarms["fall"]: var to := p.eye() - HEAD; to.y = 0.0; m.set_shader_parameter("aim", to.normalized() * clampf(to.length() / .55, .30, 1.7) + Vector3(0, -.3, 0))
 	for m in _on_mats: m.set_shader_parameter("now", _now)
+	if _tenant and _now > _next_tick: _next_tick = _now + randf_range(7.0, 15.0); Snd.play("ear_tick", _ear_at, -1.0, "Body", .10, randf_range(.85, 1.15)); _buzz(.06, .1)
+	for r in roaches: (r.get_meta("body") as MultiMeshInstance3D).multimesh.set_instance_custom_data(0, Color(.4, .5, 1.3 if r._moving else 0.0, .5))
 	_lights(dt); _hold(dt); _paper(dt); _door(dt); _taps(dt); _crawl(dt); _faces(dt)
 	# Putting your head through a wall only gets you darkness.
 	p.dark(maxf(_black, _outside(p.eye())))
@@ -300,7 +346,7 @@ func _lights(dt: float) -> void:
 	_tube = lerpf(_tube, _tube_to, 1.0 - exp(-dt * (9.0 if _tube_to > 0.0 else 26.0))); var fl := _tube * (1.0 - .05 * absf(sin(_now * 37.0)) - (.45 if sin(_now * 1.31) + sin(_now * 2.77) + sin(_now * 7.1) > 2.25 else 0.0)); if _tube_to == 0.0 and _tube > .02: fl = _tube * float(int(_now * 21.0) % 2)
 	tube.light_energy = 1.55 * fl; _tube_mat.albedo_color = Color(.82, .92, .80) * maxf(fl, .03) * 1.15; _tube_glow.set_shader_parameter("power", .34 * fl)
 	neon.light_energy = (.30 + 2.6 * (1.0 - _tube)) * s; env.ambient_light_color = Color(.115, .120, .105).lerp(Color(.040, .028, .030), 1.0 - _tube) if not _bath_on else Color(.20, .155, .105) * (.25 + .75 * _bulb)
-	var b := _bulb * (1.0 - .03 * sin(_now * 50.0)); bulb.light_energy = 1.7 * b; _fill.light_energy = .42 * b; _bulb_mat.albedo_color = Color(1.0, .80, .48) * maxf(b, .02); _bulb_glow.set_shader_parameter("power", .30 * b)
+	var b := _bulb * (1.0 - .03 * sin(_now * 50.0)); bulb.light_energy = 1.7 * b; _fill.light_energy = .42 * b; _bulb_mat.albedo_color = Color(1.0, .84, .60) * maxf(b, .02); _bulb_glow.set_shader_parameter("power", .30 * b)
 	spill.light_energy = 2.6 * b * (1.0 - _shut); under_door.set_shader_parameter("power", .22 * s * (1.0 if _shut > .9 else 0.0))
 	_swing_v += (-_swing * 17.0 - _swing_v * .35 + Vector2(sin(_now * .7), cos(_now * .9)) * .05) * dt; _swing += _swing_v * dt; lamp.rotation = Vector3(_swing.y, 0, _swing.x)
 	_shake = maxf(_shake - dt * .9, 0.0); if _shake > 0.0: rose.rotation = Vector3(sin(_now * 71.0), sin(_now * 57.0) * .5, sin(_now * 63.0)) * _shake * .06
@@ -320,7 +366,7 @@ func _hold(_dt: float) -> void:
 		if _have.has(h):
 			if h.holding(): handset.global_transform = Transform3D(h.turned(), h.grip()) * (_have[h] as Transform3D)
 			else: _have.erase(h); _phone = 2; Snd.play("phone_drop", handset, -4.0); _fall_v = Vector3.ZERO
-		elif _phone != 1 and h.seen and h.holding() and _reaches(h, handset.global_position, handset.global_basis.y * .10, .085) and _have.is_empty():
+		elif _phone != 1 and h.seen and h.holding() and _reaches(h, handset.global_position, handset.global_basis.y * .10, .12) and _have.is_empty():
 			_have[h] = Transform3D(h.turned(), h.grip()).affine_inverse() * handset.global_transform.orthonormalized(); h.buzz(.4, .05)
 			if _phone == 0: Snd.play("phone_up", PHONE, 0.0)
 			_phone = 1
@@ -421,18 +467,21 @@ func _crawl(dt: float) -> void:
 			_on_to[i] = maxf(_on[i] - .5, 0.0); h.buzz(.3, .03); Snd.play("pat%d" % (randi() % 5), c, -8.0, "World", .5, 1.3)
 	for i in 2: _on[i] = move_toward(_on[i], _on_to[i], dt * (2.2 if _on_to[i] > _on[i] else 9.0))
 	var none := Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -50, 0))
-	for i in 2: for k in HANDS: var m: MultiMesh = _on_mesh[k % 3]; var at := i * HANDS + k; m.set_instance_transform(at, _bug_at(i, k) if p.hands[i].seen and _on[i] > k + .02 else none)
+	var used := [0, 0, 0]
+	for i in 2: for k in HANDS: if p.hands[i].seen and _on[i] > k + .02: var q := (k + i) % 3; _on_mesh[q].set_instance_transform(used[q], _bug_at(i, k)); used[q] += 1
+	for q in 3: _on_mesh[q].visible_instance_count = used[q]
 	var j := 0
 	for q in _loose.duplicate():
 		q[1].y -= 9.8 * dt; q[0] += q[1] * dt; q[2] += dt
 		if q[0].y < .02 or q[2] > 3.0: _loose.erase(q); Snd.play("pat%d" % (randi() % 5), q[0], -13.0, "World", .6, 1.35)
-	for q in 24: var m: MultiMesh = _on_mesh[q % 3]; m.set_instance_transform(2 * HANDS + q, Transform3D(Basis.from_euler(Vector3(_loose[q][2] * 17.0, q, _loose[q][2] * 11.0)), _loose[q][0]) if q < _loose.size() else none)
+	for q in 24: var m: MultiMesh = _off_mesh[q % 3]; m.set_instance_transform(q / 3, Transform3D(Basis.from_euler(Vector3(_loose[q][2] * 17.0, q, _loose[q][2] * 11.0)), _loose[q][0]) if q < _loose.size() else none)
 	if _creep > 0.0 and _now > _itch:
 		_itch = _now + randf_range(1.2, 3.4)
 		for i in 2: if _on[i] > 1.0: Snd.play("scuttle%d" % (randi() % 3), p.hands[i], -9.0 + _on[i] * .5, "World", .35); p.hands[i].buzz(.12, .15)
 var _shed := [0.0, 0.0]
 var _itch := 0.0
 var _on_mesh: Array[MultiMesh] = []
+var _off_mesh: Array[MultiMesh] = []
 
 ## Up from a fingertip, over the knuckles, to the wrist and back. Each keeps to its own side of the hand.
 func _bug_at(i: int, k: int) -> Transform3D:
@@ -452,23 +501,38 @@ func _faces(dt: float) -> void:
 
 # ---------------------------------------------------------------- the swarms
 
-const KINDS := {"roach": ["bug_roach", Color(.135, .058, .024), Color(.27, .150, .060), Color(.115, .052, .024), .28], "beetle": ["bug_beetle", Color(.030, .026, .026), Color(.075, .050, .040), Color(.035, .028, .026), .18], "pede": ["bug_pede", Color(.27, .20, .105), Color(.12, .075, .035), Color(.33, .255, .15), .5], "moth": ["bug_moth", Color(.33, .27, .18), Color(.2, .15, .1), Color(.2, .15, .1), .9]}
+const KINDS := {"roach": ["bug_roach", Color(.135, .058, .024), Color(.27, .150, .060), Color(.150, .062, .026), .28, Vector3(9.5, -22, 26), 0.0], "beetle": ["bug_beetle", Color(.030, .026, .026), Color(.075, .050, .040), Color(.030, .024, .022), .22, Vector3(10.5, -14, 14), 0.0], "pede": ["bug_pede", Color(.27, .20, .105), Color(.12, .075, .035), Color(.36, .285, .17), .34, Vector3(4.5, -19, 19), 1.0], "moth": ["bug_moth", Color(.33, .27, .18), Color(.2, .15, .1), Color(.2, .15, .1), .9]}
 
-func _bug_mesh(kind: String) -> Mesh: var n: Node = load("res://art/%s.glb" % KINDS[kind][0]).instantiate(); var m: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; n.free(); return m
+func _bug_mesh(kind: String, size := "") -> Mesh: var n: Node = load("res://art/%s%s.glb" % [KINDS[kind][0], size if kind != "moth" else ""]).instantiate(); var m: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; n.free(); return m
 
 func _bug_mat(kind: String) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = load("res://episodes/no_vacancy/swarm.gdshader"); var c: Array = KINDS[kind]; m.set_shader_parameter("back", c[1]); m.set_shader_parameter("edge", c[2]); m.set_shader_parameter("limb", c[3]); m.set_shader_parameter("gloss", c[4]); return m
+	var m := ShaderMaterial.new(); m.shader = load("res://episodes/no_vacancy/swarm.gdshader"); var c: Array = KINDS[kind]; m.set_shader_parameter("back", c[1]); m.set_shader_parameter("edge", c[2]); m.set_shader_parameter("limb", c[3]); m.set_shader_parameter("gloss", c[4]); m.set_shader_parameter("painted", c.size() > 5)
+	if c.size() > 5: m.set_shader_parameter("ext", c[5]); m.set_shader_parameter("bands", c[6]); m.set_shader_parameter("skin_a", load("res://art/skin_%s_a.png" % kind)); m.set_shader_parameter("skin_n", load("res://art/skin_%s_s.png" % kind))
+	return m
+
+const MIDDLING := ["hole", "gap", "fall", "chest", "bowl", "lampbugs"]      # near enough to need real legs
 
 ## counts: how many of each kind. set: the shader's own settings.
 func _swarm(id: String, to: Node3D, counts: Dictionary, set: Dictionary, layer := 1) -> void:
 	_swarms[id] = []
 	for kind in counts:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _bug_mesh(kind); mm.instance_count = counts[kind]; var r := RandomNumberGenerator.new(); r.seed = hash(id + kind)
-		for i in mm.instance_count: mm.set_instance_transform(i, Transform3D.IDENTITY); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _bug_mesh(kind, "_mid" if id in MIDDLING else ""); mm.instance_count = counts[kind]; var r := RandomNumberGenerator.new(); r.seed = hash(id + kind)
+		var all := []; for i in mm.instance_count: all.append(Color(_half(r.randf()), _half(r.randf()), _half(r.randf()), _half(r.randf())))
+		all.sort_custom(func(a, b): return _turn_of(a) < _turn_of(b))       # in the order the shader lets them in, so the rest need not be drawn
+		for i in mm.instance_count: mm.set_instance_transform(i, Transform3D.IDENTITY); mm.set_instance_custom_data(i, all[i])
+		mm.set_meta("turns", all.map(_turn_of))
 		var o := MultiMeshInstance3D.new(); o.multimesh = mm; var m := _bug_mat(kind); for k in set: m.set_shader_parameter(k, set[k])
 		o.material_override = m; o.custom_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 5, 8)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.layers = layer; to.add_child(o); m.set_meta("node", o); _swarms[id].append(m)
 
-func _amount(id: String, v: float) -> void: for m: ShaderMaterial in _swarms[id]: m.set_shader_parameter("amount", v); m.set_meta("amount", v); (m.get_meta("node") as Node3D).visible = v > 0.0
+## The graphics side keeps these numbers in half precision, so round them the same way before relying on them.
+func _half(x: float) -> float: var b := PackedByteArray([0, 0]); b.encode_half(0, x); return b.decode_half(0)
+func _turn_of(c: Color) -> float: return fposmod(c.b * 87.0 + .137 * 87.0, 1.0)
+
+func _amount(id: String, v: float) -> void:
+	for m: ShaderMaterial in _swarms[id]:
+		var o: MultiMeshInstance3D = m.get_meta("node"); var n := o.multimesh.instance_count; m.set_shader_parameter("amount", v); m.set_meta("amount", v); o.visible = v > 0.0
+		var turns: Array = o.multimesh.get_meta("turns"); var k := 0; while k < n and turns[k] < v + .01: k += 1
+		o.multimesh.visible_instance_count = k
 func _amount_of(id: String) -> float: return _swarms[id][0].get_meta("amount", 0.0)
 func _start(id: String, at: float) -> void: for m: ShaderMaterial in _swarms[id]: m.set_meta("t0", _now + at)
 func _hide_kitchen() -> void:
@@ -583,11 +647,12 @@ func _make_bath() -> void:
 	Build.tube(n, Vector3(l + .018, 1.13, -.75), Vector3(l + .018, 1.98, -.75), .010, chrome, 8)
 	tap = Build.model(bath, "valve", chrome); tap.position = Vector3(l, TAP.y, TAP.z); tap.rotation.y = PI * .5
 	var arm := Node3D.new(); bath.add_child(arm); arm.position = Vector3(l, 2.0, -.75); arm.rotation.y = PI * .5; rose = Node3D.new(); arm.add_child(rose); Build.model(rose, "shower", chrome); Build.model(rose, "holes", dark)
+	_pan = Node3D.new(); n.add_child(_pan); _pan.position = Vector3(.14, 0, z0 + .40)
 	var wc := Build.model(n, "toilet", white); wc.position = Vector3(.14, 0, z0); var w := CylinderMesh.new(); w.top_radius = .085; w.bottom_radius = .085; w.height = .002; Build.mesh(n, w, Vector3(.14, .285, z0 + .40), _murk())
 	Build.box(n, Vector3(.62, .72, z0 + .035), Vector3(.13, .015, .07), chrome); var roll := CylinderMesh.new(); roll.top_radius = .045; roll.bottom_radius = .045; roll.height = .10; var ro := Build.mesh(n, roll, Vector3(.62, .66, z0 + .06), Mat.plain(Color(.55, .52, .44), .95)); ro.rotation.z = PI * .5
 	# the bulb, on its wire. It turns about the ceiling
 	lamp = Node3D.new(); bath.add_child(lamp); lamp.position = Vector3(LAMP.x, TALL, LAMP.z); Build.tube(lamp, Vector3.ZERO, Vector3(0, -.25, 0), .0035, dark, 6); Build.tube(lamp, Vector3(0, -.24, 0), Vector3(0, -.295, 0), .017, _tex("enamel", Color(.28, .22, .16)), 12)
-	_bulb_mat = Mat.glow(Color(1.0, .80, .48), 1.0); var s := SphereMesh.new(); s.radius = .030; s.height = .066; Build.mesh(lamp, s, Vector3(0, -.325, 0), _bulb_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _bulb_glow = glow(lamp, Vector3(0, -.325, 0), 1.1, Color(1.0, .74, .40), .3).material_override
+	_bulb_mat = Mat.glow(Color(1.0, .84, .60), 1.0); var s := SphereMesh.new(); s.radius = .030; s.height = .066; Build.mesh(lamp, s, Vector3(0, -.325, 0), _bulb_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _bulb_glow = glow(lamp, Vector3(0, -.325, 0), 1.1, Color(1.0, .74, .40), .3).material_override
 	bulb = OmniLight3D.new(); lamp.add_child(bulb); bulb.position = Vector3(0, -.36, 0); bulb.omni_range = 4.0; bulb.light_color = Color(1.0, .78, .50); bulb.omni_attenuation = 1.0; bulb.light_cull_mask = 6; bulb.shadow_bias = .04
 	spill = SpotLight3D.new(); bath.add_child(spill); spill.look_at_from_position(Vector3(.40, 1.9, -.85), Vector3(.58, 0, .85)); spill.light_color = Color(1.0, .78, .50); spill.spot_range = 4.0; spill.spot_angle = 27.0; spill.spot_angle_attenuation = .6; spill.light_cull_mask = 3
 	var fill := Build.soft_light(bath, Vector3(-.2, 1.5, -.7), Color(1.0, .80, .56), .42, 3.2); fill.light_cull_mask = 6; _fill = fill
@@ -617,28 +682,37 @@ func _make_strip() -> void:
 	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = peel; o.custom_aabb = AABB(Vector3(-2, -3, -2), Vector3(4, 5, 4)); strip.add_child(o)
 
 func _make_bugs() -> void:
-	_swarm("hole", kitchen, {"roach": 170, "beetle": 110, "pede": 20}, {"origin": Vector3(STRIP.x, 1.28, K[3] + .145), "ax": Vector3.LEFT, "an": Vector3.FORWARD, "size": Vector2(.25, .42), "round_patch": true})
+	_swarm("hole", kitchen, {"roach": 170, "beetle": 110, "pede": 20}, {"origin": Vector3(STRIP.x, 1.28, K[3] + .145), "ax": Vector3.LEFT, "an": Vector3.FORWARD, "size": Vector2(.25, .42), "crowd": .5, "round_patch": true})
 	_swarm("burst", kitchen, {"roach": 760, "beetle": 440, "pede": 90}, {"origin": Vector3(0, 0, K[3] - .004), "an": Vector3.FORWARD, "mid": Vector2(.02, .30), "size": Vector2(1.45, 1.80), "crowd": .30, "big": 1.12, "gate": Vector4(HOLE.x, HOLE.y, .24, .34), "folds": true, "lim": Vector3(-.95, K[1] - .004, TALL - .004), "spread": 4.5, "pace": 1.6})
 	_swarm("gap", bath, {"roach": 150, "beetle": 90, "pede": 18}, {"origin": Vector3(.66, .002, B[3]), "ay": Vector3.FORWARD, "an": Vector3.UP, "mid": Vector2(-.35, .60), "size": Vector2(.80, .58), "gate": Vector4(0, -.03, .62, .02), "spread": 16.0}, 4)
-	_swarm("fall", bath, {"roach": 480, "beetle": 330, "pede": 56}, {"mode": 1, "origin": HEAD, "spread": 1.7, "box": Vector4(B[0] + .06, B[1] - .06, B[2] + .06, B[3] - .05)}, 4)
+	_swarm("fall", bath, {"roach": 280, "beetle": 190, "pede": 26}, {"mode": 1, "origin": HEAD, "spread": 1.0, "box": Vector4(B[0] + .06, B[1] - .06, B[2] + .06, B[3] - .05)}, 4)
 	_swarm("pool", bath, {"roach": 430, "beetle": 270, "pede": 44}, {"origin": Vector3(0, .002, B[2] + .003), "an": Vector3.BACK, "mid": Vector2(-.05, -.40), "size": Vector2(1.18, 1.05), "gate": Vector4(-.62, -.74, .5, .5), "folds": true, "lim": Vector3(B[0] + .004, B[1] - .004, TALL), "spread": 12.0, "pace": 1.25}, 4)
+	_swarm("walls", bath, {"roach": 310, "beetle": 190, "pede": 40}, {"origin": Vector3(0, .002, B[2] + .003), "an": Vector3.BACK, "mid": Vector2(-.95, 1.45), "size": Vector2(1.65, 1.35), "crowd": .8, "gate": Vector4(B[0] - .70, 1.97, .14, .10), "folds": true, "lim": Vector3(B[0] + .004, B[1] - .004, TALL - .004), "spread": 6.5, "pace": 1.7}, 4)
+	_swarm("bowl", _pan, {"roach": 66, "beetle": 46, "pede": 10}, {"mode": 2, "origin": Vector3(.04, .475, 0), "size": Vector2(.128, .205), "mid": Vector2(1.66, 1.30), "gate": Vector4.ZERO, "spread": 5.0, "pace": 1.3}, 4)
 	_swarm("chest", body._torso, {"roach": 92, "beetle": 64, "pede": 14}, {"mode": 2, "origin": Vector3(-.80, -.24, 0), "size": Vector2(.170, .118), "mid": Vector2(1.18, 1.05), "gate": Vector4.ZERO, "spread": 7.0}, 3)
 	_swarm("lampbugs", lamp, {"beetle": 26, "roach": 12}, {"mode": 2, "origin": Vector3(-.352, .0, 0), "size": Vector2(.030, .030), "mid": Vector2(.2, .2), "gate": Vector4.ZERO, "spread": 7.0}, 4)
 	_swarm("moths", kitchen, {"moth": 3}, {"mode": 4, "origin": Vector3(-.05, 2.12, .85), "size": Vector2(.15, .15)}, 1); _amount("moths", 1.0)
 	# on your hands, and shaken off them
-	for kind in ["roach", "beetle", "pede"]:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _bug_mesh(kind); mm.instance_count = 2 * HANDS + 24
+	for size in ["_hi", "_mid"]: for kind in ["roach", "beetle", "pede"]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _bug_mesh(kind, size); mm.instance_count = HANDS if size == "_hi" else 8
 		for i in mm.instance_count: mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -50, 0))); mm.set_instance_custom_data(i, Color(randf(), randf(), .8, .5))
-		var o := MultiMeshInstance3D.new(); o.multimesh = mm; var m := _bug_mat(kind); m.set_shader_parameter("mode", 3); o.material_override = m; o.custom_aabb = AABB(Vector3(-9, -9, -9), Vector3(18, 18, 18)); o.layers = 3; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); _on_mesh.append(mm); _on_mats.append(m)
+		var o := MultiMeshInstance3D.new(); o.multimesh = mm; var m := _bug_mat(kind); m.set_shader_parameter("mode", 3); o.material_override = m; o.custom_aabb = AABB(Vector3(-9, -9, -9), Vector3(18, 18, 18)); o.layers = 3; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); (_on_mesh if size == "_hi" else _off_mesh).append(mm); _on_mats.append(m)
 	# four with a part of their own
 	var UP := Vector3.UP; var E := Vector3.RIGHT; var S := Vector3.BACK; var N := Vector3.FORWARD; var w0: float = K[2] + .001; var w1: float = K[3] - .001
 	_roach([[Vector3(-1.07, .901, .30), UP, 0.0], [Vector3(-1.05, .901, .62), UP, .8], [Vector3(-1.10, .901, .78), UP, .2], [Vector3(-1.25, .901, .90), UP, .5], [Vector3(-1.40, .901, .84), UP, .0], [Vector3(-1.52, .901, .90), UP, .0], [Vector3(-1.547, 1.05, .93), E, 9.0]], 2.4)
 	_roach([[PHONE + Vector3(.03, -.10, .002), S, .0], [PHONE + Vector3(.10, -.22, .002), S, .5], [PHONE + Vector3(.02, -.45, .002), S, .3], [PHONE + Vector3(.16, -.80, .002), S, 0.0], [Vector3(-.15, .11, w0 + .02), S, 0.0], [Vector3(-.15, .002, .12), UP, 0.0], [Vector3(-.60, .002, .10), UP, 9.0]], 3.0)
 	_roach([[Vector3(-.20, 1.34, w1 + .05), N, 0.0], [Vector3(-.12, 1.52, w1), N, .5], [Vector3(-.02, 1.75, w1), N, .3], [Vector3(.22, 1.95, w1), N, .2], [Vector3(.30, 2.34, w1), N, 9.0]], 2.6)
-	for i in 4:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var kind: String = ["roach", "beetle", "pede", "roach"][i]; mm.mesh = _bug_mesh(kind); mm.instance_count = 1; mm.set_instance_transform(0, Transform3D.IDENTITY); mm.set_instance_custom_data(0, Color(.3 + .1 * i, .5, 1.0, .9))
-		var o := MultiMeshInstance3D.new(); o.multimesh = mm; var m := _bug_mat(kind); m.set_shader_parameter("mode", 3); m.set_shader_parameter("big", [1.15, 1.35, 1.2, .95][i]); o.material_override = m; o.layers = 3; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _on_mats.append(m); p.cam.add_child(o); o.visible = false; _face.append(o)
+	for i in 4: var o := _single(["roach", "beetle", "pede", "roach"][i], [1.15, 1.35, 1.2, .95][i], i); p.cam.add_child(o); _face.append(o)
+	_ear_at = Node3D.new(); p.cam.add_child(_ear_at); _ear_at.position = Vector3(.095, -.01, 0); _guest = _single("roach", .80, 2); add_child(_guest)
+
+func _single(kind: String, big: float, i: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _bug_mesh(kind, "_hi"); mm.instance_count = 1; mm.set_instance_transform(0, Transform3D.IDENTITY); mm.set_instance_custom_data(0, Color(.3 + .1 * i, .5, 1.0, .5))
+	var o := MultiMeshInstance3D.new(); o.multimesh = mm; var m := _bug_mat(kind); m.set_shader_parameter("mode", 3); m.set_shader_parameter("big", big); o.material_override = m; o.layers = 3; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _on_mats.append(m); o.visible = false; return o
 
 func _send(i: int) -> void: roaches[i].visible = true; roaches[i].go()
-func _roach(path: Array, hurry: float) -> void: var r := Roach.new(); r.path = path; r.hurry = hurry; r.hands = p.hands; kitchen.add_child(r); r.visible = false; roaches.append(r)
-func _exit_tree() -> void: for n in _face: if is_instance_valid(n): n.queue_free()
+func _roach(path: Array, hurry: float) -> void:
+	var r := Roach.new(); r.path = path; r.hurry = hurry; r.hands = p.hands; kitchen.add_child(r); r.visible = false; roaches.append(r)
+	for c in r.get_children(): c.visible = false                          # same walk, better body
+	var o := _single("roach", 1.0, roaches.size()); o.rotation.y = PI; o.visible = true; r.add_child(o); r.set_meta("body", o)
+func _exit_tree() -> void:
+	for n in _face + [_ear_at]: if is_instance_valid(n): n.queue_free()
