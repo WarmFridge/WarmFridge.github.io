@@ -25,7 +25,7 @@ def keep():
 PITCH = .76
 def lay(x, z):
     """How high the ground is. The furrows are cut into it, and it is trodden flat where you stand."""
-    r = np.hypot(x, z); f = .062 * np.cos(2 * np.pi * x / PITCH); f = np.where(np.abs(f) > .05, f, f * 1.05); near = step(.45, 1.15, r) * step(-21.4, -20.2, z) * (1 - step(6.0, 6.5, x)) * (1 - step(39, 41, z)); lump = np.stack([x, x * 0, z], -1).reshape(-1, 3)
+    r = np.hypot(x, z); f = .062 * np.cos(2 * np.pi * x / PITCH); f = np.where(np.abs(f) > .05, f, f * 1.05); near = step(.45, 1.15, r) * step(-21.4, -20.2, z) * (1 - step(6.0, 6.5, x)) * (1 - step(39, 41, z)); near = near * (1 - step(-6.7, -6.0, x) * (1 - step(-1.4, -.7, x)) * step(7.2, 7.9, z) * (1 - step(12.1, 12.6, z))); lump = np.stack([x, x * 0, z], -1).reshape(-1, 3)
     c = (fbm(lump * 2.6, 3) - .44).reshape(x.shape) * .075; roll = .35 * np.sin(x * .031) * np.sin(z * .027 + 1) * step(8, 60, r); return f * near + c * (.25 + .75 * near) - .006 + roll
 def ground():
     a = np.arange(-9.12, 6.6, .095); far = lambda s, n, e: s * np.geomspace(1, e, n)[1:]; x = np.concatenate([(-9.12 - (far(1, 26, 420) - 1))[::-1], a, a[-1] + far(1, 26, 420) - 1]); z = np.concatenate([-(8 + (far(1, 26, 420) - 1))[::-1], np.linspace(-8, 8, 52), 8 + (far(1, 18, 41) - 1)]); z = np.unique(np.round(np.append(z, [-25.4, -22.4, -21.6, -20.2, 46, 47.5]), 3)); z = z[z < 48]
@@ -35,10 +35,15 @@ def ground():
         got = 0; tries = 0
         while got < n and tries < n * 30:
             tries += 1; q = near + (far_ - near) * r.rand() ** .8; t = r.rand() * 2 * np.pi; px, pz = q * np.sin(t), q * np.cos(t)
+            if -6.2 < px < -1.1 and 8.0 < pz < 12.4: continue
             if pz > 40 or (px > 6 and pz > -21) and r.rand() < .7 or abs(pz + 24) < 1.6 and r.rand() < .3: continue
             near_ones = [k for k in pts if abs(k[0] - px) < gap and abs(k[1] - pz) < gap and np.hypot(k[0] - px, k[1] - pz) < gap]
             if near_ones: continue
             pts.append((px, pz)); got += 1
+    for i in range(4000):                                                                 # and a crowd in front of the hut
+        px, pz = r.uniform(-10.5, 3.4), 8.0 - 7.4 * r.rand() ** 1.25
+        if np.hypot(px, pz) < 1.5 or any(abs(k[0] - px) < .43 and abs(k[1] - pz) < .43 and np.hypot(k[0] - px, k[1] - pz) < .43 for k in pts): continue
+        pts.append((px, pz))
     P = np.array(pts); Y = lay(P[:, 0:1], P[:, 1:2])[:, 0]
     for (px, pz), y in zip(pts, Y): spot('ground', px, y, pz, r.rand() * 6.283)
 def hedge():
@@ -126,6 +131,62 @@ def farm():
     for i in range(24): a = i / 24 * 6.283; x, z = -15 + 16 * np.cos(a) + r.uniform(-2, 2), -62 + 7 * np.sin(a); P = [[V(x + 2.6 * np.sin(t) * np.cos(b) * r.uniform(.8, 1.1), 4.5 - 3.4 * np.cos(t), z + 2.6 * np.sin(t) * np.sin(b)) for b in np.linspace(0, 2 * np.pi, 7)] for t in np.linspace(0, np.pi, 5)]; [row.__setitem__(-1, row[0]) for row in P]; g.grid(P, [[K(DARK)] * 7] * 5, True)
     g.save('farm', True)
 
+# ---------------------------------------------------------------- the hut: you stand at its origin, the shutters are in front of you
+HUT = V(-3.6, .10, 9.0); X0, X1, Z0, Z1, EAVE, RIDGE, ZR = -1.95, 1.75, -.62, 2.45, 2.08, 2.92, .915
+def hut():
+    """Rough stone walls with deep openings, inside and out. The wood in it is put together in hut.gd."""
+    g = Geo(); top = lambda z: EAVE + (RIDGE - EAVE) * (1 - abs(z - ZR) / (ZR - Z0)); T = .34
+    def face(o, u, v, n, W, H, holes, lid=None, push=.022):
+        """A wall from o along u and up v, looking along n, with rectangles cut out of it."""
+        o, u, v, n = (np.asarray(q, float) for q in (o, u, v, n)); xs, ys = {0., W}, {0., H}
+        for a, b, c, d in holes: xs |= {a, b}; ys |= {c, d}
+        def fill(q, h): q = sorted(q); return np.unique(np.round(np.concatenate([np.linspace(a, b, max(2, int((b - a) / h) + 1)) for a, b in zip(q, q[1:]) if b - a > .001]), 4))
+        xs, ys = fill(xs, .16), fill(ys, .16); edge = lambda s, t: any(a - .001 <= s <= b + .001 and c - .001 <= t <= d + .001 for a, b, c, d in holes) or s in (0, W) or t in (0, H)
+        def at(s, t):
+            if lid: t = min(t, lid(s))
+            p = o + u * s + v * t; k = 0 if edge(s, t) else noise(np.array([p * 3.1 + 5]))[0] - .5; return p + n * k * push * 2, (s / 1.25 + n[0] * .3, 1 - t / 1.25)
+        for i in range(len(xs) - 1):
+            for j in range(len(ys) - 1):
+                cx, cy = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
+                if any(a < cx < b and c < cy < d for a, b, c, d in holes) or (lid and ys[j] >= max(lid(xs[i]), lid(xs[i + 1]))): continue
+                q = [at(xs[i], ys[j]), at(xs[i + 1], ys[j]), at(xs[i + 1], ys[j + 1]), at(xs[i], ys[j + 1])]; ccw = np.dot(np.cross(u, v), n) > 0; g.add([k[0] for k in q], [(0, 1, 2), (0, 2, 3)] if ccw else [(0, 2, 1), (0, 3, 2)], [k[1] for k in q])
+    def reveal(o, u, v, n, holes, depth):
+        """The thickness of the wall, seen in the openings. n points out of the room."""
+        o, u, v, n = (np.asarray(q, float) for q in (o, u, v, n))
+        for a, b, c, d in holes:
+            m = u * (a + b) / 2 + v * (c + d) / 2 + o
+            for p, q in (((a, c), (b, c)), ((b, c), (b, d)), ((b, d), (a, d)), ((a, d), (a, c))):
+                A, B = o + u * p[0] + v * p[1], o + u * q[0] + v * q[1]; L = np.linalg.norm(B - A); Q = [A, B, B + n * depth, A + n * depth]; N = np.cross(Q[1] - Q[0], Q[2] - Q[0]); g.add(Q, [(0, 1, 2), (0, 2, 3)] if np.dot(N, m - (A + B) / 2) > 0 else [(0, 2, 1), (0, 3, 2)], [(0, 0), (L / 1.25, 0), (L / 1.25, depth / 1.25), (0, depth / 1.25)])
+    W, D = X1 - X0, Z1 - Z0; front = [(-.40 - X0, .40 - X0, .98, 1.80), (.90 - X0, 1.62 - X0, 0, 1.93)]; right = [(.30 - Z0, .82 - Z0, 1.12, 1.64)]; hearth = [(-.34 - Z0, .62 - Z0, 0, .90)]
+    lid = lambda s: top(Z0 + s)
+    face((X0, 0, Z0), (1, 0, 0), (0, 1, 0), (0, 0, 1), W, EAVE, front); face((X0, 0, Z1), (1, 0, 0), (0, 1, 0), (0, 0, -1), W, EAVE, [])
+    face((X0, 0, Z0), (0, 0, 1), (0, 1, 0), (1, 0, 0), D, RIDGE, hearth, lid); face((X1, 0, Z0), (0, 0, 1), (0, 1, 0), (-1, 0, 0), D, RIDGE, right, lid)
+    reveal((X0, 0, Z0), (1, 0, 0), (0, 1, 0), (0, 0, -1), front, T); reveal((X1, 0, Z0), (0, 0, 1), (0, 1, 0), (1, 0, 0), right, T); reveal((X0, 0, Z0), (0, 0, 1), (0, 1, 0), (-1, 0, 0), hearth, .52)
+    face((X0 - .52, 0, -.34), (0, 0, 1), (0, 1, 0), (1, 0, 0), .96, .90, [])                                                                          # the back of the fireplace
+    ex = lambda q: [(a + T, b + T, c, d) for a, b, c, d in q]; o2 = lambda s: top(Z0) if s < T else top(Z1) if s > D + T else top(Z0 + s - T)
+    face((X0 - T, 0, Z0 - T), (1, 0, 0), (0, 1, 0), (0, 0, -1), W + 2 * T, EAVE, ex(front), None, .04); face((X0 - T, 0, Z1 + T), (1, 0, 0), (0, 1, 0), (0, 0, 1), W + 2 * T, EAVE, [], None, .04)
+    face((X1 + T, 0, Z0 - T), (0, 0, 1), (0, 1, 0), (1, 0, 0), D + 2 * T, RIDGE, ex(right), o2, .04); face((X0 - T, 0, Z0 - T), (0, 0, 1), (0, 1, 0), (-1, 0, 0), D + 2 * T, RIDGE, [], o2, .04)
+    cx, cz, w = X0 - .92, .14, .36                                                                                                               # the stack
+    for u, n, o in (((0, 0, 1), (-1, 0, 0), (cx - w, 0, cz - w * 1.3)), ((0, 0, 1), (1, 0, 0), (cx + w, 0, cz - w * 1.3))): face(o, u, (0, 1, 0), n, w * 2.6, 3.75, [], None, .03)
+    for n, z in (((0, 0, -1), cz - w * 1.3), ((0, 0, 1), cz + w * 1.3)): face((cx - w, 0, z), (1, 0, 0), (0, 1, 0), n, w * 2, 3.75, [], None, .03)
+    g.save('hut')
+    for i in range(9): x = X0 + .2 + i * .42; spot('hutroof', *(HUT + V(x, RIDGE + .10, ZR)), 1.571)
+    r = np.random.RandomState(5)
+    for i in range(16): z = r.uniform(Z0 - .2, ZR - .2); spot('hutroof', *(HUT + V(r.uniform(X0, X1), top(z) + .12, z)), r.rand() * 6.28)
+    S = lambda x, y, z, a: spot('room', *(HUT + V(x, y, z)), a)                              # inside, for later
+    for x in (-.42, -.20, .02, .24, .42): S(x, .985, Z0 - .15 - r.rand() * .08, 1.571)                          # the sill
+    for z in np.arange(-.36, .66, .16): S(X0 + .10 + r.rand() * .04, 1.035, z, 0.)                                       # the mantel
+    for x in (-.75, .62):
+        for z in np.arange(-.40, 2.3, .22): S(x, 2.115, z + r.rand() * .05, 0.)                                          # the tie beams
+    for i in range(12): a = r.rand() * 6.28; S(-1.05 + r.uniform(-.40, .40), .755, 1.95 + r.uniform(-.28, .28), a)       # the table
+    for x in np.arange(.55, 1.6, .17): S(x, 1.415, Z1 - .13, 1.571)                                                      # the shelf
+    for x in np.arange(.55, 1.6, .19): S(x, .975, Z1 - .13, 1.571)
+    S(-.15, .475, 1.45, .4); S(-.02, .475, 1.33, 1.2)                                                                       # the stool
+    got = []
+    while len(got) < 46:
+        x, z = r.uniform(X0 + .2, X1 - .2), r.uniform(Z0 + .15, Z1 - .2)
+        if np.hypot(x, z) < .52 or (x < -.5 and z > 1.55) or any(np.hypot(a - x, b - z) < .27 for a, b in got): continue
+        got.append((x, z)); S(x, .012, z, r.rand() * 6.28)
 # ---------------------------------------------------------------- the truck, nose towards -z, wheels on y = 0
 def truck():
     g = Geo()
@@ -220,7 +281,7 @@ def wear():
     g.grid([[V(q * np.cos(a) * .93, y + f(a, max(q - .10, 0) / .09), q * np.sin(a) * 1.05) for a in np.linspace(0, 2 * np.pi, 73)] for q, y in pr], [[(j / 72 * 3, i * .16) for j in range(73)] for i in range(len(pr))], False); g.save('hat')
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['ground', 'hedge', 'tree', 'lines', 'yard', 'farm', 'truck', 'farmer', 'sack', 'robin', 'wear']: globals()[k]()
+    for k in sys.argv[1:] or ['ground', 'hedge', 'tree', 'lines', 'yard', 'farm', 'hut', 'truck', 'farmer', 'sack', 'robin', 'wear']: globals()[k]()
     if SPOTS: keep()
     if 'truck' in sys.argv or len(sys.argv) == 1:
         from PIL import Image

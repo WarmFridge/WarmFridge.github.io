@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform;
 // Birds in the air. Every one carries its journey in its own matrix, so a thousand can leave at once and nothing has to be moved by hand.
-uniform int mode = 0;                   // 0 a journey from or to a perch, 1 the mob round your head, 3 one bird moved by hand
+uniform int mode = 0;                   // 0 a journey from or to a perch, 1 the mob round your head, 2 loose in a room, 3 one bird moved by hand
 uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float now = 0.0;
@@ -15,6 +15,13 @@ uniform float claws = 0.0;              // alone: feet forward
 uniform vec3 tint = vec3(1.0);
 uniform float seed = 0.37;              // alone
 uniform vec3 air = vec3(0.4);           // the light of the sky, for the gloss on black feathers
+uniform vec3 door = vec3(0.0);          // room: where they come in
+uniform vec3 low = vec3(-1.0);          // room: its corners
+uniform vec3 high = vec3(1.0);
+uniform float born = -999.0;
+uniform float left = 99999.0;
+uniform float spread = 4.0;
+uniform float big = 1.12;
 varying float gull; varying float out_; varying vec2 uv;
 float h(float a) { return fract(sin(a * 91.345) * 47453.5453); }
 mat3 face(vec3 f, float roll) { f = normalize(f); vec3 x = normalize(cross(f, vec3(0.0, 1.0, 0.0))); vec3 y = cross(x, f); return mat3(x * cos(roll) + y * sin(roll), y * cos(roll) - x * sin(roll), -f); }
@@ -32,6 +39,9 @@ void vertex() {
 			vec3 d = normalize(vec3(cos(a), -0.05, sin(a))); vec3 side = vec3(-d.z, 0.0, d.x); float miss = mix(2.2, mix(0.24, 0.95, h(k * 3.1 + s)), close) * (h(k + s * 5.0) > 0.5 ? 1.0 : -1.0); float x = (u * 2.0 - 1.0) * 15.0; float near = exp(-x * x * 0.05); vec3 p = d * x + side * (miss * (0.35 + 0.65 * near) + (h(k + s * 21.0) - 0.5) * 9.0 * (1.0 - near)); p.y = (h(k * 5.3 + s) - 0.42) * 0.75 * near + e * abs(x) * 0.55 * (1.0 - near * 0.8);
 			at = you + p; at.y = max(at.y, 0.35); M = face(d + vec3(0.0, sign(x) * e * 0.55 * (1.0 - near), 0.0), miss * 0.5 * near); hold = near * 0.4; on *= smoothstep(0.0, 0.04, u) * smoothstep(1.0, 0.96, u);
 		}
+	} else if (mode == 2) {
+		s = A.x; size = big * mix(0.85, 1.2, A.z); gull = step(h(s + 3.3), gulls); float age = now - born - B.x * spread, gone = max(now - left - B.y * 1.1, 0.0); on = step(0.0, age) * step(gone, 0.9); float R = mix(0.62, 1.60, B.z), w = (h(s) > 0.5 ? 1.0 : -1.0) * mix(2.4, 4.3, A.y) / mix(0.8, 1.25, B.z); float q = now * w + s * 60.0, r = R * (1.0 + 0.28 * sin(now * 1.7 + s * 31.0));
+		vec3 p = vec3(you.x + cos(q) * r, mix(low.y + 0.35, high.y - 0.15, C.x) + 0.30 * sin(now * 2.3 + s * 9.0), you.z + sin(q) * r); p = clamp(p, low, high); float arrive = smoothstep(0.0, 0.9, age), leave = gone / 0.9; at = mix(mix(door, p, arrive), door, leave * leave); vec3 dir = vec3(-sin(q) * w, 0.6 * cos(now * 2.3 + s * 9.0), cos(q) * w); dir = mix(p - door, dir, smoothstep(0.3, 0.9, age)); dir = mix(dir, door - p, step(0.01, gone)); M = face(dir + vec3(0.0001), -0.5 * sign(w)); fast = 1.0;
 	} else { s = seed; M = mat3(normalize(A), normalize(B), normalize(C)); at = O; size = length(A); gull = gulls; }
 	// wings
 	float side = v.x < 0.0 ? -1.0 : 1.0; float r = max(abs(v.x) - 0.036, 0.0); out_ = abs(v.x); float ph = now * rate * fast * 6.2832 * mix(0.88, 1.12, h(s + 0.9)) + s * 40.0; float amp = 1.0 - 0.85 * max(hold, mode == 3 ? glide : smoothstep(0.55, 0.9, sin(now * 0.8 + s * 25.0)) * (mode == 0 ? smoothstep(1.5, 3.0, now - B.x) : 1.0));

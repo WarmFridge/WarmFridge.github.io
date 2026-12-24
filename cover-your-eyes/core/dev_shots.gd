@@ -12,11 +12,12 @@ var hold := .6                            # --hold  how long each press lasts
 var grip := -1.0                          # --grip=sec  the hands stay closed until then
 var claw := false                        # --claw  the hands scratch back and forth
 var reach: Array = []                    # --reach=sec:x:y:z:shut,...  the right hand goes from point to point in the scene, open (0), closed (1) or closed and out of sight (2)
+var reach_left: Array = []               # --left=  the same for the left hand
 var walk: Array = []                     # --walk=sec:x:y:z,...  the head moves about, from where it was put
 var _t := 0.0
 var _i := 0
 var _wait := 0
-var _aim := Vector3(.038, .030, .105)
+var _off := [Vector3(-.038, .030, .105), Vector3(.038, .030, .105)]
 var _skip := 0.0
 var film: Array[Vector3] = []
 var spy: Camera3D                       # --cam=x:y:z:tx:ty:tz:fov  look from anywhere instead of from your eyes
@@ -34,6 +35,7 @@ func setup(player: Player, a: Dictionary) -> void:
 	if a.has("hands"):
 		var v: PackedStringArray = a["hands"].split(":"); hand = Vector3(float(v[0]), float(v[1]), float(v[2]))
 	for s in a.get("reach", "").split(",", false): reach.append(Array(s.split(":")).map(func(q): return float(q)))
+	for s in a.get("left", "").split(",", false): reach_left.append(Array(s.split(":")).map(func(q): return float(q)))
 	for s in a.get("walk", "").split(",", false): walk.append(Array(s.split(":")).map(func(q): return float(q)))
 	claw = a.has("claw"); grip = float(a.get("grip", "-1"))
 	if a.has("cam"):
@@ -62,10 +64,11 @@ func _process(dt: float) -> void:
 			h.set_meta("pose", Transform3D(b, p.eye() + Vector3(hand.x * s, hand.y, hand.z) + (Vector3(sin(_t * .7) * .03, 0, sin(_t * 7.0 + i * 2.0) * .055) if claw else Vector3.ZERO)))
 			h.set_meta("curl", .62 if claw else (1.15 if _t < grip else .25)); h.set_meta("hold", _t < grip)
 	if not walk.is_empty(): var w := _along(walk); p.cam.position = Vector3(w[1], w[2], w[3])
-	if not reach.is_empty():
-		var w := _along(reach); var h := p.hands[1]; var b := Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK).rotated(Vector3.RIGHT, .25); var to := Vector3(w[1], w[2], w[3])
-		if h.seen: _aim += (to - h.grip()).limit_length(.05) * .5
-		h.set_meta("pose", Transform3D(b, to + _aim)); h.set_meta("hold", w[4] > .5); h.set_meta("curl", lerpf(.25, .95, minf(w[4], 1.0)))
+	for k in 2:
+		var path: Array = reach if k == 1 else reach_left; if path.is_empty(): continue
+		var w := _along(path); var h := p.hands[k]; var b := Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK).rotated(Vector3.RIGHT, .25); var to := Vector3(w[1], w[2], w[3]); if k == 0: b = b * Basis.from_scale(Vector3(-1, 1, 1))
+		if h.seen: _off[k] += (to - h.grip()).limit_length(.05) * .5
+		h.set_meta("pose", Transform3D(b, to + _off[k])); h.set_meta("hold", w[4] > .5); h.set_meta("curl", lerpf(.25, .95, minf(w[4], 1.0)))
 		if w[4] > 1.5: h.set_meta("hold", false); h.remove_meta("pose")      # 2: closed, and out of the cameras' sight
 	if _wait > 0:
 		_wait -= 1

@@ -16,6 +16,11 @@ var sat := 0                             # how many are sitting
 var mats: Array[ShaderMaterial] = []     # sitting
 var air: ShaderMaterial                  # coming and going
 var mob: ShaderMaterial                  # round your head
+var mid := Vector3.INF                   # what the mob goes round, if it is not you
+var small: ShaderMaterial                # little ones, loose in the hut
+var large: ShaderMaterial
+var rooms: Node3D
+var centre := Vector3.ZERO
 var mobs: Node3D
 var landed: Array = []                   # [when, spot]: on the way in
 
@@ -31,7 +36,7 @@ var _r := RandomNumberGenerator.new()
 
 func setup(player: Player) -> void:
 	p = player; _r.seed = 4
-	for q in [["wire", Perches.WIRE], ["lane", Perches.LANE], ["fence", Perches.FENCE], ["frame", Perches.FRAME], ["tree", Perches.TREE], ["roof", Perches.ROOF], ["hedge", Perches.HEDGE], ["ground", Perches.GROUND]]:
+	for q in [["wire", Perches.WIRE], ["lane", Perches.LANE], ["fence", Perches.FENCE], ["frame", Perches.FRAME], ["tree", Perches.TREE], ["roof", Perches.ROOF], ["hedge", Perches.HEDGE], ["hutroof", Perches.HUTROOF], ["room", Perches.ROOM], ["ground", Perches.GROUND]]:
 		kinds[q[0]] = []
 		var a: Array = q[1]
 		for i in range(0, a.size(), 4):
@@ -59,6 +64,20 @@ func setup(player: Player) -> void:
 		for i in n: mm.set_instance_transform(i, Transform3D(Vector3(_r.randf(), _r.randf(), _r.randf()), Vector3(i / float(n), _r.randf_range(q[2], q[3]), _r.randf()), Vector3(_r.randf(), _r.randf(), _r.randf()), Vector3.ZERO))
 		mm.visible_instance_count = n
 
+	rooms = Node3D.new(); add_child(rooms); rooms.visible = false; small = _wing(2); large = _wing(2); small.set_shader_parameter("big", .32); small.set_shader_parameter("tint", Vector3(3.0, 2.3, 1.7)); small.set_shader_parameter("gulls", 0.0); small.set_shader_parameter("rate", 13.0); small.set_shader_parameter("spread", 4.5); large.set_shader_parameter("big", .95); large.set_shader_parameter("gulls", .4); large.set_shader_parameter("spread", 3.0)
+	for q in [["crow_fly", 230, small], ["crow_fly_hi", 11, large]]:
+		var rm := _many(q[0], q[1], q[2], false); (get_child(get_child_count() - 1) as Node).reparent(rooms); rm.visible_instance_count = q[1]
+		for i in q[1]: rm.set_instance_transform(i, Transform3D(Vector3(_r.randf(), _r.randf(), _r.randf()), Vector3(i / float(q[1]), _r.randf(), _r.randf()), Vector3(_r.randf(), _r.randf(), _r.randf()), Vector3.ZERO))
+
+## You are somewhere else now: everything near that is drawn well, everything far from it is not.
+func move_to(c: Vector3, fine: float, middling: float) -> void:
+	clear(); centre = c; kinds["near"] = []; kinds["ground"] = []; var n := [0, 0, 0]
+	for i in spots.size():
+		var s: Array = spots[i]; s[3] = (s[0] as Vector3).distance_to(c); s[4] = 0 if s[3] < fine else 1 if s[3] < middling else 2; n[s[4]] += 1
+		if s[2] == "ground": kinds["near" if s[3] < 6.5 else "ground"].append(i)
+	for lv in 3: _mm[lv].instance_count = 0; _mm[lv].instance_count = maxi(n[lv], 1); _mm[lv].visible_instance_count = 0
+	_mix(kinds["near"]); _mix(kinds["ground"])
+
 func _wing(mode: int) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://episodes/birds_of_a_feather/wing.gdshader"); m.set_shader_parameter("mode", mode); m.set_shader_parameter("tex_a", load("res://art/crow_fly_a.png")); m.set_shader_parameter("tex_n", load("res://art/crow_fly_n.png")); return m
 
@@ -70,11 +89,11 @@ func _many(id: String, n: int, m: Material, shadow: bool) -> MultiMesh:
 func _mix(a: Array) -> void:
 	for i in range(a.size() - 1, 0, -1): var j := _r.randi_range(0, i); var t = a[i]; a[i] = a[j]; a[j] = t
 
-func all_mats() -> Array: return mats + [air, mob, shade]
+func all_mats() -> Array: return mats + [air, mob, shade, small, large]
 func set_all(k: String, v) -> void: for m: ShaderMaterial in all_mats(): m.set_shader_parameter(k, v)
 
 func _process(dt: float) -> void:
-	now += dt; set_all("now", now); set_all("you", p.eye())
+	now += dt; set_all("now", now); set_all("you", p.eye()); if mid != Vector3.INF: mob.set_shader_parameter("you", mid)
 	for q in landed.duplicate(): if now >= q[0]: landed.erase(q); sit(q[1], gulls[q[1]] == 1)
 
 # ---------------------------------------------------------------- sitting
@@ -84,8 +103,9 @@ func unseen(v: Vector3) -> bool: return (v - p.eye()).normalized().dot(-p.cam.gl
 func sit(i: int, gull := false) -> void:
 	if shown[i] == 1: return
 	var s: Array = spots[i]; shown[i] = 1; gulls[i] = 1 if gull else 0; sat += 1; var lv: int = s[4]; var n: int = _who[lv].size(); _who[lv].append(i); _at[i] = n
-	var to := atan2(s[0].x, s[0].z); var yaw: float                         # which way is towards you
+	var to := atan2(s[0].x - centre.x, s[0].z - centre.z); var yaw: float                         # which way is towards you
 	if s[2] == "ground": yaw = to + _r.randfn(0.0, .75)
+	elif s[2] == "room": yaw = to + _r.randfn(0.0, .35)
 	else: yaw = s[1] + PI * .5; yaw += PI if cos(yaw - to) < 0.0 else 0.0; yaw += PI if _r.randf() < .14 else 0.0; yaw += _r.randf_range(-.18, .18)
 	if s[2] == "ground": _shade.set_instance_transform(i - spots.size() + _shade.instance_count, Transform3D(Basis.IDENTITY, s[0]))
 	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * _r.randf_range(1.02, 1.20) * (1.10 if gull else 1.0)); _mm[lv].set_instance_transform(n, Transform3D(b, s[0])); _mm[lv].set_instance_custom_data(n, Color(_r.randf(), 1.0 if gull else 0.0, 0, 0)); _mm[lv].visible_instance_count = n + 1

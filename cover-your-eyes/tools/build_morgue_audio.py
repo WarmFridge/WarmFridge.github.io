@@ -223,6 +223,7 @@ def voice(who, only=(), takes=8):
         elif sp['room'] in ('field', 'hush'):                                                              # called across open ground: no room round it, one faint answer off the barn
             if sp['room'] == 'hush': x = whisper(x, .72)
             x = np.concatenate([x, np.zeros(int(.7 * SR))]); far = lp(x, 1500, 1); y = hp(lp(x, 5200, 1), 170, 1); add(y, far[:len(y) - int(.31 * SR)], .31, .075); add(y, far[:len(y) - int(.47 * SR)], .47, .035); x = y
+        elif sp['room'] in ('hut', 'huthush'): x = wet(lp(whisper(x, .6) if sp['room'] == 'huthush' else x, 7000, 1), .42, .20, 3600)                                           # a small stone room with a low roof
         elif sp['room'] == 'next': x = np.tanh(x / np.abs(x).max() * 3); x = boxed(through(np.concatenate([np.zeros(200), x]), 820), .5)                       # shouting, through a steel wall
         else: x = wet(lp(x, 5200, 1), 1.5, .42, 3000)
         save(k, x, .85); print(f'   {best[0]:.2f} "{text}" heard as "{heard}"')

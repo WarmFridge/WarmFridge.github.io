@@ -32,4 +32,25 @@ def coat():
     for k in ('torso', 'thigh', 'shin'):
         a = np.asarray(Image.open(f'{ART}/{k}_a.png').convert('RGB'), float) / 255; l = a @ np.array([.3, .59, .11]); yellow = np.clip((a[..., 0] - a[..., 2] * 1.5) * 6, 0, 1); n = a.shape[0]; y, x = np.mgrid[0:n, 0:n]; w = np.sin(np.where((x // 20) % 2 == 0, x + y, x - y) * 2 * np.pi / 5.3) * .10; m = tile(41, n, 24, 4, .8) - .5
         base = np.array([.30, .235, .165]) if k == 'torso' else np.array([.215, .205, .185]); c = base * (l * 2.1 + w + m * .7)[..., None]; out = a * (1 - yellow[..., None]) + c * yellow[..., None]; Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save(f'{ART}/tweed_{k}_a.png')
-if __name__ == '__main__': soil(); weave('tweed', (92, 72, 50), (58, 46, 36), (150, 120, 74), 2.2); bark(); leaf(); coat()
+def stone():
+    """A wall of field stones under many coats of old whitewash."""
+    n = 1024; r = np.random.RandomState(51); H, I = clods(51, n, 1500, 24, 56); H = gaussian_filter(H / H.max(), 2.2, mode='wrap'); f = tile(52, n, 40, 3, .75); big = tile(53, n, 2, 3); h = np.clip(H * 1.7, 0, 1) ** .55; joint = 1 - step(.10, .42, H)
+    c = mix(np.ones((n, n, 1)) * col(150, 143, 126), col(196, 188, 168), step(.3, .8, I * .6 + big * .5)); c = c * (.62 + .38 * h + .22 * f)[..., None]; c = mix(c, col(108, 98, 82), joint * .40); gone = step(.60, .78, big * .55 + tile(54, n, 7, 4) * .55) * h; c = mix(c, col(104, 96, 86) * (.6 + .8 * f)[..., None], gone * .85); damp = step(.55, .85, tile(55, n, 3, 3)); c = c * (1 - .28 * damp)[..., None]
+    M.save('stone', c, h * 1.5 + .22 * f + .10 * tile(56, n, 90, 2), .93 * np.ones((n, n)), 0., None, 5.)
+def cracks():
+    """Two stages of a broken pane. Only the opacity matters."""
+    n = 512; r = np.random.RandomState(61); from PIL import ImageDraw
+    for k, (cx, cy, m) in enumerate(((300, 210, 9), (230, 280, 21))):
+        im = Image.new('L', (n * 2, n * 2), 0); d = ImageDraw.Draw(im); A = np.sort(r.rand(m) * 6.283); R = []
+        for a in A:
+            p = np.array([cx, cy], float) * 2; pts = [p]; L = r.uniform(.5, 1.) * n * (1 + .8 * k); b = a
+            for i in range(14): b += r.randn() * .07; p = p + np.array([np.cos(b), np.sin(b)]) * L / 14; pts.append(p)
+            d.line([tuple(q) for q in pts], fill=235, width=3); R.append(pts)
+        for ring in ((2, 5, 9) if k else (3,)):
+            for i in range(m):
+                if r.rand() < .72: d.line([tuple(R[i][ring]), tuple(R[(i + 1) % m][ring])], fill=190, width=2)
+        a = np.asarray(im.resize((n, n), Image.LANCZOS), float); y, x = np.mgrid[0:n, 0:n]; a = np.maximum(a, 200 * np.exp(-(np.hypot(x - cx, y - cy) / (9 + 9 * k)) ** 2)); out = np.dstack([np.full((n, n, 3), 225.), a]).astype(np.uint8); Image.fromarray(out).save(f'{ART}/crack{k}_a.png')
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) > 1: [globals()[k]() for k in sys.argv[1:]]; sys.exit()
+    soil(); weave('tweed', (92, 72, 50), (58, 46, 36), (150, 120, 74), 2.2); bark(); leaf(); coat()
