@@ -123,9 +123,11 @@ func _in_the_ear() -> void:
 		Snd.play("scuttle0", handset, 0.0, "World", .35); var t := 0.0
 		while t < 3.5 and gap.call() > .12:
 			t += get_process_delta_time(); var b := handset.global_basis.orthonormalized(); var c0: Vector3 = handset.global_transform.orthonormalized() * Vector3(0, .082, -.004)
-			var far := 2.15 if b.z.dot((p.eye() - c0).normalized()) < .35 else .75          # if the earpiece looks away from you, over the top of it and into sight
-			var a := lerpf(-.35, far, smoothstep(.7, 2.0, t)) + .03 * sin(t * 8.0); var n := (b.z * cos(a) * 1.3 + b.y * sin(a)).normalized(); var go := (b.y * cos(a) - b.z * sin(a) * .7 + b.x * .30 * sin(t * 1.9)); go = (go - n * go.dot(n)).normalized()
-			bug.global_transform = Transform3D(Basis(go.cross(n), n, -go), c0 + b.z * cos(a) * .0195 + b.y * sin(a) * .0290 - n * .014 * smoothstep(.7, .0, t)); await get_tree().process_frame
+			# It climbs over whichever edge is towards you and the ceiling, and right onto the back if the earpiece looks away.
+			var see := (p.eye() - c0).normalized(); var u := see * .7 + Vector3.UP; u -= b.z * u.dot(b.z); u = u.normalized() if u.length() > .15 else b.y; var w := b.z.cross(u)
+			var far := lerpf(2.45, .75, smoothstep(-.2, .5, b.z.dot(see)))
+			var a := lerpf(-.35, far, smoothstep(.6, 2.1, t)) + .03 * sin(t * 8.0); var n := (b.z * cos(a) * 1.3 + u * sin(a)).normalized(); var go := (u * cos(a) - b.z * sin(a) * .7 + w * .30 * sin(t * 1.9)); go = (go - n * go.dot(n)).normalized()
+			bug.global_transform = Transform3D(Basis(go.cross(n), n, -go), c0 + b.z * cos(a) * .0195 + u * sin(a) * .0290 - n * .014 * smoothstep(.7, .0, t)); await get_tree().process_frame
 	var side := 1.0 if at.call().distance_to(_ear_spot(1.0)) < at.call().distance_to(_ear_spot(-1.0)) else -1.0
 	_ear_at.position = Vector3(.095 * side, -.01, 0)
 	if gap.call() > .12:
