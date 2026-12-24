@@ -1,8 +1,11 @@
 # Cover Your Eyes
 
-Short, grounded VR episodes about common fears, for Meta Quest 3. Each one is its own small story. You stay in one spot, you can lean and look anywhere, and there is very little to do except be there. No monsters, no jump scares.
+Short, grounded VR episodes about common fears, for Meta Quest 3. Each one is its own small story. You stay in one spot, you can lean and look anywhere, and there is very little to do except be there. No monsters, nothing supernatural.
 
-**Episode one: Cold Storage** (claustrophobia, about five minutes). You wake up under a sheet, on something with wheels.
+You start in a room full of windows, one for each fear. Look at one, pinch, and lift it open.
+
+- **Cold Storage** (claustrophobia, about five minutes, lying down). You wake up under a sheet, on something with wheels.
+- **Slack Water** (thalassophobia, about six minutes, sitting down). A rowing boat on a clear day.
 
 ## Install
 
@@ -11,7 +14,7 @@ Short, grounded VR episodes about common fears, for Meta Quest 3. Each one is it
 3. Connect the headset to a computer and drop the APK onto [SideQuest](https://sidequestvr.com/).
 4. In the headset: Library, then *Unknown Sources*, then *Cover Your Eyes*.
 
-Hand tracking and controllers both work. Lie down if you can. Headphones help.
+Hand tracking and controllers both work. Pinch or close your hand to pick something up; with controllers, use the trigger or grip. Headphones help.
 
 **To leave at any time**, hold both hands over your eyes for two seconds, or hold B or Y.
 
@@ -22,16 +25,17 @@ A Godot 4.7 project. Open the folder in Godot, or let GitHub Actions build it (`
 | Folder | What is in it |
 | --- | --- |
 | `core/` | You (head, eyelids, breath), your hands and how they stop against solid things, the people, the sound |
+| `menu/` | The room with the windows |
 | `episodes/` | One folder per episode. The script of an episode reads top to bottom |
 | `art/`, `audio/` | Finished models, textures and sounds |
 | `tools/` | Python that makes all of the above from scratch |
 
 To look at an episode without a headset:
 
-    godot --path . --xr-mode off -- --from=tag
-    godot --path . --xr-mode off -- --from=tag --shots=/some/folder --at=5,12
+    godot --path . --xr-mode off -- --episode=0 --from=tag
+    godot --path . --xr-mode off -- --episode=1 --from=wave --shots=/some/folder --at=5,12
 
-Sections of Cold Storage: `ride`, `table`, `tag`, `slide`, `ajar`, `dark`. After adding textures, run `python3 tools/set_imports.py` once Godot has seen them.
+Sections of Cold Storage (episode 0): `ride`, `table`, `tag`, `slide`, `ajar`, `dark`. Of Slack Water (episode 1): `line`, `deep`, `wave`, `under`, `drag`, `dark`, `eye`. After adding textures, run `python3 tools/set_imports.py` once Godot has seen them.
 
 ## Credits
 

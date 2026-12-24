@@ -39,12 +39,11 @@ func _ready() -> void:
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ball.extra_cull_margin = 10.0
 	cam.add_child(ball)
-	var skin := Mat.baked("hand", 0.38)
 	for i in 2:
 		var c := XRController3D.new()
 		c.tracker = "left_hand" if i == 0 else "right_hand"; c.pose = "grip"
 		add_child(c); _pads.append(c)
-		var h := Hand.new(); add_child(h); h.setup(i == 0, skin); h.controller = c
+		var h := Hand.new(); add_child(h); h.setup(i == 0); h.controller = c
 		hands.append(h)
 	_start_xr()
 
@@ -104,7 +103,7 @@ func _keep_head_in() -> void:
 	if d.length() > 0.001:
 		global_position += d
 		if not _bumped:
-			Snd.play("thud1", cam.global_position - d.normalized() * 0.12, -9.0, "Steel", 0.3)
+			Snd.play("knock1", cam.global_position - d.normalized() * 0.12, -9.0, "Steel", 0.3)
 			for h in hands: h.buzz(0.5, 0.06)
 		_bumped = true
 	elif e.distance_to(e.clamp(limits.position + Vector3.ONE * .02, limits.end - Vector3.ONE * .02)) < 0.001:

@@ -1,0 +1,52 @@
+class_name SeaBody
+extends Node3D
+## Your own body from the neck down, in oilskins and boots. Sits in the boat, or hangs in the water.
+
+var p: Player
+var boat: Node3D                         # sitting in this, or null when you are in the water
+var pull := 0.0                          # how hard something has your right ankle
+var kick := 1.0
+var ankle := Vector3.ZERO                # where the rope goes round
+
+var _torso: Node3D
+var _thigh: Array[Node3D] = []
+var _shin: Array[Node3D] = []
+var _neck := Vector3.INF
+var _yaw := 0.0
+var _t := 0.0
+
+func setup(player: Player) -> void:
+	p = player; top_level = true; process_priority = 20
+	_torso = Build.model(self, "torso", Mat.baked("torso"))
+	for i in 2: _thigh.append(Build.model(self, "thigh", Mat.baked("thigh"))); _shin.append(Build.model(self, "shin", Mat.baked("shin")))
+
+func _aim(n: Node3D, at: Vector3, y: Vector3, z: Vector3) -> void:
+	y = y.normalized(); var x := y.cross(z).normalized(); n.global_transform = Transform3D(Basis(x, y, x.cross(y)), at)
+
+func _process(dt: float) -> void:
+	_t += dt
+	var c := p.cam.global_transform.orthonormalized(); var neck := c.origin + c.basis * Vector3(0, -.09, .07) + Vector3(0, -.10, 0)
+	var g := -c.basis.z; var want := atan2(-g.x, -g.z) if absf(g.y) < .85 else _yaw
+	if boat: want = clampf(want, -.5, .5) * .5
+	_yaw = lerp_angle(_yaw, want, 1.0 - exp(-dt * 1.4))
+	if _neck == Vector3.INF: _neck = neck; _yaw = 0.0
+	_neck = neck
+	var face := Basis(Vector3.UP, _yaw); var hip: Vector3
+	if boat: hip = boat.global_transform * Vector3(0, .33, .60)
+	else: hip = _neck + face * Vector3(sin(_t * .6) * .02, -.565, .02 + sin(_t * .43) * .03)
+	var up := (_neck - hip).normalized(); _aim(_torso, hip + up * .79, up, face.z)
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0; var h := hip + face * Vector3(s * .088, -.01, -.02); var k: Vector3; var a: Vector3; var toe := -face.z
+		if boat:
+			k = boat.global_transform * Vector3(s * .135, .445, .175); a = boat.global_transform * Vector3(s * .145, -.02, .10); toe = -boat.global_basis.z
+		else:
+			var w := sin(_t * 1.25 + i * 2.6) * kick; var t := (Vector3(s * .16, -1.0, -.62 - .30 * w)).normalized(); var q := (Vector3(s * .02, -1.0, .30 + .32 * sin(_t * 1.25 + i * 2.6 - .9) * kick)).normalized()
+			if i == 1: t = t.lerp(Vector3(.05, -1, -.04), pull).normalized(); q = q.lerp(Vector3(-.03, -1, .02), pull).normalized()
+			else: t = t.lerp(Vector3(-.30, -.72, -.75), pull * .7).normalized()
+			k = h + face * t * .425; a = k + face * q * .43; toe = -face.z + face * Vector3(0, -.55 - .5 * pull * i, 0)
+		k = h + (k - h).normalized() * .425
+		var z := (h - k).normalized(); var x := face.x; var y := z.cross(x).normalized(); x = y.cross(z); _thigh[i].global_transform = Transform3D(Basis(x, y, z), h)
+		_aim(_shin[i], k, k - a, -toe)
+		if i == 1: ankle = k + (a - k).normalized() * .345
+
+func hidden(v: bool) -> void: visible = not v

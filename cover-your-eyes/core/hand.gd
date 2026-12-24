@@ -15,6 +15,7 @@ const SKIN := 0.0085                    # half a finger's thickness
 
 signal hit(where: Vector3, speed: float)
 signal slid(where: Vector3, amount: float)
+signal scraped(from: Vector3, to: Vector3, normal: Vector3)   ## one fingernail dragged along something
 
 var left := false
 var seen := false
@@ -25,6 +26,10 @@ var solids: Array[Callable] = []         # each takes a point and returns how fa
 var tracker: XRHandTracker
 var controller: XRController3D
 var near_eyes := false
+var raw := 0.0:                          # 0 whole, 1 ruined
+	set(v):
+		raw = clampf(v, 0.0, 1.0)
+		if _mat: _mat.set_shader_parameter("raw", raw)
 
 var _skel: Skeleton3D
 var _mesh: MeshInstance3D
@@ -33,16 +38,21 @@ var _anchor := Vector3.ZERO
 var _touching := Vector3.ZERO
 var _last := Vector3.ZERO
 var _slide := 0.0
+var _pinch := false
+var _mat: ShaderMaterial
+var _nail: PackedVector3Array = [Vector3.INF, Vector3.INF, Vector3.INF, Vector3.INF, Vector3.INF]
 
-func setup(is_left: bool, material: Material) -> void:
+func setup(is_left: bool) -> void:
 	left = is_left
+	_mat = ShaderMaterial.new(); _mat.shader = load("res://core/hand.gdshader")
+	for k in ["a", "n", "r", "w"]: _mat.set_shader_parameter("tex_" + k, load("res://art/hand_%s.png" % k))
 	real.resize(BONES); shown.resize(BONES)
 	var root: Node = load("res://art/hand.glb").instantiate()
 	add_child(root)
 	_skel = root.find_children("*", "Skeleton3D", true, false)[0]
 	_mesh = root.find_children("*", "MeshInstance3D", true, false)[0]
-	_mesh.material_override = material; _mesh.layers = 3      # layer 2: things that are allowed to shadow a small lamp
-	_mesh.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
+	_mesh.material_override = _mat; _mesh.layers = 3      # layer 2: things that are allowed to shadow a small lamp
+	_mesh.custom_aabb = AABB(Vector3(-700, -700, -700), Vector3(1400, 1400, 1400))      # it is posed in world space, so never let it be culled
 	top_level = true
 	# The left hand is the right hand in a mirror.
 	global_transform = Transform3D(Basis.from_scale(Vector3(-1 if left else 1, 1, 1)), Vector3.ZERO)
@@ -57,12 +67,12 @@ func update(origin: Transform3D, dt: float) -> void:
 	var c := (real[0] + real[11]) * 0.5
 	speed = lerpf(speed, (c - _last).length() / maxf(dt, 0.001), 0.4) if _last != Vector3.ZERO else 0.0
 	_last = c
-	_collide(c, dt)
+	_collide(c, dt); _pinch = pinching()
 	_pose()
 
 func _read(origin: Transform3D) -> bool:
 	if has_meta("pose"):                   # set by the developer tool
-		canned(get_meta("pose"), .25, .15)
+		canned(get_meta("pose"), get_meta("curl", .25), get_meta("curl", .15))
 		return true
 	if tracker != null and tracker.has_tracking_data:
 		for i in BONES:                    # XRHandTracker has the palm first, then the same order as ours
@@ -110,26 +120,73 @@ func _collide(c: Vector3, dt: float) -> void:
 			if worst == Vector3.ZERO: break
 	var on := Vector3(signf(push.x) if absf(push.x) > 1e-5 else 0.0, signf(push.y) if absf(push.y) > 1e-5 else 0.0, signf(push.z) if absf(push.z) > 1e-5 else 0.0)
 	var goal := push
+	var claw := _clawing(push) if on != Vector3.ZERO else false
+	var slack := .012 if claw else .045
 	if on != Vector3.ZERO:
 		if _touching == Vector3.ZERO:
 			_anchor = c
 			hit.emit(c + push, speed)
-		# Skin grips: the hand stays planted until you drag it about a hand's width.
+		# Skin grips: the hand stays planted until you drag it about a hand's width. Nails give sooner, and scrape.
 		for a in 3:
 			if on[a] == 0.0:
 				var gap := c[a] - _anchor[a]
-				if absf(gap) > 0.045:
-					var moved := absf(gap) - 0.045
+				if absf(gap) > slack:
+					var moved := absf(gap) - slack
 					_anchor[a] += signf(gap) * moved
 					_slide += moved
 				goal[a] = _anchor[a] - c[a]
 		if _slide > 0.05:
-			slid.emit(c + push, _slide); _slide = 0.0
+			if not claw: slid.emit(c + push, _slide)
+			_slide = 0.0
 	else:
 		_slide = 0.0
 	_touching = on
 	_shift = goal if on != Vector3.ZERO else _shift.lerp(Vector3.ZERO, 1.0 - exp(-dt * 18.0))
 	for i in BONES: shown[i] = real[i] + _shift
+	_scrape(push, claw)
+
+## How far joint i would be inside something, along the way it is being pushed out.
+func _depth(i: int, axis: int) -> float:
+	var d := 0.0
+	for s in solids: d = maxf(d, absf((s.call(real[i]) as Vector3)[axis]))
+	return d
+
+## Curled fingers: the tips are up against it and the palm is not.
+func _clawing(push: Vector3) -> bool:
+	var ax := push.abs().max_axis_index(); var tip := 0.0; var palm_d := 0.0
+	for i in TIPS: tip = maxf(tip, _depth(i, ax))
+	for i in [6, 11, 16, 21, 5, 20]: palm_d = maxf(palm_d, _depth(i, ax))
+	return tip - palm_d > .020
+
+func _scrape(push: Vector3, claw: bool) -> void:
+	if not claw: _nail.fill(Vector3.INF); return
+	var ax := push.abs().max_axis_index(); var n := Vector3.ZERO; n[ax] = signf(push[ax])
+	var most := absf(push[ax])
+	for k in 5:
+		var i := TIPS[k]
+		if most - _depth(i, ax) > .010: _nail[k] = Vector3.INF; continue
+		var q := shown[i]; q[ax] = q[ax] - n[ax] * (SKIN + most - _depth(i, ax))
+		var was := _nail[k]
+		if was == Vector3.INF or was.distance_to(q) > .07: _nail[k] = q
+		elif was.distance_to(q) > .005: _nail[k] = q; scraped.emit(was, q, n)
+
+## Thumb and first finger together, or the trigger.
+func pinching() -> bool:
+	if controller != null and controller.get_float("trigger") > .6: return true
+	return seen and tracker != null and tracker.has_tracking_data and real[4].distance_to(real[9]) < (.030 if _pinch else .020)
+
+## Closed round something: a pinch, a fist, or the grip button.
+func holding() -> bool:
+	if controller != null and maxf(controller.get_float("grip"), controller.get_float("trigger")) > .55: return true
+	if has_meta("hold"): return get_meta("hold")
+	if not seen or tracker == null or not tracker.has_tracking_data: return false
+	var c := palm(); return pinching() or (real[14].distance_to(c) < .062 and real[19].distance_to(c) < .062)
+
+## Back to an ordinary pair of hands between episodes.
+func reset() -> void:
+	solids.clear(); raw = 0.0; _mesh.material_override = _mat
+	for s in [hit, slid, scraped]:
+		for c in s.get_connections(): s.disconnect(c["callable"])
 
 func touching() -> bool: return _touching != Vector3.ZERO
 

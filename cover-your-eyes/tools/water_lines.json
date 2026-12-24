@@ -1,0 +1,27 @@
+{
+ "_note": "Who says what in Slack Water. Len is on a handheld radio (room = radio), and once from a radio that is sinking (room = sunk).",
+ "speakers": {
+  "len": {"voice": "en_US-john-medium", "pace": 1.12, "pitch": -1.8, "room": "radio"},
+  "len_fast": {"voice": "en_US-john-medium", "pace": 0.94, "pitch": -1.2, "room": "radio"},
+  "len_sunk": {"voice": "en_US-john-medium", "pace": 1.08, "pitch": -1.6, "room": "sunk"}
+ },
+ "lines": {
+  "w1": ["len", "Morning. It's Len, up at the lookout. Give me a wave if this is getting through."],
+  "w2": ["len", "There you are. Your microphone's still dead, so I'll do the talking."],
+  "w2b": ["len", "Well, I can see you. Your microphone's still dead, so I'll do the talking."],
+  "w3": ["len", "Lovely out there. Not a breath of wind. Have a look over the side."],
+  "w4": ["len", "That's clean sand, twenty metres down. You can see every ripple."],
+  "w5": ["len", "Go on, drop your line in."],
+  "w6": ["len", "And that's slack water. The tide has stopped. Nothing will move now for ten minutes."],
+  "w7": ["len", "You ought to have touched the bottom by now."],
+  "w8": ["len", "Hang on. You've drifted off the shelf. That's the trench you're over."],
+  "w9": ["len", "Don't let it bother you. You float just the same on twenty metres as you do on four thousand."],
+  "w10": ["len", "What are the birds doing?"],
+  "w11": ["len", "That's odd. I've just lost the far buoy."],
+  "w12": ["len", "There goes the next one."],
+  "w13": ["len_fast", "Oh, no. No, no. Listen to me. Turn the bow into it. Turn into it, and hold on!"],
+  "w14": ["len_sunk", "Can you hear me? Stay where I can see you. I'm coming out to you. Can you hear me?"],
+  "w15": ["len", "It's gone flat calm again. I can see the boat. I can't see you."],
+  "w16": ["len", "Give me a wave, if you can hear me."]
+ }
+}

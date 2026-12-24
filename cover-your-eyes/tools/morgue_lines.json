@@ -4,7 +4,8 @@
     "porter": {"voice": "en_US-john-medium", "pace": 1.08, "pitch": -0.6, "room": "corridor"},
     "helper": {"voice": "en_US-ljspeech-high", "pace": 1.05, "pitch": -0.8, "room": "corridor"},
     "harlan": {"voice": "en_US-norman-medium", "pace": 1.16, "pitch": -1.0, "room": "exam"},
-    "reyes": {"voice": "en_US-kristin-medium", "pace": 1.08, "pitch": 0.0, "room": "exam"}
+    "reyes": {"voice": "en_US-kristin-medium", "pace": 1.08, "pitch": 0.0, "room": "exam"},
+    "next": {"voice": "en_US-john-medium", "pace": 0.86, "pitch": 1.2, "room": "next"}
   },
   "lines": {
     "a1": ["porter", "Mind the wall there."],
@@ -46,12 +47,12 @@
     "e2": ["harlan", "Leave it a second. I need the number off the door."],
     "e3": ["reyes", "Did you hear that?"],
     "e4": ["harlan", "That's the compressor. It's been knocking all week."],
-    "e5": ["reyes", "Does this place ever bother you?"],
-    "e6": ["harlan", "What about it?"],
-    "e7": ["reyes", "How quiet they are."],
-    "e8": ["harlan", "You get used to it."],
     "e9": ["harlan", "Okay, you can shut it now."],
     "f1": ["reyes", "Night, doctor."],
-    "f2": ["harlan", "Good night."]
+    "f2": ["harlan", "Good night."],
+    "g1": ["harlan", "There goes that compressor again."],
+    "g2": ["next", "Hey! Hey, I'm in here! I'm awake!"],
+    "g3": ["next", "Please! Somebody! I'm not dead!"],
+    "g4": ["next", "Please."]
   }
 }

@@ -1,6 +1,6 @@
 # Episodes
 
-Rules for all of them: it could really happen, it is played straight, it starts calm and tightens slowly, and it ends on the thing you were dreading. You stay put. Nothing leaps at you.
+Rules for all of them: it could really happen, it is played straight, it starts calm and tightens slowly, and it ends on the thing you were dreading. You stay put. If something startles you, it is because it would have.
 
 | # | Fear | Working idea | Mixed reality |
 | --- | --- | --- | --- |
@@ -13,10 +13,12 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 | 7 | Snakes | Under the house to fix a pipe, on your stomach. | No |
 | 8 | Birds | A scarecrow's field at dusk. | No |
 | 9 | Trypophobia | A skin clinic, a magnifier, and your own hand. | Yes |
-| 10 | Thalassophobia | An observation bell on a cable. The cable goes slack. | No |
+| 10 | Thalassophobia | **Slack Water.** A rowing boat, a flat blue sea, and a friend on the radio. | No |
 | 11 | Nyctophobia | A power cut. Someone says they are home. | Yes |
 | 12 | Being watched | See below. Last on purpose. | Yes |
 
 **12, being watched.** You are watching television in your living room. Small things are not where you left them. By the end you understand that someone has been living in the house the whole time.
 
-Everything except number 1 is a plan, not a promise.
+Finished so far: numbers 1 and 10. The rest is a plan, not a promise.
+
+**The menu** is a round room with a window for each fear. You see something true through each one, never what is going to happen. The ones that are not ready are shuttered.

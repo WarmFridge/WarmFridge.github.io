@@ -11,6 +11,7 @@ const IN_MAX := Vector3(0.355, 1.345, -1.37)
 const HL := .58                          # how far each of them leans over you
 const RL := .48
 const DEPTH := -3.30                     # how far the tray slides
+const NEXT := Vector3(.50, 1.10, -3.22)  # the drawer beside yours, at the height of your ear
 
 var you: Node3D                          # everything that travels with the tray
 var room: Node3D
@@ -34,6 +35,7 @@ var pen_light: Node3D
 var pen_spot: SpotLight3D
 var foot: Node3D
 var roach: Roach
+var marks: Scratches
 var env: Environment
 
 var _bars_z := 0.0
@@ -57,7 +59,7 @@ func run() -> void:
 	_build()
 	p.wants_out.connect(func(): set_process(false))
 	for h in p.hands:
-		h.hit.connect(_hit.bind(h)); h.slid.connect(_slid.bind(h))
+		h.hit.connect(_hit.bind(h)); h.slid.connect(_slid.bind(h)); h.scraped.connect(_scraped.bind(h))
 	p.place(EYE, Vector3.UP, Vector3.FORWARD)
 	p.limits = AABB(EYE + Vector3(-.16, -.05, -.12), Vector3(.32, .16, .26))
 	p.dark(1.0); p.lids(0.0)
@@ -227,8 +229,8 @@ func _tag() -> void:
 	if from == "tag": _enter_room(); _people(true); _lamp(1.0); _set_edge(.235); sheet.set_shader_parameter("see_through", 0.0); _hands_at_rest(); p.dark(0.0); p.lids(1.0); Snd.muffle(20000.0); harlan.lean = HL; reyes.lean = RL; harlan.look = EYE
 	_watch = false
 	# She fills in the tag above your chest.
-	_tag_mode = 1; _tag_flip = 1.0; _lifted = 1.0; reyes.pinch_l = 1.0; reyes.pinch_r = 1.0
-	move_hand(reyes, false, Person.grip(EYE + Vector3(-.27, .25, .40), Vector3(.9, -.1, -.3), Vector3(.2, -1, .1)), .9)
+	_tag_mode = 1; _tag_flip = 1.0; _lifted = 1.0; reyes.pinch_l = 1.0; reyes.key_r = 1.0
+	move_hand(reyes, false, _key(EYE + Vector3(-.25, .25, .40), Vector3(.95, 0, -.3), true), .9)
 	move_hand(reyes, true, Person.grip(EYE + Vector3(-.16, .31, .56), Vector3(.75, -.25, -.65), Vector3(-.3, -.8, -.4)), .9)
 	reyes.look = EYE + Vector3(-.2, .2, .5)
 	await wait(1.0)
@@ -240,18 +242,18 @@ func _tag() -> void:
 	move_hand(reyes, true, _rest_hand(reyes, true), 1.0); reyes.pinch_l = 0.0
 	await say("d3", reyes)
 	# She holds it out across you, blank side down. He is looking at the clock again and closes his fingers on nothing.
-	move_hand(reyes, false, Person.grip(EYE + Vector3(-.205, .44, .03), Vector3(1, -.1, 0), Vector3(0, -1, 0)), 1.6)
+	move_hand(reyes, false, _key(EYE + Vector3(-.190, .42, .03), Vector3(1, .06, 0), true), 1.6)
 	reyes.look = _face(harlan)
 	await wait(1.0)
 	harlan.look = Vector3(.4, 2.0, 3.8)
-	move_hand(harlan, false, Person.grip(EYE + Vector3(.240, .445, .03), Vector3(-1, -.1, 0), Vector3(0, -1, 0)), 1.4); harlan.pinch_r = .45
+	move_hand(harlan, false, _key(EYE + Vector3(.232, .405, .035), Vector3(-1, .10, 0), false), 1.4); tween(.5, func(v): harlan.key_r = v, 0.0, .62)   # open, waiting for it
 	await wait(1.35)
-	reyes.pinch_r = .2; harlan.pinch_r = 1.0
+	tween(.16, func(v): reyes.key_r = v, 1.0, .55); tween(.14, func(v): harlan.key_r = v, .62, 1.0)
 	_tag_mode = 3; _fall_from = tag.global_transform; _brush = Vector2.ZERO
 	tween(.62, func(v): _fall = v, 0.0, 1.0, Tween.TRANS_QUAD)
 	tween(.5, func(v): tag_blur(v), 0.0, 1.0)
 	get_tree().create_timer(.10).timeout.connect(func():
-		move_hand(harlan, false, Person.grip(EYE + Vector3(.20, .33, .05), Vector3(-1, -.5, 0), Vector3(-.4, -1, 0)), .28); harlan.pinch_r = .1; harlan.look = EYE; reyes.look = EYE)
+		move_hand(harlan, false, Person.grip(EYE + Vector3(.22, .30, .05), Vector3(-1, -.45, 0), Vector3(-.3, -1, .5)), .28); tween(.2, func(v): harlan.key_r = v, 1.0, 0.0); harlan.curl_r = .22; harlan.look = EYE; reyes.look = EYE)
 	await wait(.46)
 	p.tween_lids(1.0, .0, .10); await wait(.14)
 	Snd.play("paper", EYE + Vector3(0, .03, .01), 7.0, "World", .25); p.pulse = 84.0
@@ -263,19 +265,19 @@ func _tag() -> void:
 	await say("d3b", reyes)
 	# He picks it off your face by the corner, and for a moment you are the only one reading it.
 	var c := tag.global_position
-	harlan.pinch_r = .5
-	move_hand(harlan, false, Person.grip(c + Vector3(.222, .060, .01), Vector3(-1, -.15, 0), Vector3(-.1, -1, 0)), 1.1)
+	tween(.7, func(v): harlan.key_r = v, 0.0, .6); harlan.curl_r = .35
+	move_hand(harlan, false, _key(c + Vector3(.200, .034, .01), Vector3(-1, -.12, 0), false), 1.1)
 	await wait(1.15)
-	harlan.pinch_r = 1.0; Snd.play("paper", EYE + Vector3(.06, .04, 0), 2.0, "World", .25)
+	tween(.2, func(v): harlan.key_r = v, .6, 1.0); Snd.play("paper", EYE + Vector3(.06, .04, 0), 2.0, "World", .25)
 	await wait(.25)
 	_tag_from = harlan; _tag_flip = 0.0; _lift_from = tag.global_basis.orthonormalized(); _tag_hold = tag.global_position; _tag_last = _tag_hold; _tag_mode = 1
 	tween(1.3, func(v): _lifted = v)
 	tween(1.5, func(v): tag_blur(v), 1.0, 0.0)
-	move_hand(harlan, false, Person.grip(EYE + Vector3(.225, .262, -.005), Vector3(-1, -.1, 0), Vector3(0, -1, 0)), 1.8)
-	move_hand(reyes, false, _rest_hand(reyes, false), 1.4); reyes.pinch_r = 0.0
+	move_hand(harlan, false, _key(EYE + Vector3(.202, .240, -.005), Vector3(-1, .05, 0), false), 1.8)
+	move_hand(reyes, false, _rest_hand(reyes, false), 1.4); tween(.6, func(v): reyes.key_r = v, .55, 0.0)
 	await wait(2.2); p.pulse = 94.0
 	await wait(4.4)                                                         # long enough to read every line
-	move_hand(harlan, false, Person.grip(EYE + Vector3(.29, .44, .05), Vector3(-1, .1, 0), Vector3(0, -1, 0)), 1.4)
+	move_hand(harlan, false, _key(EYE + Vector3(.268, .42, .05), Vector3(-1, .18, 0), false), 1.4)
 	harlan.look = EYE + Vector3(.1, .42, .04)
 	tween(.9, func(v): _tag_flip = v)                                     # he turns it over to read it himself
 	await wait(1.5)
@@ -287,19 +289,19 @@ func _tag() -> void:
 	await say("d8", harlan)
 	p.pulse = 98.0
 	# On the toe.
-	move_hand(reyes, false, Person.grip(EYE + Vector3(-.10, .42, .05), Vector3(1, -.1, 0), Vector3(0, -1, 0)), .9)
-	await wait(1.0); _tag_from = reyes; reyes.pinch_r = 1.0; harlan.pinch_r = 0.0; move_hand(harlan, false, _rest_hand(harlan, false), 1.0)
+	move_hand(reyes, false, _key(EYE + Vector3(-.130, .42, .045), Vector3(1, .10, 0), true), .9); tween(.7, func(v): reyes.key_r = v, 0.0, .6)
+	await wait(1.0); _tag_from = reyes; tween(.2, func(v): reyes.key_r = v, .6, 1.0); tween(.3, func(v): harlan.key_r = v, 1.0, 0.0); move_hand(harlan, false, _rest_hand(harlan, false), 1.0)
 	await say("d9", harlan)
 	reyes.look = EYE + Vector3(.1, .1, 1.7)
 	walk(reyes, Vector3(-.60, 0, 1.55), PI / 2, 2.4)
-	move_hand(reyes, false, Person.grip(EYE + Vector3(.02, .16, 1.62), Vector3(1, -.2, 0), Vector3(0, -1, 0)), 2.6)
+	move_hand(reyes, false, _key(EYE + Vector3(-.06, .10, 1.68), Vector3(1, -.25, 0), true), 2.6)
 	await wait(2.8)
 	reyes.lean = .5
 	for i in 2:
 		Snd.play("paper", EYE + Vector3(.1, .05, 1.7), 2.0, "World", .8)
 		tween(.18, func(v): foot.rotation.x = v, 0.0, -.10); await wait(.2); tween(.4, func(v): foot.rotation.x = v, -.10, 0.0); await wait(.9)
 		p.hands[0].buzz(.15, .05)
-	_tag_mode = 2; reyes.pinch_r = 0.0
+	_tag_mode = 2; tween(.3, func(v): reyes.key_r = v, 1.0, 0.0)
 	tween(1.0, func(v): reyes.lean = v, .5, .1)
 	move_hand(reyes, false, _rest_hand(reyes, false), 1.0)
 	await wait(1.0)
@@ -349,21 +351,18 @@ func _ajar() -> void:
 	tween(1.5, Snd.muffle, 3800.0, 1100.0)
 	p.pulse = 104.0
 	Snd.play("pen", Vector3(.1, 1.2, WALL_Z + .3), -2.0, "World", .6)
-	await wait(5.0)
+	await wait(3.2)
 	roach.go()
-	await wait(9.0)
-	if _knocks > 0:
-		await say("e3", Vector3(-.4, 1.5, WALL_Z + .7), 2.0); await wait(.8)
-		await say("e4", Vector3(.4, 1.55, WALL_Z + .7), 2.0)
-	else:
-		await say("e5", Vector3(-.4, 1.5, WALL_Z + .7), 2.0); await wait(.6)
-		await say("e6", Vector3(.4, 1.55, WALL_Z + .7), 2.0); await wait(1.2)
-		await say("e7", Vector3(-.4, 1.5, WALL_Z + .7), 2.0); await wait(1.4)
-		await say("e8", Vector3(.4, 1.55, WALL_Z + .7), 2.0)
-	await wait(6.0)
-	_flick = .5; Snd.play("bulb_cool", bulb, 0.0, "Steel", .5); await wait(3.5)
+	await wait(8.0)
+	# It comes from the drawer beside yours. They think it is the machinery.
+	Snd.play("knock1", NEXT, -15.0, "Steel", .6, .92); await wait(.55); Snd.play("knock3", NEXT, -13.0, "Steel", .6, .92)
+	await wait(1.7)
+	await say("e3", Vector3(-.4, 1.5, WALL_Z + .7), 2.0); await wait(.6)
+	await say("e4", Vector3(.4, 1.55, WALL_Z + .7), 2.0)
+	await wait(5.5)
+	_flick = .5; Snd.play("bulb_cool", bulb, 0.0, "Steel", .5); await wait(2.5)
 	_flick = 1.0
-	await wait(4.0)
+	await wait(4.5)
 	await say("e9", Vector3(.4, 1.55, WALL_Z + .7), 2.0)
 	p.pulse = 112.0
 	tween(.42, func(v): door.rotation.y = v, .17, 0.0, Tween.TRANS_QUAD)
@@ -377,50 +376,80 @@ func _ajar() -> void:
 	_lights_out()
 
 func _lights_out() -> void:
-	_bulb_e = 0.0; bulb.visible = false; glim.visible = false; bulb_halo.set_shader_parameter("power", 0.0); bulb_mat.albedo_color = Color.BLACK
+	_dead_bulb()
 	room.visible = false; harlan.visible = false; reyes.visible = false; lamp.visible = false; fill.visible = false; bounce.visible = false
-	env.ambient_light_energy = 0.0
 	Snd.play("bulb_cool", bulb, 2.0, "Steel", .5)
+
+func _dead_bulb() -> void:
+	_bulb_e = 0.0; bulb.visible = false; glim.visible = false; bulb_halo.set_shader_parameter("power", 0.0); bulb_mat.albedo_color = Color.BLACK
+	env.ambient_light_energy = 0.0
+
+## The switch is in the door. A hard enough knock closes it again for a moment.
+func _spark(sec: float) -> void:
+	_bulb_e = 1.0; _flick = .12; bulb.visible = true; glim.visible = true; env.ambient_light_energy = 1.0
+	_sparks += 1; var me := _sparks
+	await wait(sec)
+	if me == _sparks: _dead_bulb()
+
+func _next_door(vol: float, light := 0.0) -> void:
+	Snd.play("bang%d" % (randi() % 4), NEXT + Vector3(0, randf_range(-.10, .12), randf_range(-.18, .22)), vol, "Steel", .5, randf_range(.95, 1.04))
+	_jolt(.0045 * clampf((vol + 12.0) / 14.0, .2, 1.2))
+	for h in p.hands: h.buzz(clampf((vol + 14.0) / 16.0, .15, 1.0), .09)
+	if light > 0.0: _spark(light)
 
 func _jump_to_drawer() -> void:
 	_enter_room(); _set_edge(.235); sheet.set_shader_parameter("see_through", 0.0); p.dark(0.0); p.lids(1.0); drawer.visible = true
 	_ride_tray(DEPTH); _solids([_in_steel]); p.limits = AABB(Vector3(-.23, .985, -3.60), Vector3(.46, .235, .52)); Snd.muffle(340.0); _lights_out()
 
 func _dark() -> void:
-	await wait(2.5)
+	await wait(1.2)
 	await say("f1", Vector3(-.5, 1.5, WALL_Z + 1.0), 4.0)
-	await say("f2", Vector3(.5, 1.5, WALL_Z + 1.2), 4.0)
-	_knocks = 0
-	# If you knock now, the footsteps stop. For a moment.
-	var a := Vector3(.2, .1, WALL_Z + 1.0); var b := Vector3(-1.8, .1, 4.6); var heard := false
-	for i in 11:
-		Snd.play("step%d" % (i % 4), a.lerp(b, i / 10.0), 9.0, "World", 1.2)
-		await wait(.62)
-		if _knocks > 0 and not heard and i > 1:
-			heard = true
-			await wait(4.5)
-			_knocks = 0
-	await wait(.6)
+	Snd.play("f2", Vector3(.5, 1.5, WALL_Z + 1.4), 6.0, "World", 1.0)
+	var a := Vector3(.2, .1, WALL_Z + 1.0); var b := Vector3(-1.8, .1, 4.6)
+	for i in 7:
+		Snd.play("step%d" % (i % 4), a.lerp(b, i / 6.0), 9.0, "World", 1.2)
+		await wait(.54)
 	Snd.play("switch", Vector3(-1.8, 1.2, 4.4), 8.0, "World", 1.5)
-	await wait(1.4)
+	await wait(1.1)
 	Snd.play("far_door", Vector3(-1.8, 1.2, 5.0), 9.0, "World", 1.5)
-	await wait(7.0)
-	Snd.play("compressor_start", Vector3(.8, .5, -4.6), 6.0, "World", 1.5)
-	var c := Snd.play("compressor_loop", Vector3(.8, .5, -4.6), 2.0, "World", 1.5); c.gain = -24.0; Snd.fade(c, 0.0, 2.0)
-	await wait(6.0)
-	roach.path = [[roach.position, Vector3.UP, 0.0], [Vector3(.20, .912, -3.27), Vector3.UP, 1.2], [Vector3(.13, .912, -3.35), Vector3.UP, 2.2], [Vector3(.105, .912, -3.31), Vector3.UP, 20.0]]
-	roach.go()
-	await wait(13.0)
-	Snd.fade(c, -45.0, 1.2, true)
-	Snd.play("compressor_start", Vector3(.8, .5, -4.6), -2.0, "World", 1.5, .8)
+	await wait(4.4)
+	# You are not the only one they got wrong.
+	Snd.play("next_nails", NEXT, -7.0, "Steel", .5)
+	await wait(2.4)
+	p.breathing = false                                                     # you hold your breath to listen
+	Snd.play("next_nails", NEXT + Vector3(0, .05, -.05), -3.0, "Steel", .5, .93)
+	await wait(3.4)
+	roach.path = [[Vector3(.012, IN_MAX.y - .001, DEPTH + .015), Vector3.DOWN, 0.0], [Vector3(.0, IN_MAX.y - .001, DEPTH - .03), Vector3.DOWN, .5], [Vector3(.16, IN_MAX.y - .001, DEPTH - .16), Vector3.DOWN, 60.0]]
+	roach.position = roach.path[0][0]; roach.quiet()
+	_next_door(10.0, .34)
+	p.pulse = 134.0
+	await wait(.9); p.breathing = true; roach.go()
+	await wait(1.0)
+	Snd.play("g2", NEXT, 5.0, "Steel", .5)
+	for g in [.30, .27, .62, .29, .26, .31, .95, .28, .33, .27]: _next_door(randf_range(2.0, 8.0), .20 if randf() < .55 else 0.0); await wait(g)
+	Snd.play("g3", NEXT, 5.0, "Steel", .5)
+	await wait(.8)
+	for g in [.34, .31, .58, .36, .33, .9, .52]: _next_door(randf_range(0.0, 6.0), .26 if randf() < .6 else 0.0); await wait(g)
 	roach.quiet()
-	# Nothing left but you.
-	tween(14.0, func(v): p.pulse = v, 112.0, 72.0)
-	await wait(15.0)
-	p.breathing = false
-	await wait(5.0)
-	p.pulse = 0.0
+	_next_door(-3.0); await wait(1.25); _next_door(-8.0); await wait(1.6)
+	Snd.play("g4", NEXT, 1.0, "Steel", .5)
+	await wait(2.4)
+	# Knock now, and you get an answer.
+	_knocks = 0
+	for i in 10:
+		await wait(.4)
+		if _knocks > 0: await wait(1.3); Snd.play("knock1", NEXT, -10.0, "Steel", .6, .92); await wait(1.2); break
+	Snd.play("far_door", Vector3(-1.8, 1.2, 5.0), 9.0, "World", 1.5)
+	await wait(1.6)
+	await say("g1", Vector3(-1.2, 1.5, 3.4), 13.0)
+	await wait(.7)
+	Snd.play("far_door", Vector3(-1.8, 1.2, 5.0), 7.0, "World", 1.5)
+	tween(6.0, func(v): p.pulse = v, 134.0, 84.0)
+	await wait(4.0)
+	Snd.play("next_nails", NEXT, -12.0, "Steel", .5, .88)
 	await wait(3.0)
+	p.breathing = false; p.pulse = 0.0
+	await wait(1.5)
 
 # ================================================================ stage directions
 
@@ -473,6 +502,9 @@ func _set_edge(v: float) -> void: _edge = v; sheet.set_shader_parameter("edge", 
 func _jolt(a: float) -> void:
 	tween(.35, func(k): p.slide_by(Vector3(0, a * sin(k * 18.0) * (1.0 - k) - _j, 0)); _j = a * sin(k * 18.0) * (1.0 - k), 0.0, 1.0, Tween.TRANS_LINEAR)
 var _j := 0.0
+var _sparks := 0
+var _scrape_len := 0.0
+var _scrape_at := 0.0
 var _scribble := 0.0
 var _tag_from: Person
 var _tag_flip := 0.0
@@ -497,7 +529,7 @@ func _enter_room() -> void: room.visible = true; _bars_on = 0.0; fill.visible = 
 func _people(on: bool) -> void: harlan.visible = on; reyes.visible = on
 
 func _lamp(v: float) -> void:
-	lamp.visible = v > 0.0; lamp.light_energy = 7.0 * v; bounce.light_energy = .42 * v; bounce.visible = v > 0.0
+	lamp.visible = v > 0.0; lamp.light_energy = 7.0 * v; bounce.light_energy = .66 * v; bounce.visible = v > 0.0
 	lens.albedo_color = Color(1.0, .95, .84) * (1.0 if v > 0 else .16); lens.albedo_color.a = 1.0
 	for h in halo: h.set_shader_parameter("power", .62 * v)
 
@@ -532,13 +564,25 @@ func _hit(where: Vector3, speed: float, h: Hand) -> void:
 	var steel := where.z < WALL_Z
 	h.buzz(clampf(.15 + speed * .55, 0, 1), .05 + minf(speed, 1.5) * .05)
 	if steel:
-		if speed > .25: Snd.play("thud%d" % (randi() % 3), where, -16.0 + minf(speed, 2.2) * 8.5, "Steel", .5, randf_range(.95, 1.06))
+		if speed > .25: Snd.play(("bang%d" % (randi() % 4)) if speed > 1.3 else ("knock%d" % (randi() % 5)), where, -14.0 + minf(speed, 2.2) * 8.0, "Steel", .5, randf_range(.95, 1.06))
 		if speed > .7: _knocks += 1
 	elif speed > .3: Snd.play("cloth2", where, -14.0 + minf(speed, 2.0) * 5.0, "Body", .4)
 
 func _slid(where: Vector3, _amount: float, h: Hand) -> void:
 	h.buzz(.12, .05)
 	Snd.play("skin_slide" if where.z < WALL_Z else "cloth2", where, -15.0, "Steel" if where.z < WALL_Z else "World", .4, randf_range(.9, 1.15))
+
+## Your nails on the steel. It marks the steel, and it marks you.
+func _scraped(a: Vector3, b: Vector3, normal: Vector3, h: Hand) -> void:
+	if a.z > WALL_Z: return
+	var l := a.distance_to(b)
+	marks.add(a, b, normal, smoothstep(.22, .85, h.raw))
+	h.raw += l / 9.0
+	h.buzz(.30 + .45 * h.raw, .03)
+	_scrape_len += l
+	if _scrape_len > .05 and _t - _scrape_at > .17:
+		_scrape_len = 0.0; _scrape_at = _t
+		Snd.play("nails%d" % (randi() % 4), b, -7.0 + clampf(h.speed * 9.0, 0.0, 7.0) - 5.0 * h.raw, "Steel", .35, randf_range(.9, 1.1) * (1.0 - .12 * h.raw))
 
 # ================================================================ every frame
 
@@ -584,9 +628,13 @@ func _lights_pass(dt: float) -> void:
 	var s := sin(_t * 5.5) * .012 * _speed
 	sheet.set_shader_parameter("blobs", PackedVector4Array([Vector4(.05 + s, 1.72, -.62, .10), Vector4(.05 + s, 1.42, -.80, .21), Vector4(-.70, 1.64 - s, .42, .095), Vector4(-.78, 1.34, .42, .19), Vector4(0, 0, 0, 0), Vector4(0, 0, 0, 0)]))
 
+## Holding something thin and flat: fingers this way, thumb on top. Both of them use their right hand for it.
+func _key(at: Vector3, fingers: Vector3, _hers: bool) -> Transform3D: return Person.grip(at, fingers, Vector3.UP.cross(fingers))
+
 ## Between thumb and first finger.
 func _held(who: Person, left: bool) -> Transform3D:
 	var w := who.hand_l if left else who.hand_r
+	if not left and who.key_r > .5: return Transform3D(w.basis, w.origin + w.basis * Vector3(.112, -.034, -.0425))
 	return Transform3D(w.basis, w.origin + w.basis * Vector3(.115, -.045, (.030 if left else -.030)))
 
 func _carry_tag(dt: float) -> void:
@@ -595,7 +643,7 @@ func _carry_tag(dt: float) -> void:
 	var at := Vector3.ZERO
 	if _tag_mode == 1:
 		var who := _tag_from if _tag_from != null else reyes
-		at = _held(who, false).origin + Vector3(-.098 if who == harlan else .094, -.004, 0)
+		at = _held(who, false).origin + who.hand_r.basis.x * Vector3(1, 0, 1) * (.080 if who == harlan else .072)
 		if _scribble > 0.0:
 			_scribble -= dt
 			reyes.hand_l.origin += Vector3(sin(_t * 23.0) * .0015, 0, cos(_t * 31.0) * .0012)
@@ -785,6 +833,16 @@ func _build_drawer() -> void:
 	glim = Build.soft_light(drawer, Vector3(0, .99, -3.10), Color(1.0, .76, .48), 0.0, 1.25)
 	bulb_halo = glow(drawer, at, .34, Color(1, .72, .36), 0.0).material_override
 	Build.merge(drawer)
+	marks = Scratches.new(); add_child(marks)
+	# Whoever had this drawer before you.
+	var r := RandomNumberGenerator.new(); r.seed = 9
+	for k in 5:
+		var at0 := Vector3(-.13 + .05 * k + r.randf_range(-.02, .02), IN_MAX.y, -3.02 - .045 * (k % 3))
+		for f in 4:
+			var q := at0 + Vector3(.019 * f, 0, -.012 * absf(f - 1.4))
+			for i in 12:
+				var n2 := q + Vector3(r.randf_range(-.0012, .0012) + .0015 * (k - 2), 0, .0085)
+				marks.add(q, n2, Vector3.DOWN, .55 * smoothstep(3.0, 12.0, i) * float(k > 2)); q = n2
 	roach = Roach.new(); roach.hands = p.hands
 	var up := Vector3.DOWN; var y := IN_MAX.y - .001; var wx := IN_MAX.x - .001
 	roach.path = [[Vector3(.27, y, -2.40), up, 0.0], [Vector3(.05, y, -2.62), up, 1.4], [Vector3(-.06, y, -2.90), up, .8], [Vector3(.03, y, -3.12), up, 2.4], [Vector3(-.015, y, -3.29), up, 6.5], [Vector3(.10, y, -3.38), up, .7], [Vector3(.24, y, -3.33), up, .3], [Vector3(wx, y - .01, -3.32), Vector3(-1, -1, 0).normalized(), .1], [Vector3(wx, 1.15, -3.31), Vector3.LEFT, 1.8], [Vector3(wx, .955, -3.29), Vector3.LEFT, .4], [Vector3(.30, .912, -3.28), Vector3.UP, 3.0]]

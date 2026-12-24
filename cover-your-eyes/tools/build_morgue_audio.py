@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes every sound in "Cold Storage" from scratch and writes .ogg files to ../audio.
 
-Usage: python3 tools/build_morgue_audio.py sfx | voice <speaker> [line ...]   (PIPER_VOICES points at the Piper models)
+Usage: python3 tools/build_morgue_audio.py sfx | metal | voice <speaker> [line ...]   (PIPER_VOICES points at the Piper models)
 """
 import io, json, os, subprocess, sys, wave
 import numpy as np
@@ -115,8 +115,6 @@ def sfx():
     for k in range(int(s * 4)): c = modes(.1, [205, 377, 690], .02); idx = (int(k / 4 * SR) + np.arange(len(c))) % n; x[idx] += c * .22 * R.rand()
     save('compressor_loop', x, .7)
     x = np.zeros(int(2 * SR)); add(x, modes(1.2, [44, 88, 171, 260], .28), 0, 1.6); add(x, lp(N(.3), 500) * env(int(.3 * SR), .002, .05), 0, 4); [add(x, modes(.3, [92, 187, 310], .06), .12 + k * .085, .7 * .8 ** k) for k in range(9)]; save('compressor_start', x, .9)
-    for i in range(3):
-        x = np.zeros(int(1.5 * SR)); sc = 1 + .07 * (i - 1); add(x, modes(1.4, [f * sc for f in P], .30, jit=.35), .001, 1.0); add(x, lp(N(.15), 420) * env(int(.15 * SR), .001, .022), 0, 5); save(f'thud{i}', x, .9)
     d = 1.0; t = T(d); f = 640 + 170 * slow(d, 7); q = np.sin(2 * np.pi * np.cumsum(f) / SR + 1.3 * np.sin(2 * np.pi * np.cumsum(f * 1.5) / SR)); save('skin_slide', (bp(q, 500, 2600) * .28 * cl(slow(d, 11) + .3) + bp(N(d), 700, 3800) * .5) * np.sin(np.pi * t / d) ** .7, .4)
     s = 3; x = np.zeros(int(s * SR)); at = 0.; n = len(x)
     while at < s:
@@ -131,12 +129,65 @@ def sfx():
     x = np.zeros(int(2.2 * SR)); t = T(.8); add(x, np.sin(2 * np.pi * 49 * t) * env(len(t), .004, .13), 0, 2); add(x, lp(N(.4), 600) * env(int(.4 * SR), .002, .05), 0, 4); add(x, modes(.6, [212, 480, 1010], .06), .19, .7); save('far_door', wet(x, 1.9, .6, 2400), .9)
     x = np.zeros(int(.5 * SR)); t = T(.12); add(x, np.sin(2 * np.pi * np.cumsum(880 + 900 * t / .12) / SR) * env(len(t), .002, .022), 0); save('drip', wet(x, 1.3, .5), .4)
 
+# ---- sheet steel, from the way it really vibrates
+def panel(sec, where, contact, loud=1., a=.72, b=.62, h=.0011, loss=(4.8, .0046), seed=0, top=6500):
+    """One riveted steel panel struck by something soft. contact = how long the blow lasts, in ms: 6 is the side of a fist, 1 is a knuckle.
+    Every mode of the plate up to `top` Hz rings at its own rate; hard blows start sharp and settle, and loose edges buzz."""
+    r = np.random.RandomState(seed); k = np.pi / 2 * h * 1527 * 1.9                 # 1.9: riveted edges are stiffer than free ones
+    m, n = np.meshgrid(np.arange(1, 80), np.arange(1, 80), indexing='ij'); f = k * (m ** 2 / a ** 2 + n ** 2 / b ** 2)
+    ok = (f < top) & (f > 38); m, n, f = m[ok], n[ok], f[ok] * (1 + .015 * r.randn(ok.sum()))
+    shape = np.sin(m * np.pi * where[0]) * np.sin(n * np.pi * where[1])
+    blow = lambda ms: np.abs(np.cos(np.pi * f * ms * 1e-3) / (1 - np.minimum((2 * f * ms * 1e-3) ** 2, 1e9) + 1e-3)).clip(0, 1.2)
+    force = blow(contact) + .16 * loud * blow(contact * .22)
+    amp = shape * force * np.sqrt(np.minimum(f, 900) / 200) * (1 + .3 * r.randn(len(f)))
+    t = np.arange(int(sec * SR)) / SR; x = np.zeros(len(t)); low = np.zeros(len(t)); bend = 1 + .035 * loud * np.exp(-t / .045); ph = np.cumsum(bend) / SR
+    for A, F in zip(amp, f):
+        if abs(A) < .004: continue
+        e = np.exp(-(loss[0] + loss[1] * F) * t); w = A * np.sin(2 * np.pi * F * ph + .3 * r.randn()) * e; x += w
+        if F < 260: low += w
+    x /= np.abs(x).max(); low /= np.abs(low).max() + 1e-9
+    buzz = np.clip(np.abs(low) - .30, 0, 1) * bp(r.randn(len(t)), 1400, 7000); buzz /= np.abs(buzz).max() + 1e-9
+    x += .30 * loud * buzz                                                           # the seam rattling
+    tt = np.arange(int(.12 * SR)) / SR; add(x, np.sin(2 * np.pi * (58 * tt + 1.1 * (1 - np.exp(-tt / .02)))) * np.exp(-tt / .032) * cl(tt / .003), 0, .85)      # the fist itself
+    add(x, lp(r.randn(int(.03 * SR)), 1100) * np.exp(-np.arange(int(.03 * SR)) / SR / .006), 0, 1.1)
+    return x
+def boxed(x, mix=.45):
+    """Heard from inside a long steel box: a few strong air resonances and a very short, bright echo."""
+    o = np.concatenate([x, np.zeros(int(.5 * SR))]); y = o.copy()
+    for f, q, g in ((71, 9, .55), (143, 9, .40), (238, 10, .35), (390, 12, .25)): y += g * sosfilt(butter(1, [f * (1 - 1 / q), f * (1 + 1 / q)], 'band', fs=SR, output='sos'), o) * 2
+    return y * (1 - mix * .4) + fftconvolve(o, ir(.42, pre=.002, bright=6500))[:len(y)] * mix
+def nails(sec, seed, weight=1.):
+    """Fingernails dragged over steel: they stick and slip a few hundred times a second, and the panel sings along."""
+    r = np.random.RandomState(seed); n = int(sec * SR); t = np.arange(n) / SR; y = np.zeros(n)
+    for finger in range(4):
+        rate = 150 + 130 * r.rand() + 45 * np.interp(t, np.linspace(0, sec, 7), r.randn(7)); ph = np.cumsum(rate) / SR
+        slip = (np.diff(np.floor(ph), prepend=0) > 0) * (.4 + r.rand(n)); on = np.interp(t, np.linspace(0, sec, 11), r.rand(11) ** .7)
+        body = np.zeros(int(.02 * SR)); tb = np.arange(len(body)) / SR
+        for F in (1150 + 500 * r.rand(), 2350 + 700 * r.rand(), 3700 + 900 * r.rand(), 5600 + 1200 * r.rand(), 8100): body += np.sin(2 * np.pi * F * tb + r.rand() * 6) * np.exp(-tb / .0022) * (2800 / F) ** .4
+        y += fftconvolve(slip * on, body)[:n] * (.6 + .5 * r.rand()) + bp(r.randn(n), 2500, 9000) * on * .10
+    y /= np.abs(y).max(); u = t / sec
+    return (y + .5 * lp(y, 900) * weight) * np.sin(np.pi * u ** .8) ** .5
+def through(x, f=700): return lp(lp(x, f, 2), f * 1.6, 1)
+
+def metal():
+    for i, (w, c, l) in enumerate((((.31, .42), 5.5, .55), ((.44, .30), 6.5, .5), ((.23, .55), 4.5, .6), ((.52, .61), 6.0, .5), ((.37, .24), 5.0, .65))): save(f'knock{i}', boxed(panel(1.25, w, c, l, seed=20 + i)), .9)
+    for i, (w, c) in enumerate((((.33, .40), 4.2), ((.46, .57), 4.8), ((.27, .31), 3.8), ((.55, .45), 5.2))): save(f'bang{i}', np.tanh(boxed(panel(1.9, w, c, 1.5, loss=(3.4, .0036), seed=40 + i), .55) * 1.5), .98)
+    for i in range(4): save(f'nails{i}', nails(.34 + .07 * i, 60 + i), .55)
+    x = np.zeros(int(1.5 * SR))
+    for k, at in enumerate((0, .46, .86)): add(x, nails(.36 + .05 * k, 70 + k), at, .8 + .1 * k)
+    save('next_nails', through(x, 1500), .6)
+    # the door: a heavy insulated slab, the panels round it, then the air pushed out of the box
+    x = np.zeros(int(2.8 * SR)); t = T(1.0); add(x, np.sin(2 * np.pi * (34 * t + 1.8 * (1 - np.exp(-t / .03)))) * env(len(t), .002, .15), 0, 1.5)
+    add(x, panel(2.6, (.37, .42), 3.4, 1.7, a=.78, b=1.15, h=.0016, loss=(3.6, .0045), seed=81), 0, 1.0); add(x, panel(1.6, (.22, .61), 1.6, 1.2, seed=82), .038, .45); add(x, lp(N(.35), 500) * env(int(.35 * SR), .02, .07), .02, 1.5)
+    save('door_shut', np.tanh(boxed(x, .5) * 1.3), .98)
+    x = np.zeros(int(1.9 * SR)); add(x, panel(1.7, (.5, .2), 2.6, 1.3, a=.72, b=1.2, h=.0014, seed=83), 0); save('tray_stop', boxed(x, .4), .95)
+
 def voice(who, only=(), takes=8):
     """Records several takes of each line and keeps the one a transcriber understands best."""
     from difflib import SequenceMatcher
     from faster_whisper import WhisperModel
     from piper import PiperVoice, SynthesisConfig
-    J = json.load(open(os.path.join(HERE, 'morgue_lines.json'))); sp = J['speakers'][who]
+    J = next(j for j in (json.load(open(os.path.join(HERE, f))) for f in ('morgue_lines.json', 'water_lines.json')) if who in j['speakers']); sp = J['speakers'][who]
     v = PiperVoice.load(os.path.join(os.environ['PIPER_VOICES'], sp['voice'] + '.onnx'))
     asr = WhisperModel('base.en', device='cpu', compute_type='int8', cpu_threads=1)
     key = lambda t: ''.join(c for c in t.lower().replace('23.10', 'twentythreeten').replace('23 10', 'twentythreeten') if c.isalnum())
@@ -156,9 +207,16 @@ def voice(who, only=(), takes=8):
             if score > .985: break
         _, x, heard = best
         if sp['room'] == 'exam': x = lp(x, 4300, 1) * .8 + bp(x, 350, 1500) * .35; x = wet(x, .85, .26, 4200)     # through a paper mask, off hard tiles
+        elif sp['room'] in ('radio', 'sunk'):                                                              # a cheap speaker: no lows, no highs, too loud, and a click either side
+            n = int(.16 * SR); x = np.concatenate([np.zeros(n), x, np.zeros(int(.20 * SR))]); x = bp(x, 420, 3000, 3); x = np.tanh(x / np.abs(x).max() * 3.2); x = .8 * x + .30 * modes(len(x) / SR + .001, [1], .001)[:len(x)] * 0 + .030 * bp(R.randn(len(x)), 900, 3600)
+            y = bp(x, 700, 3400) + .4 * bp(x, 1500, 2300); y[:60] += np.linspace(1.4, 0, 60); tail = int(.13 * SR); y[-tail:] = bp(R.randn(tail), 800, 4200) * .55 * np.linspace(1, .7, tail); y[-90:] *= np.linspace(1, 0, 90); x = y
+            if sp['room'] == 'sunk':                                                                       # still talking, under water, filling up
+                t = np.arange(len(x)) / SR; g = .55 + .45 * np.interp(t, np.linspace(0, t[-1], int(t[-1] * 9)), R.rand(int(t[-1] * 9))); d = (np.interp(t, np.linspace(0, t[-1], int(t[-1] * 14)), R.rand(int(t[-1] * 14))) * .0035 * SR).astype(int); x = x[np.maximum(np.arange(len(x)) - d, 0)] * g; x = bp(x, 260, 1500, 1); x = x + .12 * np.abs(x).max() * lp(R.randn(len(x)), 700)
+        elif sp['room'] == 'next': x = np.tanh(x / np.abs(x).max() * 3); x = boxed(through(np.concatenate([np.zeros(200), x]), 820), .5)                       # shouting, through a steel wall
         else: x = wet(lp(x, 5200, 1), 1.5, .42, 3000)
         save(k, x, .85); print(f'   {best[0]:.2f} "{text}" heard as "{heard}"')
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'sfx': sfx()
+    if sys.argv[1] == 'sfx': sfx(); metal()
+    elif sys.argv[1] == 'metal': metal()
     else: voice(sys.argv[2], sys.argv[3:])

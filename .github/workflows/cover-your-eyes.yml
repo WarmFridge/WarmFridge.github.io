@@ -85,7 +85,7 @@ jobs:
 
       - name: Build the APK
         run: |
-          sed -i "s|^version/code=.*|version/code=${{ github.run_number }}|; s|^version/name=.*|version/name=\"0.1.${{ github.run_number }}\"|" export_presets.cfg
+          sed -i "s|^version/code=.*|version/code=${{ github.run_number }}|; s|^version/name=.*|version/name=\"0.2.${{ github.run_number }}\"|" export_presets.cfg
           mkdir -p build
           ~/godot/godot --headless --path . --xr-mode off --import > import.log 2>&1 || { tail -40 import.log; exit 1; }
           ~/godot/godot --headless --path . --xr-mode off --install-android-build-template --export-release Quest build/cover-your-eyes.apk > export.log 2>&1 || { tail -80 export.log; exit 1; }
@@ -114,12 +114,14 @@ jobs:
           2. Plug the headset into a computer, open SideQuest, and drag the file onto it.
           3. In the headset open Library, choose **Unknown Sources**, and start **Cover Your Eyes**.
 
-          Episode one is **Cold Storage** (claustrophobia, about five minutes, lying down). To stop at any time, hold both hands over your eyes, or hold B or Y.
+          Two episodes, each behind its own window in the menu. To stop at any time, hold both hands over your eyes, or hold B or Y.
+          - **Cold Storage** (claustrophobia, about five minutes, lying down)
+          - **Slack Water** (thalassophobia, about six minutes, sitting down)
 
           If a new version refuses to install over an old one, uninstall the old one first.
           NOTES
-          gh release create "cover-your-eyes-v0.1.${{ github.run_number }}" build/cover-your-eyes.apk \
+          gh release create "cover-your-eyes-v0.2.${{ github.run_number }}" build/cover-your-eyes.apk \
             --target "${{ github.sha }}" \
-            --title "Cover Your Eyes 0.1.${{ github.run_number }} (Quest)" \
+            --title "Cover Your Eyes 0.2.${{ github.run_number }} (Quest)" \
             --notes-file notes.md \
             --prerelease --latest=false

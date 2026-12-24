@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Sculpts and paints the cast of "Cold Storage" into ../art.
 
-Usage: python3 tools/build_morgue_models.py [hand head_a head_b gown roach foot]
+Usage: python3 tools/build_morgue_models.py [hand hand_raw head_a head_b gown roach foot]
 """
-import sys
+import os, sys
 import numpy as np
 from sculpt import *
 
@@ -81,15 +81,18 @@ def hand_fine(p, _=0):
             ax = V(*c[i + 1]) - V(*c[i]); ax /= np.linalg.norm(ax)
             q = p - V(*c[i]); z = q @ ax; near = clamp(2.2 - length(q) / r[i], 0, 1)
             top = clamp(q[..., 1] / r[i] * 2 + .3, 0, 1)
+            m = near > 0
+            if not m.any(): continue
+            zz = z[m] - .0022 * (noise(p[m] * V(260, 260, 40)) - .5); wide = .0006 * (noise(p[m] * V(170, 170, 90) + 40) - .5)
             for k in (-.0046, -.0026, -.0009, .0009, .0026, .0046):
-                d += near * (.00016 * top + .0001) * np.exp(-((z - k - .0008 * np.sin(q[..., 0] * 900)) / .00042) ** 2)
+                d[m] += near[m] * (.00012 * top[m] + .00007) * np.exp(-((zz - k * 1.1 - (wide if k > 0 else -wide)) / .00036) ** 2)
         n = off(lerp(c[-2], c[-1], .92), 0, r[-1] * .62, 0)
         nail = ellipsoid(p, n, (r[-1] * .84, .0022, .0068))
         d += .00030 * np.exp(-(nail / .00045) ** 2) * clamp((p[..., 1] - n[1] + r[-1] * .5) / .002, 0, 1)
     for x0, z0, x1, z1 in LINES:
         d += .0005 * np.exp(-(capsule(p, (x0, -.021, z0), (x1, -.021, z1), 0.0) / .0013) ** 2) + .00025 * np.exp(-(np.hypot(*segdist(p, x0, z0, x1, z1)) / .0007) ** 2) * (p[..., 1] < -.012)
     d += (noise(p * 1500) - .5) * .00007 + (noise(p * 3300) - .5) * .000035
-    d += .00006 * np.sin((p[..., 0] + .3 * p[..., 2]) * 3200 + 6 * noise(p * 260)) * clamp((p[..., 1]) / .01, 0, 1)
+    d += .00005 * np.exp(-((noise(p * V(620, 620, 340)) - .5) / .07) ** 2) + .00004 * np.exp(-((noise(p * V(980, 980, 700) + 7) - .5) / .08) ** 2)          # the tiny creases skin is made of
     return d
 def segdist(p, x0, z0, x1, z1):
     a = np.array([x0, z0]); b = np.array([x1, z1]) - a
@@ -150,6 +153,33 @@ def hand():
             c = mix(c, [.30, .08, .07], w * .85)
         return c, r
     bake('hand', [(0, f, v, t, n)], 2048, paint, hand_fine, bones, .0075, .35, detail=.6)
+
+def hand_raw():
+    """What scratching at steel does to a hand. Colour of the wound, and in alpha how early each spot goes (1 = first). Uses the finished hand."""
+    import json, struct
+    from PIL import Image
+    d = open(os.path.join(OUT, 'hand.glb'), 'rb').read(); jl = struct.unpack('<I', d[12:16])[0]; g = json.loads(d[20:20 + jl]); b = d[28 + jl:]
+    def acc(i):
+        a = g['accessors'][i]; o = g['bufferViews'][a['bufferView']]; ty = {5126: '<f4', 5123: '<u2', 5125: '<u4'}[a['componentType']]
+        k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]; return np.frombuffer(b, ty, a['count'] * k, o['byteOffset']).reshape(-1, k)
+    pr = g['meshes'][0]['primitives'][0]; v = acc(pr['attributes']['POSITION']).astype(float); n = acc(pr['attributes']['NORMAL']).astype(float); uv = acc(pr['attributes']['TEXCOORD_0']).astype(float); t = acc(pr['indices']).reshape(-1, 3).astype(int)
+    size = 1024; tri, bar = raster(uv, t, size); m = tri >= 0; ti, w = t[tri[m]], bar[m][..., None]
+    p = (v[ti] * w).sum(1); nn = (n[ti] * w).sum(1); under = clamp(.55 - nn[:, 1], 0, 1)                    # the palm side
+    early = np.zeros(len(p)); nail = np.zeros(len(p)); run = np.zeros(len(p))
+    for f in F:
+        c, r = chain(f), R[f]; tip = np.asarray(c[-1]); base = np.asarray(c[1]); ax = (tip - np.asarray(c[-2])); ax /= np.linalg.norm(ax)
+        q = p - tip; near = length(q); side = length(p - (np.asarray(c[-2]) + np.outer(((p - np.asarray(c[-2])) @ ax), ax)))
+        early = np.maximum(early, clamp(1.08 - near / .026, 0, 1) * (.62 + .38 * under))
+        nc = off(lerp(c[-2], c[-1], .92), 0, r[-1] * .62, 0); e = (p - V(*nc)) / V(r[-1] * .84, .0060, .0068); on = clamp((1.15 - length(e)) * 6, 0, 1) * (nn[:, 1] > .05)
+        nail = np.maximum(nail, on * clamp((-e[:, 2] + .55) * 1.4 + 1.3 * (noise(p * 900) - .5), 0, 1))
+        full = np.asarray(base) - tip; L = np.linalg.norm(full); full /= L; s = q @ full; d2 = length(q - np.outer(s, full))
+        run = np.maximum(run, clamp(1 - d2 / (r[1] * 1.7), 0, 1) ** .5 * clamp(1 - s / (L * 1.25), 0, 1))    # what runs down the fingers
+    lines = clamp((fbm(p * V(420, 420, 26) + 5, 3) - .47) * 9, 0, 1); spots = fbm(p * 210 + 8, 3)
+    order = np.maximum.reduce([early * (.80 + .4 * (spots - .35)), nail * .93, run * lines * .80, .34 * clamp((fbm(p * 90 + 31, 3) - .50) * 7, 0, 1) * under])
+    wet = mix(np.tile([.42, .045, .035], (len(p), 1)), [.20, .012, .012], clamp((spots - .38) * 4, 0, 1)); wet = mix(wet, [.62, .20, .16], clamp((noise(p * 1300) - .62) * 5, 0, 1) * (early > .5))
+    wet = mix(wet, [.085, .008, .010], nail * .6)
+    im = np.zeros((size, size, 4), np.float32); im[m] = np.concatenate([wet, clamp(order, 0, 1)[:, None]], 1); im = dilate(im, m)
+    Image.fromarray(np.round(clamp(im, 0, 1) * 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'hand_w.png'), optimize=True); print('hand_w', m.mean())
 
 # ---------------------------------------------------------------- masked doctors
 # Head frame: origin between the ears, +z is the face. Colour: x occlusion, y cloth (0 skin, .5 mask, 1 cap), z brow and flush.
@@ -379,4 +409,4 @@ def foot():
     bake('foot', [(0, foot_sdf, v, t, n)], 1024, paint, lambda p, k: (noise(p * 900) - .5) * .00016, ao_scale=.7)
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['hand', 'head_a', 'head_b', 'gown', 'roach', 'foot']: globals()[k]()
+    for k in sys.argv[1:] or ['hand', 'hand_raw', 'head_a', 'head_b', 'gown', 'roach', 'foot']: globals()[k]()

@@ -18,6 +18,20 @@ static func box(to: Node3D, at: Vector3, size: Vector3, mat: Material) -> MeshIn
 	var b := BoxMesh.new(); b.size = size
 	return mesh(to, b, at, mat)
 
+## A length of timber: the grain follows its longest side.
+static func beam(to: Node3D, at: Vector3, size: Vector3, m: Material, board := 0) -> MeshInstance3D:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ax := size.max_axis_index(); var i := 0
+	for f in 6:
+		var n := Vector3.ZERO; n[f / 2] = 1.0 if f % 2 == 0 else -1.0
+		var v := Vector3.ZERO; v[ax if f / 2 != ax else (ax + 1) % 3] = 1.0; var u := v.cross(n)
+		for c in [[-1, 1], [1, 1], [1, -1], [-1, -1]]:
+			var q: Vector3 = (n + u * c[0] + v * c[1]) * size * .5
+			st.set_normal(n); st.set_tangent(Plane(u, 1.0)); st.set_uv(Vector2((board + .5) / 8.0 + clampf(q.dot(u) / 1.2, -.055, .055), .37 * board - (q.dot(v)) / 1.2)); st.add_vertex(at + q)
+		for k in [0, 1, 2, 0, 2, 3]: st.add_index(i + k)
+		i += 4
+	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = m; to.add_child(o)
+	return o
+
 static func tube(to: Node3D, a: Vector3, b: Vector3, r: float, mat: Material, sides := 12) -> MeshInstance3D:
 	var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = a.distance_to(b); c.radial_segments = sides; c.rings = 0
 	var m := mesh(to, c, (a + b) * 0.5, mat)
