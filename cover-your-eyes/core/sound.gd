@@ -125,7 +125,7 @@ func _process(dt: float) -> void:
 
 func _update(v: Voice, k: float) -> void:
 	if not v.placed or v.delay == null or ear == null:
-		v.player.volume_db = v.vol + v.gain
+		_loud(v, v.vol + v.gain)
 		return
 	if is_instance_valid(v.node): v.pos = v.node.global_position
 	var l := ear.global_transform.orthonormalized().affine_inverse() * v.pos
@@ -141,10 +141,14 @@ func _update(v: Voice, k: float) -> void:
 	var rt := total - (ild if side < 0.0 else -absf(side) * 2.0)
 	var back := clampf(l.z / d, 0.0, 1.0)
 	var cut := lerpf(18500.0, 5200.0, back * (1.0 - near * 0.5)) / (1.0 + maxf(d - 3.0, 0.0) * 0.18)
-	v.player.volume_db = 0.0
 	v.delay.tap1_delay_ms = lerpf(v.delay.tap1_delay_ms, itd if side > 0.0 else 0.0, k)
 	v.delay.tap2_delay_ms = lerpf(v.delay.tap2_delay_ms, itd if side < 0.0 else 0.0, k)
 	v.delay.tap1_level_db = clampf(lerpf(v.delay.tap1_level_db, lt, k), -60.0, 0.0) if total <= 0.0 else clampf(lt - total, -60.0, 0.0)
 	v.delay.tap2_level_db = clampf(lerpf(v.delay.tap2_level_db, rt, k), -60.0, 0.0) if total <= 0.0 else clampf(rt - total, -60.0, 0.0)
-	if total > 0.0: v.player.volume_db = total
+	_loud(v, maxf(total, 0.0))
 	v.low.cutoff_hz = lerpf(v.low.cutoff_hz, clampf(cut, 700.0, 19000.0), k)
+
+## Only touch the volume when it really changes. Every change makes the engine swap a small record that the audio thread may
+## still be reading, and it throws the old one away two frames later. Doing that for every sound on every frame has crashed it.
+func _loud(v: Voice, db: float) -> void:
+	if absf(v.player.volume_db - db) > .04 or (db == 0.0 and v.player.volume_db != 0.0): v.player.volume_db = db
