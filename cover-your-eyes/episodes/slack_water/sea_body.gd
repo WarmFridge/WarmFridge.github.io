@@ -9,6 +9,7 @@ var kick := 1.0
 var ground := INF                        # standing on a floor at this height
 var hip_at := Vector3.ZERO               # for things that hang on your belt
 var face := Basis.IDENTITY
+var planted := false                     # your chest stays facing the way it is, however much you look round
 var ankle := Vector3.ZERO                # where the rope goes round
 
 var _torso: Node3D
@@ -33,6 +34,7 @@ func _process(dt: float) -> void:
 	var c := p.cam.global_transform.orthonormalized(); var neck := c.origin + c.basis * Vector3(0, -.09, .07) + Vector3(0, -.10, 0)
 	var g := -c.basis.z; var want := atan2(-g.x, -g.z) if absf(g.y) < .85 else _yaw
 	if boat: want = clampf(want, -.5, .5) * .5
+	if planted: want = 0.0
 	_yaw = lerp_angle(_yaw, want, 1.0 - exp(-dt * 1.4))
 	if _neck == Vector3.INF: _neck = neck; _yaw = 0.0
 	_neck = neck

@@ -142,6 +142,15 @@ func _window(i: int) -> void:
 			_tell.append(func(k: float, t: float):
 				var on := smoothstep(.0, .06, fmod(t, 2.3)) * (1.0 - smoothstep(1.35, 1.42, fmod(t, 2.3))) * (.92 + .08 * sin(t * 61.0)); l4.light_energy = (.10 + 1.5 * on) * (.7 + .7 * k); g4.visible = on > .5; m.set_shader_parameter("awake", k); m.set_shader_parameter("lit", on))
 
+		"feather":
+			var m := ShaderMaterial.new(); m.shader = load("res://menu/bird_window.gdshader"); m.set_shader_parameter("to_window", inv)
+			Build.panel(n, Vector3(0, SILL + H * .5, -.135), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m)
+			var l5 := Build.soft_light(n, Vector3(0, SILL + .70, .30), Color(.86, .80, .58), .5, 3.0); var seen := {"many": .08, "was": false}
+			_tell.append(func(k: float, _t5: float):
+				if k > .6: seen["was"] = true
+				elif k < .04 and seen["was"]: seen["was"] = false; seen["many"] = minf(seen["many"] * 1.7 + .04, .97); m.set_shader_parameter("many", seen["many"])
+				l5.light_energy = .7 + .7 * k; m.set_shader_parameter("awake", k))
+
 func _shuttered(i: int, pale: Material, trim: Material) -> void:
 	var n := _walls[ORDER[i]]; var r := RandomNumberGenerator.new(); r.seed = 40 + i; var s := Node3D.new(); n.add_child(s)
 	var tints := [Color(.55, .42, .22), Color(.22, .30, .42), Color(.40, .22, .16), Color(.30, .40, .28), Color(.27, .25, .21)]

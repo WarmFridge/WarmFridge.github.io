@@ -1,0 +1,29 @@
+{
+  "speakers": {
+    "mrs": {"voice": "en_GB-cori-high", "pace": 1.12, "pitch": -2.4, "room": "field"},
+    "mrs_fast": {"voice": "en_GB-cori-high", "pace": 0.94, "pitch": -0.8, "room": "field"},
+    "mrs_low": {"voice": "en_GB-cori-high", "pace": 1.26, "pitch": -2.6, "room": "hush"}
+  },
+  "lines": {
+    "b0": ["mrs", "That's it. Now get your arms out. Right out, like he had his."],
+    "b1": ["mrs", "Lovely. You look just like him."],
+    "b1b": ["mrs", "Arms out, love, or they won't believe you."],
+    "b2": ["mrs", "I found what was left of him this morning. Straw from here to the road."],
+    "b3": ["mrs", "There's a wooden clapper by your right hand. Give it a good shake."],
+    "b4": ["mrs", "See? They soon shift."],
+    "b4b": ["mrs", "Well, it's there if they get bold."],
+    "b5": ["mrs", "It's only for an hour, while I stuff a new one. Keep your arms out. They know when you're tired."],
+    "b6": ["mrs", "Funny. The hens wouldn't eat this morning, either."],
+    "c1": ["mrs_fast", "Get off! Go on! Get away from there!"],
+    "c2": ["mrs", "They've gone. Look. They've all gone."],
+    "c3": ["mrs", "Are you all right? You can put your arms down now, love."],
+    "c4": ["mrs", "I've never seen gulls and crows fly together. I don't know what got into them."],
+    "c5": ["mrs", "Stay there. I'll turn the truck round, and I'll run you home."],
+    "d1": ["mrs_low", "Don't move."],
+    "d2": ["mrs_low", "Don't make a sound. They're all around you."],
+    "d3": ["mrs_low", "I'm going to fetch somebody. I'm going to go very slowly."],
+    "d4": ["mrs_low", "I'm sorry, love."],
+    "e1": ["mrs", "That's it. Arms right out. Lovely."],
+    "e2": ["mrs", "The last one? I found what was left this morning. Straw from here to the road."]
+  }
+}

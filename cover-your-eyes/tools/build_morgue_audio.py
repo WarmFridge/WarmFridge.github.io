@@ -182,12 +182,18 @@ def metal():
     save('door_shut', np.tanh(boxed(x, .5) * 1.3), .98)
     x = np.zeros(int(1.9 * SR)); add(x, panel(1.7, (.5, .2), 2.6, 1.3, a=.72, b=1.2, h=.0014, seed=83), 0); save('tray_stop', boxed(x, .4), .95)
 
+def whisper(x, k):
+    """The same words with the voice taken out of them."""
+    n, h = 1024, 256; w = np.hanning(n); X = np.pad(x, (n, n)); y = np.zeros(len(X)); r = np.random.RandomState(3)
+    for i in range(0, len(X) - n, h): m = np.abs(np.fft.rfft(X[i:i + n] * w)); m = np.convolve(m, np.hanning(15) / np.hanning(15).sum(), 'same') * np.linspace(.35, 2.2, len(m)); y[i:i + n] += np.fft.irfft(m * np.exp(2j * np.pi * r.rand(len(m))), n) * w
+    y = y[n:-n]; return (1 - k) * x + k * hp(y, 350) * (np.abs(x).max() / max(np.abs(y).max(), 1e-9)) * 1.1
+
 def voice(who, only=(), takes=8):
     """Records several takes of each line and keeps the one a transcriber understands best."""
     from difflib import SequenceMatcher
     from faster_whisper import WhisperModel
     from piper import PiperVoice, SynthesisConfig
-    J = next(j for j in (json.load(open(os.path.join(HERE, f))) for f in ('morgue_lines.json', 'water_lines.json', 'mast_lines.json', 'motel_lines.json')) if who in j['speakers']); sp = J['speakers'][who]
+    J = next(j for j in (json.load(open(os.path.join(HERE, f))) for f in ('morgue_lines.json', 'water_lines.json', 'mast_lines.json', 'motel_lines.json', 'field_lines.json', 'dark_lines.json') if os.path.exists(os.path.join(HERE, f))) if who in j['speakers']); sp = J['speakers'][who]
     v = PiperVoice.load(os.path.join(os.environ['PIPER_VOICES'], sp['voice'] + '.onnx'))
     asr = WhisperModel('base.en', device='cpu', compute_type='int8', cpu_threads=1)
     key = lambda t: ''.join(c for c in t.lower().replace('23.10', 'twentythreeten').replace('23 10', 'twentythreeten') if c.isalnum())
@@ -214,6 +220,9 @@ def voice(who, only=(), takes=8):
                 t = np.arange(len(x)) / SR; g = .55 + .45 * np.interp(t, np.linspace(0, t[-1], int(t[-1] * 9)), R.rand(int(t[-1] * 9))); d = (np.interp(t, np.linspace(0, t[-1], int(t[-1] * 14)), R.rand(int(t[-1] * 14))) * .0035 * SR).astype(int); x = x[np.maximum(np.arange(len(x)) - d, 0)] * g; x = bp(x, 260, 1500, 1); x = x + .12 * np.abs(x).max() * lp(R.randn(len(x)), 700)
         elif sp['room'] == 'phone':                                                                        # an old handset: a carbon rattle, and the line humming behind it
             x = np.concatenate([np.zeros(int(.10 * SR)), x, np.zeros(int(.25 * SR))]); x = bp(x, 330, 3300, 3); x = np.tanh(x / np.abs(x).max() * 2.2); t = np.arange(len(x)) / SR; x = bp(x, 300, 3500, 1) + .25 * bp(x, 900, 1300) + .012 * bp(R.randn(len(x)), 400, 3000) + .006 * np.sin(2 * np.pi * 120 * t)
+        elif sp['room'] in ('field', 'hush'):                                                              # called across open ground: no room round it, one faint answer off the barn
+            if sp['room'] == 'hush': x = whisper(x, .72)
+            x = np.concatenate([x, np.zeros(int(.7 * SR))]); far = lp(x, 1500, 1); y = hp(lp(x, 5200, 1), 170, 1); add(y, far[:len(y) - int(.31 * SR)], .31, .075); add(y, far[:len(y) - int(.47 * SR)], .47, .035); x = y
         elif sp['room'] == 'next': x = np.tanh(x / np.abs(x).max() * 3); x = boxed(through(np.concatenate([np.zeros(200), x]), 820), .5)                       # shouting, through a steel wall
         else: x = wet(lp(x, 5200, 1), 1.5, .42, 3000)
         save(k, x, .85); print(f'   {best[0]:.2f} "{text}" heard as "{heard}"')

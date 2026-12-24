@@ -26,6 +26,8 @@ var solids: Array[Callable] = []         # each takes a point and returns how fa
 var tracker: XRHandTracker
 var controller: XRController3D
 var near_eyes := false
+var ghost = null                         # a Transform3D: where the hand is when nothing can see it
+var guessed := false                     # it is there now
 var raw := 0.0:                          # 0 whole, 1 ruined
 	set(v):
 		raw = clampf(v, 0.0, 1.0)
@@ -76,6 +78,7 @@ func update(origin: Transform3D, dt: float) -> void:
 	_pose()
 
 func _read(origin: Transform3D) -> bool:
+	guessed = false
 	if has_meta("pose"):                   # set by the developer tool
 		canned(get_meta("pose"), get_meta("curl", .25), get_meta("curl", .15))
 		return true
@@ -89,6 +92,9 @@ func _read(origin: Transform3D) -> bool:
 		var curl := 0.35 + 0.9 * controller.get_float("grip")
 		var point := 0.30 + 0.9 * controller.get_float("trigger")
 		canned(Transform3D(b, g.origin + b * Vector3(0, .015, .062)), curl, point)
+		return true
+	if ghost != null:                      # the cameras have lost it, but the episode knows where it must be
+		canned(ghost, .28, .20); guessed = true
 		return true
 	return false
 
@@ -196,7 +202,7 @@ func turned() -> Basis: return _palm(shown).orthonormalized()
 
 ## Back to an ordinary pair of hands between episodes.
 func reset() -> void:
-	solids.clear(); raw = 0.0; alive = 1.0; _mesh.material_override = _mat
+	solids.clear(); ghost = null; raw = 0.0; alive = 1.0; _mesh.material_override = _mat
 	for s in [hit, slid, scraped]:
 		for c in s.get_connections(): s.disconnect(c["callable"])
 

@@ -11,6 +11,8 @@ const EPISODES := [
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With clear space all around you, and something soft to sit on nearby. Then pinch."},
 	{"name": "Entomophobia", "about": "No Vacancy. About four minutes, standing up and walking.", "script": "res://episodes/no_vacancy/no_vacancy.gd", "window": "neon", "sound": "neon_loop",
 		"lying": false, "stand": true, "first": "You will be walking.", "how": "Clear two metres by two. Stand at the back of it, facing in. Then pinch."},
+	{"name": "Ornithophobia", "about": "Birds of a Feather... About six minutes, standing up.", "script": "res://episodes/birds_of_a_feather/birds_of_a_feather.gd", "window": "feather", "sound": "still_loop",
+		"lying": false, "stand": true, "first": "Stand up.", "how": "With room to hold both arms straight out. Then pinch."},
 ]
 
 var p: Player

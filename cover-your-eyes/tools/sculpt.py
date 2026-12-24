@@ -78,6 +78,8 @@ def mesh_region(f, lo, hi, step, target):
     t = t[:, ::-1]
     if len(t) > target:
         v, t = fast_simplification.simplify(v.astype(np.float32), t.astype(np.int32), target_count=target, agg=3)
+        for agg in (5, 7, 10):                          # small targets need more of a push
+            if len(t) > target * 1.3: v, t = fast_simplification.simplify(np.asarray(v, np.float32), np.asarray(t, np.int32), target_count=target, agg=agg)
     v, t = np.asarray(v, float), np.asarray(t, int)
     for _ in range(3):                                  # pull the reduced mesh back onto the true surface
         v = v - grad(f, v, step * .6) * clamp(f(v), -step, step)[:, None]
@@ -167,7 +169,7 @@ def save_png(path, a):
 def chunked(f, p, size=400000):
     return np.concatenate([f(p[i:i + size]) for i in range(0, len(p), size)])
 
-def bake(name, shells, size, paint, fine=None, bones=None, sigma=.03, ao_scale=1.0, weights=None, detail=1.0):
+def bake(name, shells, size, paint, fine=None, bones=None, sigma=.03, ao_scale=1.0, weights=None, detail=1.0, more={}):
     """shells: list of (id, sdf, v, t, n). fine: extra surface detail that only goes into the normal map.
     paint(p, n, ao, cavity, shell id) returns linear-ish sRGB albedo and roughness."""
     v = np.concatenate([s[2] for s in shells]); n = np.concatenate([s[4] for s in shells])
@@ -200,14 +202,15 @@ def bake(name, shells, size, paint, fine=None, bones=None, sigma=.03, ao_scale=1
     bad = (G * N).sum(-1) < .25; G[bad] = N[bad]
     # occlusion is smooth, so the per-vertex version is enough
     av = ambient(allsdf, v, n, ao_scale); ao = (av[ti] * b[..., 0]).sum(1)
-    col, rough = paint(P, N, ao, clamp(cav, 0, 2), sh)
+    got = paint(P, N, ao, clamp(cav, 0, 2), sh); col, rough = got[:2]; third = got[2] if len(got) > 2 else np.zeros_like(ao)
     def tex(vals, ch):
         im = np.zeros((size, size, ch), np.float32); im[m] = vals; return dilate(im, m)
     os.makedirs(OUT, exist_ok=True)
     save_png(os.path.join(OUT, name + '_a.png'), tex(col, 3))
+    for other, f in more.items(): save_png(os.path.join(OUT, other + '_a.png'), tex(f(P, N, ao, clamp(cav, 0, 2), sh)[0], 3))        # the same shape in other colours
     ts = np.stack([(G * T).sum(-1), (G * B).sum(-1), (G * N).sum(-1)], -1)
     save_png(os.path.join(OUT, name + '_n.png'), tex(ts * .5 + .5, 3) )
-    save_png(os.path.join(OUT, name + '_r.png'), tex(np.stack([ao, rough, np.zeros_like(ao)], -1), 3))
+    save_png(os.path.join(OUT, name + '_r.png'), tex(np.stack([ao, rough, third], -1), 3))
     skinning = None
     if bones:
         skinning = weights(v, bones, sid) if weights else skin(v, bones, sigma)

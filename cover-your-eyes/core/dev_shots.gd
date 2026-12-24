@@ -48,6 +48,7 @@ func setup(player: Player, a: Dictionary) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if film.is_empty() and _i < at.size(): get_viewport().disable_3d = _t > 2.5 and _t < at[_i] - .5 * Engine.time_scale      # nothing is drawn while nobody is looking
 	if _skip > 0.0:
 		Engine.time_scale = 4.0
 		if _t > _skip - 1.0: Engine.time_scale = 1.0; _skip = 0.0
