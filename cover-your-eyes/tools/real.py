@@ -1,0 +1,63 @@
+"""Real recordings. Each one is a public domain (CC0) clip from freesound.org, fetched by its number from the FSD50K collection and kept outside the repository.
+This file only holds the scissors and the glue; what gets cut from where is in the build_*_real.py files, and CREDITS-SOUNDS.md lists every recording that ended up in the game."""
+import os, sys, json, fcntl, subprocess
+from fractions import Fraction
+import numpy as np
+from scipy.io import wavfile
+from scipy.signal import resample_poly, stft, istft
+import build_morgue_audio as A
+from build_morgue_audio import SR, bp, lp, hp, env, cl, add, T, wet
+HERE = os.path.dirname(os.path.abspath(__file__)); CLIPS = os.environ.get('CLIPS', os.path.expanduser('~/.cache/cover-your-eyes-clips')); BASE = 'https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/'
+_raw, used, R = {}, {}, np.random.RandomState(5)
+def rnd(a, b): return a + (b - a) * R.rand()
+def pick(q): return q[R.randint(len(q))]
+
+def _get(url, f):
+    if not os.path.exists(f): os.makedirs(os.path.dirname(f), exist_ok=True); subprocess.run(['curl', '-s', '-L', '--fail', '--retry', '3', '-A', 'sound-build/1.0', '-o', f, BASE + url], check=True)
+    return f
+def about():
+    m = {}
+    for s in ('dev', 'eval'): m.update({k: dict(v, set=s) for k, v in json.load(open(_get(f'labels/{s}_clips_info_FSD50K.json', f'{CLIPS}/{s}_clips_info_FSD50K.json'))).items()})
+    return m
+ABOUT = None
+def raw(k):
+    global ABOUT
+    k = str(k)
+    if k not in _raw:
+        ABOUT = ABOUT or about(); v = ABOUT[k]; assert 'publicdomain/zero' in v['license'], f'{k} is not public domain'
+        r, x = wavfile.read(_get(f"clips/{v['set']}/{k}.wav", f'{CLIPS}/raw/{k}.wav')); x = x.astype(float) / 32768; x = x.mean(1) if x.ndim > 1 else x; _raw[k] = x if r == SR else resample_poly(x, SR, r)
+    used[k] = 1; return _raw[k]
+def loud(x, h=.1):
+    """How loud the loudest tenth of a second is."""
+    y = hp(x, 120); n = int(h * SR); y = np.pad(y, (0, max(0, n - len(y)))); c = np.cumsum(np.concatenate([[0], y ** 2])); return np.sqrt((c[n:] - c[:-n]).max() / n) + 1e-9
+def pitch(x, by):
+    """by 2 is an octave up and half as long."""
+    f = Fraction(1 / by).limit_denominator(60); return x if f == 1 else resample_poly(x, f.numerator, f.denominator)
+def clean(x, floor=.12, hard=1.8, like=None):
+    """Take the hiss of the place it was recorded in back out."""
+    f, t, Z = stft(x, SR, nperseg=1024, noverlap=768); M = np.abs(Z); E = M.sum(0); q = M[:, E <= np.quantile(E, .12)] if like is None else np.abs(stft(like, SR, nperseg=1024, noverlap=768)[2]); n = q.mean(1, keepdims=True) * hard
+    g = np.maximum(1 - (n / (M + 1e-9)) ** 1.5, floor); k = np.ones(5) / 5; g = np.apply_along_axis(lambda v: np.convolve(v, k, 'same'), 1, g); return istft(Z * g, SR, nperseg=1024, noverlap=768)[1][:len(x)]
+def cut(k, at=0., sec=None, by=1., tidy=False, a=.006, d=.04, norm=True, lo=None, hi=None):
+    """A piece of a recording, at a common loudness."""
+    x = raw(k); y = clean(x) if tidy else x; i = int(at * SR); y = y[i:i + int(sec * SR)] if sec else y[i:]; y = y.copy(); n = int(a * SR); m = min(int(d * SR), len(y) // 2); y[:n] *= np.linspace(0, 1, n); y[-m:] *= np.linspace(1, 0, m)
+    if lo: y = hp(y, lo)
+    if hi: y = lp(y, hi)
+    y = pitch(y, by); return y / loud(y) * .25 if norm else y
+def ring(x, s, fade=1.2):
+    """Make it go round without a seam."""
+    n, m = int(s * SR), int(fade * SR); x = np.pad(x, (0, max(0, n + m - len(x)))); y = x[:n].copy(); w = np.linspace(0, np.pi / 2, m); y[:m] = y[:m] * np.sin(w) + x[n:n + m] * np.cos(w); return y
+def at_loop(x, c, sec, g=1.):
+    i = int(sec * SR) % len(x); c = c[:len(x)]; k = min(len(c), len(x) - i); x[i:i + k] += c[:k] * g; x[:len(c) - k] += c[k:] * g; return x
+def tame(x, top=.96):
+    """Hold the peaks down without squashing the rest."""
+    n = int(.004 * SR); e = np.abs(x); e = np.max(np.lib.stride_tricks.sliding_window_view(np.pad(e, (n, n)), 2 * n + 1)[:len(x)], 1) if len(x) < 30 * SR else e; g = np.minimum(1, top / (e + 1e-9)); k = np.hanning(2 * n + 1); k /= k.sum(); return np.clip(x * np.convolve(np.pad(g, n, 'edge'), k, 'valid'), -top, top)
+LEVELS = os.path.join(HERE, 'sound_levels.json')
+def save(name, x, gain=0., q=5):
+    """At the loudness the mix was made for."""
+    want = json.load(open(LEVELS)).get(name, .2); x = np.asarray(x, float); x = hp(x, 28) if not name.endswith('_loop') else x; have = np.sqrt((hp(x, 120) ** 2).mean()) if name.endswith('_loop') else loud(x); x = tame(x * want / have * 10 ** (gain / 20)); A.save(name, x, np.abs(x).max(), q)
+def credits():
+    lock = open(os.path.join(CLIPS, 'lock'), 'w'); fcntl.flock(lock, fcntl.LOCK_EX); p = os.path.join(HERE, 'sound_credits.json'); have = json.load(open(p)) if os.path.exists(p) else {}; job = os.path.basename(sys.argv[0]); have[job] = sorted(set(have.get(job, []) if len(sys.argv) > 1 else []) | set(used), key=int); json.dump(have, open(p, 'w'), indent=1)
+    ids = sorted(set(sum(have.values(), [])), key=int); m = ABOUT or about()
+    with open(os.path.join(HERE, '..', 'CREDITS-SOUNDS.md'), 'w') as f:
+        f.write('# Where the recorded sounds come from\n\nEvery recording below was put in the public domain (CC0) by the person who made it, on freesound.org. They were fetched through the FSD50K collection (Fonseca, Favory, Pons, Font, Serra: "FSD50K: an open dataset of human-labeled sound events"). They have been cut, layered and mixed for the game. Thank you to everyone on this list.\n\n| Recording | Made by |\n| --- | --- |\n')
+        for k in ids: t = m[k]['title'].replace('|', '/').strip(); f.write(f"| [{t}](https://freesound.org/s/{k}/) | {m[k]['uploader']} |\n")

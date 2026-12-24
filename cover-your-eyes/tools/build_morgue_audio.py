@@ -193,7 +193,8 @@ def voice(who, only=(), takes=8):
     from difflib import SequenceMatcher
     from faster_whisper import WhisperModel
     from piper import PiperVoice, SynthesisConfig
-    J = next(j for j in (json.load(open(os.path.join(HERE, f))) for f in ('morgue_lines.json', 'water_lines.json', 'mast_lines.json', 'motel_lines.json', 'field_lines.json', 'dark_lines.json') if os.path.exists(os.path.join(HERE, f))) if who in j['speakers']); sp = J['speakers'][who]
+    every = [json.load(open(os.path.join(HERE, f))) for f in ('morgue_lines.json', 'water_lines.json', 'mast_lines.json', 'motel_lines.json', 'field_lines.json', 'dark_lines.json') if os.path.exists(os.path.join(HERE, f))]; names = sum((list(j['lines']) for j in every), []); twice = {n for n in names if names.count(n) > 1}; assert not twice, f'two episodes use the same line names: {twice}'
+    J = next(j for j in every if who in j['speakers']); sp = J['speakers'][who]
     v = PiperVoice.load(os.path.join(os.environ['PIPER_VOICES'], sp['voice'] + '.onnx'))
     asr = WhisperModel('base.en', device='cpu', compute_type='int8', cpu_threads=1)
     key = lambda t: ''.join(c for c in t.lower().replace('23.10', 'twentythreeten').replace('23 10', 'twentythreeten') if c.isalnum())

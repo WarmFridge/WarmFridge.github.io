@@ -107,16 +107,16 @@ func _the_job() -> void:
 	_loop("lark", "field_loop", -9.0, 3.0); _loop("still", "still_loop", -6.0, 3.0); _loop("idle", "truck_idle_loop", 4.0, 3.0, truck, 3.0)
 	for i in [2, 9, 15]: flock.sit(flock.kinds["lane"][i])
 	farmer.position = Vector3(-.95, 0, -5.0); farmer.rotation.y = PI + .19; farmer.visible = true; await wait(.6); p.tween_dark(1.0, 0.0, 3.0); await wait(3.6)
-	_her(1.42, .5); await say("b0"); var ok := await _until(func(): return _both_out(), 9.0 if p.xr else .8); await wait(.5)
-	if ok: await say("b1")
-	else: await say("b1b"); await _until(func(): return _both_out(), 6.0)
-	_her(0.0, .7); await wait(1.0); await say("b2"); await wait(.5); await say("b8"); await wait(.9)
+	_her(1.42, .5); await say("f_b0"); var ok := await _until(func(): return _both_out(), 9.0 if p.xr else .8); await wait(.5)
+	if ok: await say("f_b1")
+	else: await say("f_b1b"); await _until(func(): return _both_out(), 6.0)
+	_her(0.0, .7); await wait(1.0); await say("f_b2"); await wait(.5); await say("f_b8"); await wait(.9)
 	for i in 5: flock.fly_in(flock.kinds["fence"][i], 2.2 + i * .35)
-	_her(1.15, .5); await say("b3"); await wait(.2); _her(0.0, .7)
+	_her(1.15, .5); await say("f_b3"); await wait(.2); _her(0.0, .7)
 	ok = await _until(func(): return _claps > 0, 13.0); _taught = true
-	if ok: await wait(1.6); await say("b4")
-	else: flock.scare(1.0, 40.0); Snd.play("off1", Vector3(-8, 1, -20), 12.0, "World", 4.0); await wait(.6); await say("b4b")
-	await wait(1.0); await say("b5"); await wait(.7); await say("b7"); await wait(.6); _walk(farmer, [Vector3(-.95, 0, -5.0), Vector3(-1.0, 0, -8.7), Vector3(-1.05, 0, -12.4), Vector3(-1.0, 0, -16.1), Vector3(-.8, 0, -19.8), Vector3(-.5, 0, -22.6), Vector3(-1.0, 0, -25.2)], 14.5); await wait(2.2); await say("b6", -3.0)
+	if ok: await wait(1.6); await say("f_b4")
+	else: flock.scare(1.0, 40.0); Snd.play("off1", Vector3(-8, 1, -20), 12.0, "World", 4.0); await wait(.6); await say("f_b4b")
+	await wait(1.0); await say("f_b5"); await wait(.7); await say("f_b7"); await wait(.6); _walk(farmer, [Vector3(-.95, 0, -5.0), Vector3(-1.0, 0, -8.7), Vector3(-1.05, 0, -12.4), Vector3(-1.0, 0, -16.1), Vector3(-.8, 0, -19.8), Vector3(-.5, 0, -22.6), Vector3(-1.0, 0, -25.2)], 14.5); await wait(2.2); await say("f_b6", -3.0)
 	await wait(9.0); farmer.visible = false; Snd.play("truck_door", truck, 8.0, "World", 4.0); await wait(1.5); Snd.fade(_loops["idle"], -40.0, 1.0, true); Snd.play("truck_go", truck, 8.0, "World", 4.0)
 	_drive([[-2.6, -23.9, 90.0], [-16.0, -23.9, 90.0], [-80.0, -23.9, 90.0]], 9.0, .0); await wait(9.0); truck.visible = false
 
@@ -152,7 +152,7 @@ func _strike() -> void:
 	# somebody is leaning on a horn
 	truck.visible = true; tween(1.0, func(v): _beam = v); Snd.play("truck_come", truck, 12.0, "World", 5.0); _drive([[62.0, -23.9, 90.0], [16.0, -23.9, 90.0], [3.6, -24.0, 92.0], [-1.2, -23.2, 140.0], [-2.3, -20.6, 180.0], [-2.5, -13.0, 180.0], [-2.3, -6.4, 178.0]], 6.4, .75); await wait(2.4); Snd.play("horn", truck, 15.0, "World", 7.0)
 	for k in 2: _at_face(k); await wait(1.0)
-	Snd.play("horn", truck, 13.0, "World", 5.0); await wait(1.3); say("c0", 9.0); _at_face(2); await wait(1.9); say("c1", 7.0); await wait(1.2)
+	Snd.play("horn", truck, 13.0, "World", 5.0); await wait(1.3); say("f_c0", 9.0); _at_face(2); await wait(1.9); say("f_c1", 7.0); await wait(1.2)
 
 ## Black, running, and a door. When you can see again you are in the hut.
 func _inside() -> void:
@@ -171,40 +171,40 @@ func _inside() -> void:
 func _siege() -> void:
 	farmer.position = HUT + Vector3(1.24, 0, -.13); farmer.rotation.y = .42; her_arm.rotation = Vector3(1.42, 0, 0); farmer.visible = true; p.pulse = 130.0; p.breathing = true; flock.mobs.visible = true; flock.mob.set_shader_parameter("amount", 1.0); flock.mob.set_shader_parameter("close", 0.0)
 	_loop("fire", "fire_loop", 0.0, .5, HUT + Vector3(Hut.X0, .3, .14), 1.0); _loop("tin", "tin_loop", -3.0, 1.0, HUT + Vector3(.2, 2.75, .7), 1.4); _loop("mob", "mob_loop", -2.0, .4, HUT + Vector3(0, 1.4, -2.6), 2.2); _loop("idle", "truck_idle_loop", -4.0, .5, truck, 3.0); tween(118.0, func(v): _dusk = v, .50, .66, Tween.TRANS_LINEAR)
-	hut.angle = [1.30, 1.22]; hut.spin = [0.0, 0.0]; hut.push = 0.0; hut.barred = false; Snd.fade(_loops["mob"], 3.0, .1); p.tween_dark(1.0, 0.0, .45); await wait(.5); say("s0", 5.0); var tries := 0; var q := 0.0; var most := 15.0 if p.hands.any(func(h): return h.seen) else 3.2
+	hut.angle = [1.30, 1.22]; hut.spin = [0.0, 0.0]; hut.push = 0.0; hut.barred = false; Snd.fade(_loops["mob"], 3.0, .1); p.tween_dark(1.0, 0.0, .45); await wait(.5); say("f_s0", 5.0); var tries := 0; var q := 0.0; var most := 15.0 if p.hands.any(func(h): return h.seen) else 3.2
 	while q < most and hut.angle.max() > .07:                                       # they can see you as long as it is open
 		await wait(.1); q += .1; if q > 1.4 + 2.6 * tries: tries += 1; _at_face(tries % 3, HUT + Vector3(randf_range(-.25, .25), 1.45, -1.7))
 	if hut.angle.max() > .07: var a0: Array = hut.angle.duplicate(); tween(.55, func(v): for i in 2: hut.angle[i] = lerpf(a0[i], .012, v); hut.spin[i] = 0.0); await wait(.55)
 	hut.latched = true; for i in 2: hut.angle[i] = .012; hut.spin[i] = 0.0
 	Snd.play("shutter", HUT + Vector3(0, 1.4, Hut.Z0), 5.0); Snd.play("bar_in", HUT + Vector3(0, 1.4, Hut.Z0), -4.0, "World", 1.0, 1.35); for h in p.hands: h.buzz(.7, .08)
 	Snd.fade(_loops["mob"], -9.0, .25); Snd.fade(_loops["tin"], -12.0, .25); for c in crows: c.go()
-	await wait(.7); say("s0b", 2.0); await wait(2.5)
+	await wait(.7); say("f_s0b", 2.0); await wait(2.5)
 	# it does not hold them
 	hut.latched = false; hut.push = 1.0; Snd.play("splint1", HUT + Vector3(0, 1.4, Hut.Z0), 5.0); hut.thump(1.5); for i in 2: hut.spin[i] = 4.6
 	Snd.fade(_loops["mob"], -2.0, .2); Snd.fade(_loops["tin"], -3.0, .4); p.pulse = 142.0; for h in p.hands: h.buzz(1.0, .2)
-	await wait(.45); say("s1", 5.0)
+	await wait(.45); say("f_s1", 5.0)
 	for k in 9:                                                                    # hold them shut
 		await wait([1.0, 1.7, 1.3, 1.9, 1.2, 1.6, 1.4, 1.1, 1.5][k]); hut.thump(randf_range(.7, 1.2)); hut.push = [1.0, 1.1, 1.0, 1.2, 1.0, 1.25, 1.0, 1.3, 1.1][k]
 		if k % 2 == 0: _peek(3 + (k / 2) % 2)
-		if k == 3: say("s2", 5.0)
+		if k == 3: say("f_s2", 5.0)
 		if hut.angle.max() > .75 and not hut.held.has(true): _at_face(k % 2, HUT + Vector3(0, 1.45, -1.6))            # let go, and they are in your face
 		if k in [2, 5, 7]: hut.rattle()
 	# nothing
 	hut.push = 0.0; hut.assist = true; for k in ["mob", "tin"]: Snd.fade(_loops[k], -40.0, .35, true)
 	for c in crows: c.off()
-	flock.mobs.visible = false; tween(3.0, func(v): p.pulse = v, 130.0, 96.0); await wait(1.7); farmer.rotation.y = 1.2; await say("s3", 0.0); await wait(1.9); Snd.play("claw2", HUT + Vector3(.3, 2.7, .5), 6.0); await wait(1.1); await say("s4", 2.0); await wait(1.5)
+	flock.mobs.visible = false; tween(3.0, func(v): p.pulse = v, 130.0, 96.0); await wait(1.7); farmer.rotation.y = 1.2; await say("f_s3", 0.0); await wait(1.9); Snd.play("claw2", HUT + Vector3(.3, 2.7, .5), 6.0); await wait(1.1); await say("f_s4", 2.0); await wait(1.5)
 	Snd.play("peckw0", HUT + Vector3(-.18, 1.5, Hut.Z0), 4.0); hut.leaf[0].rotation.y -= .01; await wait(1.5); Snd.play("peckw1", HUT + Vector3(1.2, 1.4, Hut.Z0), 5.0); await wait(1.0); Snd.play("glass_tap1", HUT + Vector3(Hut.X1, 1.35, .56), 3.0); _tap_glass(); await wait(.8); Snd.play("peckw2", HUT + Vector3(.2, 1.4, Hut.Z0), 6.0)
 	_loop("peck", "peck_loop", 1.0, 4.5, HUT + Vector3(.15, 1.45, Hut.Z0 - .1), 1.0); _loop("tin", "tin_loop", 0.0, 5.0, HUT + Vector3(.2, 2.75, .7), 1.4); tween(6.0, func(v): p.pulse = v, 96.0, 126.0); await wait(3.6)
-	_pokes = true; hut.break_hole(0); await wait(1.0); say("s5", 5.0); await wait(1.2); hut.break_hole(1); await wait(1.4); hut.break_hole(6); await wait(1.1); hut.break_hole(2); await wait(.9)
+	_pokes = true; hut.break_hole(0); await wait(1.0); say("f_s5", 5.0); await wait(1.2); hut.break_hole(1); await wait(1.4); hut.break_hole(6); await wait(1.1); hut.break_hole(2); await wait(.9)
 	# the bar
-	hut.assist = false; hut.push = .75; hut.thump(1.0); hut.leaning = true; _shift(HUT + Vector3(.80, 0, -.14), .80, .9); say("s6", 5.0); flock.mobs.visible = true; _loop("mob", "mob_loop", -5.0, .6, HUT + Vector3(0, 1.4, -2.6), 2.2); var t := 0.0
+	hut.assist = false; hut.push = .75; hut.thump(1.0); hut.leaning = true; _shift(HUT + Vector3(.80, 0, -.14), .80, .9); say("f_s6", 5.0); flock.mobs.visible = true; _loop("mob", "mob_loop", -5.0, .6, HUT + Vector3(0, 1.4, -2.6), 2.2); var t := 0.0
 	while t < 12.0 and not hut.barred: await wait(1.5); t += 1.5; if not hut.barred: hut.thump(.8)
 	hut.bar_home(); hut.push = 0.0; hut.leaning = false; _shift(HUT + Vector3(1.24, 0, -.13), .55, 1.1); await wait(.8); hut.thump(1.1); hut.break_hole(3); await wait(1.0); hut.break_hole(9); Snd.play("glass_tap2", HUT + Vector3(Hut.X1, 1.35, .56), 4.0); await wait(1.1); hut.break_hole(4); hut.rattle(); await wait(.8); hut.break_hole(7); await wait(1.0)
 	# the chimney
-	_loop("flue", "flue_loop", 3.0, 2.0, HUT + Vector3(Hut.X0 - .1, .9, .14), 1.0); Snd.play("soot", HUT + Vector3(Hut.X0 - .1, .7, .14), 6.0, "World", 1.2); await wait(1.4); hut.burst("soot"); tween(1.0, func(v): hut.fire = v, 1.0, .45); await wait(.6); say("s7", 6.0); await wait(2.5)
+	_loop("flue", "flue_loop", 3.0, 2.0, HUT + Vector3(Hut.X0 - .1, .9, .14), 1.0); Snd.play("soot", HUT + Vector3(Hut.X0 - .1, .7, .14), 6.0, "World", 1.2); await wait(1.4); hut.burst("soot"); tween(1.0, func(v): hut.fire = v, 1.0, .45); await wait(.6); say("f_s7", 6.0); await wait(2.5)
 	flock.rooms.visible = true; flock.small.set_shader_parameter("born", flock.now); flock.small.set_shader_parameter("left", 99999.0); flock.large.set_shader_parameter("born", 99999.0); Snd.play("burst", HUT + Vector3(Hut.X0 + .1, .6, .14), 7.0, "World", 1.4); hut.burst("soot"); hut.swing_v += Vector2(2.4, 1.0); tween(.4, func(v): hut.fire = v, .45, .16); _loop("room", "inside_loop", 2.0, 1.2); p.pulse = 146.0; _fury = 1.0
 	for k in 3: await wait(1.0); hut.break_hole([5, 10, 8][k]); hut.thump(.9)
-	hut.crack_glass(1); await wait(.9); hut.crack_glass(2); hut.swing_v += Vector2(-1.5, 1.4); await wait(.8); crows[4].off(); hut.crack_glass(3); flock.large.set_shader_parameter("born", flock.now); flock.large.set_shader_parameter("left", 99999.0); await wait(.5); say("s8", 6.0); farmer.rotation.x = .16
+	hut.crack_glass(1); await wait(.9); hut.crack_glass(2); hut.swing_v += Vector2(-1.5, 1.4); await wait(.8); crows[4].off(); hut.crack_glass(3); flock.large.set_shader_parameter("born", flock.now); flock.large.set_shader_parameter("left", 99999.0); await wait(.5); say("f_s8", 6.0); farmer.rotation.x = .16
 	for k in 8:
 		_at_face(k % 3); hut.swing_v += Vector2(randf_range(-1.6, 1.6), randf_range(-1.6, 1.6)); hut.rattle(); hut.thump(1.0); await wait(1.35 if k < 4 else 1.1)
 		if k == 3: hut.break_hole(11 if hut.holes.size() > 11 else 5)
@@ -220,11 +220,11 @@ func _siege() -> void:
 func _calm() -> void:
 	if from == "calm": _after_it(); _dusk = .66
 	_loop("fire", "fire_loop", -5.0, 1.0, HUT + Vector3(Hut.X0, .3, .14), 1.0) if from == "calm" else null
-	p.breathing = true; tween(14.0, func(v): p.pulse = v, 140.0, 68.0); tween(7.0, func(v): hut.fire = v, hut.fire, .55); tween(40.0, func(v): _dusk = v, _dusk, 1.0, Tween.TRANS_LINEAR); _loop("still", "still_loop", -9.0, 5.0, HUT + Vector3(0, 1.4, -3), 3.0); await wait(2.8); create_tween().tween_property(her_arm, "rotation:x", 0.0, 1.2); create_tween().tween_property(farmer, "rotation:y", 1.7, .9); await wait(.8); await say("s9", 1.0); await wait(1.4); p.breathing = false
-	await say("c2b", 1.0); await wait(1.0); await say("s10", 1.0); hut.bar_free = true; hut.assist = false; await _until(func(): return hut.bar_out, 9.0 if p.xr else 1.0); hut.bar_away(); await wait(.5)
+	p.breathing = true; tween(14.0, func(v): p.pulse = v, 140.0, 68.0); tween(7.0, func(v): hut.fire = v, hut.fire, .55); tween(40.0, func(v): _dusk = v, _dusk, 1.0, Tween.TRANS_LINEAR); _loop("still", "still_loop", -9.0, 5.0, HUT + Vector3(0, 1.4, -3), 3.0); await wait(2.8); create_tween().tween_property(her_arm, "rotation:x", 0.0, 1.2); create_tween().tween_property(farmer, "rotation:y", 1.7, .9); await wait(.8); await say("f_s9", 1.0); await wait(1.4); p.breathing = false
+	await say("f_c2b", 1.0); await wait(1.0); await say("f_s10", 1.0); hut.bar_free = true; hut.assist = false; await _until(func(): return hut.bar_out, 9.0 if p.xr else 1.0); hut.bar_away(); await wait(.5)
 	await _until(func(): return hut.angle.max() > .55, 6.0 if p.xr else .5); Snd.play("shutter", HUT + Vector3(0, 1.4, Hut.Z0), 0.0); var a0: Array = hut.angle.duplicate(); hut.set_meta("wide", true); tween(1.6, func(v): for i in 2: hut.angle[i] = maxf(hut.angle[i], lerpf(a0[i], 1.22, v)); hut.spin[i] = 0.0); await wait(2.2)
-	Snd.play("hut_door", HUT + Vector3(1.3, 1, Hut.Z0), 2.0, "World", 1.2); tween(1.7, func(v): hut.ajar = v * 1.75); _walk(farmer, [farmer.position, HUT + Vector3(1.0, 0, .35), HUT + Vector3(1.22, 0, -.1)], 1.8); await wait(2.0); await say("c4", -1.0); await wait(1.0)
-	_walk(farmer, [farmer.position, HUT + Vector3(1.24, 0, -1.2), HUT + Vector3(.95, 0, -3.0)], 2.7); await wait(2.8); farmer.rotation.y = PI - .3; await say("c5", 1.0); await wait(.4)
+	Snd.play("hut_door", HUT + Vector3(1.3, 1, Hut.Z0), 2.0, "World", 1.2); tween(1.7, func(v): hut.ajar = v * 1.75); _walk(farmer, [farmer.position, HUT + Vector3(1.0, 0, .35), HUT + Vector3(1.22, 0, -.1)], 1.8); await wait(2.0); await say("f_c4", -1.0); await wait(1.0)
+	_walk(farmer, [farmer.position, HUT + Vector3(1.24, 0, -1.2), HUT + Vector3(.95, 0, -3.0)], 2.7); await wait(2.8); farmer.rotation.y = PI - .3; await say("f_c5", 1.0); await wait(.4)
 	_walk(farmer, [farmer.position, HUT + Vector3(1.7, 0, -4.6), HUT + Vector3(2.6, 0, -6.2), HUT + Vector3(4.2, 0, -7.0)], 5.0); await wait(5.0); farmer.visible = false; Snd.play("truck_door", truck, 6.0, "World", 4.0); await wait(1.3)
 
 ## She turns the truck round. For half a minute you have no light, and a robin.
@@ -242,9 +242,9 @@ func _round() -> void:
 
 func _left() -> void:
 	if from == "left": _after_it(); _dusk = 1.0; _wide(); _veil = 1.0; hut.fire = 0.0; _stare = 1.0; truck.position = Vector3(-3.1, 0, -1.2); truck.rotation.y = deg_to_rad(181); _beam = 1.0; flock.gather(["near", "ground", "room", "wire", "fence", "tree", "lane"], 1500, .06, true); _loop("roost", "roost_loop", -13.0, .2); _loop("idle", "truck_idle_loop", 0.0, .2, truck, 3.0); p.pulse = 112.0
-	p.breathing = true; await say("d1", 5.0); await wait(2.6); await say("d2", 5.0); await wait(2.0); Snd.play("claw1", HUT + Vector3(.9, 1.4, 2.0), 3.0); await wait(1.6); Snd.play("tok0", HUT + Vector3(-1.5, 1.2, .3), 0.0); await wait(1.2); await say("d3", 5.0); await wait(1.2)
+	p.breathing = true; await say("f_d1", 5.0); await wait(2.6); await say("f_d2", 5.0); await wait(2.0); Snd.play("claw1", HUT + Vector3(.9, 1.4, 2.0), 3.0); await wait(1.6); Snd.play("tok0", HUT + Vector3(-1.5, 1.2, .3), 0.0); await wait(1.2); await say("f_d3", 5.0); await wait(1.2)
 	Snd.fade(_loops["idle"], -30.0, 1.5, true); Snd.play("truck_creep", truck, 4.0, "World", 4.0); _drive([[-3.1, -1.2, 181.0], [-3.0, -8.0, 181.0], [-2.6, -15.0, 180.0], [-2.2, -21.0, 180.0], [-1.2, -24.0, 142.0], [3.0, -24.2, 92.0], [16.0, -24.0, 90.0]], 15.0, .30)
-	await wait(3.0); await say("d4", 7.0); await wait(5.4)
+	await wait(3.0); await say("f_d4", 7.0); await wait(5.4)
 	# the last of the light goes with her, and the cloud leaves the moon
 	tween(6.5, func(v): _veil = v; hut.moon = 1.0 - v, 1.0, .05); await wait(1.4); _near = 0.0; crows[0].come(HUT + Vector3(-.6, 2.0, -4.0), func(): return Transform3D(Basis(Vector3.UP, PI), HUT + Vector3(.03, .985, lerpf(-.86, -.70, _near))), 1.3); await wait(1.3); Snd.play("claw3", crows[0], 4.0); p.pulse = 126.0; await wait(2.0)
 	crows[1].come(HUT + Vector3(1.0, 1.9, 1.6), func(): var f := Basis(Vector3.UP, body.face.get_euler().y); return Transform3D(f * Basis(Vector3.UP, .35), p.eye() + f * Vector3(.215, -.215, .065)), .8); await wait(.8); Snd.play("claw2", crows[1], 0.0, "World", .5); await wait(1.7); Snd.play("tok0", crows[1], -4.0, "World", .4); await wait(1.5)
@@ -285,7 +285,7 @@ func _wide() -> void: hut.barred = false; hut.bar_out = true; hut.bar.transform 
 func _after() -> void:
 	p.pulse = 0.0; p.breathing = false; p.limits = AABB(); await wait(3.8)
 	var s := Snd.play("field_loop", null, -12.0); s.gain = -30.0; Snd.fade(s, 0.0, 5.0); await wait(4.6)
-	Snd.play("e1", Vector3(-1.5, 1.5, -9), 2.0, "World", 6.0); await wait(Snd.length("e1") + 2.6); Snd.play("e2", Vector3(-1.5, 1.5, -9), 2.0, "World", 6.0); await wait(Snd.length("e2") + .7); Snd.play("e3", Vector3(-1.5, 1.5, -9), 2.0, "World", 6.0); await wait(Snd.length("e3") + .9); Snd.play("caw1", Vector3(9, 5, -7), 6.0, "World", 5.0); await wait(1.6); Snd.fade(s, -40.0, 1.6); await wait(1.8)
+	Snd.play("f_e1", Vector3(-1.5, 1.5, -9), 2.0, "World", 6.0); await wait(Snd.length("f_e1") + 2.6); Snd.play("f_e2", Vector3(-1.5, 1.5, -9), 2.0, "World", 6.0); await wait(Snd.length("f_e2") + .7); Snd.play("f_e3", Vector3(-1.5, 1.5, -9), 2.0, "World", 6.0); await wait(Snd.length("f_e3") + .9); Snd.play("caw1", Vector3(9, 5, -7), 6.0, "World", 5.0); await wait(1.6); Snd.fade(s, -40.0, 1.6); await wait(1.8)
 
 # ================================================================ pieces of it
 

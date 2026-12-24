@@ -8,6 +8,7 @@ You start in a room full of windows, one for each fear. Look at one, pinch, and 
 - **Out of Your Depth** (thalassophobia, about six minutes, sitting down). A rowing boat on a clear day.
 - **The Bigger They Are...** (heights, about six minutes, standing up). A quick job for the radio people: one red bulb needs changing.
 - **No Vacancy** (entomophobia, about four minutes, standing up and walking). The last room in a cheap motel. You need about two metres by two of clear floor.
+- **Birds of a Feather...** (ornithophobia, about seven minutes, standing up). A farmer needs somebody to be a scarecrow for an afternoon.
 
 ## Install
 
@@ -30,15 +31,15 @@ A Godot 4.7 project. Open the folder in Godot, or let GitHub Actions build it (`
 | `menu/` | The room with the windows |
 | `episodes/` | One folder per episode. The script of an episode reads top to bottom |
 | `art/`, `audio/` | Finished models, textures and sounds |
-| `tools/` | Python that makes all of the above from scratch |
+| `tools/` | Python that makes all of the above. `tools/real.py` fetches the recordings and cuts them |
 
 To look at an episode without a headset:
 
     godot --path . --xr-mode off -- --episode=0 --from=tag
     godot --path . --xr-mode off -- --episode=1 --from=wave --shots=/some/folder --at=5,12
 
-The folders under `episodes/` keep their working names. Sections of `cold_storage` (episode 0): `ride`, `table`, `tag`, `slide`, `ajar`, `dark`. Of `slack_water` (episode 1): `line`, `deep`, `wave`, `under`, `drag`, `dark`, `eye`. Of `warning_light` (episode 2): `ride`, `top`, `down`, `snap`, `falls`. Of `no_vacancy` (episode 3): `wall`, `burst`, `bath`, `tap`, `pour`. After adding textures, run `python3 tools/set_imports.py` once Godot has seen them.
+The folders under `episodes/` keep their working names. Sections of `cold_storage` (episode 0): `ride`, `table`, `tag`, `slide`, `ajar`, `dark`. Of `slack_water` (episode 1): `line`, `deep`, `wave`, `under`, `drag`, `dark`, `eye`. Of `warning_light` (episode 2): `ride`, `top`, `down`, `snap`, `falls`. Of `no_vacancy` (episode 3): `wall`, `burst`, `bath`, `tap`, `pour`. Of `birds_of_a_feather` (episode 4): `alone`, `strike`, `hut`, `calm`, `round`, `left`. After adding textures, run `python3 tools/set_imports.py` once Godot has seen them.
 
 ## Credits
 
-Models, textures and sound effects are made by the scripts in `tools/`. Voices are synthetic, made with [Piper](https://github.com/OHF-Voice/piper1-gpl). Handwriting: Reenie Beanie and Covered By Your Grace, under the SIL Open Font License (`art/FONTS.md`).
+Models and textures are made by the scripts in `tools/`. The sounds are being replaced, episode by episode, with real public domain recordings. Everyone who made one is listed in [CREDITS-SOUNDS.md](CREDITS-SOUNDS.md). Voices are synthetic, made with [Piper](https://github.com/OHF-Voice/piper1-gpl). Handwriting: Reenie Beanie and Covered By Your Grace, under the SIL Open Font License (`art/FONTS.md`).
