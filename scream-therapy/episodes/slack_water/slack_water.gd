@@ -96,6 +96,7 @@ var _radio_v := 0.0
 func run() -> void:
 	p.cam.far = 1600.0; p.cam.near = .03
 	_common(); _above(); _below(); low.visible = false
+	add_child(preload("res://episodes/slack_water/reef.gd").new().dress(self))
 	p.wants_out.connect(func(): set_process(false))
 	p.place(EYE, Vector3.FORWARD, Vector3.UP)
 	p.dark(1.0); p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
@@ -848,32 +849,11 @@ func _rope_mesh(m: ShaderMaterial, sides: int) -> MeshInstance3D:
 		for k in sides: var a := i * (sides + 1) + k; for q in [a, a + 1, a + sides + 1, a + 1, a + sides + 2, a + sides + 1]: st.add_index(q)
 	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = m; o.custom_aabb = AABB(Vector3(-50, -400, -50), Vector3(100, 420, 100)); o.top_level = true; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); return o
 
-func _planks(c: Color) -> StandardMaterial3D: var m := Mat.baked("planks", 1.0).duplicate() as StandardMaterial3D; m.albedo_color = c; return m
-
+## Made by tools/build_water_props.py: the planks from inside, the planks from outside, and everything that lies about in it. The reel turns, so it is a node of its own.
 func _make_boat(to: Node3D) -> void:
-	var paint := Mat.baked("hull", 1.0).duplicate() as StandardMaterial3D; paint.cull_mode = BaseMaterial3D.CULL_DISABLED; var wood := _planks(Color(1.25, 1.18, 1.05)); wood.cull_mode = BaseMaterial3D.CULL_DISABLED; var pale := _planks(Color(1.5, 1.42, 1.28)); var gone := _planks(Color(.75, .70, .64))
-	Build.model(to, "boat_hull", paint); Build.model(to, "boat_wood", wood); var s := Node3D.new(); to.add_child(s)
-	for i in 7: var x := (i - 3) * .112; var far := 1.05 - absf(i - 3) * .12; Build.beam(s, Vector3(x, -.050, (1.62 - far) * .5), Vector3(.104, .016, 1.62 + far), gone, i)
-	for z in [[.62, .285, .62], [-.45, .280, .62], [1.42, .285, .53]]:                                        # thwarts
-		for k in 2: Build.beam(s, Vector3(0, z[1], z[0] + (k - .5) * .135), Vector3(z[2] * 2.0, .026, .128), pale, k + int(z[0] * 7.0) + 3)
-	for x in [-.30, .30]: Build.beam(s, Vector3(x, .115, .62), Vector3(.03, .33, .05), wood, 2); Build.beam(s, Vector3(x, .115, -.45), Vector3(.03, .33, .05), wood, 5)
-	for k in 2:                                                                                             # oars, shipped along the sides
-		var x := -.40 if k == 0 else .37; Build.tube(s, Vector3(x, .315, 1.25), Vector3(x * .78, .335, -1.15), .019, pale, 10); Build.beam(s, Vector3(x * .74, .336, -1.32), Vector3(.115, .014, .42), pale, 4 + k); Build.tube(s, Vector3(x, .315, 1.38), Vector3(x, .315, 1.25), .014, gone, 8)
-	var steel := Mat.plain(Color(.34, .35, .35), .45, .8)
-	for x in [-1.0, 1.0]: Build.tube(s, Vector3(x * .69, .42, .22), Vector3(x * .69, .50, .22), .008, steel, 8); Build.tube(s, Vector3(x * .69, .50, .18), Vector3(x * .69, .53, .18), .006, steel, 6); Build.tube(s, Vector3(x * .69, .50, .26), Vector3(x * .69, .53, .26), .006, steel, 6); Build.tube(s, Vector3(x * .69, .50, .18), Vector3(x * .69, .50, .26), .006, steel, 6)
-	var tin := CylinderMesh.new(); tin.top_radius = .125; tin.bottom_radius = .095; tin.height = .21; tin.cap_top = false; var tm := Mat.plain(Color(.30, .42, .46), .5, .3); tm.cull_mode = BaseMaterial3D.CULL_DISABLED; Build.mesh(s, tin, Vector3(-.27, .065, -.78), tm)
-	var rp := Mat.baked("rope", 1.0).duplicate() as StandardMaterial3D; rp.uv1_scale = Vector3(26, 1, 1)
-	for k in 6: var t := TorusMesh.new(); t.inner_radius = .105 + .012 * (k % 3); t.outer_radius = t.inner_radius + .017; t.rings = 28; t.ring_segments = 7; var m := Build.mesh(s, t, Vector3(.05 + .01 * sin(k * 2.0), -.03 + .013 * k, -1.02 + .01 * cos(k * 3.0)), rp); m.rotation = Vector3(.05 * sin(k * 1.7), k, .06 * cos(k * 2.1))
-	var iron := Mat.baked("rust", 1.0); var a := Build.model(s, "anchor", iron); a.transform = Transform3D(Basis(Vector3.UP, .4) * Basis(Vector3.RIGHT, -1.12), Vector3(.02, .22, -1.62)); a.scale = Vector3.ONE * .9
-	var y := Mat.plain(Color(.75, .52, .05), .45); Build.tube(s, Vector3(.22, .0, -.20), Vector3(.30, .0, -.36), .022, y, 12); Build.tube(s, Vector3(.30, .0, -.36), Vector3(.318, .0, -.396), .031, y, 14)       # the torch you will want later
-	Build.merge(s)
-	reel = Node3D.new(); to.add_child(reel); reel.position = REEL
-	for x in [-.045, .045]:
-		for q in 2: var b := Build.beam(reel, Vector3(x, 0, 0), Vector3(.012, .17, .026), wood, 3 + q); b.rotation.x = q * PI * .5
-	for q in 4: var a2 := q * PI * .5; Build.tube(reel, Vector3(-.055, cos(a2) * .066, sin(a2) * .066), Vector3(.055, cos(a2) * .066, sin(a2) * .066), .006, wood, 8)
-	var lm := Mat.baked("rope", 1.0).duplicate() as StandardMaterial3D; lm.albedo_color = Color(1.5, 1.6, 1.5); lm.uv1_scale = Vector3(6, 14, 1); var dr := CylinderMesh.new(); dr.top_radius = .060; dr.bottom_radius = .060; dr.height = .072; Build.mesh(reel, dr, Vector3.ZERO, lm).rotation.z = PI * .5; Build.merge(reel)
-	for x in [-.06, .06]: Build.beam(to, REEL + Vector3(x, -.05, 0), Vector3(.012, .14, .03), wood, 6)
-	Build.tube(to, REEL + Vector3(-.09, 0, 0), REEL + Vector3(.075, 0, 0), .005, steel, 8)
+	Build.model(to, "boat", Mat.baked("boat")); Build.model(to, "boat_out", Mat.baked("boat_out")); var gear := Build.model(to, "boat_gear", Mat.baked("boat_gear"))
+	reel = gear.get_node("reel"); reel.reparent(to, false); reel.transform = Transform3D(Basis.IDENTITY, REEL)
+	(gear.get_node("torch") as Node3D).transform = Transform3D(Basis.looking_at(Vector3(.098, 0, -.196).normalized(), Vector3.UP) * Basis(Vector3.BACK, 1.9), Vector3(.255, -.010, -.27))      # you will want it later
 
 func _make_radio() -> Node3D:
 	var n := Node3D.new(); add_child(n); var m := Mat.baked("radio", 1.0).duplicate() as StandardMaterial3D; _radio_mat = m; m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = .35; var k := Mat.plain(Color(.032, .034, .036), .6)
@@ -881,17 +861,11 @@ func _make_radio() -> Node3D:
 	return n
 
 func _make_buoy(at: Vector3) -> Node3D:
-	var n := Node3D.new(); top.add_child(n); n.set_meta("at", at); var r := Mat.baked("hull", 1.0).duplicate() as StandardMaterial3D; r.albedo_color = Color(1.0, .13, .07); r.uv1_scale = Vector3(3, 2, 1); var k := Mat.plain(Color(.10, .10, .10), .6)
-	var c := CylinderMesh.new(); c.top_radius = .95; c.bottom_radius = .95; c.height = .9; Build.mesh(n, c, Vector3(0, .1, 0), r); var d := CylinderMesh.new(); d.top_radius = .38; d.bottom_radius = .92; d.height = .35; Build.mesh(n, d, Vector3(0, .72, 0), r)
-	for i in 4: var a := i * PI * .5; Build.tube(n, Vector3(cos(a) * .55, .8, sin(a) * .55), Vector3(cos(a) * .20, 3.0, sin(a) * .20), .035, r, 6); Build.tube(n, Vector3(cos(a) * .40, 1.8, sin(a) * .40), Vector3(cos(a + PI * .5) * .40, 1.8, sin(a + PI * .5) * .40), .025, r, 5)
-	Build.box(n, Vector3(0, 2.35, 0), Vector3(.62, .8, .03), r); Build.box(n, Vector3(0, 2.35, 0), Vector3(.03, .8, .62), r); var e := CylinderMesh.new(); e.top_radius = .13; e.bottom_radius = .13; e.height = .28; Build.mesh(n, e, Vector3(0, 3.18, 0), k); Build.merge(n)
-	return n
+	var n := Node3D.new(); top.add_child(n); n.set_meta("at", at); var haze := 1.0 - exp(-maxf(absf(at.z) - 40.0, 0.0) * .0017); var m := Mat.baked("buoy").duplicate() as StandardMaterial3D      # the further off, the more of the sky lies over it, as on the sea
+	m.albedo_color = Color(1.7, 1.6, 1.6) * (1.0 - haze); m.albedo_color.a = 1.0; m.emission_enabled = true; m.emission = Color(.46, .63, .74).linear_to_srgb() * haze; m.emission.a = 1.0; Build.model(n, "buoy", m); return n
 
 func _make_bird(i: int) -> MeshInstance3D:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var v := [Vector3(0, 0, -.24), Vector3(0, 0, .22)]
-	for s in [-1.0, 1.0]: for q in [v[0], Vector3(s * .33, 0, -.14), v[1], v[1], Vector3(s * .33, 0, -.14), Vector3(s * .30, 0, .06), Vector3(s * .33, 0, -.14), Vector3(s * .68, 0, .06), Vector3(s * .30, 0, .06)]: st.add_vertex(q)
-	for q in [Vector3(-.05, .02, -.25), Vector3(.05, .02, -.25), Vector3(0, -.03, .34)]: st.add_vertex(q)
-	var m := _shader("bird"); m.set_shader_parameter("phase", i * .37); var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.scale = Vector3.ONE; top.add_child(o); return o
+	var m := _shader("bird"); m.set_shader_parameter("phase", i * .37); var o := MeshInstance3D.new(); o.mesh = (load("res://art/gull.glb").instantiate().get_child(0) as MeshInstance3D).mesh; o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2)); top.add_child(o); return o
 
 func _specks(m: ShaderMaterial, count: int, to: Node3D = low) -> MultiMeshInstance3D:
 	var q := QuadMesh.new(); q.size = Vector2(1, 1); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = count; var r := RandomNumberGenerator.new(); r.seed = count
