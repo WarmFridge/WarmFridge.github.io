@@ -149,10 +149,11 @@ class Kit:
             if head == 'hex': s.loft([[V(r * c * np.cos(a), r * c * np.sin(a), z) for a in np.arange(6) / 6 * 2 * np.pi] for c, z in ((1, -r * .3), (1, r * .55), (.86, r * .7))], mat, (False, True), 40)
             else: s.loft([[V(r * c * np.cos(a), r * c * np.sin(a), z) for a in np.arange(8) / 8 * 2 * np.pi] for c, z in ((1, -r * .2), (.94, r * .26), (.55, r * .55))], mat, (False, True), 70)
     # ---- out
-    def bake(s, name, size=1024, mats=None, rays=40, near=.012, far=None, tone=None, floor=None, eyes=None, away=.25, keep=(), sun=None, room=None):
+    def bake(s, name, size=1024, mats=None, rays=40, near=.012, far=None, tone=None, floor=None, eyes=None, away=.25, keep=(), sun=None, room=None, walls=None, loose=()):
         """Writes art/<name>.glb and its textures. near is how wide the worn edges and the dirt in the joints are, in metres. floor: the height of the ground it stands on.
         Triangles that cannot be seen from anywhere are left out (not in the nodes named in keep). Whatever is in the nodes glass and lens lets everything through. eyes: where people look at it from; what is turned away from all of them gets fewer texels.
-        sun: the way to a low sun that never moves, for things that stand still. How much of it gets through then takes the place of the metal in <name>_r.png. room: triangles of whatever else could stand in its way."""
+        sun: the way to a low sun that never moves, for things that stand still. How much of it gets through then takes the place of the metal in <name>_r.png. room: triangles of whatever else could stand in its way.
+        walls: triangles of the room it stands in: they shade it and hide its back, but are not part of it. Then give eyes too: only what one of them can see is kept. loose: nodes that move, which are looked at from all sides instead."""
         import xatlas
         mats = {**MATS, **(mats or {})}; size = min(size, int(os.environ.get('SMALL', size))); at = xatlas.Atlas()
         for p in s.parts:
@@ -170,10 +171,11 @@ class Kit:
             p['N'], p['V'], p['Q'], p['T'] = np.array(N), v[sv], p['q'][sv], np.array(tn)
         # everything the rays can hit
         from embreex import rtcore_scene; from embreex.mesh_construction import TriangleMesh
-        tris = np.concatenate([put(x, p['v'])[p['t']] for p in s.parts if p['node'] not in ('glass', 'lens') for x in p['xf']]); tris = tris if floor is None else np.concatenate([tris, [[V(-1e3, floor, -1e3), V(0, floor, 2e3), V(2e3, floor, -1e3)]]]); sc = rtcore_scene.EmbreeScene(); TriangleMesh(sc, tris.astype(np.float32)); q3 = np.concatenate([p['v'] for p in s.parts]); ext = float((q3.max(0) - q3.min(0)).max()); far = far or min(ext * .35, 1.5)
+        tris = np.concatenate([put(x, p['v'])[p['t']] for p in s.parts if p['node'] not in ('glass', 'lens') for x in p['xf']]); tris = tris if walls is None else np.concatenate([tris, np.asarray(walls, float)]); tris = tris if floor is None else np.concatenate([tris, [[V(-1e3, floor, -1e3), V(0, floor, 2e3), V(2e3, floor, -1e3)]]]); sc = rtcore_scene.EmbreeScene(); TriangleMesh(sc, tris.astype(np.float32)); q3 = np.concatenate([p['v'] for p in s.parts]); ext = float((q3.max(0) - q3.min(0)).max()); far = far or min(ext * .35, 1.5)
+        if loose: q3 = np.concatenate([put(x, p['v'])[p['t']] for p in s.parts if p['node'] in loose for x in p['xf']]); own = rtcore_scene.EmbreeScene(); TriangleMesh(own, q3.astype(np.float32))
         parts, was = [], sum(len(p['t']) * len(p['xf']) for p in s.parts)
         for p in s.parts:                                                             # leave out what nobody can see, and split off what is turned away
-            open_, near_ = _seen(sc, p, eyes) if p['node'] not in keep and not p.get('stay') else (np.ones(len(p['T']), bool), np.ones(len(p['T']), bool))
+            open_, near_ = _seen(own, p, None) if p['node'] in loose else _seen(sc, p, eyes) if p['node'] not in keep and not p.get('stay') else (np.ones(len(p['T']), bool), np.ones(len(p['T']), bool))
             for k, d in ((open_ & near_, 1.), (open_ & ~near_, away)):
                 if not k.any(): continue
                 ix, tt = np.unique(p['T'][k], return_inverse=True); parts.append({**p, 'V': p['V'][ix], 'N': p['N'][ix], 'Q': p['Q'][ix], 'T': tt.reshape(-1, 3), 'den': p['den'] * d})

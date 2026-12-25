@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Paints the surfaces in "No Vacancy": a kitchenette and a bathroom that nobody has cleaned in years.
 
-Usage: python3 tools/build_motel_textures.py [paper under lino formica tiles mosaic stain curtain mdoor enamel sign clothes]
+Usage: python3 tools/build_motel_textures.py [paper under lino formica tiles mosaic stain curtain mdoor enamel clothes]
 """
 import sys
 import numpy as np
@@ -92,14 +92,6 @@ def enamel():
     """Dirt for white things: the fridge, the toilet, the phone. Tileable, multiplied over their own colour."""
     B.R = np.random.RandomState(110); h = w = 512; a, m, f = fbm(h, w, 4, 4, 6), fbm(h, w, 16, 16, 5), fbm(h, w, 100, 100, 3); c = np.ones((h, w, 3)) * (.86 + .16 * f)[..., None]; c = mix(c, col(.60, .43, .22), step(.35, .9, a) * .75); run = drips(h, w, 26, 0, .1, .8, 5); c = mix(c, col(.34, .18, .07), cl(run * .7)); c = mix(c, col(.40, .29, .16), step(.55, .90, m) * .55); s = scratches(h, w, 140, 6, 90); c = mix(c, col(.30, .25, .19), cl(s) * .5); q = fbm(h, w, 26, 26, 4) * .8 + m * .25; chip = step(.905, .92, q); c = mix(c, col(.30, .15, .07), step(.80, .92, q) * .5); c = mix(c, col(.10, .05, .03), chip); save('enamel', c, -chip * 4 + f * .5 - s, cl(.30 + .35 * step(.4, .8, a) + .5 * chip), 0, None, .5)
 
-def sign():
-    """Out of the window: the car park, and the sign. Red channel is what is there, green is the neon, blue is the NO on its own."""
-    r = np.random.RandomState(111); W, H = 1024, 768; base = Image.new('L', (W, H), 10); d = ImageDraw.Draw(base); d.rectangle([0, 520, W, H], fill=20); d.rectangle([0, 430, 330, 540], fill=26)
-    for k in range(4): d.rectangle([24 + k * 78, 462, 64 + k * 78, 540], fill=15); d.rectangle([68 + k * 78, 470, 90 + k * 78, 500], fill=(70 if k == 1 else 12))
-    d.rounded_rectangle([90, 560, 420, 650], 34, fill=34); d.rounded_rectangle([160, 515, 350, 590], 30, fill=28); d.ellipse([130, 620, 200, 690], fill=8); d.ellipse([320, 620, 390, 690], fill=8); d.rectangle([690, 330, 712, 760], fill=30); d.rounded_rectangle([470, 90, 940, 360], 16, fill=24)
-    n = Image.new('L', (W, H)); b = Image.new('L', (W, H)); dn, db = ImageDraw.Draw(n), ImageDraw.Draw(b); F = lambda s: ImageFont.truetype(FONT, s); dn.text((705, 160), 'MOTEL', font=F(104), fill=0, stroke_width=5, stroke_fill=255, anchor='mm'); dn.text((765, 290), 'VACANCY', font=F(50), fill=0, stroke_width=4, stroke_fill=255, anchor='mm'); db.text((560, 290), 'NO', font=F(50), fill=0, stroke_width=4, stroke_fill=255, anchor='mm'); dn.rounded_rectangle([484, 104, 926, 346], 12, outline=170, width=5)
-    g = lambda im: cl(np.asarray(im, float) / 255 + 1.3 * gaussian_filter(np.asarray(im, float) / 255, 9) + 1.6 * gaussian_filter(np.asarray(im, float) / 255, 40)); a = gaussian_filter(np.asarray(base, float) / 255, 1.2); Image.fromarray(np.round(np.dstack([a, g(n), g(b)]) * 255).astype(np.uint8)).resize((512, 384), Image.LANCZOS).save(os.path.join(ART, 'sign.png'), optimize=True); print('sign')
-
 def clothes():
     """An old grey T-shirt and tracksuit bottoms, out of the oilskins from the boat."""
     for n, o, t in (('torso', 'tee', (.50, .49, .46)), ('thigh', 'joggers', (.150, .160, .185)), ('shin', 'socks', (.150, .160, .185))):
@@ -110,4 +102,4 @@ def clothes():
         print(o)
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['paper', 'under', 'lino', 'formica', 'tiles', 'mosaic', 'stain', 'curtain', 'mdoor', 'enamel', 'sign', 'clothes']: globals()[k]()
+    for k in sys.argv[1:] or ['paper', 'under', 'lino', 'formica', 'tiles', 'mosaic', 'stain', 'curtain', 'mdoor', 'enamel', 'clothes']: globals()[k]()
