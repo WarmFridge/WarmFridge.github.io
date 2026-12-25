@@ -1,0 +1,108 @@
+{
+ "speakers": {
+  "ruth": {
+   "voice": "en_US-kristin-medium",
+   "pace": 1.16,
+   "pitch": -1.7,
+   "room": "phone"
+  },
+  "ruth_home": {
+   "voice": "en_US-kristin-medium",
+   "pace": 1.12,
+   "pitch": -1.7,
+   "room": "hut"
+  },
+  "him_line": {
+   "voice": "en_US-bryce-medium",
+   "pace": 1.24,
+   "pitch": -0.4,
+   "room": "phone"
+  },
+  "him_down": {
+   "voice": "en_US-bryce-medium",
+   "pace": 1.18,
+   "pitch": -0.4,
+   "room": "corridor"
+  },
+  "him": {
+   "voice": "en_US-bryce-medium",
+   "pace": 1.3,
+   "pitch": -0.6,
+   "room": "bed"
+  }
+ },
+ "lines": {
+  "r_1": [
+   "ruth",
+   "Hello? It's Ruth, across the road. I didn't wake you, did I?"
+  ],
+  "r_2": [
+   "ruth",
+   "Only, your lights have just gone out. All of them at once."
+  ],
+  "r_3": [
+   "ruth",
+   "No, dear, it's only yours. The street lamps are on. Ours are on."
+  ],
+  "r_4": [
+   "ruth",
+   "And I thought I saw somebody go round the back. I said to Walter, it's late for visitors."
+  ],
+  "r_5": [
+   "ruth",
+   "Hello? Is that you, dear?"
+  ],
+  "h_1": [
+   "him_line",
+   "It's all right, Ruth. I'm home now."
+  ],
+  "r_6": [
+   "ruth",
+   "Oh! Oh, that is a relief. I didn't like to think of you on your own in there."
+  ],
+  "r_7": [
+   "ruth",
+   "Night night, then. Both of you."
+  ],
+  "h_2": [
+   "him_down",
+   "Only me!"
+  ],
+  "h_3": [
+   "him_down",
+   "Are you still awake?"
+  ],
+  "r_8": [
+   "ruth",
+   "It's Ruth again. I'm sorry, dear. It's Walter, he's fretting."
+  ],
+  "r_9": [
+   "ruth",
+   "He says you live on your own."
+  ],
+  "r_10": [
+   "ruth",
+   "He says, who was that I was talking to?"
+  ],
+  "r_11": [
+   "ruth",
+   "Dear? Are you there?"
+  ],
+  "h_5": [
+   "him",
+   "Here. Let me."
+  ],
+  "h_6": [
+   "him",
+   "There you are."
+  ],
+  "r_12": [
+   "ruth_home",
+   "There, you see, Walter? The lights are back on."
+  ],
+  "r_13": [
+   "ruth_home",
+   "Oh, and look, he's waving. Wave back."
+  ]
+ }
+}

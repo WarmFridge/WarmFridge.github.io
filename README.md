@@ -79,4 +79,4 @@ When you change app files, bump `CACHE` in `sw.js` so installed copies pick up t
 
 ## Also in this repository
 
-**[Cover Your Eyes](cover-your-eyes/)**: a VR horror anthology for Meta Quest 3. Its APKs are the pre-releases named *Cover Your Eyes* on the [releases page](https://github.com/WarmFridge/WarmFridge.github.io/releases).
+**[Pick Your Phobia](pick-your-phobia/)**: a VR horror anthology for Meta Quest 3. Its APKs are the pre-releases named *Pick Your Phobia* on the [releases page](https://github.com/WarmFridge/WarmFridge.github.io/releases).
