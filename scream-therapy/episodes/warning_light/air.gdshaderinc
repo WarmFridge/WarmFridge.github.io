@@ -6,7 +6,7 @@ uniform float flash = 0.0;               // lightning
 const vec2 SUN_XZ = vec2(-0.459, 0.888);
 
 vec3 horizon(vec3 d) {
-	vec2 h = d.xz / max(length(d.xz), 0.001); float s = dot(h, SUN_XZ) * 0.5 + 0.5; float s2 = s * s;
+	vec2 h = d.xz / max(length(d.xz), 0.001); float s = mix(dot(h, SUN_XZ) * 0.5 + 0.5, 0.40, smoothstep(0.10, 0.60, -d.y)); s = min(s, 1.0 - 0.18 * storm); float s2 = s * s;
 	vec3 day = mix(vec3(0.50, 0.565, 0.64), vec3(1.02, 0.70, 0.40), s2 * s);
 	vec3 late = mix(vec3(0.105, 0.135, 0.205), vec3(0.58, 0.25, 0.14), s2 * s2);
 	vec3 c = mix(day, late, dusk);

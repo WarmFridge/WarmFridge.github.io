@@ -14,7 +14,7 @@ const LADDER := Vector3(.20, 0, -1.14)           # the bars up the mast
 const MAST_WIRE := Vector3(.47, 0, -1.10)        # and the wire beside them
 const RUNG := .30
 const DEAD := .90                                # how far the lift still gets after the first bulb
-const SOCKETS := [Vector3(-.24, 1.06, -.97), Vector3(.20, 9.28, -1.14)]
+const SOCKETS := [Vector3(-.24, 1.06, -.97), Vector3(.20, 9.55, -1.14)]
 const RAIL := Vector3(-.12, 1.10, -.532)         # where the yellow hook hangs
 const HIP := Vector3(.165, .02, -.045)           # the radio, from your hips
 const BELT := Vector3(-.185, .035, -.02)         # and the bulb
@@ -434,7 +434,7 @@ func _hold(h: Hand, shut: bool, dt: float) -> void:
 		for o in _holds: if _holds[o].kind == "rung": _lead = o; _lead_y = (p.global_transform.affine_inverse() * (o as Hand).real[0]).y
 
 const BAR0 := -1.35                      # the lowest of the bars
-const BARS := 34
+const BARS := 36
 ## The bars up the mast. They are easy to get hold of: anywhere near one will do.
 func _grab_bar(h: Hand, c: Vector3) -> bool:
 	var q := head.global_transform.affine_inverse() * c
@@ -449,7 +449,7 @@ func _grab_bar(h: Hand, c: Vector3) -> bool:
 var _mounted := false
 func _get_on() -> void:
 	if _mounted: return
-	_mounted = true; var q := _your.affine_inverse() * p.eye(); _side_to = Vector3(LADDER.x - q.x * .5, 0, -.76 - q.z) if _side_to == Vector3.ZERO else _side_to
+	_mounted = true; body.planted = true; var q := _your.affine_inverse() * p.eye(); _side_to = Vector3(LADDER.x - q.x * .5, 0, -.76 - q.z) if _side_to == Vector3.ZERO else _side_to
 	var hy := (_your.affine_inverse() * _hip()).y + _up - TOP
 	for i in 2: var k := _bar_for(i, hy); _feet[i] = {"k": k, "was": k, "t": 1.0}
 	body.perch = _step
@@ -690,7 +690,7 @@ func _build() -> void:
 	mast = Node3D.new(); add_child(mast); lattice = _shader("mast", "mast"); for m: MeshInstance3D in Build.model(mast, "mast", lattice).find_children("*", "MeshInstance3D", true, false): m.extra_cull_margin = 40.0
 	stays = _shader("stay"); _make_stays()
 	head = Node3D.new(); mast.add_child(head); head.position = Vector3(0, TOP, 0) + FLOOR; guide = Node3D.new(); add_child(guide); _make_head()
-	cage = Node3D.new(); add_child(cage); _make_cage()
+	_make_footing(); cage = Node3D.new(); add_child(cage); _make_cage()
 	hook = Node3D.new(); add_child(hook); Build.model(hook, "hook", _yellow()).scale = Vector3.ONE * 1.35; hook.global_position = RAIL; strap = ShaderMaterial.new(); strap.shader = load("res://episodes/warning_light/strap.gdshader"); strap.set_shader_parameter("tex_a", load("res://art/strap_a.png")); strap.set_shader_parameter("tex_n", load("res://art/strap_n.png")); strap.set_shader_parameter("metres", STRAP); strap.set_shader_parameter("wide", .034); _strap_mesh()
 	body = SeaBody.new(); add_child(body); body.setup(p); body.ground = 0.0
 	radio = _make_radio(); loop = Node3D.new(); add_child(loop); var leather := Mat.plain(Color(.07, .05, .035), .8); var t := TorusMesh.new(); t.inner_radius = .026; t.outer_radius = .034; t.rings = 20; t.ring_segments = 8; Build.mesh(loop, t, Vector3(0, .012, 0), leather).scale.y = 2.2; Build.box(loop, Vector3(.034, -.028, 0), Vector3(.006, .090, .030), leather); Build.merge(loop)
@@ -699,7 +699,7 @@ func _build() -> void:
 	weather = Weather.new(); add_child(weather); weather.setup(self)
 	for o: Node in land.find_children("*", "GeometryInstance3D", true, false): (o as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for o in [sky, puff]: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for k in 2: p.hands[k].walls = _steel.bind(k); p.hands[k].hit.connect(func(at: Vector3, fast: float): if fast > .35: Snd.play("grab%d" % (randi() % 3), at, linear_to_db(clampf(fast, .1, 1.6)) - 10.0))
+	for k in 2: p.hands[k].balance(Vector3(1.75, 1.66, 1.60)); p.hands[k].walls = _steel.bind(k); p.hands[k].hit.connect(func(at: Vector3, fast: float): if fast > .35: Snd.play("grab%d" % (randi() % 3), at, linear_to_db(clampf(fast, .1, 1.6)) - 10.0))
 	late = Late.new(); late.f = _afterwards; late.process_priority = 5; add_child(late)
 
 func _yellow() -> StandardMaterial3D: var m := Mat.baked("zinc", .5).duplicate() as StandardMaterial3D; m.albedo_color = Color(1.9, 1.25, .10); m.metallic = .15; return m
@@ -736,13 +736,13 @@ func _make_head() -> void:
 	for x in [-.18, .18]: _rod(fixed, head, Vector3(LADDER.x + x, foot, LADDER.z), Vector3(LADDER.x + x, lid, LADDER.z), .0195, y1, "stile", 12)
 	for i in BARS:
 		var y := BAR0 + RUNG * i; _rod(fixed, head, Vector3(LADDER.x - .18, y, LADDER.z), Vector3(LADDER.x + .18, y, LADDER.z), .0145, z, "rung", 10)
-		for x in [-.168, .168]: Build.tube(fixed, Vector3(LADDER.x + x - .006, y, LADDER.z), Vector3(LADDER.x + x + .006, y, LADDER.z), .0185, z, 8)
+		for x in [-.156, .156]: Build.tube(fixed, Vector3(LADDER.x + x - .005, y, LADDER.z), Vector3(LADDER.x + x + .005, y, LADDER.z), .0175, z, 10)
 	for i in 5: var y := -.9 + 1.5 * i; Build.tube(fixed, Vector3(.65, y, -.9), Vector3(LADDER.x + .18, y, LADDER.z), .013, z, 8); Build.tube(fixed, Vector3(.65, y, -.9), Vector3(LADDER.x - .18, y + .02, LADDER.z - .02), .013, z, 8); Build.box(fixed, Vector3(.65, y, -.9), Vector3(.12, .06, .12), z)
 	# from the end of the lattice they go on up a single pole
-	var pole := Vector3(LADDER.x, 0, LADDER.z - .13); Build.tube(fixed, pole + Vector3(0, 3.7, 0), pole + Vector3(0, 9.14, 0), .042, red, 18); Build.tube(fixed, pole + Vector3(0, 9.14, 0), pole + Vector3(0, 9.17, 0), .050, z, 18)
+	var pole := Vector3(LADDER.x, 0, LADDER.z - .13); Build.tube(fixed, pole + Vector3(0, 3.7, 0), pole + Vector3(0, 9.41, 0), .042, red, 18); Build.tube(fixed, pole + Vector3(0, 9.41, 0), pole + Vector3(0, 9.44, 0), .050, z, 18)
 	for y in [3.8, 5.0, 5.9]: Build.tube(fixed, Vector3(.65, y, -.9), pole + Vector3(0, y, 0), .022, z, 10); Build.box(fixed, pole + Vector3(0, y, 0), Vector3(.12, .09, .12), z)
 	for i in 5: var y := 4.4 + 1.05 * i; for x in [-.18, .18]: Build.tube(fixed, pole + Vector3(0, y, 0), Vector3(LADDER.x + x, y, LADDER.z), .011, z, 8)
-	s = SOCKETS[1]; Build.tube(fixed, pole + Vector3(0, 9.05, 0), Vector3(s.x, s.y - .10, s.z), .019, z, 10); Build.tube(fixed, pole + Vector3(.03, 3.9, .045), pole + Vector3(.03, 9.04, .045), .0060, Mat.plain(Color(.03, .03, .03), .7), 6)
+	s = SOCKETS[1]; Build.tube(fixed, pole + Vector3(0, 9.32, 0), Vector3(s.x, s.y - .10, s.z), .019, z, 10); Build.tube(fixed, pole + Vector3(.03, 3.9, .045), pole + Vector3(.03, 9.31, .045), .0060, Mat.plain(Color(.03, .03, .03), .7), 6)
 	for q: Vector3 in SOCKETS: Build.tube(fixed, q + Vector3(0, -.115, 0), q + Vector3(0, -.03, 0), .034, z, 14); Build.tube(fixed, q + Vector3(0, -.035, 0), q + Vector3(0, -.002, 0), .046, black, 18)
 	# the wire beside them
 	var cab := Mat.baked("cable", 1.0).duplicate() as StandardMaterial3D; cab.uv1_scale = Vector3(1, 6, 1); var w := MAST_WIRE; var fine := cab.duplicate() as StandardMaterial3D; fine.uv1_scale = Vector3(1, 120, 1); _rod(fixed, head, w + Vector3(0, foot, 0), w + Vector3(0, lid - .05, 0), .0065, fine, "wire", 8)
@@ -761,9 +761,26 @@ func _make_head() -> void:
 		var old := _make_lamp(1.0); head.add_child(old); old.position = SOCKETS[i]; var g := glow(head, SOCKETS[i] + Vector3(0, .11, 0), 1.5, Color(1, .10, .05), .5); g.visible = false; var l := Build.soft_light(head, SOCKETS[i] + Vector3(0, .14, 0), Color(1, .12, .06), 2.0, 3.2); l.visible = false
 		_lamps.append({"at": SOCKETS[i], "old": old, "state": 0, "turn": 0.0, "lit": null, "glow": g, "light": l})
 	# what runs past the lift all the way up: its safety wire, and what its rollers run on
-	wire = _shader("wire", "cable"); var c := CylinderMesh.new(); c.top_radius = .0065; c.bottom_radius = .0065; c.height = 40.0; c.radial_segments = 8; c.rings = 0; Build.mesh(guide, c, Vector3(WIRE.x, 0, WIRE.z), wire); _rods.append([guide, WIRE + Vector3(0, .2, 0), WIRE + Vector3(0, 2.4, 0), .0065, "wire"])
+	wire = _shader("wire", "cable"); wire.set_shader_parameter("start", .60); var c := CylinderMesh.new(); c.top_radius = .0065; c.bottom_radius = .0065; c.height = 40.0; c.radial_segments = 8; c.rings = 0; Build.mesh(guide, c, Vector3(WIRE.x, 0, WIRE.z), wire); _rods.append([guide, WIRE + Vector3(0, .2, 0), WIRE + Vector3(0, 2.4, 0), .0065, "wire"])
 	var track := _shader("wire", "zinc"); track.set_shader_parameter("scale", .6); track.set_shader_parameter("tint", .8); _tracks.append(track); for q in [-.52, .52]: var t := CylinderMesh.new(); t.top_radius = .020; t.bottom_radius = .020; t.height = 40.0; t.radial_segments = 10; t.rings = 0; Build.mesh(guide, t, Vector3(.655, 0, q), track)
 	var y2 := _yellow(); rings = [_ring(guide, WIRE + Vector3(0, _ring_y[0], 0), y2), _ring(head, MAST_WIRE + Vector3(0, _ring_y[1], 0), y2)]
+
+## Where it all ends at the bottom: nothing runs into the ground, everything is bolted to it.
+func _make_footing() -> void:
+	var n := Node3D.new(); land.add_child(n); n.position = FLOOR; var z := _zinc(Color(.85, .85, .85), 3.0); var y := _yellow(); var bolt := Mat.plain(Color(.22, .21, .20), .5, .6); var w := WIRE
+	# the safety wire: a plate on four bolts, a shackle, and a bottle screw to keep it tight
+	Build.box(n, Vector3(w.x, .045, w.z), Vector3(.24, .09, .24), Mat.plain(Color(.40, .39, .37), .95)); Build.box(n, Vector3(w.x, .097, w.z), Vector3(.20, .014, .20), z)
+	for i in 4: var b := Vector3(w.x + (.075 if i % 2 else -.075), .104, w.z + (.075 if i > 1 else -.075)); Build.tube(n, b, b + Vector3(0, .012, 0), .015, bolt, 6); Build.tube(n, b, b + Vector3(0, .034, 0), .008, bolt, 8)
+	for s in [-1.0, 1.0]: Build.box(n, Vector3(w.x + s * .017, .140, w.z), Vector3(.009, .075, .050), z)
+	Build.tube(n, Vector3(w.x - .034, .152, w.z), Vector3(w.x + .034, .152, w.z), .009, bolt, 10); Build.tube(n, Vector3(w.x, .148, w.z), Vector3(w.x, .26, w.z), .0085, z, 10)
+	for s in [-1.0, 1.0]: Build.box(n, Vector3(w.x + s * .017, .355, w.z), Vector3(.009, .21, .020), y)
+	for h in [.250, .460]: Build.tube(n, Vector3(w.x, h - .012, w.z), Vector3(w.x, h + .012, w.z), .023, y, 12)
+	Build.tube(n, Vector3(w.x, .45, w.z), Vector3(w.x, .56, w.z), .0085, z, 10); Build.tube(n, Vector3(w.x, .55, w.z), Vector3(w.x, .66, w.z), .013, bolt, 12)
+	# and what the lift runs on stands on feet of its own
+	for q in [-.52, .52]:
+		Build.box(n, Vector3(.655, .030, q), Vector3(.17, .06, .17), Mat.plain(Color(.40, .39, .37), .95)); Build.box(n, Vector3(.655, .066, q), Vector3(.14, .012, .14), z); Build.tube(n, Vector3(.655, .07, q), Vector3(.655, .16, q), .028, z, 14)
+		for i in 4: var b := Vector3(.655 + (.052 if i % 2 else -.052), .072, q + (.052 if i > 1 else -.052)); Build.tube(n, b, b + Vector3(0, .012, 0), .011, bolt, 6)
+	Build.merge(n)
 
 func _make_lamp(dirt: float) -> Node3D:
 	var n := Node3D.new(); var m := _shader("lamp", "", false); m.set_shader_parameter("dirty", dirt); Build.model(n, "lamp", m); n.set_meta("mat", m); return n

@@ -28,7 +28,7 @@ var _step := -1
 
 func setup(player: Player) -> void:
 	p = player; top_level = true; process_priority = 20
-	_torso = Build.model(self, "torso", Mat.baked("torso"))
+	_torso = Build.model(self, "torso", Mat.baked("torso")); var c := SphereMesh.new(); c.radius = .5; c.height = 1.0; c.radial_segments = 20; c.rings = 8; Build.mesh(_torso, c, Vector3(0, -.205, .035), Mat.plain(Color(.026, .025, .030), 1.0)).scale = Vector3(.150, .075, .150)
 	_head = _unseen(_skull()); var tube := CylinderMesh.new(); tube.top_radius = .054; tube.bottom_radius = .068; tube.height = 1.0; tube.radial_segments = 12; tube.rings = 0; _nape = _unseen(tube)
 	for i in 2: _thigh.append(Build.model(self, "thigh", Mat.baked("thigh"))); _shin.append(Build.model(self, "shin", Mat.baked("shin")))
 
@@ -47,7 +47,7 @@ func _aim(n: Node3D, at: Vector3, y: Vector3, z: Vector3) -> void:
 func _process(dt: float) -> void:
 	# everything below is worked out as if you stood upright, and then the whole of you leans
 	_t += dt; transform = Transform3D(lean, Vector3.ZERO)
-	var c := Transform3D(lean.transposed(), Vector3.ZERO) * p.cam.global_transform.orthonormalized(); var neck := c.origin + c.basis * Vector3(0, -.09, .07) + Vector3(0, -.10, 0)
+	var c := Transform3D(lean.transposed(), Vector3.ZERO) * p.cam.global_transform.orthonormalized(); var neck := c.origin + c.basis * Vector3(0, -.09, .07) + Vector3(0, -.10, 0); neck.y -= .10 * smoothstep(.55, 1.0, c.basis.z.y)      # looking straight down you see your chest, not the inside of your collar
 	var g := -c.basis.z; var want := atan2(-g.x, -g.z) if absf(g.y) < .85 else _yaw
 	if boat: want = clampf(want, -.5, .5) * .5
 	if planted: want = 0.0

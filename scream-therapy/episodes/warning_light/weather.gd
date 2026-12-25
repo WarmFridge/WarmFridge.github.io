@@ -1,8 +1,9 @@
 class_name Weather
 extends Node3D
-## The squall over the mast: rain, sheets of it further off, drops on the bars, lightning and its thunder, and whatever breaks loose.
+## The squall over the mast: rain, near and further off, nothing but drops, drops on the bars, lightning and its thunder, and whatever breaks loose.
 
-const DROPS := 1500
+const DROPS := 1900
+const FAR := 1300
 var ep: Node3D
 var amount := 0.0                        # how hard it rains, 0 to 1
 var flash := 0.0                         # how bright the lightning is right now
@@ -12,7 +13,6 @@ var _drops: ShaderMaterial
 var _far: ShaderMaterial
 var _bars: ShaderMaterial
 var _sparks: ShaderMaterial
-var _curtain: MeshInstance3D
 var _splash: MultiMeshInstance3D
 var _spark: MultiMeshInstance3D
 var _bolts: Array[MeshInstance3D] = []
@@ -27,13 +27,13 @@ var _rng := RandomNumberGenerator.new()
 func setup(e: Node3D) -> void:
 	ep = e; _rng.seed = 5
 	_drops = ep._shader("rain", "", false); add_child(_many(DROPS, _drops, 900.0))
-	_far = ep._shader("curtain"); _far.set_shader_parameter("streaks", load("res://art/rain_sheet.png")); _far.render_priority = 1; var c := CylinderMesh.new(); c.top_radius = 9.0; c.bottom_radius = 9.0; c.height = 52.0; c.radial_segments = 40; c.rings = 8; c.cap_top = false; c.cap_bottom = false; _curtain = Build.mesh(self, c, Vector3.ZERO, _far); _curtain.extra_cull_margin = 30.0
+	_far = ep._shader("rain", "", false); _far.set_shader_parameter("room", 26.0); add_child(_many(FAR, _far, 900.0))
 	_bars = ep._shader("splash", "", false); _splash = _many(64, _bars, 60.0); ep.head.add_child(_splash)
 	_sparks = ep._shader("sparks", "", false); _spark = _many(70, _sparks, 80.0); ep.cage.add_child(_spark)
 	for i in 3: _bolts.append(_bolt(i))
 	var steel := Mat.plain(Color(.42, .43, .44), .5, .5)
 	for i in 14: var n := Node3D.new(); add_child(n); var l := _rng.randf_range(.10, .55); Build.tube(n, Vector3(0, -l, 0), Vector3(_rng.randf_range(-.05, .05), l, 0), _rng.randf_range(.010, .026), steel, 7); n.visible = false; _bits.append([n, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
-	for o in [_curtain, _splash, _spark]: o.visible = false
+	for o in [_splash, _spark]: o.visible = false
 	for o: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false) + [_splash, _spark]: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _many(n: int, m: Material, room: float) -> MultiMeshInstance3D:
@@ -84,8 +84,7 @@ func debris(n: int) -> void:
 
 func tick(dt: float, v: Vector3) -> void:
 	var storm: float = ep._storm; var wind: Vector3 = Vector3(1.4, -7.5, 2.4).lerp(Vector3(8.5, -9.5, 3.4), storm) * (1.0 + .35 * ep._gust); var rush: Vector3 = wind - v; _flow += rush * dt
-	_drops.set_shader_parameter("amount", amount); _drops.set_shader_parameter("flow", _flow); _drops.set_shader_parameter("rush", rush); _drops.set_shader_parameter("now", ep._now); _drops.set_shader_parameter("flash", flash); _drops.set_shader_parameter("tint", Vector3(.62, .66, .72) * (1.0 - .35 * ep._dusk))
-	_far.set_shader_parameter("now", ep._now); _far.set_shader_parameter("slant", .25 + .75 * storm); _curtain.visible = amount > .03; _curtain.position = (ep.p as Player).eye()
+	for m in [_drops, _far]: m.set_shader_parameter("amount", amount); m.set_shader_parameter("flow", _flow); m.set_shader_parameter("rush", rush); m.set_shader_parameter("now", ep._now); m.set_shader_parameter("flash", flash); m.set_shader_parameter("tint", Vector3(.50, .54, .60) * (1.0 - .35 * ep._dusk))
 	_bars.set_shader_parameter("amount", amount); _bars.set_shader_parameter("now", ep._now); _bars.set_shader_parameter("flash", flash); _bars.set_shader_parameter("at", ep._up - ep.TOP - ep.BAR0); _splash.visible = amount > .05 and ep._on_bars
 	_sparks.set_shader_parameter("now", ep._now); _sparks.set_shader_parameter("speed", -ep._v)
 	if amount > .01:
