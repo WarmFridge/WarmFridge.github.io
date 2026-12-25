@@ -559,7 +559,7 @@ func _deep_mat(tex: String, metres := 0.0) -> ShaderMaterial:
 
 func _common() -> void:
 	var we := WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.36, .46, .54); env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 5.0; env.tonemap_exposure = 1.15; we.environment = env; add_child(we)
-	sun = DirectionalLight3D.new(); sun.light_color = Color(1, .93, .82); sun.light_energy = 2.1; sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 7.0; add_child(sun); sun.look_at_from_position(Vector3(.2196, .4990, -.8385), Vector3.ZERO)
+	sun = DirectionalLight3D.new(); sun.set_meta("both", true); sun.light_color = Color(1, .93, .82); sun.light_energy = 2.1; sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 7.0; add_child(sun); sun.look_at_from_position(Vector3(.2196, .4990, -.8385), Vector3.ZERO)
 	body = SeaBody.new(); add_child(body); body.setup(p)
 	radio = _make_radio()
 

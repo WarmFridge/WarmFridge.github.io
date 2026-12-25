@@ -689,7 +689,7 @@ func _make_bath() -> void:
 	# the bulb, on its wire. It turns about the ceiling
 	lamp = Node3D.new(); bath.add_child(lamp); lamp.position = Vector3(LAMP.x, TALL, LAMP.z); Build.tube(lamp, Vector3.ZERO, Vector3(0, -.25, 0), .0035, dark, 6); Build.tube(lamp, Vector3(0, -.24, 0), Vector3(0, -.295, 0), .017, _tex("enamel", Color(.28, .22, .16)), 12)
 	_bulb_mat = Mat.glow(Color(1.0, .84, .60), 1.0); var s := SphereMesh.new(); s.radius = .030; s.height = .066; Build.mesh(lamp, s, Vector3(0, -.325, 0), _bulb_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _bulb_glow = glow(lamp, Vector3(0, -.325, 0), 1.1, Color(1.0, .74, .40), .3).material_override
-	bulb = OmniLight3D.new(); lamp.add_child(bulb); bulb.position = Vector3(0, -.36, 0); bulb.omni_range = 4.0; bulb.light_color = Color(1.0, .78, .50); bulb.omni_attenuation = 1.0; bulb.light_cull_mask = 6; bulb.shadow_bias = .04
+	bulb = OmniLight3D.new(); bulb.set_meta("both", true); lamp.add_child(bulb); bulb.position = Vector3(0, -.36, 0); bulb.omni_range = 4.0; bulb.light_color = Color(1.0, .78, .50); bulb.omni_attenuation = 1.0; bulb.light_cull_mask = 6; bulb.shadow_bias = .04
 	spill = SpotLight3D.new(); bath.add_child(spill); spill.look_at_from_position(Vector3(.40, 1.9, -.85), Vector3(.58, 0, .85)); spill.light_color = Color(1.0, .78, .50); spill.spot_range = 4.0; spill.spot_angle = 27.0; spill.spot_angle_attenuation = .6; spill.light_cull_mask = 3
 	var fill := Build.soft_light(bath, Vector3(-.2, 1.5, -.7), Color(1.0, .80, .56), .42, 3.2); fill.light_cull_mask = 6; _fill = fill
 	under_door = glow(bath, Vector3(.66, .02, -.075), .85, Color(1.0, .12, .08), .0).material_override

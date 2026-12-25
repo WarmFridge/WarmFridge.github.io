@@ -1,6 +1,7 @@
 class_name Warm
 ## Gets a scene ready behind a black screen. The graphics driver only prepares a material the first time it is really drawn, and again
 ## for every mix of lamps that falls on it, so whatever turns up late stops the picture for a moment, just when something happens.
+## A lamp that only starts or stops throwing shadows later on has to say so: set_meta("both", true).
 ## Here everything is drawn once, a few things at a time, hidden or not, under every mix of lamps the scene can have.
 
 const AT_ONCE := 10                       # new things per frame
@@ -8,12 +9,15 @@ const AT_ONCE := 10                       # new things per frame
 static func scene(root: Node3D, p: Player) -> void:
 	if DisplayServer.get_name() == "headless": return
 	var tree := root.get_tree(); var mode := root.process_mode; root.process_mode = Node.PROCESS_MODE_DISABLED; p.dark(1.0)
-	var RS := RenderingServer; var groups := {}; var all: Array[GeometryInstance3D] = []; var lamps := {}; var few: Array = []
+	for _i in 2: await tree.process_frame          # whatever the scene has just thrown away has to be gone before anything is counted
+	if not is_instance_valid(root) or not root.is_inside_tree(): return
+	var RS := RenderingServer; var groups := {}; var all: Array[GeometryInstance3D] = []; var lamps := {}; var few: Array = []; var both: Array = []
 	for n: Node in root.find_children("*", "VisualInstance3D", true, false) + p.find_children("*", "VisualInstance3D", true, false):
 		if n is Light3D:
 			var k := [n is OmniLight3D, n is SpotLight3D, n.shadow_enabled]
 			if not lamps.has(k): lamps[k] = []
 			lamps[k].append(n)
+			if n.has_meta("both"): both.append(n)
 		elif n is GeometryInstance3D:
 			if p.is_ancestor_of(n) and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).render_priority == 127: continue      # your eyelids stay shut
 			all.append(n); var k := _kind(n)
@@ -24,19 +28,26 @@ static func scene(root: Node3D, p: Player) -> void:
 	for g in all: RS.instance_set_visible(g.get_instance(), false)
 	for g in one: RS.instance_set_ignore_culling(g.get_instance(), true)
 	var kinds: Array = lamps.keys()
-	for mix in _mixes(kinds):
+	var turns := _mixes(kinds); if both.size() > 0: turns.append([]); turns.append_array(_mixes(kinds))
+	for q in turns.size():
+		var mix: Array = turns[q]
+		if both.size() > 0 and q == _mixes(kinds).size():
+			for l in both: if is_instance_valid(l): l.shadow_enabled = not l.shadow_enabled
+			continue
 		for k in kinds:
-			for l: Light3D in lamps[k]: _reach(l, k in mix)
+			for l in lamps[k]: if is_instance_valid(l): _reach(l, k in mix)
 		for i in range(0, one.size(), AT_ONCE):
-			for j in range(maxi(i - AT_ONCE, 0), one.size()): RS.instance_set_visible(one[j].get_instance(), j >= i and j < i + AT_ONCE)
+			for j in range(maxi(i - AT_ONCE, 0), one.size()):
+				if is_instance_valid(one[j]): RS.instance_set_visible(one[j].get_instance(), j >= i and j < i + AT_ONCE)
 			await tree.process_frame
 			if not is_instance_valid(root) or not root.is_inside_tree(): return
-	for k in kinds: for l: Light3D in lamps[k]: if is_instance_valid(l) and l.has_meta("was"): _put_back(l)
+	for l in both: if is_instance_valid(l): l.shadow_enabled = not l.shadow_enabled
+	for k in kinds: for l in lamps[k]: if is_instance_valid(l) and l.has_meta("was"): _put_back(l)
 	for g in all: if is_instance_valid(g): RS.instance_set_visible(g.get_instance(), g.is_visible_in_tree())
 	for g in one: if is_instance_valid(g): RS.instance_set_ignore_culling(g.get_instance(), false)
 	for m: MultiMesh in few: m.visible_instance_count = 0
 	root.process_mode = mode
-	if Snd.trace: print("WARM %d kinds, %d mixes of lamps" % [one.size(), _mixes(kinds).size()])
+	if Snd.trace: print("WARM %d kinds, %d mixes of lamps" % [one.size(), turns.size()])
 
 ## Things that look alike to the driver share one turn.
 static func _kind(g: GeometryInstance3D) -> Array:
