@@ -119,8 +119,14 @@ func update(origin: Transform3D, dt: float) -> void:
 	for i in BONES: _was[i] = shown[i]
 	_pose()
 
-## Blood running off the back of it, and a bruise, for a hand that is tied down.
-func bleed(frame_of_it: Transform3D, run: float, blue: float) -> void: _mat.set_shader_parameter("wound", frame_of_it.affine_inverse()); _mat.set_shader_parameter("bled", Vector2(run, blue))
+## A hand that gets hurt has a skin of its own, with veins, and with things going on under it. The others keep the plain one.
+func hurt(on := true) -> void:
+	_mat.shader = load("res://core/hand_hurt.gdshader" if on else "res://core/hand.gdshader")
+	if on: for k in ["hurt_a", "hurt_b"]: _mat.set_shader_parameter(k, load("res://art/%s.png" % k))
+	if on: _mat.set_shader_parameter("spat_map", load("res://art/spat.png")); _mat.set_shader_parameter("tied", 0.0)
+func wound(frame_of_it: Transform3D, how: Dictionary) -> void:
+	_mat.set_shader_parameter("tied", 1.0); _mat.set_shader_parameter("wound", frame_of_it.affine_inverse())
+	for k in how: _mat.set_shader_parameter(k, how[k])
 
 func _stay_put() -> void:
 	var f: Transform3D = pinned; var pose: PackedVector3Array = PackedVector3Array(REST) if clasp.is_empty() else clasp
@@ -334,7 +340,7 @@ func turned() -> Basis: return _palm(shown).orthonormalized()
 
 ## Back to an ordinary pair of hands between episodes.
 func reset() -> void:
-	solids.clear(); walls = Callable(); ghost = null; clasp = PackedVector3Array(); pinned = null; raw = 0.0; alive = 1.0; bleed(Transform3D.IDENTITY, 0.0, 0.0); tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
+	solids.clear(); walls = Callable(); ghost = null; clasp = PackedVector3Array(); pinned = null; raw = 0.0; alive = 1.0; hurt(false); tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
 	for s in [hit, slid, scraped]:
 		for c in s.get_connections(): s.disconnect(c["callable"])
 

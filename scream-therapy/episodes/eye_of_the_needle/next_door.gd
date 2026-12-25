@@ -56,7 +56,7 @@ func build(mats: Callable) -> void:
 
 ## The gown on somebody without gloves.
 static func bare(cloth: Color, skin: Color) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = load("res://core/gown_bare.gdshader"); for k in [["cloth", "a"], ["bumps", "n"], ["orm", "r"]]: m.set_shader_parameter(k[0], load("res://art/gown_%s.png" % k[1]))
+	var m := ShaderMaterial.new(); m.shader = load("res://core/gown.gdshader"); for k in [["cloth", "a"], ["bumps", "n"], ["orm", "r"]]: m.set_shader_parameter(k[0], load("res://art/gown_%s.png" % k[1]))
 	m.set_shader_parameter("tint", cloth); m.set_shader_parameter("skin", skin); return m
 
 ## Somebody presses, here or there: the red glass comes on for as long as that takes.

@@ -11,5 +11,5 @@ void vertex() { VERTEX += NORMAL * 0.011; }          // over whatever is under i
 void fragment() {
 	vec4 c = texture(skin, UV); if (c.a < 0.5) discard; vec3 r = texture(orm, UV).rgb; vec2 q = (UV - vec2(0.5, 0.28)) * vec2(0.56, 1.12);
 	float b = amount > 0.0 ? spat(q, amount * smoothstep(0.42, 0.10, length(q * vec2(1.0, 0.7))), run) : 0.0;
-	ALBEDO = mix(c.rgb, vec3(0.150, 0.006, 0.004), b * 0.94); NORMAL_MAP = texture(bumps, UV).xyz; ROUGHNESS = mix(r.g, 0.10, b); SPECULAR = mix(0.5, 0.7, b); AO = r.r; if (!FRONT_FACING) NORMAL = -NORMAL;
+	ALBEDO = in_blood(c.rgb, b); float wet = smoothstep(0.08, 0.35, b); NORMAL_MAP = texture(bumps, UV).xyz; ROUGHNESS = mix(r.g, 0.10, wet); SPECULAR = mix(0.5, 0.7, wet); AO = r.r; if (!FRONT_FACING) NORMAL = -NORMAL;
 }

@@ -30,7 +30,7 @@ void fragment() {
 	float w = texture(weave, UV).r, w2 = texture(weave, UV * 0.23 + 0.4).r; vec3 c = COLOR.rgb * tint * (0.80 + 0.30 * w) * (0.82 + 0.30 * w2);
 	if (!FRONT_FACING) c *= 0.35;
 	ROUGHNESS = 0.92; SPECULAR = 0.25; float o = smoothstep(0.05, 0.95, lit);
-	if (spatter > 0.0) { float b = spat(cloth * 1.1 + 0.37, spatter, run); c = mix(c, vec3(0.13, 0.006, 0.004), b); ROUGHNESS = mix(ROUGHNESS, 0.14, b); }
+	if (spatter > 0.0) { float b = spat(cloth * 1.1 + 0.37, spatter, run); c = in_blood(c, b); ROUGHNESS = mix(ROUGHNESS, 0.40, smoothstep(0.1, 0.5, b)); }
 	ALBEDO = c * (0.36 + 0.64 * o); AO = o; AO_LIGHT_AFFECT = 0.45;
 	NORMAL_MAP = vec3(0.5 + (dFdx(w) * 0.0 + (texture(weave, UV + vec2(0.012, 0.0)).r - w) * 0.35), 0.5 + (texture(weave, UV + vec2(0.0, 0.012)).r - w) * 0.35, 1.0); NORMAL_MAP_DEPTH = 0.6;
 }

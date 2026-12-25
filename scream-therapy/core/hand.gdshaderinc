@@ -1,0 +1,85 @@
+// Your hands. raw goes from 0 to 1 as you ruin them.
+uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D tex_r : filter_linear_mipmap;
+uniform sampler2D tex_w : source_color, filter_linear_mipmap_anisotropic;      // the wound, and in alpha how early each spot goes
+uniform sampler2D tex_t : filter_linear_mipmap;                                // red the palm, green the nails, blue the knuckles
+uniform float raw : hint_range(0, 1) = 0.0;
+uniform float alive : hint_range(0, 1) = 1.0;                                  // 0 is how you look in the morgue
+uniform vec3 back = vec3(0.42, 0.300, 0.243);                                  // whose hands they are, one person per episode
+uniform vec3 front = vec3(0.45, 0.300, 0.250);
+uniform vec3 nails = vec3(0.50, 0.350, 0.310);
+uniform float folds = 0.25;                                                    // how much darker the knuckles are
+uniform vec3 balance = vec3(1.0);                                              // takes the colour of the water back out, so they stay the hands you came with
+#ifdef HURT
+// The hand that is strapped to the chair. Both maps lie over the back of it (tools/build_blood.py), and everything that goes on under the skin lifts it.
+#include "res://core/spat.gdshaderinc"
+uniform sampler2D hurt_a : filter_linear_mipmap, repeat_disable;                // red the veins, green how thick it runs, blue when it gets there
+uniform sampler2D hurt_b : filter_linear_mipmap, repeat_disable;                // red what comes down on it, green when, blue the bruise, alpha from which hole it runs
+uniform float tied = 0.0;
+uniform mat4 wound;                                                             // from the world to the hand: x to the little finger, y the back of the hand, -z the fingers
+uniform vec3 bled = vec3(0.0);                                                 // how far it has run: from the first hole, from where the piece came out, and from the last
+uniform vec4 holes = vec4(0.0);                                                // the first try, the second, where the piece came out, and the third
+uniform float blue = 0.0;
+uniform float swell = 0.0;
+uniform float full = 0.0;                                                       // the veins, with a band round your arm
+uniform float splash = 0.0;
+uniform vec4 under = vec4(0.0);                                                // something long and thin in there: from here to here
+uniform float under_up = 0.0;                                                  // and how far it lifts the skin
+varying vec3 hq;
+const vec2 HOLE_1 = vec2(0.0040, -0.0600), HOLE_2 = vec2(-0.0130, -0.0520), HOLE_3 = vec2(0.0030, -0.0490), HOLE_4 = vec2(-0.0142, -0.0600);
+vec2 on_map(vec2 p) { return (p - vec2(-0.052, -0.108)) / vec2(0.096, 0.104); }
+float egg(vec2 p) { vec2 d = (p - vec2(0.0042, -0.0495)) / vec2(0.0150, 0.0185); float k = max(1.0 - dot(d, d) * 0.62, 0.0); return k * k * (0.35 + 0.65 * k); }
+float lift(vec2 p, float vein) {
+	vec2 d = under.zw - under.xy; float r = length(p - under.xy - d * clamp(dot(p - under.xy, d) / max(dot(d, d), 1e-8), 0.0, 1.0));
+	return egg(p) * 0.0092 * swell + vein * 0.0011 * full * (1.0 - 0.8 * swell * egg(p)) + under_up * exp(-r * r / 3.4e-6);
+}
+float runs(vec4 a, float second) { float to = second < 0.25 ? bled.x : (second < 0.75 ? bled.y : bled.z); return a.g * smoothstep(to + 0.012, to - 0.012, a.b) * (0.86 + 0.55 * exp(-pow((to - a.b) / 0.045, 2.0)) * step(to, 0.97)); }
+#endif
+uniform vec4 bones[75];                                                         // three rows for each of the 25: from the open hand to this one, measured from the wrist
+void share(float k, float w, vec4 p, vec3 n, vec3 t, inout vec3 op, inout vec3 on, inout vec3 ot) {
+	if (w <= 0.0) return;
+	int i = int(k + 0.5) * 3; vec4 a = bones[i], b = bones[i + 1], c = bones[i + 2];
+	op += w * vec3(dot(a, p), dot(b, p), dot(c, p)); on += w * vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)); ot += w * vec3(dot(a.xyz, t), dot(b.xyz, t), dot(c.xyz, t));
+}
+void vertex() {
+	float turn = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0; vec4 p = vec4(VERTEX, 1.0); vec3 op = vec3(0.0), on = vec3(0.0), ot = vec3(0.0);
+	share(CUSTOM0.x, CUSTOM1.x, p, NORMAL, TANGENT, op, on, ot); share(CUSTOM0.y, CUSTOM1.y, p, NORMAL, TANGENT, op, on, ot); share(CUSTOM0.z, CUSTOM1.z, p, NORMAL, TANGENT, op, on, ot); share(CUSTOM0.w, CUSTOM1.w, p, NORMAL, TANGENT, op, on, ot);
+	VERTEX = op / max(CUSTOM1.x + CUSTOM1.y + CUSTOM1.z + CUSTOM1.w, 0.001); NORMAL = normalize(on); TANGENT = normalize(ot); BINORMAL = cross(NORMAL, TANGENT) * turn;
+#ifdef HURT
+	hq = (wound * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; if (tied > 0.5) VERTEX += NORMAL * egg(hq.xz) * 0.0092 * swell * smoothstep(-0.002, 0.006, hq.y);
+#endif
+}
+void fragment() {
+	vec3 c = texture(tex_a, UV).rgb; vec3 r = texture(tex_r, UV).rgb; vec3 t = texture(tex_t, UV).rgb;
+	float l = dot(c, vec3(0.20, 0.55, 0.25)) / 0.150; float red = smoothstep(1.9, 3.2, c.r / max(c.g, 0.004)); l = mix(l, 0.85, red);      // no old cuts either
+	vec3 skin = mix(back * (1.0 - folds * t.b), front, t.r); skin = mix(skin, nails, t.g * 0.85);
+	c = mix(c, skin * mix(vec3(1.05, 0.90, 0.86), vec3(1.0), smoothstep(0.3, 1.2, l)) * pow(clamp(l, 0.10, 1.7), 0.75), alive);
+	c = mix(c, mix(mix(vec3(0.33, 0.27, 0.25), mix(back, front, 0.35), alive), c, 0.12), UV2.y);      // the flat end of the wrist is plain skin
+	float wet = 0.0, tight = 0.0;
+	if (raw > 0.0 && UV2.y < 0.5) {
+		vec4 w = texture(tex_w, UV);
+		float sore = smoothstep(0.98 - raw * 1.7, 1.30 - raw * 1.5, w.a + 0.12);
+		sore *= mix(0.16, 1.0, smoothstep(0.02, 0.30, w.a));                  // the back of the hand only flushes
+		c = mix(c, c * vec3(1.10, 0.58, 0.54), sore * 0.85);
+		wet = smoothstep(1.02 - raw * 0.98, 1.14 - raw * 0.94, w.a);
+		c = mix(c, w.rgb, wet * 0.93);
+	}
+#ifdef HURT
+	if (tied > 0.5 && UV2.y < 0.5 && hq.y > -0.016) {
+		vec2 p = hq.xz, uv = on_map(p); const float e = 0.0005; vec4 a0 = texture(hurt_a, uv), ax = texture(hurt_a, uv + vec2(e / 0.096, 0.0)), az = texture(hurt_a, uv + vec2(0.0, e / 0.104)), b0 = texture(hurt_b, uv);
+		float top = smoothstep(-0.016, -0.004, hq.y), h0 = lift(p, a0.r); vec2 g = vec2(lift(p + vec2(e, 0.0), ax.r), lift(p + vec2(0.0, e), az.r)) - h0;
+		// a full vein shines through a little blue, and what he has done to you goes from red over purple to black
+		c *= mix(vec3(1.0), vec3(0.76, 0.88, 0.96), a0.r * full * 0.75);
+		float b = min(b0.b * blue * 1.35, 1.0); vec3 tone = mix(vec3(1.0, 0.80, 0.70), vec3(0.84, 0.46, 0.50), smoothstep(0.04, 0.32, b)); tone = mix(tone, vec3(0.46, 0.20, 0.36), smoothstep(0.30, 0.66, b)); tone = mix(tone, vec3(0.30, 0.105, 0.205), smoothstep(0.64, 1.0, b)); c *= mix(vec3(1.0), tone, smoothstep(0.0, 0.10, b) * top);
+		tight = egg(p) * swell;
+		vec4 d = vec4(length(p - HOLE_1), length(p - HOLE_2), length((p - HOLE_3) * vec2(0.55, 1.0)), length(p - HOLE_4)); vec4 near_ = holes * exp(-d * d / vec4(1.6e-5, 2.2e-5, 1.2e-5, 1.6e-5)); float sore = max(max(near_.x, near_.y), max(near_.z, near_.w)) * top; c *= mix(vec3(1.0), vec3(1.0, 0.50, 0.46), sore * 0.85);
+		vec4 in_ = holes * (vec4(1.0) - smoothstep(vec4(0.00055, 0.0007, 0.0010, 0.0006), vec4(0.00095, 0.0011, 0.0015, 0.0010), d)); float hole = max(max(in_.x, in_.y), max(in_.z, in_.w)) * top; c = mix(c, vec3(0.055, 0.003, 0.003), hole);
+		float s = splash > 0.0 ? b0.r * smoothstep(splash + 0.012, splash - 0.012, b0.g) : 0.0; float t0 = max(runs(a0, b0.a), s) * top; g += (vec2(runs(ax, b0.a), runs(az, b0.a)) * top - vec2(runs(a0, b0.a) * top)) * 0.00075;
+		c = in_blood(c, t0); wet = max(wet, max(smoothstep(0.06, 0.30, t0), hole));
+		vec3 up = (VIEW_MATRIX * vec4(transpose(mat3(wound)) * vec3(g.x, 0.0, g.y), 0.0)).xyz / e * top; NORMAL = normalize(NORMAL - (up - NORMAL * dot(up, NORMAL)));
+	}
+#endif
+	ALBEDO = c * balance; NORMAL_MAP = mix(texture(tex_n, UV).rgb, vec3(0.5, 0.5, 1.0), UV2.y); NORMAL_MAP_DEPTH = 0.38 * (1.0 - 0.75 * max(wet, tight));
+	AO = mix(r.r, 1.0, UV2.y); AO_LIGHT_AFFECT = 0.35; ROUGHNESS = mix(mix(mix(r.g, 0.34, t.g * 0.6), 0.40, tight * 0.7), 0.13, wet); SPECULAR = 0.4;
+}
