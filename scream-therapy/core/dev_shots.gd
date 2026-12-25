@@ -23,7 +23,7 @@ var film: Array[Vector3] = []
 var spikes := 0.0
 var _last_us := 0
 var opening := -1                         # --open=number  opens that window as soon as the menu is there, and counts the seconds from then
-var rub := false                         # --rub  menu only: head and hands keep running into the walls, and it reports how far any of them ever got in
+var rub := false                         # --rub  head and hands keep running into the walls, and it reports how far any of them ever got in
 var cover := -1.0                        # --cover=sec  both hands go up over the eyes at that second, and the cameras lose them on the way
 var _deep := {"hand": 0.0, "head": 0.0, "jump": 0.0}
 var _goals := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -100,15 +100,14 @@ func _process(dt: float) -> void:
 	elif film.is_empty() and _i < at.size() and _t >= at[_i]: _wait = 2
 
 func _rub(dt: float) -> void:
-	var r: WindowRoom = get_parent().room
-	if r == null or r._t < 1.0: return
+	if not p.walls.is_valid() or _t < 6.0: return
 	for k in 2:
 		var h := p.hands[k]
 		if h.has_meta("pose"):
-			for j in range(1, 25): _deep["hand"] = maxf(_deep["hand"], r.solid(h.shown[j], .006).length())
+			for j in range(1, 25): _deep["hand"] = maxf(_deep["hand"], (h.walls.call(h.shown[j], .006) as Vector3).length())
 			if _were[k] != Vector3.ZERO: _deep["jump"] = maxf(_deep["jump"], h._shift.distance_to(_were[k]))
 		_were[k] = h._shift
-	_deep["head"] = maxf(_deep["head"], r.solid(p.eye(), .12).length())
+	_deep["head"] = maxf(_deep["head"], (p.walls.call(p.eye(), .12) as Vector3).length())
 	for k in 3:
 		if randf() < dt * .7: _goals[k] = Vector3(randf_range(-3.2, 3.2), randf_range(.9, 1.9), randf_range(-3.2, 3.2)) if k == 2 else Vector3(randf_range(-.55, .55), randf_range(-1.2, .5), randf_range(-.75, .2))
 	p.cam.position += (_goals[2] - p.cam.position).limit_length(dt * .9)

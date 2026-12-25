@@ -87,7 +87,8 @@ func run() -> void:
 	_tall = p.cam.transform.origin.y if p.xr else 1.62; _tall = _tall if _tall > 1.05 and _tall < 2.05 else 1.62
 	p.place(START + Vector3(0, _tall, 0), Vector3.FORWARD, Vector3.UP); p.limits = AABB()
 	p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
-	for h in p.hands: h.solids.append(_solid)
+	_walls(); p.walls = _head_room.out
+	for h in p.hands: h.walls = _hand_room.out
 	for _i in 4: await get_tree().process_frame
 	for n in ["hole", "burst", "gap", "fall", "pool", "walls", "bowl", "geyser", "chest", "lampbugs"]: _amount(n, 0.0)
 	await prepare()
@@ -96,7 +97,8 @@ func run() -> void:
 	if from in ["", "wall", "burst"]: await _burst()
 	if from in ["", "wall", "burst", "bath"]: await _hide()
 	if from in ["", "wall", "burst", "bath", "tap"]: await _wash()
-	await _pour()
+	if from in ["", "wall", "burst", "bath", "tap", "pour"]: await _pour()
+	await _drain()
 	await _after()
 	finished.emit()
 
@@ -109,33 +111,64 @@ func _arrive() -> void:
 	if not await _until(func(): return _phone == 1, 20.0): _pick_up_for_you()
 	_ringing = false; _send(1); _call = true
 	# Somebody very quiet on the line, so you bring it to your ear.
-	await wait(.45); Snd.play("n7", handset, -9.0, "World", .30); await _in_the_ear()
-	await wait(.6); await say("n1"); _lit_no(); await wait(.6)
+	await wait(.45); Snd.play("n7", handset, -9.0, "World", .30); await _in_one_ear()
 	await say("n2b"); await wait(.5)
-	Snd.play("scuttle2", HOLE + Vector3(0, .1, .05), -8.0, "World", .8, .9); await say("n3"); await wait(.9); await say("n4"); await wait(.4)
+	# The way in for whatever comes next: she asks you for it, and it flaps when she does.
+	_can_peel = true; _lure = true; _flap = 1.0; Snd.play("paper_tick", STRIP + Vector3(0, -.05, -.05), 3.0, "World", 1.0); await say("n3"); _flap = 1.0; Snd.play("paper_tick", STRIP + Vector3(0, -.05, -.05), 3.0, "World", 1.0, .9); await wait(.7)
+	Snd.play("scuttle2", HOLE + Vector3(0, .1, .05), -4.0, "World", .9, .9); await say("n3b"); await wait(.4); await say("n4"); await wait(.3)
 	Snd.play("phone_up", handset, -8.0, "World", .5); _loop("dial", "dial_loop", handset, -16.0, .22); _call = false
 
-## Something has been living in the earpiece. There is never anything to see: you hear it, and then it is in.
-func _in_the_ear() -> void:
+## Something has been living in the earpiece. You never see it go in. You hear it on that side, then inside, then it is on its way across, and then you see what it was.
+func _in_one_ear() -> void:
 	if await _until(func(): return _stuck >= 1.0, 9.0 if not _have.is_empty() else 1.2):
-		Snd.play("scuttle0", handset, -4.0, "World", .11); _buzz(.10, .30); await wait(.55)
+		Snd.play("scuttle0", handset, 0.0, "World", .11); _buzz_side(_side, .25, .30); await wait(.65); Snd.play("scuttle1", handset, 3.0, "World", .11, 1.1); _buzz_side(_side, .35, .25); await wait(.55)
 	else:
 		# Nobody has the phone to their ear, so it comes across the room.
 		_side = 1.0 if handset.global_position.distance_to(_ear_spot(1.0)) < handset.global_position.distance_to(_ear_spot(-1.0)) else -1.0
 		var fly := Node3D.new(); add_child(fly); var o: Vector3 = handset.global_transform * Vector3(0, .082, 0); fly.global_position = o; Snd.play("flutter0", fly, 4.0, "World", .35); var k := 0.0
 		while k < 1.0: k = minf(k + get_process_delta_time() / .9, 1.0); fly.global_position = o.lerp(_ear_spot(_side), k * k); await get_tree().process_frame
 		fly.queue_free()
-	_ear_at.position = Vector3(.095 * _side, -.01, 0); Snd.play("ear_in", _ear_at, 3.0, "Body", .10); _buzz(.35, .5); p.pulse = 92.0
-	create_tween().tween_method(func(v): Snd.muffle(v), 18000.0, 1500.0, 1.5).set_trans(Tween.TRANS_EXPO); await wait(2.3)
-	_loops["ear"] = Snd.play("ear_loop", _ear_at, -3.0, "Body", .10); Snd.fade(_loops["ear"], -10.0, 8.0)
-	create_tween().tween_method(func(v): Snd.muffle(v), 1500.0, 9000.0, 5.0).set_trans(Tween.TRANS_EXPO); _tenant = true; _next_tick = _now + 9.0
+	# In.
+	_ear_at.position = Vector3(.10 * _side, -.01, 0); Snd.play("ear_in", _ear_at, 1.0, "Body", .10); Snd.play("breath_sharp", null, -5.0, "Body"); _buzz_side(_side, .8, 1.6); p.pulse = 104.0; _swim(1.0, 0.0, .5)
+	create_tween().tween_method(func(v): Snd.muffle(v), 18000.0, 900.0, 1.3).set_trans(Tween.TRANS_EXPO); await wait(2.0)
+	# Across. She goes on talking, a long way off.
+	Snd.play("n1", handset, -1.0, "World", .13); var sec := Snd.length("ear_across"); Snd.play("ear_across", _ear_at, 1.0, "Body", .10); var t := 0.0; var tick := 0.0
+	while t < sec:
+		await get_tree().process_frame; var dt := get_process_delta_time(); t += dt; var k := clampf(t / sec, 0.0, 1.0); var x := lerpf(1.0, -1.0, smoothstep(.06, .94, k + .025 * sin(t * 7.0))) * _side; _ear_at.position = Vector3(.10 * x, .012 * sin(t * 5.0), .015 * sin(t * 3.1)); tick -= dt
+		if tick <= 0.0: tick = randf_range(.07, .16); _buzz_side(signf(x), .25 + .45 * absf(x), .04)
+		_black = .30 * pow(maxf(sin(t * 5.2), 0.0), 6.0) * (1.0 - absf(x)); p.pulse = 104.0 + 22.0 * (1.0 - absf(x))
+	# And out of the other one.
+	_black = 0.0; _ear_at.position = Vector3(-.10 * _side, -.01, 0); Snd.play("ear_out", _ear_at, 2.0, "Body", .10); _buzz_side(-_side, 1.0, .5); create_tween().tween_method(func(v): Snd.muffle(v), 900.0, 20000.0, .8).set_trans(Tween.TRANS_EXPO); Snd.play("breath_sharp", null, 0.0, "Body")
+	await wait(Snd.length("ear_out") * .55); await _flies_off(-_side); p.pulse = 88.0
+
+func _buzz_side(side: float, a: float, sec: float) -> void:
+	for h in p.hands: if h.left == (side < 0.0): h.buzz(a, sec)
+func _swim(_a: float, to: float, sec: float) -> void: tween(sec, func(v): _black = v, .35, to)
+
+## It leaves past your cheek, takes one turn round your face and goes home: in under the loose corner of the wallpaper.
+func _flies_off(side: float) -> void:
+	var fly := Node3D.new(); add_child(fly); var o := _single("roach", 1.25, 7); fly.add_child(o); o.rotation.y = PI; o.visible = true; var wings: Array[MeshInstance3D] = []
+	for s: float in [1.0, -1.0]: var w := MeshInstance3D.new(); var q := SphereMesh.new(); q.radius = .5; q.height = 1.0; q.radial_segments = 12; q.rings = 6; w.mesh = q; var m := StandardMaterial3D.new(); m.albedo_color = Color(.32, .19, .09, .42); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = .3; w.material_override = m; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fly.add_child(w); wings.append(w); w.set_meta("s", s)
+	var c := p.cam.global_transform.orthonormalized(); var f := -c.basis.z; f.y = 0.0; f = f.normalized(); var x := f.cross(Vector3.UP) * side; var e := c.origin; var land := STRIP + Vector3(.10, .035, -.012); var path := Curve3D.new(); path.bake_interval = .02
+	var pts: Array[Vector3] = [_ear_spot(side), e + x * .17 + f * .04, e + x * .24 + f * .26 + Vector3(0, .03, 0), e + f * .42 + Vector3(0, .05, 0), e - x * .22 + f * .36 - Vector3(0, .02, 0), e - x * .10 + f * .52 + Vector3(0, .16, 0), e + x * .34 + f * .34 + Vector3(0, .06, 0), e + x * .46 - f * .06 + Vector3(0, .10, 0), land + Vector3(-.10, .12, -.30), land]
+	for i in pts.size(): var d := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]) * .18; path.add_point(pts[i], -d, d)
+	var L := path.get_baked_length(); var v := Snd.play("fly_loop", fly, 2.0, "World", .30); var at := 0.0; var was := pts[0]
+	while at < L:
+		var dt := get_process_delta_time(); at = minf(at + dt * (1.05 if at < L * .55 else 1.5), L); var q := path.sample_baked(at, true) + Vector3(sin(_now * 31.0), sin(_now * 37.0 + 1.0), sin(_now * 29.0 + 2.0)) * .004; var go := q - was; was = q; fly.global_position = q
+		if go.length() > .0004: fly.global_basis = Basis(fly.global_basis.get_rotation_quaternion().slerp((Basis.looking_at(go.normalized(), Vector3.UP) * Basis(Vector3.RIGHT, .5)).get_rotation_quaternion(), 1.0 - exp(-dt * 14.0)))
+		for w in wings: var s: float = w.get_meta("s"); var a := sin(_now * 210.0) * .9 + .25; w.transform = Transform3D(Basis(Vector3.UP, -.35 * s) * Basis(Vector3.BACK, a * s), Vector3(.003 * s, .004, -.003)) * Transform3D(Basis.from_scale(Vector3(.027, .0006, .011)), Vector3.ZERO); w.position += w.basis.orthonormalized().x * .014 * s
+		await get_tree().process_frame
+	Snd.stop(v); for w in wings: w.visible = false
+	Snd.play("paper_tick", land, 4.0, "World", 1.0); _flap = 1.0; fly.global_basis = Basis(Vector3.LEFT, Vector3.FORWARD, Vector3.DOWN).inverse(); fly.look_at_from_position(land, land + Vector3(0, -1, 0), Vector3.FORWARD); Snd.play("scuttle0", land, 2.0, "World", 1.0); at = 0.0
+	while at < .5: at += get_process_delta_time(); fly.global_position = land + Vector3(-.03 * at, -.34 * at, .004 + .03 * at); await get_tree().process_frame
+	fly.queue_free()
 
 ## Where an ear is. side: 1 right, -1 left.
 func _ear_spot(side: float) -> Vector3: return p.cam.global_transform * Vector3(EAR.x * side, EAR.y, EAR.z)
 var _ear_at: Node3D
 var _pan: Node3D                         # the toilet bowl
-var _tenant := false                     # somebody has moved in
-var _next_tick := 0.0
+var _lure := false                       # the loose corner wants to be found
+var _flap := 0.0
 
 func _wall() -> void:
 	if from == "wall": _black = 0.0; _room_loops(); _phone = 2
@@ -144,8 +177,10 @@ func _wall() -> void:
 	tween(9.0, func(v): _lumps = v, 0.0, 1.0)
 	await wait(2.2); Snd.play("paper_tick", HOLE, -2.0); await wait(1.0)
 	Snd.play("tube_tick", tube, -2.0, "World", 1.2); _tube = .3
-	if await _until(func(): return _pulled, 9.0): pass
-	else: Snd.play("paper_rip0", STRIP, -8.0); _curl(.12); await wait(.4); Snd.play("scuttle1", HOLE, 0.0)
+	if not await _until(func(): return _pulled, 9.0):
+		# Still not looking at it: it comes away a little further by itself, twice.
+		Snd.play("paper_rip0", STRIP, 0.0); _curl(.24); _flap = 1.0; await wait(.4); Snd.play("scuttle1", HOLE, 2.0)
+		if not await _until(func(): return _pulled, 8.0): Snd.play("paper_rip1", STRIP, 2.0); _curl(.36); _flap = 1.0; Snd.play("scuttle2", HOLE, 4.0)
 	_amount("hole", .85)
 	if not await _until(func(): return _off > .52, 14.0):
 		Snd.play("paper_rip1", STRIP, -4.0); _curl(.60); await wait(1.4)
@@ -213,22 +248,173 @@ func _pour() -> void:
 	await wait(3.4); _amount("geyser", .35)
 	Snd.play("head_off", HEAD + Vector3(0, -.3, 0), 6.0, "World", 1.0); _head_comes_off(); _start("walls", 0.0); _amount("walls", 1.0); _bang(); _amount("fall", 1.0); _amount("chest", 1.0); Snd.fade(_loops["pour"], 21.0, .4); _loop("big", "swarm_big_loop", null, -26.0); Snd.fade(_loops["big"], 18.0, 5.0); _swing_v += Vector2(1.6, -1.1); p.pulse = 140.0
 	await wait(3.6); _on_face(0); await wait(1.3); _on_face(1); await wait(.9); _on_face(2); _on_face(3)
-	await wait(1.7); _flick(); await wait(1.5)
-	Snd.play("tube_die", lamp, 3.0); _bulb = 0.0; _black = .0; await wait(1.1); tween(.7, func(v): _black = v, 0.0, 1.0); await wait(.9)
-	# And one for the other ear.
-	_tenant = false; _ear_at.position.x *= -1.0; Snd.play("ear_in", _ear_at, 4.0, "Body", .10); create_tween().tween_method(func(v): Snd.muffle(v), 18000.0, 240.0, 2.0).set_trans(Tween.TRANS_EXPO); _buzz(.3, .5); await wait(2.1)
-	if _loops.has("ear"): Snd.stop(_loops["ear"])
-	_loops["ear"] = Snd.play("ear_loop", null, -1.0, "Body"); for k in ["pour", "swarm", "big"]: Snd.fade(_loops[k], -10.0, 2.0)
-	await wait(4.6)
-	for k in ["pour", "swarm", "big"]: Snd.fade(_loops[k], -50.0, 4.0, true)
-	p.pulse = 0.0; p.breathing = false; await wait(3.4); Snd.fade(_loops["ear"], -50.0, 1.4, true); await wait(1.8)
+	await wait(2.4); _flick(); await wait(1.2)
+
+## Then every one of them wants to be somewhere else, and you find out why.
+func _drain() -> void:
+	if from in ["drain", "climb", "leap"]:
+		_black = 0.0; _phone = 2; _tube = 0.0; _tube_to = 0.0; _shut = 1.0; _hide_kitchen(); _loop("swarm", "swarm_loop", Vector3(.5, .4, .7), -15.0, 1.0); p.place(Vector3(-.25, _tall, -.62), Vector3(1, 0, -.45), Vector3.UP); p.breathing = true; _turn = 1.0; _bulb = .3; rose.visible = false
+		_start("pool", -30.0); _amount("pool", 1.0); _start("walls", -30.0); _amount("walls", 1.0); _loop("big", "swarm_big_loop", null, -8.0); _loop("pour", "pour_loop", HEAD, -8.0); _start("bowl", -10.0); _amount("bowl", 1.0); _on = [6.0, 5.0]; _on_to = [6.0, 5.0]; await wait(.6)
+	if from == "drain" or from != "leap" and from != "climb": await _they_leave(); await _feel_about()
+	if from != "leap": await _it_comes()
+	await _it_leaps()
+
+func _they_leave() -> void:
+	p.pulse = 146.0; _creep = 0.0; Snd.play("scatter", null, 2.0, "Body")
+	for n in ["pool", "walls"]: for m: ShaderMaterial in _swarms[n]: m.set_shader_parameter("flee", _now - m.get_meta("t0", 0.0))
+	for n in ["fall", "geyser", "bowl"]: for m: ShaderMaterial in _swarms[n]: m.set_shader_parameter("stop", _now - m.get_meta("t0", 0.0))
+	create_tween().tween_method(func(v): _amount("chest", v), _amount_of("chest"), 0.0, 1.6); create_tween().tween_method(func(v): _amount("gap", v), _amount_of("gap"), 0.0, 1.2); create_tween().tween_method(func(v): _amount("lampbugs", v), _amount_of("lampbugs"), 0.0, 1.0)
+	for k in ["pour", "big"]: if _loops.has(k): Snd.fade(_loops[k], -60.0, 3.4, true)
+	Snd.fade(_loops["swarm"], -30.0, 3.0); tween(2.6, func(v): _bulb = v, _bulb, .92)
+	for i in 14:
+		await wait(.13)
+		if i % 3 == 0 and i / 3 < _face.size(): _face[i / 3].visible = false
+		for k in 2: if _on[k] >= 1.0 and p.hands[k].seen: _let_fall(_bug_at(k, int(_on[k]) - 1).origin, Vector3(randf_range(-.8, .8), .4, randf_range(-.8, .8)), 1); _on[k] -= 1.0; _on_to[k] = _on[k]
+	_on_to = [0.0, 0.0]; await wait(1.6); p.pulse = 118.0; await wait(1.2)
+	for i in 2: Snd.play("basin_drip%d" % i, DRAIN, 3.0, "World", 1.0); await wait(1.5)
+
+func _feel_about() -> void:
+	Snd.play("basin_gurgle", DRAIN, 6.0, "World", 1.0); p.pulse = 126.0; await wait(1.2); _swing_v += Vector2(.5, -.3); await _until(func(): return _sees(DRAIN), 6.0)
+	# Two feelers, through a hole you could not get your thumb into.
+	big.visible = true; big.only_feelers = true; big.clip = DRAIN.y - .03; big.root = Transform3D(Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP), DRAIN + Vector3(0, -.05, 0)); big.reach = p.eye()
+	tween(2.8, func(v): big.out = v, 0.0, .62); for i in 5: Snd.play("feel%d" % (i % 3), DRAIN + Vector3(0, .1, 0), 1.0, "World", .8, randf_range(.9, 1.1)); await wait(.62)
+	await wait(1.7); Snd.play("feel_gone", DRAIN, 4.0, "World", .8); tween(.22, func(v): big.out = v, .62, 0.0); await wait(1.9); big.visible = false; big.only_feelers = false
+
+func _it_comes() -> void:
+	p.pulse = 138.0; await _until(func(): return _sees(DRAIN), 3.0)
+	for i in 2:
+		Snd.play("china_hit%d" % i, DRAIN, 6.0 + 2.0 * i, "World", 1.2); _jolt = .030 + .015 * i; _swing_v += Vector2(.8, -.6); _buzz(.5 + .2 * i, .10)
+		if i == 1: _flick()
+		await wait([.95, .55][i])
+	Snd.play("china_break", DRAIN, 9.0, "World", 1.4); basin[0].visible = false; basin[1].visible = true; _jolt = .05; _burst_china(); _buzz(1.0, .22); _swing_v += Vector2(-1.8, 1.4); p.pulse = 152.0
+	big.visible = true; big.out = 1.0; big.clip = DRAIN.y - .035; var a := _pose(0); big.global_transform = Transform3D(a.basis.scaled(Vector3.ONE * big.big), a.origin); big.from = a; big.to = a; big.way = 1.0; big.strain = 1.0; big.gape = .2; big.chew = .3
+	for i in 6: var s := 1.0 if i < 3 else -1.0; big.stand(i, DRAIN + Vector3(-.04, -.10 - .05 * (i % 3), .04 * s)); big.free[i] = false
+	big.snap(); await wait(.35)
+	_step_out(0, _rim(0)); Snd.play("big_step0", _rim(0), 4.0); await wait(.42); _step_out(3, _rim(3)); Snd.play("big_step1", _rim(3), 4.0); await wait(.45)
+	Snd.play("big_haul", DRAIN + Vector3(0, .1, 0), 6.0, "World", 1.0); _climb(1, 1.5); await wait(1.3)
+	for i in [1, 4]: _step_out(i, _rim(i)); await wait(.2)
+	big.strain = .35; await wait(.9)
+	Snd.play("big_haul", DRAIN + Vector3(0, .2, 0), 7.0, "World", 1.0, .9); big.strain = .9; _climb(2, 1.6); await wait(.8)
+	for i in [2, 5]: _step_out(i, _rim(i)); await wait(.22)
+	await wait(.8); big.strain = .1; big.clip = -9.0; big.chew = .55
+	# It has found you.
+	await wait(1.5); Snd.play("feel0", big, 2.0); await wait(1.2)
+
+func _it_leaps() -> void:
+	if from == "leap":
+		big.visible = true; big.out = 1.0; basin[0].visible = false; basin[1].visible = true; _bulb = .92; var a := _pose(2); big.global_transform = Transform3D(a.basis.scaled(Vector3.ONE * big.big), a.origin); big.from = a; big.to = a; for i in 6: big.stand(i, _rim(i))
+		big.snap(); _perched = 2; await wait(1.2)
+	Snd.play("big_hiss", big, 9.0, "World", 1.0); _climb(3, .8); big.chew = 1.0; tween(.7, func(v): big.spread = v, 0.0, .55)
+	for i in [0, 3]: big.free[i] = true
+	_rearing = true; p.pulse = 160.0; _flick(); await wait(1.45)
+	# Up, and at you.
+	_rearing = false; _perched = -1; big.hold = true; big.spread = 1.0; big.buzz = 1.0; _fly0 = big.global_transform.orthonormalized(); _fly = 0.0; Snd.play("big_wings", big, 8.0, "World", 1.0); Snd.play("breath_sharp", null, 0.0, "Body")
+	for i in 6: big.free[i] = true
+	await wait(FLIGHT); Snd.play("big_land", null, 6.0, "Body"); _loops["face"] = Snd.play("big_face_loop", null, 3.0, "Body"); _buzz(1.0, 1.0); p.pulse = 176.0; Snd.muffle(4200.0)
+	await wait(.5); big.buzz = .35; _buzz(.8, 1.0); await wait(1.0); _buzz(1.0, 1.0); _flick(); await wait(.55)
+	tween(.30, func(v): big.gape = v, .2, 1.15); big.chew = 0.0; await wait(.42)
+	Snd.play("big_bite", null, 8.0, "Body"); _black = 1.0; _buzz(1.0, .4); Snd.stop(_loops["face"]); p.pulse = 0.0; p.breathing = false; big.visible = false
+	for k in ["swarm", "drip"]: if _loops.has(k): Snd.fade(_loops[k], -60.0, .4, true)
 
 func _after() -> void:
-	set_process(false); p.dark(1.0); Snd.stop_all(.6); await wait(1.8); Snd.muffle(20000.0)
-	for i in 2: Snd.play("phone_ring", null, -20.0); await wait(3.3)
-	Snd.play("machine_beep", null, -14.0); await wait(1.5)
-	await say("n5", null, -6.0); await wait(1.5); await say("n6", null, -6.0); await wait(2.6); await say("n7", null, -6.0); await wait(1.9)
-	Snd.play("ear_tick", _ear_at, 2.0, "Body", .10); await wait(.7); _ear_at.position.x *= -1.0; Snd.play("ear_tick", _ear_at, 2.0, "Body", .10, 1.1); await wait(1.3)
+	set_process(false); p.dark(1.0); await wait(1.7); Snd.stop_all(.5); Snd.muffle(20000.0); await wait(.7)
+
+# ---------------------------------------------------------------- the big one
+
+const BASIN := Vector3(1.15, 0, -1.06)   # on the right-hand wall, facing into the room
+const DRAIN := Vector3(.935, .67, -1.06)
+const FLIGHT := .40
+var big: Monster
+var basin: Array[Node3D] = []            # whole, and not
+var _jolt := 0.0
+var _perched := -1
+var _rearing := false
+var _fly := -1.0
+var _fly0 := Transform3D.IDENTITY
+var _bits: Array = []
+var _bit_mesh: MultiMesh
+var _mirror: ShaderMaterial
+
+func _by_basin(v: Vector3) -> Vector3: return BASIN + Vector3(-v.z, v.y, v.x)
+func _rim(i: int) -> Vector3: var s := 1.0 if i < 3 else -1.0; return _by_basin([Vector3(.150 * s, .826, .405), Vector3(.262 * s, .826, .275), Vector3(.225 * s, .826, .085)][i % 3])
+func _sees(q: Vector3) -> bool: return (-p.cam.global_basis.z).normalized().dot((q - p.eye()).normalized()) > .80
+func _step_out(i: int, at: Vector3) -> void: big.stand(i, at)
+func _climb(k: int, sec: float) -> void: _perched = k; big.go(_pose(k)); create_tween().tween_property(big, "way", 1.0, sec)
+
+## 0 down in the pipe, 1 half out, 2 on the edge of the basin, 3 reared up. Always with its belly to you.
+func _pose(k: int) -> Transform3D:
+	var o := p.eye() - DRAIN; o.y = 0.0; o = o.normalized(); if o.x > -.5: o = Vector3(-.5, 0, signf(o.z) * .87).normalized()
+	var z: Vector3 = [Vector3.UP, Vector3.UP * .95 + o * .22, Vector3.UP * .62 + o * .78, Vector3.UP * .97 + o * .20][k]; z = z.normalized(); var x := (-o).cross(Vector3.UP).normalized(); var y := z.cross(x)
+	return Transform3D(Basis(x, y, z), DRAIN + [Vector3(0, -.34, 0), Vector3(0, .05, 0), Vector3(0, .285, 0) + o * .02, Vector3(0, .36, 0) - o * .03][k])
+
+func _monster(dt: float) -> void:
+	_jolt = move_toward(_jolt * exp(-dt * 9.0), 0.0, dt * .002); for b in basin: b.position = BASIN + Vector3(sin(_now * 83.0) * .25, absf(sin(_now * 61.0)), sin(_now * 71.0) * .25) * _jolt
+	for q in _bits:
+		if q[3]: continue
+		q[1].y -= 9.8 * dt; q[0] += q[1] * dt; q[2] += dt
+		if q[0].y < .012: q[0].y = .012; q[1] = Vector3(q[1].x * .35, -q[1].y * .22, q[1].z * .35); if absf(q[1].y) < .25: q[3] = true
+		q[0].x = clampf(q[0].x, B[0] + .02, B[1] - .02); q[0].z = clampf(q[0].z, B[2] + .02, B[3] - .03)
+	for i in _bits.size(): _bit_mesh.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(i * 1.3 + _bits[i][2] * 9.0, i * 2.1, i + _bits[i][2] * 7.0) if not _bits[i][3] else Vector3(.1 * sin(i), i * 2.1, .12 * cos(i))).scaled(Vector3.ONE * _bits[i][4]), _bits[i][0]))
+	if not big.visible: return
+	var e := p.eye(); big.reach = big.reach.lerp(e, 1.0 - exp(-dt * 5.0))
+	for h in p.hands:
+		if not h.seen or _fly >= 0.0 or h.palm().distance_to(DRAIN + Vector3(0, .25, 0)) > .34: continue
+		big.reach = h.palm()                                                     # a hand is closer than a face
+		if fmod(_now, .4) < dt: h.buzz(.25, .05)
+	if _perched >= 0 and big.way >= 1.0:
+		var t := _pose(_perched); big.to = Transform3D(Basis(big.to.basis.get_rotation_quaternion().slerp(t.basis.get_rotation_quaternion(), 1.0 - exp(-dt * 2.0))), big.to.origin.lerp(t.origin, 1.0 - exp(-dt * 2.0)))
+	if _rearing:
+		for i in [0, 3]: var s := 1.0 if i < 3 else -1.0; big.want[i] = big.global_transform * Vector3(.46 * s, -.26, .50 + .05 * sin(_now * 6.0 + i))
+	if _fly >= 0.0:
+		_fly += dt; var c: Transform3D = p.cam.global_transform.orthonormalized(); var k := clampf(_fly / FLIGHT, 0.0, 1.0); var on := _fly - FLIGHT; var grab := maxf(on, 0.0)
+		var face := c * Transform3D(Basis(Vector3.RIGHT, Vector3(0, .05, -1).normalized(), Vector3(0, 1, .05).normalized()), Vector3(.006 * sin(grab * 23.0), -.190 + .008 * sin(grab * 31.0) + .030 * smoothstep(1.9, 2.4, on), -.180 + .012 * sin(grab * 17.0) + .040 * smoothstep(2.05, 2.45, on)))
+		var t := _fly0.interpolate_with(face, k * k * (1.6 - .6 * k)) if k < 1.0 else face; t.origin += Vector3.UP * sin(PI * k) * .10; big.global_transform = Transform3D(t.basis.scaled(Vector3.ONE * big.big), t.origin)
+		for i in 6: var s := 1.0 if i < 3 else -1.0; big.want[i] = c * ([Vector3(.150 * s, .115, -.03), Vector3(.170 * s, -.04, .01), Vector3(.155 * s, -.26, -.03)][i % 3] + Vector3(0, .03 * sin(_now * 11.0 + i * 2.0), .02 * sin(_now * 13.0 + i)))
+		if k < 1.0:
+			for i in 6: big.toes[i] = big.toes[i].lerp(big.want[i], 1.0 - exp(-dt * 16.0))
+	big.tick(dt)
+
+func _burst_china() -> void:
+	for i in 30: var a := randf() * TAU; _bits.append([DRAIN + Vector3(cos(a) * .07, .06, sin(a) * .07), Vector3(cos(a) * randf_range(.3, 1.6), randf_range(1.2, 3.4), sin(a) * randf_range(.3, 1.6)), 0.0, false, randf_range(.35, 1.0)])
+	_bit_mesh.visible_instance_count = 30
+
+func _make_basin() -> void:
+	for id in ["basin", "basin_broken"]: var n := Node3D.new(); bath.add_child(n); n.position = BASIN; n.rotation.y = -PI * .5; Build.model(n, id, Mat.baked(id)); basin.append(n)
+	basin[1].visible = false; var chrome := _tex("enamel", Color(.50, .49, .44)); var dark := Mat.plain(Color(.012, .010, .008), .8); var n := Node3D.new(); bath.add_child(n)
+	for b in basin: var sp := Build.model(b, "spout", chrome); sp.scale = Vector3.ONE * .82; sp.position = Vector3(0, .862, .052)
+	for i in 5: Build.box(basin[0], Vector3(0, .672, .203 + .006 * i), Vector3(.034, .002, .0022), dark)
+	Build.tube(n, _by_basin(Vector3(-.12, .30, .02)), _by_basin(Vector3(-.12, .72, .02)), .009, chrome, 8); Build.tube(n, _by_basin(Vector3(.12, .30, .02)), _by_basin(Vector3(.12, .72, .02)), .009, chrome, 8)
+	# a little cupboard with a mirror that has nearly gone
+	var tin := _all_round("enamel", Color(.60, .58, .50), 1.6); Build.box(n, _by_basin(Vector3(0, 1.45, .055)), Vector3(.11, .50, .40), tin); var glass := ShaderMaterial.new(); glass.shader = load("res://episodes/no_vacancy/mirror.gdshader"); glass.set_shader_parameter("tile", load("res://art/tiles_a.png")); glass.set_shader_parameter("dirt", load("res://art/stain_a.png")); glass.set_shader_parameter("lamp", LAMP); _mirror = glass
+	Build.panel(n, _by_basin(Vector3(0, 1.45, .1115)), Vector2(.35, .45), Vector3.LEFT, Vector3.UP, glass, Rect2(0, 0, 1, 1)); Build.box(n, _by_basin(Vector3(.10, .836, .075)), Vector3(.045, .018, .07), Mat.plain(Color(.62, .55, .34), .45)); Build.merge(n)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var sh: Node = load("res://art/basin_shard.glb").instantiate(); mm.mesh = (sh.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; sh.free(); mm.instance_count = 30; mm.visible_instance_count = 0; _bit_mesh = mm
+	for i in 30: mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * .001), DRAIN))
+	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = Mat.baked("basin_shard"); o.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 4, 6)); bath.add_child(o)
+	big = Monster.new(); add_child(big); big.setup(4); big.visible = false; big.process_mode = Node.PROCESS_MODE_DISABLED; big.stepped.connect(func(at: Vector3): Snd.play("big_step%d" % (randi() % 3), at, -1.0, "World", 1.0, randf_range(.9, 1.1)))
+
+# ---------------------------------------------------------------- the walls
+
+var _head_room := Solid.new()
+var _hand_room := Solid.new()
+
+## What is solid right now: that changes with the door, and with the hole in the wall.
+func _walls() -> void:
+	var kit := AABB(Vector3(K[0], 0, K[2]), Vector3(K[1] - K[0], TALL, K[3] - K[2])); var ba := AABB(Vector3(B[0], 0, B[2]), Vector3(B[1] - B[0], TALL, B[3] - B[2])); var w: float = DOOR[1] - DOOR[0]
+	var shut := _shut > .60 or _bath_on; var e := p.cam.global_position; var there := e.z < -.02; var between := absf(e.z) < .40 and e.x > DOOR[0] - .1
+	if shut: _head_room.rooms.assign([ba]); _hand_room.rooms.assign([ba])
+	else:
+		_head_room.rooms.assign([kit, ba, AABB(Vector3(DOOR[0], 0, -.45), Vector3(w, DOOR[2], .90))]); var hands: Array[AABB] = [AABB(Vector3(DOOR[0], 0, -1.0), Vector3(w, DOOR[2], 2.0))]
+		if not there or between: hands.append(kit); hands.append(AABB(Vector3(K[0] - .06, 1.15, .15), Vector3(.5, .80, .70)))
+		if there or between: hands.append(ba)
+		if _off > .5: hands.append(AABB(Vector3(HOLE.x - .22, HOLE.y - .34, 1.3), Vector3(.44, .68, .44)))
+		_hand_room.rooms.assign(hands)
+	if _head_room.blocks.is_empty():
+		for r in [_head_room, _hand_room]:
+			r.block(Vector3(-1.55, 0, .05), Vector3(-.97, .90, 1.0), AABB(Vector3(-1.43, .76, .27), Vector3(.34, .30, .46))); r.block(Vector3(-1.55, 0, 1.0), Vector3(-.935, 1.56, 1.60))
+			r.block(Vector3(-.08, 0, -1.45), Vector3(.36, .78, -1.25)); r.block(Vector3(-.05, 0, -1.25), Vector3(.33, .425, -.80), AABB(Vector3(.0, .24, -1.17), Vector3(.28, .4, .30)))
+			r.block(Vector3(.70, .60, -1.345), Vector3(1.15, .825, -.775), AABB(Vector3(.76, .67, -1.25), Vector3(.30, .4, .38))); r.block(Vector3(1.04, 1.20, -1.26), Vector3(1.15, 1.70, -.86))
+			r.block(Vector3(B[0], 1.93, -.79), Vector3(-.93, 2.06, -.71))
+	_head_room.blocks[0][1] = AABB()
 
 # ---------------------------------------------------------------- small helpers for the script
 
@@ -306,33 +492,10 @@ func _process(dt: float) -> void:
 	for k in _swarms: for m: ShaderMaterial in _swarms[k]: m.set_shader_parameter("now", _now - m.get_meta("t0", 0.0)); m.set_shader_parameter("shoe0", _shoe(0)); m.set_shader_parameter("shoe1", _shoe(1)); m.set_shader_parameter("you", p.eye())
 	for m: ShaderMaterial in _swarms["fall"]: var to := p.eye() - HEAD; to.y = 0.0; m.set_shader_parameter("aim", to.normalized() * clampf(to.length() / .55, .30, 1.7) + Vector3(0, -.3, 0))
 	for m in _on_mats: m.set_shader_parameter("now", _now)
-	if _tenant and _now > _next_tick: _next_tick = _now + randf_range(7.0, 15.0); Snd.play("ear_tick", _ear_at, -1.0, "Body", .10, randf_range(.85, 1.15)); _buzz(.06, .1)
 	for r in roaches: (r.get_meta("body") as MultiMeshInstance3D).multimesh.set_instance_custom_data(0, Color(.4, .5, 1.3 if r._moving else 0.0, .5))
-	_lights(dt); _hold(dt); _paper(dt); _door(dt); _taps(dt); _crawl(dt); _faces(dt)
-	# Putting your head through a wall only gets you darkness.
-	p.dark(maxf(_black, _outside(p.eye())))
+	_walls(); _lights(dt); _hold(dt); _paper(dt); _door(dt); _taps(dt); _crawl(dt); _faces(dt); _monster(dt); p.dark(_black)
 
 func _shoe(i: int) -> Vector3: return body._foot[i] if body._foot[i] != Vector3.INF else Vector3(0, -9, 0)
-
-func _outside(q: Vector3) -> float:
-	var d := func(a: float, b: float, c: float, e: float) -> float: return maxf(maxf(a - q.x, q.x - b), maxf(c - q.z, q.z - e))
-	var k: float = minf(d.call(-1.05, K[1] - .06, K[2] + .05, K[3] - .06), d.call(B[0] + .06, B[1] - .06, B[2] + .06, B[3] - .05))
-	if _shut < .5: k = minf(k, d.call(DOOR[0] + .05, DOOR[1] - .03, -.2, .2))
-	return smoothstep(.0, .10, k)
-
-## Walls, worktop and door, for your hands. How far to push a point back out.
-func _solid(q: Vector3) -> Vector3:
-	var s := Hand.SKIN
-	if q.z > .02:
-		if q.x < -.95 and q.y < .90 + s and q.y > .82 and q.z < 1.0: return Vector3(0, .90 + s - q.y, 0)
-		if q.z > K[3] - s and q.z < 1.9 and not (absf(q.x - HOLE.x) < .22 and absf(q.y - HOLE.y) < .34 and _off > .5): return Vector3(0, 0, K[3] - s - q.z)
-		if q.x > K[1] - s: return Vector3(K[1] - s - q.x, 0, 0)
-		if q.z < K[2] + s and q.z > .02 and (q.x < DOOR[0] or q.y > DOOR[2]): return Vector3(0, 0, K[2] + s - q.z)
-	elif q.z < -.02:
-		if q.z < B[2] + s: return Vector3(0, 0, B[2] + s - q.z)
-		if q.x < B[0] + s and not (absf(q.y - TAP.y) < .10 and absf(q.z - TAP.z) < .10): return Vector3(B[0] + s - q.x, 0, 0)
-		if q.z > B[3] - s and (_shut > .97 or q.x < DOOR[0]): return Vector3(0, 0, B[3] - s - q.z)
-	return Vector3.ZERO
 
 func _lights(dt: float) -> void:
 	var beat := fmod(_now, 2.3); _sign = move_toward(_sign, 1.0 if beat < 1.25 else 0.0, dt * 9.0); var s := _sign * (.93 + .07 * sin(_now * 60.0))
@@ -340,7 +503,7 @@ func _lights(dt: float) -> void:
 	_tube = lerpf(_tube, _tube_to, 1.0 - exp(-dt * (9.0 if _tube_to > 0.0 else 26.0))); var fl := _tube * (1.0 - .05 * absf(sin(_now * 37.0)) - (.45 if sin(_now * 1.31) + sin(_now * 2.77) + sin(_now * 7.1) > 2.25 else 0.0)); if _tube_to == 0.0 and _tube > .02: fl = _tube * float(int(_now * 21.0) % 2)
 	tube.light_energy = 1.55 * fl; _tube_mat.albedo_color = Color(.82, .92, .80) * maxf(fl, .03) * 1.15; _tube_glow.set_shader_parameter("power", .34 * fl)
 	neon.light_energy = (.30 + 2.6 * (1.0 - _tube)) * s; env.ambient_light_color = Color(.115, .120, .105).lerp(Color(.040, .028, .030), 1.0 - _tube) if not _bath_on else Color(.20, .155, .105) * (.25 + .75 * _bulb)
-	var b := _bulb * (1.0 - .03 * sin(_now * 50.0)); bulb.light_energy = 1.7 * b; _fill.light_energy = .42 * b; _bulb_mat.albedo_color = Color(1.0, .84, .60) * maxf(b, .02); _bulb_glow.set_shader_parameter("power", .30 * b)
+	var b := _bulb * (1.0 - .03 * sin(_now * 50.0)); bulb.light_energy = 1.7 * b; _fill.light_energy = .42 * b; _bulb_mat.albedo_color = Color(1.0, .84, .60) * maxf(b, .02); _bulb_glow.set_shader_parameter("power", .30 * b); _mirror.set_shader_parameter("lit", b)
 	spill.light_energy = 2.6 * b * (1.0 - _shut); under_door.set_shader_parameter("power", .22 * s * (1.0 if _shut > .9 else 0.0))
 	_swing_v += (-_swing * 17.0 - _swing_v * .35 + Vector2(sin(_now * .7), cos(_now * .9)) * .05) * dt; _swing += _swing_v * dt; lamp.rotation = Vector3(_swing.y, 0, _swing.x)
 	_shake = maxf(_shake - dt * .9, 0.0); if _shake > 0.0: rose.rotation = Vector3(sin(_now * 71.0), sin(_now * 57.0) * .5, sin(_now * 63.0)) * _shake * .06
@@ -432,6 +595,10 @@ func _paper(dt: float) -> void:
 				_grab[h] = 1 if tip else 0
 				if tip: h.buzz(.3, .04); _pulled = true; _last_end = g
 			if _grab[h] == 1: held = h
+	_flap = maxf(_flap - dt * .45, 0.0)
+	if _lure and not _pulled:                                                      # you can feel that it is loose before you take hold of it
+		_nudge -= dt
+		for h in p.hands: if h.seen and _nudge < 0.0 and h.grip().distance_to(strip.global_transform * _end) < .20: _nudge = .32; h.buzz(.22, .04); _flap = maxf(_flap, .35)
 	if held:
 		var g := strip.global_transform.affine_inverse() * held.grip(); _end = _end.lerp(g, 1.0 - exp(-dt * 18.0)); var down := maxf(-_end.y, .02); var out := Vector2(_end.x * .5, _end.z).length()
 		var want := (down * down + out * out) / (2.0 * down) * 1.02; if _end.y > -.03: want = _off + out * dt * 1.5
@@ -439,7 +606,7 @@ func _paper(dt: float) -> void:
 		if _rip > .10: _rip = 0.0; Snd.play("paper_rip%d" % (randi() % 3), strip.global_transform * Vector3(0, -_off, .02), -5.0, "World", .8, randf_range(.9, 1.15)); held.buzz(.35, .06)
 		if _off > .97 and out > .10: _tear()
 	elif not _torn:
-		var hang := Vector3(.02 * sin(_now * 1.3), -_off - .80 * (_off - .02) + .02 if _off > .16 else -_off * 1.25, .055 + .09 * _off + .008 * sin(_now * 2.1)); _end = _end.lerp(hang, 1.0 - exp(-dt * 5.0))
+		var hang := Vector3(.02 * sin(_now * 1.3), -_off - .80 * (_off - .02) + .02 if _off > .16 else -_off * 1.25, .055 + .09 * _off + .008 * sin(_now * 2.1)) + Vector3(.02 * sin(_now * 9.0), .035 * absf(sin(_now * 8.0)), .06 * absf(sin(_now * 8.0)) + .03) * _flap * _flap; _end = _end.lerp(hang, 1.0 - exp(-dt * (5.0 + 9.0 * _flap)))
 	else:
 		_drop_v += 6.5 * dt; strip.position.y -= _drop_v * dt; strip.position.z = lerpf(strip.position.z, 1.36, dt * 2.0); strip.rotation.x = minf(strip.rotation.x + dt * 1.5, 1.2)
 		if strip.position.y < .55: strip.visible = false
@@ -451,6 +618,7 @@ func _paper(dt: float) -> void:
 var _grab := {}
 var _last_end := Vector3.ZERO
 var _drop_v := 0.0
+var _nudge := 0.0
 
 func _tear() -> void: _torn = true; _off = HIGH; _grab.clear(); Snd.play("paper_rip2", HOLE, 1.0); Snd.play("paper_fall", HOLE + Vector3(0, -.8, -.2), 0.0)
 
@@ -537,7 +705,7 @@ func _faces(dt: float) -> void:
 
 # ---------------------------------------------------------------- the swarms
 
-const KINDS := {"roach": ["bug_roach", Color(.135, .058, .024), Color(.27, .150, .060), Color(.150, .062, .026), .28, Vector3(9.5, -22, 26), 0.0], "beetle": ["bug_beetle", Color(.030, .026, .026), Color(.075, .050, .040), Color(.030, .024, .022), .22, Vector3(10.5, -14, 14), 0.0], "pede": ["bug_pede", Color(.27, .20, .105), Color(.12, .075, .035), Color(.36, .285, .17), .34, Vector3(4.5, -19, 19), 1.0], "moth": ["bug_moth", Color(.33, .27, .18), Color(.2, .15, .1), Color(.2, .15, .1), .9]}
+const KINDS := {"roach": ["bug_roach", Color(.140, .072, .034), Color(.27, .160, .070), Color(.155, .078, .038), .28, Vector3(9.5, -22, 26), 0.0], "beetle": ["bug_beetle", Color(.030, .026, .026), Color(.075, .050, .040), Color(.030, .024, .022), .22, Vector3(10.5, -14, 14), 0.0], "pede": ["bug_pede", Color(.27, .20, .105), Color(.12, .075, .035), Color(.36, .285, .17), .34, Vector3(4.5, -19, 19), 1.0], "moth": ["bug_moth", Color(.33, .27, .18), Color(.2, .15, .1), Color(.2, .15, .1), .9]}
 
 func _bug_mesh(kind: String, size := "") -> Mesh: var n: Node = load("res://art/%s%s.glb" % [KINDS[kind][0], size if kind != "moth" else ""]).instantiate(); var m: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; n.free(); return m
 
@@ -609,7 +777,7 @@ func _layer(n: Node, l: int) -> void:
 func _build() -> void:
 	var we := WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 3.6; env.tonemap_exposure = 1.1; we.environment = env; add_child(we)
 	kitchen = Node3D.new(); add_child(kitchen); bath = Node3D.new(); add_child(bath)
-	_make_kitchen(); _make_bath(); _make_phone(); _make_strip(); _make_door()
+	_make_kitchen(); _make_bath(); _make_basin(); _make_phone(); _make_strip(); _make_door()
 	_layer(kitchen, 1); _layer(bath, 4); _layer(door, 5)
 	body = SeaBody.new(); add_child(body); body.setup(p); body.ground = 0.0
 	for q in [[body._torso, "tee"], [body._thigh[0], "joggers"], [body._thigh[1], "joggers"], [body._shin[0], "socks"], [body._shin[1], "socks"]]:

@@ -15,6 +15,8 @@ uniform vec2 size = vec2(1.0);
 uniform float crowd = 1.0;             // below 1 they bunch towards the middle
 uniform bool round_patch = false;
 uniform vec4 gate = vec4(0.0, 0.0, -1.0, 0.0);   // where they come from, and how wide it is. Negative: they were always here
+uniform float flee = 1e9;              // from this moment on every one of them is leaving: up the wall, and along the ceiling
+uniform float stop = 1e9;              // and from this one on no more come out
 uniform bool folds = false;             // goes over the skirting on to the floor (y < 0), round the corner (x > lim.y) and along the ceiling
 uniform vec3 lim = vec3(-9.0, 9.0, 9.0);
 uniform vec3 shoe0 = vec3(0.0, -9.0, 0.0);
@@ -44,6 +46,7 @@ varying vec3 sz;
 varying float wing;
 float last(float t, vec4 r) { float tau = mod(max(t - spread * r.y, 0.0), spread); return smoothstep(spread, spread - 0.22, tau); }      // they shrink away before they fall again
 
+float begun(float t, vec4 r) { float s = spread * r.y; return step(s + floor(max(t - s, 0.0) / spread) * spread, stop); }
 float h(float a, float k) { return fract(a * k + 0.137 * k); }
 vec2 roam(float t, vec4 r) {
 	float w = mix(0.5, 1.3, h(r.x, 57.0)) * pace; float u = t * w + 0.85 * sin(t * w * 1.7 + r.y * 40.0) / 1.7; float a = r.x * 40.0, b = r.w * 40.0;
@@ -55,6 +58,7 @@ vec3 patch_at(float t, vec4 r, out vec3 n) {
 	e *= mix(crowd, 1.0, h(r.y, 63.0)); vec2 to = mid + e * size; vec2 q = to; float k = 1.0;
 	if (gate.z >= 0.0) { vec2 g = gate.xy + (vec2(h(r.z, 43.0), h(r.x, 77.0)) - 0.5) * gate.zw; vec2 d = to - g; float len = max(length(d), 0.01); k = clamp(tau * v / len, 0.0, 1.0); q = g + d * k + vec2(-d.y, d.x) / len * sin(k * len * 8.0 + r.w * 30.0) * 0.045 * min(k * len * 6.0, 1.0); }
 	q += roam(t, r) * mix(0.025, 0.075, h(r.z, 19.0)) * smoothstep(0.15, 1.0, k);
+	float gone = max(t - flee - 0.5 * r.w, 0.0) * mix(0.55, 1.15, h(r.x, 91.0)); if (folds && gone > 0.0) { q.y += gone; if (q.y > lim.z) q.y = lim.z + min(q.y - lim.z, 1.25 * h(r.z, 29.0)); }
 	n = an; vec3 p = origin + ax * q.x + ay * q.y;
 	if (folds) {
 		if (q.y < 0.0) { n = ay; p = origin + ax * clamp(q.x, lim.x, lim.y) - an * q.y; }
@@ -97,9 +101,9 @@ void vertex() {
 	vec4 r = INSTANCE_CUSTOM; vec3 n = vec3(0.0, 1.0, 0.0), n2; float air = 0.0, air2; vec3 p = vec3(0.0), q = p; float show = step(h(r.z, 87.0), amount - 0.0001); float e = 0.05;
 	float t = now;
 	if (mode == 0) { p = patch_at(t, r, n); q = patch_at(t + e, r, n2); if (gate.z >= 0.0) show *= smoothstep(0.0, 0.25, t - r.y * spread); }
-	else if (mode == 1) { p = shower_at(t, r, n, air); q = shower_at(t + e, r, n2, air2); show *= step(spread * r.y, t) * last(t, r); }
+	else if (mode == 1) { p = shower_at(t, r, n, air); q = shower_at(t + e, r, n2, air2); show *= step(spread * r.y, t) * last(t, r) * begun(t, r); }
 	else if (mode == 2) { p = wrap_at(t, r, n); q = wrap_at(t + e, r, n2); if (gate.z >= 0.0) show *= step(r.y * spread, t); }
-	else if (mode == 5) { p = bowl_at(t, r, n); q = bowl_at(t + e, r, n2); show *= step(spread * r.y, t) * last(t, r); if (length(q - p) > 0.2) q = p + vec3(0.0, 0.001, 0.0); }
+	else if (mode == 5) { p = bowl_at(t, r, n); q = bowl_at(t + e, r, n2); show *= step(spread * r.y, t) * last(t, r) * begun(t, r); if (length(q - p) > 0.2) q = p + vec3(0.0, 0.001, 0.0); }
 	else if (mode == 4) { p = fly_at(t, r); q = fly_at(t + e, r); }
 	vec3 d = q - p; float speed = length(d) / e; float go = clamp(speed / 0.06, 0.0, 1.3);
 	if (mode == 3) { go = r.z; }

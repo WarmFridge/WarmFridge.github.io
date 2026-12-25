@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The real sounds of "No Vacancy" and of the room with the windows: an old telephone, paper, pipes, a tired fridge, small dry feet.
-Usage: python3 tools/build_motel_real.py [room phone feet paper bath ear menu]   (run after build_motel_audio.py and build_menu_audio.py, which still make the light tube, the sign and the answering machine)"""
+Usage: python3 tools/build_motel_real.py [room phone feet paper bath ear basin menu]   (run after build_motel_audio.py and build_menu_audio.py, which still make the light tube, the sign and the answering machine)"""
 import sys
 import numpy as np
 from real import *
@@ -48,11 +48,33 @@ def bath():
 
 def ear():
     near = lambda s: lp(cut(431655, rnd(.1, 1.9), s, .8, a=.01, d=.05), 3800)                      # against the drum
-    d = 2.2; x = zeros(d); [add(x, claws(R.randint(4, 7), 1.5, (.06, .09))[:int(.5 * SR)], a, .6) for a in np.arange(0, 1.6, .24)]; add(x, cut(143118, 15.66, .86, .6, tidy=True, a=.1), .1, .25); x *= np.linspace(.35, 1.25, len(x)); [add(x, near(.2), a, 1.5 * g) for a, g in ((.2, .5), (.75, .7), (1.2, .9), (1.55, 1.1), (1.8, 1.5), (1.95, 1.5))]; add(x, lp(cut(382673, 2.85, .16, .8), 2400), 1.85, .9); save('ear_in', np.tanh(x * 1.2))
-    s = 6; x = zeros(s)
-    for a in (.6, .85, 1.1, 2.2, 2.45, 3.35, 4.4, 4.65): at_loop(x, claws(4, 1.4, (.05, .08)), a, .7); at_loop(x, near(.18), a, .8)
-    for a in (1.5, 3.6, 5.2): at_loop(x, lp(cut(143118, 15.66 + rnd(0, .4), .4, .7, tidy=True), 2200), a, .35)
-    save('ear_loop', np.tanh(x)); x = zeros(.5); add(x, claws(3, 1.7, (.05, .07)), 0, 1.); add(x, near(.1), 0, .5); save('ear_tick', x)
+    d = 2.2; x = zeros(d); [add(x, claws(R.randint(4, 7), 1.5, (.06, .09))[:int(.5 * SR)], a, .9) for a in np.arange(0, 1.6, .24)]; add(x, cut(143118, 15.66, .86, .6, tidy=True, a=.1), .1, .25); x *= np.linspace(.45, 1.25, len(x)); [add(x, near(.2), a, 1.5 * g) for a, g in ((.2, .5), (.75, .7), (1.2, .9), (1.55, 1.1), (1.8, 1.5), (1.95, 1.5))]; add(x, lp(cut(382673, 2.85, .16, .8), 2400), 1.85, .9); save('ear_in', np.tanh(x * 1.2))
+    # All the way across, inside your head: feet on bone, something dragging along after them, a stop to feel about, and on.
+    d = 4.8; x = zeros(d); soft = zeros(d); go = lambda a: .15 if 1.75 < a < 2.15 or 3.15 < a < 3.4 else 1.
+    [add(x, claws(R.randint(3, 6), rnd(1.0, 1.25), (.06, .10))[:int(.42 * SR)], a, go(a) * rnd(.8, 1.1)) for a in np.arange(0, d - .5, .17)]; [add(soft, near(rnd(.16, .34)), a, go(a) * rnd(.7, 1.2)) for a in np.arange(0, d - .4, .21)]; [add(soft, lp(cut(249811, b, .22, .9, a=.002), 1500), a, .5) for a, b in ((.62, 3.92), (1.70, .62), (2.35, 3.58), (3.10, 2.56), (4.2, 3.92))]
+    [add(x, crackle(.8, .22), a, .4 * go(a)) for a in np.arange(.1, d - .4, .33)]; [add(soft, lp(cut(143118, 15.66 + rnd(0, .3), .5, .6, tidy=True), 1800), a, .6) for a in (1.85, 3.2)]; t = T(d)[:len(x)]; deep = np.sin(np.pi * cl(t / d)) ** 1.5
+    save('ear_across', np.tanh(.9 * (x * (1 - .75 * deep) + 1.1 * lp(x, 1500) * deep + soft * (.7 + .5 * deep))))
+    x = zeros(1.15); add(x, claws(6, 1.6, (.05, .07)), 0, .9); add(x, near(.25), .05, .9); add(x, cut(382673, 2.85, .16, 1.), .34, 1.1); add(x, cut(431448, .0, .35, 1.3, tidy=True, a=.002, d=.1), .40, .8); add(x, cut(143118, .71, .34, .9, tidy=True), .52, .7); add(x, cut(401194, 23.44, .5, 1., tidy=True, a=.05, d=.12), .60, .9); save('ear_out', x)
+    save('fly_loop', ring(hp(cut(401194, 23.0, 1.9, 1., tidy=True, a=.001, d=.001), 110), 1.4, .4))
+
+def basin():
+    """The pipe under the washbasin, the china, and what was in there."""
+    for i, (a, by) in enumerate(((.41, .85), (1.81, .95))): x = zeros(.9); add(x, cut(34268, a, .5, by, tidy=True, a=.002), 0, 1.); save(f'basin_drip{i}', wet(x, .5, .35, 4000))
+    x = zeros(4.6); add(x, cut(222879, 16.3, 4.18, .82, a=.1, d=.5), 0, 1.); add(x, cut(268340, 2.12, 3.2, .7, a=.05, d=.6), .2, .8); add(x, cut(137028, .03, .9, .5), 2.9, .9); save('basin_gurgle', wet(x, .9, .2, 3400))
+    for i in range(3): x = zeros(.6); [add(x, cut(418513, 2.20 + rnd(0, .9), rnd(.05, .10), rnd(1.1, 1.5), a=.002, d=.03), a, rnd(.4, 1.)) for a in np.cumsum(np.full(5, .09) + .04 * R.rand(5))]; add(x, crackle(1.1, .2), .1, .35); save(f'feel{i}', wet(x, .4, .2))
+    x = zeros(.7); add(x, cut(418513, 2.2, 1.0, 1.9, a=.002, d=.1), 0, 1.); add(x, crackle(1.2, .25), .05, .6); add(x, cut(137028, .1, .4, .8), .25, .5); save('feel_gone', wet(x, .5, .22))
+    for i, (g, by) in enumerate(((.8, .80), (1., .70))): x = zeros(1.4); add(x, cut(418523, 2.18, .36, by, a=.0006, d=.12), 0, 1.2); add(x, cut(401041, 3.54, .5, .7, a=.0008, d=.2), 0, .9); add(x, cut(208696, 2.54, .3, 1.1, a=.001), .10, .15 + .2 * i); add(x, cut(104370, 4.29, .6, .8, a=.001, d=.3), .01, .4); save(f'china_hit{i}', wet(x, .8, .2) * g)
+    x = zeros(2.8); add(x, cut(430702, .36, 1.8, .85, a=.0006, d=.4), 0, 1.4); add(x, cut(401041, 3.54, .6, .6, a=.0008, d=.25), 0, 1.); add(x, cut(208696, 2.54, .7, .9, a=.001, d=.2), .16, .8); add(x, cut(208696, 3.62, .7, 1.1, a=.001, d=.2), .46, .7); [add(x, cut(369981, rnd(.2, 1.5), .16, rnd(1.2, 1.6), a=.002), a, rnd(.2, .6)) for a in (.55, .68, .84, 1.0, 1.3, 1.62)]; save('china_break', wet(x, .9, .2))
+    # its weight, its shell, its breath
+    for i, (k, a) in enumerate(((330523, 0.), (330523, .52), (405705, 0.))): x = zeros(.5); add(x, cut(418523, 2.18, .20, 1.25, a=.0006, d=.05), 0, .8); add(x, cut(k, a, .22, 1.1, a=.001, d=.08), 0, .7); add(x, cut(418513, 2.4 + .2 * i, .16, 1., a=.002), .05, .7); save(f'big_step{i}', wet(x, .4, .15))
+    x = zeros(1.9); [add(x, cut(k, a, sec, by, a=.04, d=.15), at, g) for k, a, sec, by, at, g in ((378288, .3, 1.2, .8, 0, .8), (379012, .3, .9, .75, .5, .9), (336625, .2, .8, .8, 1.0, .7))]; [add(x, cut(249811, b, .3, .8, a=.002), a, .7) for a, b in ((.25, 3.92), (.8, .62), (1.35, 3.58))]; [add(x, crackle(.7, .35), a, .6) for a in (.1, .6, 1.2)]; [add(x, cut(418513, 2.3 + .3 * k, .3, .8, a=.01), a, .6) for k, a in enumerate((.35, .9, 1.4))]; save('big_haul', wet(x, .5, .15))
+    x = zeros(2.); add(x, cut(398077, .52, 1.9, .8, a=.04, d=.3), 0, 1.); add(x, cut(363103, 13.64, .54, .6, a=.03, d=.2), .1, .7); add(x, crackle(.6, .5), .3, .5); save('big_hiss', x)
+    x = zeros(1.1); add(x, cut(117146, 1.92, .9, 1.1, a=.01, d=.2), 0, 1.); add(x, cut(429899, 6.10, 1.0, .6, tidy=True, a=.03, d=.2), 0, .9); add(x, cut(401194, 23.44, 1.0, .55, tidy=True, a=.03, d=.2), 0, .9); save('big_wings', x)
+    x = zeros(1.); add(x, cut(401041, 3.54, .5, .75, a=.0008, d=.2), 0, 1.1); add(x, cut(389665, .46, .4, .9, a=.001, d=.15), 0, .9); add(x, cut(249811, .62, .3, .8, a=.001), .03, .7); add(x, cut(418513, 2.2, .6, 1.1, a=.004), .06, .8); save('big_land', x)
+    s = 3; x = zeros(s); [at_loop(x, cut(418513, 2.2 + rnd(0, .9), rnd(.08, .2), rnd(.9, 1.3), a=.004), rnd(0, s), rnd(.3, .9)) for _ in range(22)]; [at_loop(x, crackle(rnd(.7, 1.1), rnd(.2, .4)), rnd(0, s), rnd(.3, .8)) for _ in range(14)]; [at_loop(x, cut(249811, pick((3.92, .62, 3.58, 2.56)), .25, rnd(.9, 1.2), a=.002), rnd(0, s), rnd(.3, .7)) for _ in range(9)]; [at_loop(x, cut(382673, 2.85, .16, rnd(.7, 1.)), rnd(0, s), rnd(.3, .6)) for _ in range(6)]; x += .5 * ring(cut(401194, 22.9, 1.9, .55, tidy=True, a=.001, d=.001), s, .4); save('big_face_loop', np.tanh(x))
+    x = zeros(1.2); add(x, cut(379343, 0, .5, .8, a=.0008, d=.15), 0, 1.1); add(x, cut(413645, .05, .5, .8, a=.001, d=.15), .03, .9); add(x, cut(249811, .62, .35, .7, a=.0008), .02, 1.); add(x, cut(382673, 2.85, .3, .7), .10, .9); save('big_bite', x)
+    # hundreds of them leaving at once
+    x = swarm(4.2, 190, 200, (.035, .055)); t = T(4.2)[:len(x)]; save('scatter', x[:len(t)] * cl(t / .25) * cl((4.2 - t) / 2.4) ** 1.3)
 
 def menu():
     x = zeros(1.5); y = cut(188204, 21.2, 1.45, 1., tidy=True, a=.25, d=.3); add(x, y, 0, 1.); add(x, cut(119141, 1.05, 1.3, .95, a=.1, d=.2), .1, .7); t = T(1.5); save('sash_up', x[:len(t)] * np.sin(np.pi * cl(t / 1.5)) ** .3)
@@ -63,5 +85,5 @@ def menu():
     save('attic_loop', x)
 
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('room', 'phone', 'feet', 'paper', 'bath', 'ear', 'menu'): globals()[f]()
+    for f in sys.argv[1:] or ('room', 'phone', 'feet', 'paper', 'bath', 'ear', 'basin', 'menu'): globals()[f]()
     credits()

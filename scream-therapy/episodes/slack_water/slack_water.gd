@@ -696,8 +696,8 @@ func _in_deep(dt: float) -> void:
 			var a := i * 2.4; var open := Vector3(.10 * sin(a), .30 + .10 * sin(a * 1.7), .10 + .04 * sin(a)); var shut := Vector3(.16 * sin(a), -.50 - .16 * cos(a), .13 + .05 * sin(a)); var rest := Vector3(.28 * sin(a), .34 + .16 * sin(a * 1.7), .16 + .06 * sin(a))
 			arms[i].set_shader_parameter("bend", (open.lerp(shut, _reach) if _facing else rest))
 	if maw.visible:
-		var roof := -_flat_to; maw.global_transform = Transform3D(Basis(roof.cross(Vector3.UP), roof, Vector3.UP), _maw_at + Vector3(0, -6.0 - 19.0 * (1.0 - _rise), 0) + roof * lerpf(1.6, .62, _shut)); jaw.rotation.x = lerpf(.74, .27, _shut); cheeks.set_shader_parameter("open", jaw.rotation.x); env.tonemap_exposure = 1.9 + .8 * _rise
-		var whole := maw.global_transform; whales[0].global_transform = whole * Transform3D(Basis.from_scale(Vector3.ONE * 28.0), Vector3(0, 5.6, -7.6)); whale_mats[0].set_shader_parameter("lume", 2.5)
+		var roof := -_flat_to; maw.global_transform = Transform3D(Basis(roof.cross(Vector3.UP), roof, Vector3.UP).scaled(Vector3.ONE * 1.35), _maw_at + Vector3(0, -6.8 - 23.0 * (1.0 - _rise), 0) + roof * lerpf(1.7, .80, _shut)); jaw.rotation.x = lerpf(.74, .27, _shut); cheeks.set_shader_parameter("open", jaw.rotation.x); env.tonemap_exposure = 1.9 + .8 * _rise
+		var whole := maw.global_transform; whales[0].global_transform = whole * Transform3D(Basis.from_scale(Vector3.ONE * 28.0), Vector3(0, 5.6, -7.0)); whale_mats[0].set_shader_parameter("lume", 2.5)
 	if _in_gut: _gut(dt)
 	for m in whale_mats: m.set_shader_parameter("lume", .8 + 5.0 * minf(_flee * 4.0, 1.0))
 	for m in _lit: m.set_shader_parameter("torch_pos", _torch_at); m.set_shader_parameter("torch_dir", _torch_dir); m.set_shader_parameter("torch", _power)
