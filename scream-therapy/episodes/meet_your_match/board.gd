@@ -76,6 +76,7 @@ func _process(dt: float) -> void:
 	for h in p.hands:
 		var now := h.seen and h.holding(); var is_new: bool = now and not _was.get(h, false); _was[h] = now
 		if h == m.mh or busy(h) or not now: _by[h] = 0.0; continue
+		if m.want and (m.bh == null or m.mh == null): _by[h] = 0.0; continue           # you are feeling about for the matches: nothing else gets in the way
 		var what := _near(h); _by[h] = (_by.get(h, 0.0) as float) + dt if what != "" else 0.0
 		if what == "" or not (is_new or (_by[h] as float) > .55) or m.busy.call(h): continue
 		if h == m.bh: m.drop_box()
