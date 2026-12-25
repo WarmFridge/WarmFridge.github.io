@@ -51,6 +51,14 @@ def at_loop(x, c, sec, g=1.):
 def tame(x, top=.96):
     """Hold the peaks down without squashing the rest."""
     n = int(.004 * SR); e = np.abs(x); e = np.max(np.lib.stride_tricks.sliding_window_view(np.pad(e, (n, n)), 2 * n + 1)[:len(x)], 1) if len(x) < 30 * SR else e; g = np.minimum(1, top / (e + 1e-9)); k = np.hanning(2 * n + 1); k /= k.sum(); return np.clip(x * np.convolve(np.pad(g, n, 'edge'), k, 'valid'), -top, top)
+def zeros(s): return np.zeros(int(s * SR))
+def low(f0, d, s=.4): t = T(s); return np.sin(2 * np.pi * f0 * t) * env(len(t), .003, d)
+def claws(n, by=1., gap=(.09, .14)):
+    """n small hard feet on wood."""
+    x = zeros(max(.4, n * gap[1] / by + .3)); [add(x, cut(431535, .06 + .2 * R.randint(8), .10, by * rnd(.9, 1.1), a=.001, d=.03), .01 + k * rnd(*gap) / by, rnd(.5, 1)) for k in range(n)]; return x
+def crackle(by=1., sec=.2):
+    """Something dry moving: foil, leaves, bubble wrap."""
+    k, a, b = pick(((278113, 3.3, 7.2), (278113, 11.5, 14.), (326457, .3, 1.5), (326457, 2., 2.9), (378284, 2.3, 4.6), (378284, 6.9, 8.), (199925, 3.8, 7.))); return cut(k, rnd(a, b), sec * by, by, a=.004, d=.03, lo=900)
 LEVELS = os.path.join(HERE, 'sound_levels.json')
 def save(name, x, gain=0., q=5):
     """At the loudness the mix was made for."""

@@ -17,8 +17,6 @@ def wing(by=.8, i=None, sec=None): k, a, s = WINGS[i] if i is not None else pick
 def flock(by=1., lo=90): k, a, s = pick(FLOCK); return cut(k, a, s, by, lo=lo)
 def nails(n, by=1.): x = np.zeros(int(1.2 * SR)); at = .01; [(add(x, cut(431535, .06 + .2 * R.randint(8), .10, by * rnd(.9, 1.1), a=.001, d=.03), at + k * rnd(.09, .14), rnd(.5, 1))) for k in range(n)]; return x
 def chirp(by=None): k, a, s = pick([(404453, 5.42, .48), (404453, 6.50, .58), (404453, 7.42, .24), (404453, 3.80, .40), (404453, 2.82, .20), (404453, 8.68, .22), (404453, 4.46, .22), (342161, .10, .38), (47609, .04, .36), (85408, .02, .40)]); return cut(k, a, s, by or rnd(.8, 1.25), tidy=k == 404453, lo=1200)
-def zeros(s): return np.zeros(int(s * SR))
-def low(f0, d, s=.4): t = T(s); return np.sin(2 * np.pi * f0 * t) * env(len(t), .003, d)
 
 def air():
     s = 14; x = ring(clean(raw(431748), .3)[:int(16 * SR)], s, 1.8); add(x, ring(cut(427085, lo=300), s, 1.5), 0, .10); save('field_loop', x)          # a spring morning

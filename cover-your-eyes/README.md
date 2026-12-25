@@ -42,4 +42,4 @@ The folders under `episodes/` keep their working names. Sections of `cold_storag
 
 ## Credits
 
-Models and textures are made by the scripts in `tools/`. The sounds are being replaced, episode by episode, with real public domain recordings. Everyone who made one is listed in [CREDITS-SOUNDS.md](CREDITS-SOUNDS.md). Voices are synthetic, made with [Piper](https://github.com/OHF-Voice/piper1-gpl). Handwriting: Reenie Beanie and Covered By Your Grace, under the SIL Open Font License (`art/FONTS.md`).
+Models and textures are made by the scripts in `tools/`. Nearly every sound is cut from real public domain recordings by the `tools/build_*_real.py` scripts. Run those last: the older `build_*_audio.py` scripts make synthetic versions under the same names, and still make the few that stay synthetic (electric hums, a heartbeat, ringing ears, a whale's clicks). Everyone who made one is listed in [CREDITS-SOUNDS.md](CREDITS-SOUNDS.md). Voices are synthetic, made with [Piper](https://github.com/OHF-Voice/piper1-gpl). Handwriting: Reenie Beanie and Covered By Your Grace, under the SIL Open Font License (`art/FONTS.md`).
