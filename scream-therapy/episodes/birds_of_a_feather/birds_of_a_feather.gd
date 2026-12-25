@@ -85,7 +85,7 @@ func run() -> void:
 	p.cam.far = 900.0; p.cam.near = .05
 	_stand(); _build()
 	p.dark(1.0); p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
-	await _warm(); await prepare()
+	var one := _an_eye(farmer.iris); one.visible = false; await prepare(); one.queue_free()
 	var parts := ["job", "alone", "strike", "hut", "in", "her", "calm", "eye", "round", "left", "coat"]; var at := maxi(parts.find(from), 0)
 	if at <= 0: await _the_job()
 	if at <= 1: await _alone()
@@ -112,20 +112,6 @@ func _stand() -> void:
 	p.place(Vector3(0, _tall, 0), Vector3.FORWARD, Vector3.UP); p.limits = AABB(Vector3(-.40, .30, -.55), Vector3(.80, 1.80, .62))
 
 ## Everything is drawn once in the dark, so that nothing has to be got ready later.
-func _warm() -> void:
-	set_process(false); flock.gather(["wire", "frame", "near", "ground"], 60, .3, true); flock.mobs.visible = true; flock.mob.set_shader_parameter("amount", 1.0); _light(); truck.visible = true; robin.visible = true
-	hut.lamp_light.visible = true; hut.fire_light.visible = true; flock.rooms.visible = true; van.visible = true; radio.visible = true; farmer.visible = true; var one := _an_eye(farmer.iris); one.position = Vector3(0, 1.4, -.6); for k in hut._bits: hut._bits[k][2].visible = true
-	for q in hut.holes: q.set.call(1.0)
-	for c in crows + hers: c._show(2)
-	for _i in 3: await get_tree().process_frame
-	for c in crows + hers: c._show(1)
-	for _i in 2: await get_tree().process_frame
-	for c in crows + hers: c.off()
-	one.queue_free(); van.visible = false; radio.visible = false; farmer.visible = false
-	hut.lamp_light.visible = false; hut.fire_light.visible = false; flock.rooms.visible = false; for k in hut._bits: hut._bits[k][2].visible = false
-	for q in hut.holes: q.set.call(0.0)
-	robin.visible = false; flock.mobs.visible = false; flock.mob.set_shader_parameter("amount", 0.0); flock.clear(); set_process(true)
-
 # ================================================================ the script
 
 func _the_job() -> void:

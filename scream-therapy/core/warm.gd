@@ -9,7 +9,7 @@ static var skip := false                  # --cold, when only a picture is wante
 
 static func scene(root: Node3D, p: Player) -> void:
 	if DisplayServer.get_name() == "headless" or skip: return
-	var tree := root.get_tree(); var mode := root.process_mode; root.process_mode = Node.PROCESS_MODE_DISABLED; p.dark(1.0)
+	var t0 := Time.get_ticks_msec(); var tree := root.get_tree(); var mode := root.process_mode; root.process_mode = Node.PROCESS_MODE_DISABLED; p.dark(1.0)
 	for _i in 2: await tree.process_frame          # whatever the scene has just thrown away has to be gone before anything is counted
 	if not is_instance_valid(root) or not root.is_inside_tree(): return
 	var RS := RenderingServer; var groups := {}; var all: Array[GeometryInstance3D] = []; var lamps := {}; var few: Array = []; var both: Array = []
@@ -29,6 +29,7 @@ static func scene(root: Node3D, p: Player) -> void:
 	for g in all: RS.instance_set_visible(g.get_instance(), false)
 	for g in one: RS.instance_set_ignore_culling(g.get_instance(), true)
 	var kinds: Array = lamps.keys()
+	if Snd.trace: print("TO WARM %d kinds, lamps %s" % [one.size(), kinds])
 	var turns := _mixes(kinds); if both.size() > 0: turns.append([]); turns.append_array(_mixes(kinds))
 	for q in turns.size():
 		var mix: Array = turns[q]
@@ -48,7 +49,7 @@ static func scene(root: Node3D, p: Player) -> void:
 	for g in one: if is_instance_valid(g): RS.instance_set_ignore_culling(g.get_instance(), false)
 	for m: MultiMesh in few: m.visible_instance_count = 0
 	root.process_mode = mode
-	if Snd.trace: print("WARM %d kinds, %d mixes of lamps" % [one.size(), turns.size()])
+	if Snd.trace: print("WARM %d kinds, %d mixes of lamps %s, %d ms" % [one.size(), turns.size(), kinds, Time.get_ticks_msec() - t0])
 
 ## Things that look alike to the driver share one turn.
 static func _kind(g: GeometryInstance3D) -> Array:
@@ -61,11 +62,12 @@ static func _kind(g: GeometryInstance3D) -> Array:
 	if g is MeshInstance3D: a.append(g.skin != null); a.append(g.mesh.surface_get_format(0) if g.mesh is ArrayMesh and g.mesh.get_surface_count() > 0 else 0)
 	return a
 
+## Every mix of the lamps without shadows. The ones with shadows are drawn in a round of their own, whatever else there is, so they can always be on.
 static func _mixes(kinds: Array) -> Array:
-	var out := []
-	for bits in range((1 << kinds.size()) - 1, -1, -1):
-		var m := []; for i in kinds.size(): if bits & (1 << i): m.append(kinds[i])
-		if kinds.size() <= 3 or m.size() <= 2 or m.size() >= kinds.size() - 1: out.append(m)
+	var out := []; var plain := kinds.filter(func(k): return not k[2]); var deep := kinds.filter(func(k): return k[2])
+	for bits in range((1 << plain.size()) - 1, -1, -1):
+		var m := deep.duplicate(); for i in plain.size(): if bits & (1 << i): m.append(plain[i])
+		out.append(m)
 	return out
 
 static func _reach(l: Light3D, on: bool) -> void:

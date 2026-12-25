@@ -25,8 +25,8 @@ void fragment() {
 
 	// what the surface mirrors
 	vec3 r = reflect(d, n); r.y = abs(r.y) + 0.004; r = normalize(r); vec3 mirror = sky_color(r, 0.22);
-	if (r.z < 0.0) { float t = (wave_z - wp.z) / r.z; if (t > 0.0) { float up = clamp(r.y * t / max(wave_h, 1.0), 0.0, 1.0); mirror = mix(mirror, mix(FOOT, vec3(0.034, 0.290, 0.260), pow(up, 1.3)), smoothstep(-6.0, 10.0, wave_h * 0.9 - r.y * t)); } }
-	float seam = wave_h > 0.0 ? smoothstep(34.0, 0.0, wp.z - wave_z - 48.0) : 0.0;
+	if (r.z < 0.0) { float t = (wave_z - wp.z) / r.z; if (t > 0.0) { float up = clamp(r.y * t / max(wave_h, 1.0), 0.0, 1.0); mirror = mix(mirror, mix(FOOT, vec3(0.034, 0.290, 0.260), pow(up, 1.3)), smoothstep(-6.0, 10.0, wave_h * 0.9 - r.y * t) * clamp(wave_h * 0.10, 0.0, 1.0)); } }
+	float seam = smoothstep(34.0, 0.0, wp.z - wave_z - 48.0) * clamp(wave_h / 25.0, 0.0, 1.0) * smoothstep(900.0, 520.0, abs(wp.x));
 	float f = 0.02 + 0.98 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
 
 	// what lies under it

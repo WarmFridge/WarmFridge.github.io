@@ -6,9 +6,9 @@ const READY := "Squeeze both triggers to start."
 const EPISODES := [
 	{"name": "Claustrophobia", "skin": "pale", "about": "Dead to the World. About five minutes, lying down.", "script": "res://episodes/cold_storage/cold_storage.gd", "window": "brick", "sound": "w_brick_loop",
 		"lying": true, "first": LIE, "how": "If you can't, sit back and look straight ahead."},
-	{"name": "Thalassophobia", "skin": "tan", "about": "Out of Your Depth. About six minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "w_sea_loop",
+	{"name": "Thalassophobia", "skin": "tan", "about": "Out of Your Depth. About seven minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "w_sea_loop",
 		"lying": false, "first": "Sit down.", "how": "Somewhere you can lean and reach out to both sides."},
-	{"name": "Acrophobia", "skin": "dark", "about": "The Bigger They Are... About six minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "w_height_loop",
+	{"name": "Acrophobia", "skin": "dark", "about": "The Bigger They Are... About seven minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "w_height_loop",
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With clear space all around you, and something soft to sit on nearby."},
 	{"name": "Entomophobia", "skin": "brown", "about": "No Vacancy. About four minutes, standing up and walking.", "script": "res://episodes/no_vacancy/no_vacancy.gd", "window": "neon", "sound": "w_neon_loop",
 		"lying": false, "stand": true, "first": "You will be walking.", "how": "Clear two metres by two. Stand at the back of it, facing in."},
@@ -43,25 +43,29 @@ func _ready() -> void:
 	which = int(args.get("episode", "0"))
 	if args.has("again"): _first = false
 	if args.has("from") or args.has("play"): _start(args.get("from", ""))
-	else: _show_room()
+	else: Needs.fetch("menu"); _show_room()
 
 func _show_room() -> void:
 	p.limits = AABB(); p.pulse = 0.0; p.breathing = false
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP)
-	p.lids(1.0); p.glare(0.0); p.beam(Vector3.ZERO, 0.0); p.dark(1.0); p.rearm(); _step = MENU; await loading.come()
-	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES); room.chosen.connect(_chosen); await Warm.scene(room, p)
+	p.lids(1.0); p.glare(0.0); p.beam(Vector3.ZERO, 0.0); p.dark(1.0); p.rearm(); _step = MENU; await loading.come(); await Needs.ready(get_tree())
+	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES); room.chosen.connect(_chosen)
+	if Snd.trace: print("ROOM at %d ms" % Time.get_ticks_msec())
+	await Warm.scene(room, p); Needs.drop()
 	var t := 0.0
 	while _first and p.xr and not p.awake and t < 20.0: await get_tree().process_frame; t += get_process_delta_time()          # wait until you have it on
 	await loading.away()
 	if _first: await get_tree().create_timer(.4).timeout
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP); p.rearm(); room.enter(_first); p.tween_dark(1.0, 0.0, .3 if _first else 2.0); _first = false
 
+func _folder(i: int) -> String: return (EPISODES[i]["script"] as String).get_file().get_basename()
+
 func _chosen(i: int) -> void:
 	which = i
 	p.tween_dark(0.0, 1.0, .9)
 	Snd.stop_all(1.2)
 	await get_tree().create_timer(1.3).timeout
-	room.queue_free(); room = null
+	room.queue_free(); room = null; Needs.fetch(_folder(i))
 	note = Node3D.new(); add_child(note)
 	_prompt(EPISODES[which]["first"], EPISODES[which]["how"], READY)
 	_calm = 0.0; _held = 0.0; _released = false; _step = SETTLE
@@ -117,6 +121,8 @@ func _begin() -> void:
 func _start(from: String) -> void:
 	if note: note.queue_free(); note = null
 	p.dark(1.0); await loading.come()
+	await Needs.ready(get_tree())
+	if Snd.trace: print("START at %d ms" % Time.get_ticks_msec())
 	episode = load(EPISODES[which]["script"]).new(); episode.p = p; episode.from = from; episode.loading = loading
 	for h in p.hands: h.tone(EPISODES[which]["skin"])
 	add_child(episode)
@@ -132,7 +138,7 @@ func _end(sec: float) -> void:
 	if episode == null: return
 	var e := episode; episode = null
 	p.tween_dark(0.0, 1.0, minf(sec, .35)); p.pulse = 0.0; p.breathing = false
-	Snd.stop_all(sec)
+	Snd.stop_all(sec); Needs.fetch("menu")
 	await get_tree().create_timer(sec + .4).timeout
 	for h in p.hands: h.reset()
 	e.queue_free(); Snd.muffle(20000.0)

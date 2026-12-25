@@ -22,6 +22,7 @@ var _skip := 0.0
 var film: Array[Vector3] = []
 var spikes := 0.0
 var _last_us := 0
+var needs := false                       # --needs  prints every file the scene is made of, for tools/build_needs.py
 var opening := -1                         # --open=number  opens that window as soon as the menu is there, and counts the seconds from then
 var rub := false                         # --rub  head and hands keep running into the walls, and it reports how far any of them ever got in
 var cover := -1.0                        # --cover=sec  both hands go up over the eyes at that second, and the cameras lose them on the way
@@ -32,6 +33,7 @@ var spy: Camera3D                       # --cam=x:y:z:tx:ty:tz:fov  look from an
 
 func setup(player: Player, a: Dictionary) -> void:
 	if a.has("log"): Snd.trace = self
+	if a.has("fetch"): Needs.fetch(get_parent()._folder(int(a.get("episode", "0"))))      # --fetch  the way it goes when you come from the menu
 	Warm.skip = a.has("cold")                 # --cold  straight into the scene, nothing got ready first
 	p = player; dir = a.get("shots", "")
 	if a.has("film"):
@@ -46,7 +48,7 @@ func setup(player: Player, a: Dictionary) -> void:
 	for s in a.get("reach", "").split(",", false): reach.append(Array(s.split(":")).map(func(q): return float(q)))
 	for s in a.get("left", "").split(",", false): reach_left.append(Array(s.split(":")).map(func(q): return float(q)))
 	for s in a.get("walk", "").split(",", false): walk.append(Array(s.split(":")).map(func(q): return float(q)))
-	claw = a.has("claw"); grip = float(a.get("grip", "-1"))
+	claw = a.has("claw"); needs = a.has("needs"); grip = float(a.get("grip", "-1"))
 	if a.has("fov"): p.cam.fov = float(a["fov"])    # --fov=60  closer than you would see it
 	if a.has("cam"):
 		var v: PackedStringArray = a["cam"].split(":"); spy = Camera3D.new(); add_child(spy); spy.near = .01; spy.fov = float(v[6])
@@ -55,13 +57,16 @@ func setup(player: Player, a: Dictionary) -> void:
 	process_priority = -10
 	spikes = float(a.get("spikes", "0")) * 1000.0      # --spikes=ms  prints every frame that took longer than this (use it without a screen, or drawing is all you measure)
 	_skip = float(a.get("skipto", "0"))     # run fast up to this second
-	hold = float(a.get("hold", ".6")); opening = int(a.get("open", "-1")); rub = a.has("rub"); cover = float(a.get("cover", "-1"))
+	hold = float(a.get("hold", ".6")); opening = int(a.get("open", "-1")); if opening >= 0 or a.has("signed"): Consent.done = true
+	rub = a.has("rub"); cover = float(a.get("cover", "-1"))
 	if cover >= 0.0: p.wants_out.connect(func(): print("OUT %.2f after %.2f s, episode %s" % [_t, _t - cover, "running" if get_parent().episode else "none"]))
 	if a.has("press"):                      # taps the space bar at these seconds
 		for t in a["press"].split(","): get_tree().create_timer(float(t)).timeout.connect(_tap)
 
 func _process(dt: float) -> void:
 	_t += dt
+	var scene: Node = get_parent().episode if get_parent().episode else get_parent().room
+	if needs and scene and _t > 1.0: needs = false; for f in Needs.of(scene): print("NEEDS ", f)
 	if opening >= 0:
 		var r: WindowRoom = get_parent().room; p.flat_look = look[0]
 		if r == null or r._t < 1.5: _t = 0.0; return
@@ -86,7 +91,8 @@ func _process(dt: float) -> void:
 	for k in 2:
 		var path: Array = reach if k == 1 else reach_left; if path.is_empty(): continue
 		var w := _along(path); var h := p.hands[k]; var b := Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK).rotated(Vector3.RIGHT, .25); var to := Vector3(w[1], w[2], w[3]); if k == 0: b = b * Basis.from_scale(Vector3(-1, 1, 1))
-		if h.seen and h.pinned == null: _off[k] += (to - h.grip()).limit_length(.05) * .5
+		var form: Consent = get_parent().room._form if get_parent().room else null; var pen: bool = form != null and form._has.get(h, "") == "pen"      # with a pen in it, the path is the path of the point
+		if h.seen and (h.pinned == null or pen): _off[k] += (to - (form._point if pen else h.grip())).limit_length(.05) * .5
 		h.set_meta("pose", Transform3D(b, to + _off[k])); h.set_meta("hold", w[4] > .5); h.set_meta("curl", lerpf(.25, .95, minf(w[4], 1.0)))
 		if w[4] > 1.5: h.set_meta("hold", false); h.remove_meta("pose")      # 2: closed, and out of the cameras' sight
 	if rub: _rub(dt)
@@ -104,7 +110,8 @@ func _rub(dt: float) -> void:
 	for k in 2:
 		var h := p.hands[k]
 		if h.has_meta("pose"):
-			for j in range(1, 25): _deep["hand"] = maxf(_deep["hand"], (h.walls.call(h.shown[j], .006) as Vector3).length())
+			var worst := 0.0; for j in range(1, 25): worst = maxf(worst, (h.walls.call(h.shown[j], .006) as Vector3).length())
+			_deep["hand"] = maxf(_deep["hand"], worst); _deep["n"] = _deep.get("n", 0.0) + 1.0; _deep["bad"] = _deep.get("bad", 0.0) + (1.0 if worst > .012 else 0.0)
 			if _were[k] != Vector3.ZERO: _deep["jump"] = maxf(_deep["jump"], h._shift.distance_to(_were[k]))
 		_were[k] = h._shift
 	_deep["head"] = maxf(_deep["head"], (p.walls.call(p.eye(), .12) as Vector3).length())
@@ -114,7 +121,7 @@ func _rub(dt: float) -> void:
 	for k in 2:
 		var h := p.hands[k]; var was: Transform3D = h.get_meta("pose", Transform3D(Basis.IDENTITY, p.eye())); var b := Basis.from_euler(Vector3(sin(_t * .9 + k) * 1.2, _t * .4 + k, sin(_t * .7) * 1.0)); if h.left: b = b * Basis.from_scale(Vector3(-1, 1, 1))
 		h.set_meta("pose", Transform3D(b, was.origin + (p.eye() + p.cam.global_basis * (_goals[k] as Vector3) - was.origin).limit_length(dt * 2.2))); h.set_meta("curl", .3 + .3 * sin(_t * .5))
-	if Engine.get_process_frames() % 600 == 0: print("RUB %.0f s: deepest hand %.1f mm, deepest head %.1f mm, biggest step of a hand %.1f mm" % [_t, _deep["hand"] * 1000.0, _deep["head"] * 1000.0, _deep["jump"] * 1000.0])
+	if Engine.get_process_frames() % 600 == 0: print("RUB %.0f s: a hand more than 12 mm in %.2f %% of the time, deepest hand %.1f mm, deepest head %.1f mm, biggest step of a hand %.1f mm" % [_t, 100.0 * _deep.get("bad", 0.0) / maxf(_deep.get("n", 1.0), 1.0), _deep["hand"] * 1000.0, _deep["head"] * 1000.0, _deep["jump"] * 1000.0])
 
 func _cover() -> void:
 	var u := _t - cover

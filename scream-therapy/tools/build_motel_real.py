@@ -4,6 +4,8 @@ Usage: python3 tools/build_motel_real.py [room phone feet paper bath ear basin m
 import sys
 import numpy as np
 from real import *
+THUD = ((401041, 3.54), (330523, .0), (389665, .46), (330523, .52))      # dull heavy knocks: this scene has its own, no other uses them
+WOOD = ((330523, .0), (330523, .52), (401041, .18))
 
 def room():
     s = 8; save('fridge_loop', ring(cut(434344, .5, 11.), s, 2.) + .7 * ring(cut(433998, 3., 12.), s, 2.))
@@ -11,14 +13,14 @@ def room():
     for i, (k, a, d) in enumerate(((34268, .41, .5), (273868, .10, .55), (34268, 8.73, .5))): x = zeros(.72); add(x, cut(k, a, d, [1., .95, 1.1][i], tidy=True, a=.002), 0); save(f'tap_drip{i}', x)
     x = zeros(1.4); [add(x, cut(84526, 0, .15, by, a=.0004), a, g) for a, g, by in ((0, 1., 1.), (.07, .6, 1.2), (.16, .8, .9))]; add(x, cut(379407, .01, .22, .9), .43, 1.5); add(x, cut(84526, .3, .7, 1.2), .47, .3); save('tube_die', x)
     x = zeros(.5); add(x, cut(84526, 0, .15, 1.2, a=.0004), 0, 1.); add(x, cut(84526, 0, .12, 1.5, a=.0004), .06, .6); save('tube_tick', x)
-    x = zeros(1.8); add(x, cut(421478, .055, .6, .85, a=.0008), 0, 1.6); add(x, cut(412857, .99, .28, .9, a=.001), 0, .6); add(x, cut(128178, 1.29, .24), .05, .6); add(x, cut(332661, .01, .3), 0, .5); save('bathdoor_shut', wet(x, .7, .2))
-    x = zeros(1.2); [add(x, cut(164649, .07, .36, by), a, g) for a, g, by in ((0, 1., 1.), (.20, .9, 1.1), (.46, 1., .95))]; [add(x, cut(406270 + k, 0, .12, .8), a, .6) for k, a in enumerate((.01, .21, .36, .47))]; save('bathdoor_rattle', wet(x, .5, .15))
+    x = zeros(1.8); add(x, cut(421478, .055, .6, .85, a=.0008), 0, 1.6); add(x, cut(412857, .99, .28, .9, a=.001), 0, .6); add(x, cut(128178, 1.29, .24), .05, .6); add(x, cut(*THUD[0], .3, a=.001), 0, .5); save('bathdoor_shut', wet(x, .7, .2))
+    x = zeros(1.2); [add(x, cut(164649, .07, .36, by), a, g) for a, g, by in ((0, 1., 1.), (.20, .9, 1.1), (.46, 1., .95))]; [add(x, cut(*WOOD[k % 3], .12, .8), a, .6) for k, a in enumerate((.01, .21, .36, .47))]; save('bathdoor_rattle', wet(x, .5, .15))
     x = zeros(1.5); add(x, cut(104095, 0., 2., .95, tidy=True, a=.2, d=.3), 0, 1.); save('bathdoor_hinge', wet(x, .6, .2))
 
 def phone():
     x = cut(269380, 1.38, 3.1, 1., a=.002, d=.8); save('phone_ring', wet(x, .8, .15)[:int(3.2 * SR)])
     x = zeros(.7); add(x, cut(269379, 1.05, .24), 0, 1.); add(x, cut(269379, .59, .4), .10, .7); save('phone_up', x)
-    x = zeros(1.); add(x, cut(361154, .61, .28), 0, 1.2); [add(x, cut(406270 + k, 0, .12, 1.1), a, g) for k, (a, g) in enumerate(((.17, .7), (.29, .5), (.38, .3)))]; save('phone_drop', x)
+    x = zeros(1.); add(x, cut(361154, .61, .28), 0, 1.2); [add(x, cut(*WOOD[k % 3], .12, 1.1), a, g) for k, (a, g) in enumerate(((.17, .7), (.29, .5), (.38, .3)))]; save('phone_drop', x)
     save('dial_loop', bp(ring(cut(158427, .1, 4.8), 4, .6), 300, 3400))
 
 def swarm(s, feet, dry, gap=(.05, .08)):
@@ -36,15 +38,15 @@ def feet():
 
 def paper():
     for i, (k, a, d) in enumerate(((397448, .10, .7), (397450, .26, 1.), (389806, .96, 1.4))): save(f'paper_rip{i}', cut(k, a, d, 1., a=.01, d=.08))
-    x = zeros(1.6); add(x, cut(418907, .15, .55), 0, 1.2); [add(x, cut(344433, b, .3), a, g) for a, g, b in ((.45, 1., .2), (.62, .7, 4.1), (.80, .9, 1.7))]; add(x, cut(332661, .01, .25), .82, .4); save('paper_fall', x)
+    x = zeros(1.6); add(x, cut(418907, .15, .55), 0, 1.2); [add(x, cut(344433, b, .3), a, g) for a, g, b in ((.45, 1., .2), (.62, .7, 4.1), (.80, .9, 1.7))]; add(x, cut(*THUD[1], .25, a=.001), .82, .4); save('paper_fall', x)
     x = zeros(1.2); [add(x, cut(344433, b, .07, 1.1, a=.002, d=.03), a, g) for a, g, b in ((0, .5, .4), (.09, .8, 1.9), (.16, .5, 4.3), (.4, 1., 7.6), (.47, .6, 15.6), (.8, .5, 18.1))]; save('paper_tick', x)
 
 def bath():
-    x = zeros(1.1); add(x, cut(104098, .2, 1.0, 1.2, tidy=True, a=.05, d=.1), 0, 1.); add(x, cut(402461, 9.8, .5), .45, .5); add(x, cut(125343, 2.33, .16), .82, .7); save('tap_turn', wet(x, .6, .2))
+    for i, (k, d) in enumerate(((109826, .5), (109831, .62), (109825, .46))): x = zeros(1.2); add(x, cut(k, 0, d, .55, a=.01, d=.06), 0, 1.); add(x, lp(cut(k, 0, d, .30, a=.02, d=.1), 2600), .02, .5); add(x, cut(125343, 2.33, .16, .8), .72, .45); add(x, lp(cut(421519, .72, .7, .6, a=.2, d=.3), 900), .25, .35); save(f'tap_turn{i}', wet(x, .5, .16))      # rust, turned by hand
     x = zeros(3.4); add(x, cut(144275, 8.05, 1.4, .8, tidy=True, a=.01), 0, 1.); add(x, cut(137028, .03, .9, .7), .85, 1.5); add(x, cut(102702, 1.5, 2.2, .8, a=.1, d=.3), .4, .5); add(x, cut(144275, 2.1, .8, .75, tidy=True), 1.9, .9); add(x, cut(137028, .03, .9, .55), 2.3, .9); save('gurgle', wet(x, 1., .25, 3200))
     for i, hits in enumerate((((0, 1.4),), ((0, 1.2), (.13, .9)), ((0, 1.), (.09, 1.2), (.2, .7)))): x = zeros(1.7); [(add(x, cut([369112, 369110, 369081][i], .055 if i < 2 else .035, .6, [.75, .8, .7][i], a=.0005), a, g), add(x, cut(104370, 4.29, .6, a=.001, d=.3), a, .3 * g)) for a, g in hits]; save(f'pipe_knock{i}', wet(x, .9, .22, 3000))
     x = zeros(1.6); y = cut(167118, .28, .6, .85, a=.004, d=.4); add(x, y, 0, 1.2); add(x, cut(137028, .1, .6, 1.1, lo=200), .10, .7); [add(x, cut(34268, .41 + 1.4 * (k % 2), .2, rnd(.9, 1.2)), .40 + 1.1 * rnd(0, 1) ** 1.5, rnd(.1, .3)) for k in range(5)]; save('shower_cough', wet(x, .8, .25))
-    x = zeros(1.5); add(x, cut(365569, .068, .5, .95, a=.0005), 0, 1.2); add(x, cut(259553, .39, .5, .8, a=.0005), 0, 1.); add(x, cut(259553, .15, .16, .85), .21, .8); add(x, cut(259553, .39, .3), .34, .5); add(x, cut(332661, .01, .3), 0, .5); save('head_off', wet(x, .9, .22))
+    x = zeros(1.5); add(x, cut(365569, .068, .5, .95, a=.0005), 0, 1.2); add(x, cut(259553, .39, .5, .8, a=.0005), 0, 1.); add(x, cut(259553, .15, .16, .85), .21, .8); add(x, cut(259553, .39, .3), .34, .5); add(x, cut(*THUD[2], .3, a=.001), 0, .5); save('head_off', wet(x, .9, .22))
 
 def ear():
     near = lambda s: lp(cut(431655, rnd(.1, 1.9), s, .8, a=.01, d=.05), 3800)                      # against the drum

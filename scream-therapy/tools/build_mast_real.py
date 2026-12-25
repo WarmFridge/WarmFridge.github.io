@@ -4,6 +4,7 @@ Usage: python3 tools/build_mast_real.py [wind lift hands steel falls storm climb
 import sys
 import numpy as np
 from real import *
+THUD = ((401126, 1.84), (401126, 6.98), (401126, 3.54), (401126, 5.28))      # dull heavy knocks: this scene has its own, no other uses them
 
 CREAK = [(125956, .3, 2.8), (429130, 2.95, 2.1), (390124, .06, 2.3), (340636, .03, .25), (73257, 17., 1.9), (402464, .08, 1.7), (125956, 3.1, 2.9)]
 def creak(i, by=.5, s=None): k, a, d = CREAK[i % 7]; return cut(k, a, s * by if s else d, by, tidy=True, a=.08, d=.25)
@@ -19,8 +20,8 @@ def wind():
 def lift():
     s = 4; x = ring(cut(117620, 14., 6.6), s, 1.2) + .5 * ring(cut(340633, .2, 8., 1.), s, 1.); [at_loop(x, cut(386172, 0, .5, .8), at, .4) for at in (.3, 1.32, 2.28, 3.3)]; save('hoist_loop', x)
     x = zeros(2.1); add(x, clank(0, .9), 0, 1.1); add(x, clank(3), .16, .6); add(x, cut(117620, 13.5, 1.8, 1., a=.3, d=.6), .1, .6); save('hoist_go', wet(x, .5, .12))
-    x = zeros(2.7); add(x, clank(0, .75), 0, 1.2); add(x, cut(332661, .01, .4, .8), 0, 1.1); add(x, clank(1, .8), .02, .7); [add(x, cut(185838, 2.81 + .06 * k, .25, .9), .12 + .13 * k, .6 * .7 ** k) for k in range(5)]; add(x, creak(3, .5), .5, .3); save('hoist_stop', np.tanh(wet(x, .6, .18) * 1.1))
-    x = zeros(3.); add(x, creak(3, .9), .02, .45); add(x, clank(5, .65), .50, 1.2); add(x, clank(0, .65), .50, 1.); add(x, cut(332661, .01, .4, .7), .5, 1.2); add(x, clank(4, .7), .78, .9); add(x, clank(1, .8), .98, .6); add(x, clank(2, .8), 1.12, .4); add(x, cut(185838, 2.81, .6), .55, .4); save('gate_drop', np.tanh(x * 1.1))
+    x = zeros(2.7); add(x, clank(0, .75), 0, 1.2); add(x, cut(*THUD[0], .4, .8, a=.001), 0, 1.1); add(x, clank(1, .8), .02, .7); [add(x, cut(185838, 2.81 + .06 * k, .25, .9), .12 + .13 * k, .6 * .7 ** k) for k in range(5)]; add(x, creak(3, .5), .5, .3); save('hoist_stop', np.tanh(wet(x, .6, .18) * 1.1))
+    x = zeros(3.); add(x, creak(3, .9), .02, .45); add(x, clank(5, .65), .50, 1.2); add(x, clank(0, .65), .50, 1.); add(x, cut(*THUD[1], .4, .7, a=.001), .5, 1.2); add(x, clank(4, .7), .78, .9); add(x, clank(1, .8), .98, .6); add(x, clank(2, .8), 1.12, .4); add(x, cut(185838, 2.81, .6), .55, .4); save('gate_drop', np.tanh(x * 1.1))
 
 def hands():
     G = 405043
@@ -28,7 +29,7 @@ def hands():
     x = zeros(.9); add(x, cut(104094, .66, .5, 1.3, tidy=True, a=.05, d=.1), .04, .7); add(x, cut(104094, 1.6, .5, 1.5, tidy=True, a=.05, d=.1), .45, .7); add(x, cut(402461, 14.6, .7, 1., a=.05), .05, .4); add(x, cut(84526, .3, .5, 1.3, a=.05), .1, .12); save('bulb_twist', x)
     x = zeros(1.6); add(x, cut(249931, .69, .16, 1.1), 0, .7); add(x, cut(379407, .01, .2, .9), .15, 1.); y = cut(262510, 4.7, 1.3, 1., a=.05, d=1.); add(x, y, .2, .12); save('bulb_in', x)
     x = zeros(1.); add(x, cut(126465, .98, .92, 1.), .05); x = np.tanh(bp(x, 500, 3000, 3) * 8) + .03 * bp(A.N(1.), 900, 3600); save('bulb_smash', x)         # down the radio
-    x = zeros(2.); add(x, cut(221650, 2.88, .42, .9), .0, .8); add(x, cut(218537, 2.73, .16, .8), .30, .5); add(x, clank(0, .8), .86, 1.); add(x, cut(332661, .01, .4), .86, 1.2); add(x, cut(185838, 2.81, .5), .9, .3); save('feet_go', np.tanh(x * 1.1))
+    x = zeros(2.); add(x, cut(221650, 2.88, .42, .9), .0, .8); add(x, cut(218537, 2.73, .16, .8), .30, .5); add(x, clank(0, .8), .86, 1.); add(x, cut(*THUD[2], .4, a=.001), .86, 1.2); add(x, cut(185838, 2.81, .5), .9, .3); save('feet_go', np.tanh(x * 1.1))
     for i, (a, d) in enumerate(((.42, .9), (3.55, 1.4))): x = zeros(d); add(x, cut(97167, [4.2, 1.2][i], d * .8, .8, tidy=True, a=.08, d=.2), 0); save(f'strap_creak{i}', lp(x, 4200))
     x = zeros(1.6); add(x, cut(185838, 2.81, .8), 0, 1.); add(x, cut(259553, .39, .45, .9), .1, .6); add(x, cut(259553, .15, .15), .55, .5); add(x, clank(4), .30, .5); add(x, cut(102960, .4, .6), .75, .3); save('bag_go', x)
 
@@ -59,8 +60,8 @@ def storm():
     x = zeros(8.); add(x, cut(430977, 0, 4., .8, a=.0004, d=2.), 0, 1.4); add(x, cut(394070, .85, 3.4, 1., a=.0004, d=1.5), .0, 1.6); add(x, cut(426021, 1.0, .9, 1.7, a=.0004, d=.5), 0, .9); add(x, cut(243757, 6.3, 6., .7, a=.01, d=3.), .25, 1.); add(x, low(30, 2.8, 1.8), 0, 2.); add(x, ping(1, .6), .02, .8); add(x, creak(5, .4, 3.), .6, .5); save('strike', np.tanh(x * 1.3))      # this one hits the mast
 
 def climb():
-    for i in range(3): x = zeros(.7); add(x, cut(332661, .01, .3, [1.5, 1.7, 1.4][i]), 0, .55); add(x, ping([0, 3, 1][i], [.7, .8, .6][i])[:int(.6 * SR)], .004, .45); add(x, cut(97167, [4.2, 1.2, 2.2][i], .25, 1.4, tidy=True, a=.02, d=.1), .01, .25); save(f'grab{i}', lp(x, 5200))      # a hand closing on wet steel
-    for i in range(4): x = zeros(.8); add(x, cut(332661, .01, .4, [1., .9, 1.1, .95][i]), 0, .8); add(x, clank([0, 3, 0, 4][i], [.75, .8, .85, .7][i])[:int(.7 * SR)], .003, .35); save(f'rung{i}', lp(x, 3000))                  # a boot on the next one
+    for i in range(3): x = zeros(.7); add(x, cut(*THUD[i % 4], .3, [1.5, 1.7, 1.4][i], a=.001), 0, .55); add(x, ping([0, 3, 1][i], [.7, .8, .6][i])[:int(.6 * SR)], .004, .45); add(x, cut(97167, [4.2, 1.2, 2.2][i], .25, 1.4, tidy=True, a=.02, d=.1), .01, .25); save(f'grab{i}', lp(x, 5200))      # a hand closing on wet steel
+    for i in range(4): x = zeros(.8); add(x, cut(*THUD[i % 4], .4, [1., .9, 1.1, .95][i], a=.001), 0, .8); add(x, clank([0, 3, 0, 4][i], [.75, .8, .85, .7][i])[:int(.7 * SR)], .003, .35); save(f'rung{i}', lp(x, 3000))                  # a boot on the next one
     x = zeros(1.); add(x, cut(391767, .05, .7, .8, a=.02, d=.2), 0, .5); add(x, cut(97167, 4.2, .6, 1.2, tidy=True, a=.02, d=.2), .05, .6); save('grip_slip', x)
     G = 405043; x = zeros(.9); add(x, cut(G, 24.43, .3, .95), .02, 1.); add(x, ping(0, 1.1)[:int(.5 * SR)], .07, .5); add(x, cut(364785, .49, .2, 1.2), .08, .3); save('ring_on', x)
     x = zeros(1.2); add(x, cut(378297, .4, .9, 1.2, a=.01, d=.3), 0, 1.); add(x, cut(172624, 3.6, .8, 1.3, a=.01, d=.3), .05, .6); save('strap_rip', x)

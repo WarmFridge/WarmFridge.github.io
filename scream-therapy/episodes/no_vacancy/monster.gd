@@ -57,7 +57,7 @@ func setup(layer: int) -> void:
 
 func _mat(id: String, tint := Vector3.ONE) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://episodes/no_vacancy/shell.gdshader"); for k in ["a", "n", "r"]: m.set_shader_parameter("tex_" + k, load("res://art/%s_%s.png" % [id, k]))
-	m.set_shader_parameter("tint", tint); mats.append(m); return m
+	m.set_shader_parameter("tint", tint); m.set_shader_parameter("glow", .30); mats.append(m); return m
 func _part(id: String, s := Vector3.ONE, tint := Vector3.ONE) -> Node3D: var n := Node3D.new(); _shell.add_child(n); var o := Build.model(n, id, _mat(id, tint)); o.scale = s; return n
 
 ## Off it goes to a new place, while its feet look after themselves.

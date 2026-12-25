@@ -12,13 +12,16 @@ func run() -> void: pass
 
 ## Call this once everything is built and the screen is still black.
 func prepare() -> void:
-	await Snd.ready_in(10.0); await Warm.scene(self, p)
+	if Snd.trace: print("BUILT at %d ms" % Time.get_ticks_msec())
+	await Snd.ready_in(10.0)
+	if Snd.trace: print("HEARD at %d ms" % Time.get_ticks_msec())
+	await Warm.scene(self, p); Needs.drop()
 	if loading: await loading.away()
 
 func wait(sec: float) -> void: await get_tree().create_timer(sec).timeout
 
-func tween(sec: float, f: Callable, a = 0.0, b = 1.0, ease_type := Tween.TRANS_SINE) -> Tween:
-	var t := create_tween(); t.tween_method(f, a, b, sec).set_trans(ease_type).set_ease(Tween.EASE_IN_OUT)
+func tween(sec: float, f: Callable, a = 0.0, b = 1.0, ease_type := Tween.TRANS_SINE, side := Tween.EASE_IN_OUT) -> Tween:
+	var t := create_tween(); t.tween_method(f, a, b, sec).set_trans(ease_type).set_ease(side)
 	return t
 
 func glow(to: Node3D, at: Vector3, size: float, c: Color, power: float) -> MeshInstance3D:

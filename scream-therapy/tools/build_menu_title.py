@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The lettering in the room with the windows: the title on bare plaster where the wallpaper has come away, a name for every window, and the typed notice.
-Usage: python3 tools/build_menu_title.py [title word names notice form]
+Usage: python3 tools/build_menu_title.py [title word names notice form consent]
 Typefaces, all free: Old Standard TT Bold and Italic (SIL Open Font License), Special Elite (Apache License 2.0). They are read from the folder in FONTS."""
 import os, sys
 import numpy as np
@@ -127,5 +127,25 @@ def form():
     press = cl(.80 + .20 * rough((H, W), 9, r, 2)); c = mix(c, col(.075, .070, .085), cl((G(ink, .8) - .5) * 1.9 + .6) * press); c = mix(c, col(.06, .09, .22), cl(G(pen, .7) * 1.3) * .88)
     save('form', c, .12 * rough((H, W), 200, r) - .36 * G(fold, 2), k=2.)
 
+def consent():
+    """The form you sign before any of the windows will open: 23.5 cm by 32.5 cm, clipped to a board. Plain words, large enough to read at arm's length."""
+    W, H = 1024, 1416; px = W / .235; r = np.random.RandomState(27); c = mix(col(.815, .785, .70), col(.72, .675, .565), cl(.32 + .22 * rough((H, W), 380, r) + .05 * rough((H, W), 11, r))); y, x = np.mgrid[0:H, 0:W].astype(float)
+    edge = np.minimum(np.minimum(x, W - x), np.minimum(y, H - y)); c = mix(c, col(.55, .46, .33), np.exp(-np.maximum(edge + 14 * rough((H, W), 80, r), 0) / 26.) * .45); fold = np.exp(-((y - H * .5) / 3.) ** 2); c = c * (1 - .10 * fold[..., None])
+    ink = np.zeros((H, W)); red = np.zeros((H, W))
+    def say(on, text, size, base, left=None, font=TYPED, tr=0.):
+        a, b = line(font, text, int(round(size * px)), 1., tr); q = (W - a.shape[1]) // 2 if left is None else int(left * W); y0 = int(base * H) - b; m = np.zeros((H + 400, W)); w = min(a.shape[1], W - q); m[200 + y0:200 + y0 + a.shape[0], q:q + w] = a[:, :w]; np.maximum(on, m[200:200 + H], out=on)
+        if a.shape[1] + q > W * .955: print('too long:', text, a.shape[1] / W)
+    rule = lambda b, a, z, d=3: ink.__setitem__((slice(int(b * H), int(b * H) + d), slice(int(a * W), int(z * W))), .8)
+    say(ink, 'SCREAM THERAPY', .0098, .118, font=BOLD, tr=.07); say(ink, 'Consent form', .0050, .153); rule(.172, .065, .935)
+    b = .206
+    for part in (('This is meant to frighten you.',), ('You will be shut in, dropped, drowned,', 'crawled on and pecked at. Expect sudden', 'scares, blood, death, loud noises, the', 'dark, and flashing lights.'), ('Do not go in if you have epilepsy or a', 'weak heart, or if you are pregnant. This', 'is not for children.'),
+                 ('Make room around you. If you feel sick,', 'take a break.'), ('To stop at any time, cover your eyes with', 'both hands, or hold B or Y.')):
+        for t in part: say(ink, t, .0060, b, .070); b += .0335
+        b += .0135
+    rule(.684, .065, .935); say(red, 'Pick up the pen and sign your name.', .0060, .727, .070)
+    say(ink, 'X', .0080, .826, .070); rule(.832, .135, .935, 4); say(ink, 'Your name', .0034, .857, .137); rule(.938, .135, .935, 4); say(ink, 'Witness', .0034, .963, .137)
+    press = cl(.92 + .10 * rough((H, W), 9, r, 2)); c = mix(c, col(.070, .065, .080), cl((G(ink, .7) - .5) * 1.9 + .6) * press); c = mix(c, col(.48, .040, .035), cl((G(red, .7) - .5) * 1.9 + .6) * press)
+    save('consent', c, .10 * rough((H, W), 200, r) - .25 * G(fold, 2), k=1.6)
+
 if __name__ == '__main__':
-    for f in [a for a in sys.argv[1:] if not a.startswith('--')] or ('title', 'word', 'names', 'notice', 'form'): globals()[f]()
+    for f in [a for a in sys.argv[1:] if not a.startswith('--')] or ('title', 'word', 'names', 'notice', 'form', 'consent'): globals()[f]()
