@@ -17,5 +17,5 @@ void vertex() {
 void fragment() {
 	vec3 r = texture(orm, UV).rgb;
 	ALBEDO = texture(skin, UV).rgb; NORMAL_MAP = texture(bumps, UV).xyz; NORMAL_MAP_DEPTH = depth; AO = r.r; AO_LIGHT_AFFECT = 0.35; ROUGHNESS = r.g; METALLIC = r.b;
-	if (spatter > 0.0) { float b = spat(vec2(where.x, 0.03 - where.y) * 1.6, spatter * smoothstep(0.02, 0.06, where.z), 0.6 * spatter); ALBEDO = mix(ALBEDO, vec3(0.21, 0.008, 0.005), b); ROUGHNESS = mix(ROUGHNESS, 0.12, b); }
+	if (spatter > 0.0) { float b = spat(vec2(where.x, 0.03 - where.y) * 1.6, spatter * smoothstep(0.02, 0.06, where.z), 0.6 * spatter); ALBEDO = mix(ALBEDO, vec3(0.13, 0.006, 0.004), b); ROUGHNESS = mix(ROUGHNESS, 0.12, b); }
 }
