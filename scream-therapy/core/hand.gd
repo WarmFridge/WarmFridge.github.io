@@ -90,9 +90,10 @@ func setup(is_left: bool) -> void:
 
 func update(origin: Transform3D, dt: float) -> void:
 	var before := seen; seen = _read(origin)
-	visible = seen
+	visible = seen or pinned != null
 	if not seen:
 		_touching = Vector3.ZERO; _shift = Vector3.ZERO; _gliding = 0.0
+		if pinned != null: _stay_put(); _pose()             # tied down: it does not go away when the controller does
 		return
 	if not clasp.is_empty():
 		var f := frame(real); for i in range(1, BONES): real[i] = f * clasp[i]
@@ -100,8 +101,7 @@ func update(origin: Transform3D, dt: float) -> void:
 	speed = lerpf(speed, (c - _last).length() / maxf(dt, 0.001), 0.4) if _last != Vector3.ZERO else 0.0
 	_last = c
 	if pinned != null:
-		var f: Transform3D = pinned; var pose: PackedVector3Array = PackedVector3Array(REST) if clasp.is_empty() else clasp
-		for i in BONES: shown[i] = f * pose[i]
+		_stay_put()
 		_touching = Vector3.ZERO; _shift = Vector3.ZERO; _slide = 0.0
 	elif walls.is_valid(): _lean(c, dt)
 	else: _collide(c, dt)
@@ -114,6 +114,13 @@ func update(origin: Transform3D, dt: float) -> void:
 	for i in BONES: _was[i] = shown[i]
 	_pinch = pinching()
 	_pose()
+
+## Blood running off the back of it, and a bruise, for a hand that is tied down.
+func bleed(frame_of_it: Transform3D, run: float, blue: float) -> void: _mat.set_shader_parameter("wound", frame_of_it.affine_inverse()); _mat.set_shader_parameter("bled", Vector2(run, blue))
+
+func _stay_put() -> void:
+	var f: Transform3D = pinned; var pose: PackedVector3Array = PackedVector3Array(REST) if clasp.is_empty() else clasp
+	for i in BONES: shown[i] = f * pose[i]
 
 func _read(origin: Transform3D) -> bool:
 	guessed = false
@@ -291,7 +298,7 @@ func turned() -> Basis: return _palm(shown).orthonormalized()
 
 ## Back to an ordinary pair of hands between episodes.
 func reset() -> void:
-	solids.clear(); walls = Callable(); ghost = null; clasp = PackedVector3Array(); pinned = null; raw = 0.0; alive = 1.0; tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
+	solids.clear(); walls = Callable(); ghost = null; clasp = PackedVector3Array(); pinned = null; raw = 0.0; alive = 1.0; bleed(Transform3D.IDENTITY, 0.0, 0.0); tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
 	for s in [hit, slid, scraped]:
 		for c in s.get_connections(): s.disconnect(c["callable"])
 

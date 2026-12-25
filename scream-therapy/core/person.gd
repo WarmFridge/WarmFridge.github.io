@@ -5,8 +5,11 @@ extends Node3D
 const EYE := Vector3(0.0315, 0.0080, 0.0745)
 const EYE_R := 0.0122
 const KEY := {"index": [.62, 1.15, .55], "middle": [.86, 1.30, .60], "ring": [1.02, 1.36, .62], "pinky": [1.10, 1.32, .60]}
+const FINE := {"index": [.816, .738, .261], "middle": [.916, .788, .261], "ring": [.98, .82, .30], "pinky": [1.02, .84, .32]}
+const FINE_THUMB: Array[Vector2] = [Vector2(.249, .214), Vector2(.279, .239), Vector2(.327, .275)]
 const KEY_THUMB: Array[Vector2] = [Vector2(.10, .10), Vector2(.05, .16), Vector2(0, .05)]
 
+var short := {}                          # how far each hand is from where it was told to be, because the arm is not long enough
 var lean := 0.0                          # radians, bending at the waist
 var twist := 0.0
 var look := Vector3.ZERO                 # world point they are looking at
@@ -16,6 +19,8 @@ var curl_l := 0.35
 var curl_r := 0.35
 var pinch_l := 0.0
 var pinch_r := 0.0
+var fine_l := 0.0                        # holding something small: thumb and first finger meet
+var fine_r := 0.0
 var key_l := 0.0                         # holding something thin: thumb on top, first finger curled under it
 var key_r := 0.0
 var elbow_out := 0.35
@@ -110,21 +115,21 @@ func _process(dt: float) -> void:
 	_head.transform = g["head"]
 	_skin.set_shader_parameter("bend", Projection(g["head"].affine_inverse() * g["neck"] * Transform3D(Basis.IDENTITY, _rest["head"] - _rest["neck"])))
 	for k in ["hips", "spine", "chest", "neck", "head"]: _s.set_bone_global_pose(_b[k], g[k])
-	_arm("L", 1.0, g["chest"], inv * hand_l, curl_l, pinch_l, key_l)
-	_arm("R", -1.0, g["chest"], inv * hand_r, curl_r, pinch_r, key_r)
+	_arm("L", 1.0, g["chest"], inv * hand_l, curl_l, pinch_l, key_l, fine_l)
+	_arm("R", -1.0, g["chest"], inv * hand_r, curl_r, pinch_r, key_r, fine_r)
 	_face(dt)
 
 func _child(parent: Transform3D, pn: String, n: String, b: Basis) -> Transform3D:
 	return Transform3D(b.orthonormalized(), parent * (_rest[n] - _rest[pn]))
 
-func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float, pinch: float, key: float) -> void:
+func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float, pinch: float, key: float, fine: float) -> void:
 	var cl := _child(chest, "chest", "clav" + k, chest.basis)
 	var reach: Vector3 = (w.origin - cl * (_rest["arm" + k] - _rest["clav" + k]))
 	cl.basis = Basis(Vector3.BACK, clampf(reach.y * .35, -.12, .28) * sx) * Basis(Vector3.UP, clampf(-reach.z * .5, -.35, .2) * sx) * cl.basis
 	var s: Vector3 = cl * (_rest["arm" + k] - _rest["clav" + k])
 	var a: float = _rest["arm" + k].distance_to(_rest["fore" + k]); var b: float = _rest["fore" + k].distance_to(_rest["hand" + k])
 	var v: Vector3 = w.origin - s; var l := clampf(v.length(), .12, (a + b) * .995); var dir := v.normalized()
-	var wr: Vector3 = s + dir * l
+	var wr: Vector3 = s + dir * l; short[k] = v.length() - l
 	var bend := (Vector3(sx * elbow_out, -1.0, -.35)); bend = (bend - dir * bend.dot(dir)).normalized()
 	var ca := (a * a + l * l - b * b) / (2 * a * l); var sa := sqrt(maxf(1 - ca * ca, 0))
 	var e: Vector3 = s + dir * a * ca + bend * a * sa
@@ -139,11 +144,11 @@ func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float,
 		for i in [1, 2, 3]:
 			var c := curl * (1.0 if i > 1 else .75)
 			if f == "index" or f == "middle": c = lerpf(c, [.62, .75, .35][i - 1], pinch)
-			c = lerpf(c, (KEY[f] as Array)[i - 1], key)
+			c = lerpf(lerpf(c, (KEY[f] as Array)[i - 1], key), (FINE[f] as Array)[i - 1], fine)
 			_s.set_bone_pose_rotation(_b[f + str(i) + k], Quaternion(ax, c))
 	for i in [0, 1, 2]:
 		var q := Quaternion(ax, lerpf(curl * .25, .30, pinch)) * Quaternion(Vector3.UP, sx * lerpf(curl * .30, .34, pinch))
-		_s.set_bone_pose_rotation(_b["thumb" + str(i) + k], q.slerp(Quaternion(ax, KEY_THUMB[i].x) * Quaternion(Vector3.UP, sx * KEY_THUMB[i].y), key))
+		_s.set_bone_pose_rotation(_b["thumb" + str(i) + k], q.slerp(Quaternion(ax, KEY_THUMB[i].x) * Quaternion(Vector3.UP, sx * KEY_THUMB[i].y), key).slerp(Quaternion(ax, FINE_THUMB[i].x) * Quaternion(Vector3.UP, sx * FINE_THUMB[i].y), fine))
 
 func _frame(dir: Vector3, side: Vector3) -> Basis:
 	var x := dir.normalized(); var y := (side - x * side.dot(x)).normalized()

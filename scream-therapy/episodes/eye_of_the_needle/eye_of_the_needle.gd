@@ -1,0 +1,691 @@
+extends Episode
+## THE EYE OF THE NEEDLE. Trypanophobia, about eight minutes, sitting down.
+##
+## The last appointment of the day at an eye clinic. Dr. Amory is kind, tidy, very experienced, and cannot see. Nobody says so.
+## The drops are made from your own blood, so first there is a bag to be filled. Somebody has to stop it when it is full. Nobody does.
+## Scene frame: you sit at the origin and look along -z at the letter chart. The doctor's left hand is on your right.
+
+const ROOM := [-1.90, 1.90, -3.30, 1.10]         # left, right, front, back: the same as in tools/build_clinic_props.py
+const TALL := 2.70
+const DOOR := [-1.52, -.68, 2.06]
+const SKY := [-.45, .45, -1.75, -.95]
+const SIT := Vector3(0, 1.22, 0)
+const UP := .08                                  # the chair goes up by this much
+const POST := Vector3(.62, 0, .10)               # everything that swings in, swings in from here
+const REST := Vector3(0, -.115, -.030)           # from the place where your chin lies to between your eyes, turned round
+const TRAY := .857
+const HALF := .032                               # from the middle of your face to an eye
+const LOW := -.28                                # someone on the stool
+const HOLD := Vector3(.104, -.071, .029)         # between thumb and finger, seen from the wrist (a left hand; the right is its mirror)
+const ARM := .771                                # the top of the arm of the chair, before it went up
+const WRIST := Vector3(.325, .0215, -.150)       # your wrist on it: y is above the top
+const VEINS := [Vector3(.004, .0150, -.060), Vector3(-.013, .0143, -.052)]          # on the back of a right hand. The first is not one
+const HOOK := Vector3(-.62, 0, -.80)             # the stand for the bag, when it is your left hand
+const SPARKS := [Vector2(-14, 6), Vector2(19, -5), Vector2(-27, -9), Vector2(4, 15), Vector2(28, 9), Vector2(-7, -14), Vector2(-33, 8), Vector2(13, 4), Vector2(31, -12), Vector2(-19, 16), Vector2(2, -4)]
+
+var env: Environment
+var doctor: Person
+var nurse: Person
+var room: Node3D
+var door: Array[Node3D] = []
+var chart: ShaderMaterial
+var chart_light: OmniLight3D
+var lamp: SpotLight3D
+var lamp_glow: MeshInstance3D
+var fill: OmniLight3D
+var bounce: OmniLight3D
+var hall: OmniLight3D
+var pane: StandardMaterial3D
+var chair: Node3D
+var mask: Node3D
+var lens: Array[Node3D] = []
+var film: Array[StandardMaterial3D] = []
+var rest: Node3D
+var trolley: Node3D
+var syringe: Node3D
+var plunger: Node3D
+var cap: Node3D
+var clip: Array[Node3D] = []
+var drops: Node3D
+var file: Node3D
+var button: Node3D
+var press: Node3D
+var stool: Node3D
+var loupes: Node3D
+var tears: ShaderMaterial
+var thin: ShaderMaterial                         # the needle, when only one eye is shown it
+var spark: MeshInstance3D
+var spark_mat: ShaderMaterial
+var glints: Array[ShaderMaterial] = []
+var big: Array[ShaderMaterial] = []              # the doctor's eyes at the ends of the magnifiers
+var cord: ShaderMaterial
+var solid := Solid.new()
+var seat: Node3D                                 # what goes up with you
+var strap: Node3D
+var wings: Node3D
+var stand: Node3D
+var pointer: Node3D
+var bag: MeshInstance3D
+var bag_mat: ShaderMaterial
+var line: ShaderMaterial                         # from the needle to the bag
+var ridge: MeshInstance3D                        # something moving about under your skin
+var sleeve: MeshInstance3D
+
+var _now := 0.0
+var _tied: Hand = null                           # the hand on the arm of the chair
+var _at_arm := -1.0                              # -1 it is your left one
+var _stick := {"v": 0, "deep": -.030, "yaw": 0.0, "pitch": .34, "slide": 0.0}       # the winged needle: which place, how deep, and how he turns it about
+var _in_hand := false                            # he lets go of it and it stays
+var _flow := 0.0                                 # how fast the bag fills. 1 is about a minute to the mark
+var _level := 0.0
+var _drip := 0.0
+var _ran := 0.0                                  # down the back of your hand
+var _blue := 0.0
+var _loops := {}
+var _held := {}                                  # node -> {left, grip, w, from, at (Callable)}
+var _pressed := false
+var _press := 0.0
+var _have: Hand = null                           # the hand with the button in it
+var _offer := 0                                  # 1 the nurse holds it out, 2 it is yours
+var _face := Transform3D.IDENTITY                # your head, a little late, and never turned so far that he could not follow
+var _swing := {"mask": 1.0, "rest": 1.0}         # 1 folded away behind you, 0 in front of your face
+var _mask_at := Vector3.ZERO
+var _rest_at := Vector3.ZERO
+var _in := false                                 # your chin is on it
+var _tip := Vector3(.20, -.10, -.30)             # the point, from the eye it is meant for
+var _back := Vector3(.42, -.18, -.89)            # and the way it lies
+var _shake := 1.0
+var _side := 1.0                                 # 1 your right eye, -1 the left
+var _near := false                               # he follows your face on the stool
+var _far := .62
+var _rolled := 0.0
+var _heard := 0.0                                # the buzzer next door: he lifts his head
+var _alone := false                              # nobody is there to hear it
+var _dark_eye := [false, false]
+var _forced := false                             # your lids are held open
+
+func run() -> void:
+	_build()
+	p.wants_out.connect(func(): set_process(false))
+	p.place(SIT, Vector3.FORWARD, Vector3.UP); p.limits = AABB(); p.lids(1.0); p.pulse = 62.0; p.breathing = true; p.eyes_back(); Snd.muffle(20000.0)
+	for h in p.hands: h.walls = solid.out
+	p.walls = solid.out
+	await prepare()
+	if from == "": await _chart()
+	if from in ["", "lights"]: await _lights()
+	if from in ["", "lights", "draw"]: await _draw()
+	if from in ["", "lights", "draw", "lens"]: await _lenses()
+	if from in ["", "lights", "draw", "lens", "rest"]: await _lean_in()
+	if from in ["", "lights", "draw", "lens", "rest", "clip"]: await _drops_and_clip()
+	if from in ["", "lights", "draw", "lens", "rest", "clip", "needle"]: await _needle()
+	if from in ["", "lights", "draw", "lens", "rest", "clip", "needle", "which"]: await _which()
+	await _better()
+	finished.emit()
+
+# ================================================================ the script
+
+func _chart() -> void:
+	_stand(nurse, Vector3(.86, 0, -2.72), -.25); _stand(doctor, Vector3(-1.22, 0, -2.12), -1.45); doctor.look = Vector3(-1.9, 1.4, -2.3); nurse.look = doctor.head_at() + Vector3(-1.2, 0, 0)
+	doctor.hand_l = Person.grip(Vector3(-1.52, 1.10, -2.24), Vector3(-1, -.1, 0), Vector3(0, -1, .2)); doctor.hand_r = Person.grip(Vector3(-1.50, 1.12, -2.02), Vector3(-1, -.1, 0), Vector3(0, -1, -.2))
+	p.tween_dark(1.0, 0.0, 3.5); await wait(4.2)
+	nurse.look = _face_of(doctor); await say("y1", nurse); await wait(.5)
+	doctor.look = Vector3(-.35, 1.35, .3); turn(doctor, .55, 1.6); doctor.rest_later = true; await wait(1.0)
+	await say("y2", doctor); nurse.look = p.eye()
+	_motor(2.6); tween(2.6, _go_up); await wait(2.9)
+	walk(doctor, Vector3(-.62, 0, -1.72), .30, 1.8)
+	var point := Person.grip(Vector3(.60, 1.16, -3.02), Vector3(-.8, .15, -.6), Vector3(0, -1, .3)); move_hand(nurse, false, point, 1.1); nurse.curl_r = .15; await say("y3", nurse)
+	await wait(6.5)
+	# The lamp behind the letters goes. Nobody says anything. He has not noticed.
+	Snd.play("e_pop", Vector3(.30, 1.52, -3.2), 0.0); _chart_on(0.0); await wait(.12); _chart_on(.5); await wait(.08); _chart_on(0.0); tween(1.5, func(v): lamp.light_energy = v, lamp.light_energy, 1.1)
+	nurse.look = Vector3(.30, 1.5, -3.3); move_hand(nurse, false, _at_side(nurse, false), 1.4); await wait(3.6)
+	await say("y4", doctor); nurse.look = _face_of(doctor); await wait(1.7)
+	await say("y5", nurse, 1.0); doctor.look = Vector3(.2, 1.5, -3.2); await wait(.8); await say("y6", doctor, 1.0); await wait(1.0)
+
+func _lights() -> void:
+	if from == "lights": _stage(.0); _stand(nurse, Vector3(.86, 0, -2.72), -.25); _stand(doctor, Vector3(-.62, 0, -1.72), .3); p.tween_dark(1.0, 0.0, .5); _raise()
+	doctor.look = Vector3(-.2, 1.2, -.2); nurse.look = p.eye()
+	walk(nurse, Vector3(.50, 0, -.98), -.22, 1.9); hold(button, nurse, false, Vector3(0, -.01, 0), Vector3(.1, 0, 1), Vector3(1, 0, 0), func(): return Transform3D(Basis(Vector3.BACK, .25), p.eye() * Vector3(1, 0, 1) + Vector3(.24, 1.075, -.40)), 1.5)
+	await wait(1.5); say("y7", nurse); _offer = 1; var t := 0.0
+	while _offer == 1 and t < 11.0: await get_tree().process_frame; t += get_process_delta_time()
+	if _offer == 1: _give(_nearest())
+	drop(button); move_hand(nurse, false, _at_side(nurse, false), .9); await wait(maxf(3.6 - t, .6))
+	walk(nurse, Vector3(1.05, 0, -2.45), -.4, 1.8); Snd.play("switch", Vector3(1.2, 1.2, -3.2), 0.0)
+	tween(2.2, _stage, 0.0, 1.0); await wait(2.4)
+	doctor.visible = false; await wait(.6)
+	for i in SPARKS.size():
+		await _spark(SPARKS[i], .95 - .02 * i); await wait([1.3, .8, 1.7, 1.1, .7, 1.9, 1.0, 1.4, .8, 2.1, 1.2][i])
+		if i == 6: sit(Vector3(-.02, LOW, -.86), 0.0); doctor.visible = true; doctor.look = p.eye() + Vector3(-.05, .03, .2); roll(Vector3(.01, LOW, -.74), 0.0, 1.6, -16.0)
+	# Two more, side by side. These do not go out.
+	await wait(.8); tween(2.0, func(v): for g in glints: g.set_shader_parameter("on", v), 0.0, .55); await wait(4.6)
+	nurse.look = _face_of(doctor); Snd.play("switch", Vector3(1.2, 1.2, -3.2), 0.0); tween(1.3, _stage, 1.0, 0.0); for g in glints: g.set_shader_parameter("on", 0.0)
+	await wait(1.6); await say("y8", nurse); await wait(.9)
+
+## Your hand is strapped to the arm of the chair. He finds the vein with his fingertips, and then he does not.
+func _draw() -> void:
+	if from == "draw": _stage(0.0); sit(Vector3(.01, LOW, -.74), 0.0); loupes.visible = false; _stand(nurse, Vector3(1.05, 0, -2.45), -.4); p.tween_dark(1.0, 0.0, .5); _raise(); _give(_nearest())
+	var s := -1.0 if _have == null or not _have.left else 1.0; _at_arm = s; _set_stand(); loupes.visible = false; var side := func(v: Vector3) -> Vector3: return Vector3(v.x * -s, v.y, v.z)
+	doctor.look = p.eye(); roll(side.call(Vector3(-.05, LOW, -.98)), .15 * s, 1.6); walk(nurse, side.call(Vector3(-.60, 0, -1.25)), .30 * -s, 2.2); nurse.look = p.eye(); await wait(1.2)
+	await say("y30", nurse); await wait(.4); walk(nurse, side.call(Vector3(-.84, 0, -.46)), PI * .5 * -s, 1.2); nurse.look = _on_arm(Vector3(0, .02, -.06)); say("y31", nurse); await wait(1.4)
+	var t := 0.0; _tied = p.hands[0] if s < 0.0 else p.hands[1]
+	while t < 9.0 and not (_tied.seen and _tied.palm().distance_to(_on_arm(Vector3(0, .03, -.05))) < .13): t += get_process_delta_time(); await get_tree().process_frame
+	tween(.9, func(v): nurse.lean = v, nurse.lean, .46); _hands_at(nurse, _on_arm(Vector3(0, .040, .0)), .9); await wait(maxf(.9, 3.4 - t)); _tie(); Snd.play("e_strap", strap, 3.0); _tied.buzz(.6, .16); await wait(.9); Snd.play("strap_creak0", strap, -3.0); p.pulse = 78.0; await wait(.8)
+	_hands_away(nurse, 1.0); tween(1.2, func(v): nurse.lean = v, nurse.lean, .06)
+	_light_on(_on_arm(Vector3(.02, 0, -.07)), 1.9, 1.6); Snd.play("strap_creak1", lamp, -6.0, "World", 1.0, .8)
+	# He would rather do it himself.
+	roll(side.call(Vector3(-.38, LOW, -.735)), .10 * -s, 1.7); await wait(.5); doctor.look = Vector3(-.9 * -s, 1.35, .6); await say("y32", doctor); nurse.look = _face_of(doctor); tween(1.4, func(v): doctor.lean = v, doctor.lean, .34)
+	var right := s < 0.0                                                             # the hand he feels with, and the one he sticks with
+	for i in 3: move_hand(doctor, right, Person.grip(_on_arm(Vector3([.005, -.012, .006][i], .055, -.030)) + Vector3(.02 * -s, .055, -.150), Vector3(-.1 * -s, -.42, .9), Vector3(0, -1, -.4)), .55); await wait(.6); Snd.play("pat%d" % i, _on_arm(Vector3(0, .02, -.05)), -9.0); _tied.buzz(.18, .03)
+	wings.visible = true; _in_hand = true; _stick.deep = -.060; _hold_wings(true, 1.2); await wait(1.4); move_hand(doctor, right, Person.grip(_on_arm(Vector3(-.010, .012, -.135)) + Vector3(.120 * -s, .062, -.100), Vector3(-.80 * -s, -.30, .45), Vector3(0, -1, -.2)), .8)
+	_poke("deep", -.012, 1.8); await wait(.9); await say("y33", doctor); nurse.look = _on_arm(Vector3(0, .02, -.06))
+	# In. Nothing comes.
+	_poke("deep", .009, .35, Tween.TRANS_QUAD); await wait(.2); _hurt(1.0); await wait(1.0); say("y34", doctor)
+	for q in [["yaw", .34, .9], ["deep", .014, .6], ["yaw", -.36, 1.1], ["deep", .004, .5], ["yaw", .12, .5], ["deep", .017, .7], ["pitch", .16, .6], ["yaw", -.42, .9]]: _poke(q[0], q[1], q[2]); await wait(q[2] * .55); _hurt(.45); await wait(q[2] * .45 + .15)
+	p.pulse = 96.0; say("y35", nurse); await wait(1.6); _poke("yaw", .40, .7); await wait(.7); _hurt(.5); await wait(1.0); _poke("yaw", -.30, 1.0); await wait(.6); _hurt(.6); await wait(1.3)
+	_poke("deep", -.020, .5); await wait(.35); Snd.play("e_prick", strap, -10.0); _bleed(0); await wait(.8); _poke("yaw", 0.0, .6); _poke("pitch", .34, .6); await say("y36", doctor); _stick.v = 1; await wait(.6)
+	# Again, next to it.
+	_poke("deep", -.006, 1.1); await wait(1.5); _poke("deep", .008, .4, Tween.TRANS_QUAD); await wait(.2); _hurt(1.0); await wait(.9)
+	for q in [["yaw", -.28, .8], ["deep", .014, .6], ["yaw", .30, 1.0], ["pitch", .10, .7]]: _poke(q[0], q[1], q[2]); await wait(q[2] * .6); _hurt(.5); await wait(q[2] * .4 + .2)
+	_poke("deep", .016, .25, Tween.TRANS_QUAD); await wait(.2); _hurt(.8); Snd.play("tok0", strap, -10.0, "World", 1.0, 1.4); await wait(.5)
+	tween(5.5, func(v): line.set_shader_parameter("fill", v), 0.0, 1.0, Tween.TRANS_LINEAR); doctor.look = Vector3(-1.0 * -s, 1.5, .8); await say("y37", doctor)
+	_hold_wings(false, .5); tape.visible = true; Snd.play("e_tape", strap, -4.0); _hands_away(doctor, 1.0); tween(1.4, func(v): doctor.lean = v, doctor.lean, .10); await wait(2.2); _flow = 1.0; Snd.play("plop", bag, -10.0); nurse.look = bag.global_position; await wait(1.4)
+	await say("y38", nurse); nurse.look = p.eye(); await wait(.8); doctor.look = p.eye()
+
+func _lenses() -> void:
+	if from == "lens": _bleeding(.12); _stage(0.0); sit(Vector3(.01, LOW, -.74), 0.0); _stand(nurse, Vector3(1.05, 0, -2.45), -.4); p.tween_dark(1.0, 0.0, .5); _raise(); _give(_nearest())
+	walk(nurse, Vector3(.90, 0, -2.30), -.2, 2.4); _light_on(Vector3(.02, .9, -.62), 1.1, 2.0); loupes.visible = false; doctor.look = p.eye(); roll(Vector3(-.14, LOW, -1.02), .10, 1.5); hold(file, doctor, false, Vector3(-.108, -.02, 0), Vector3(-.15, .2, -1), Vector3(.9, 0, -.3), func(): return doctor.global_transform * Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, .35), Vector3(-.02, 1.12, .32)), 1.2)
+	_motor(2.2); mask.visible = true; _mask_at = _mask_home(); tween(2.2, func(v): _swing.mask = v, 1.0, 0.0); await wait(2.5)
+	Snd.play("e_click0", mask, 0.0); await say("y9", doctor); await wait(2.6)
+	# Or with two: everything a little greener, and there is a trolley.
+	await _flip(1, func(): trolley.visible = true; trolley.transform = Transform3D(Basis(Vector3.UP, -.12), Vector3(.66, 0, -1.16)); _lay_out(0); _stand(nurse, Vector3(.74, 0, -1.62), 0.05); nurse.look = Vector3(.66, .9, -1.1); _hands_on(nurse, Vector3(.66, .93, -1.20)))
+	await say("y10", doctor); Snd.play("e_steel1", trolley, -3.0); await wait(1.5); Snd.play("e_steel3", trolley, -5.0); await wait(1.4)
+	# One again. It is all laid out, and the nurse has her coat on.
+	await _flip(0, func(): _lay_out(1); trolley.position = Vector3(.58, 0, -.98); _coat(true); _stand(nurse, Vector3(-.86, 0, -2.62), .28); nurse.look = _face_of(doctor))
+	await say("y11", doctor); await wait(1.8)
+	await say("y13", nurse); doctor.look = doctor.head_at() + Vector3(-.4, .1, 1.0); await say("y14", doctor); await wait(.7)
+	nurse.look = p.eye(); await say("y15", nurse, 1.0); await wait(.4); await say("y16", doctor); nurse.look = p.eye(); await wait(1.3)
+	# Two. He is right there. So is the long one.
+	await _flip(1, func(): _lay_out(2); trolley.position = Vector3(.60, 0, -.72); drop(file); file.visible = false; sit(Vector3(.05, LOW, -.66), 0.0); doctor.look = Vector3(-.10, 1.22, .5); loupes.visible = true; _hands_on(doctor, Vector3(.42, .93, -.60), true); _stand(nurse, Vector3(-1.06, 0, -3.02), PI); nurse.look = Vector3(-1.1, 1.4, -5.0); _door(-1.25); hall.light_energy = 1.1)
+	_feel_along(); await say("y12", doctor); await wait(1.0); nurse.look = p.eye(); await say("y17", nurse, 2.0)
+	walk(nurse, Vector3(-1.10, 0, -4.2), PI, 1.8); await wait(1.2); tween(1.1, _door, -1.25, 0.0, Tween.TRANS_QUAD, Tween.EASE_IN); await wait(1.05); Snd.play("door_shut", Vector3(-1.1, 1.1, -3.3), -3.0); nurse.visible = false; _alone = true
+	for i in 7: get_tree().create_timer(.5 + i * .58).timeout.connect(func(): Snd.play("step%d" % (i % 4), Vector3(-1.1 - i * .7, .1, -4.2), -9.0 - 1.6 * i))
+	await wait(2.4); tween(1.4, func(v): hall.light_energy = v; pane.emission_energy_multiplier = v, .55, 0.0); await wait(1.0)
+	_motor(2.0); tween(2.0, func(v): _swing.mask = v, 0.0, 1.0); await wait(2.1); mask.visible = false
+
+func _lean_in() -> void:
+	if from == "rest": _bleeding(.85); _stage(0.0); _lay_out(2); trolley.visible = true; trolley.position = Vector3(.60, 0, -.72); sit(Vector3(.05, LOW, -.66), 0.0); nurse.visible = false; _alone = true; loupes.visible = true; p.tween_dark(1.0, 0.0, .5); _raise(); _give(_nearest()); _hands_on(doctor, Vector3(.42, .93, -.60), true)
+	doctor.look = bag.global_position + Vector3(-.2, .3, 0); await say("y39", doctor); await wait(.5)
+	roll(Vector3(.0, LOW, -.80), 0.0, 1.2); doctor.look = p.eye(); _rest_at = p.eye() + Vector3(0, 0, -.13) + REST * Vector3(1, 1, -1); _rest_at.x = clampf(_rest_at.x, -.12, .12)
+	rest.visible = true; _motor(2.0); tween(2.0, func(v): _swing.rest = v, 1.0, 0.0); await wait(1.2); say("y18", doctor); await wait(1.6)
+	var t := 0.0
+	while t < 14.0:
+		var way := _rest_at - REST * Vector3(1, 1, -1) - p.eye()
+		if way.length() < .045: break
+		if t > 8.0: _rest_at -= way.limit_length(.035 * get_process_delta_time() * (1.0 + (t - 8.0)))           # if you will not come to it, it comes to you
+		t += get_process_delta_time(); await get_tree().process_frame
+	_in = true; Snd.play("e_strap", p.cam, -2.0, "Body"); for h in p.hands: h.buzz(.3, .10)
+	p.pulse = 84.0; await wait(1.0); roll(Vector3(.0, LOW, -.62), 0.0, 1.4); _near = true; tween(2.0, func(v): lamp.light_energy = v; bounce.light_energy = v * .22, lamp.light_energy, 1.9); await wait(1.5)
+
+func _drops_and_clip() -> void:
+	if from == "clip": _close_up()
+	doctor.look = p.eye(); hold(drops, doctor, false, Vector3(0, .050, 0), Vector3(.35, -.15, 1), Vector3(1, -.3, 0), func(): return _over(1.0), 1.5); say("y19", doctor)
+	for i in 2:
+		var e := 1.0 if i == 0 else -1.0
+		if i == 1: _over_eye = -1.0
+		await wait(1.9 if i == 0 else 1.1); Snd.play("e_drop", p.cam, -3.0, "Body"); p.tween_lids(1.0, .25, .10); await wait(.12); tween(.5, func(v): _wet(e, v), 0.0, 1.0); await wait(.2); p.tween_lids(.25, 1.0, .5); await wait(.6)
+	drop(drops); tween(.1, func(_v): pass); move_hand(doctor, false, _at_side(doctor, false), 1.2); drops.visible = false
+	tween(9.0, func(v): _wet(1.0, v); _wet(-1.0, v), 1.0, .30); await wait(1.6)
+	# From here on you do not blink.
+	Snd.play("e_glove", doctor, -6.0); say("y20", doctor); await wait(2.2)
+	var to := func(): return Person.grip(_eye(1.0) + _face.basis * Vector3(.05, -.02, -.21), Vector3(-.2, .1, 1), Vector3(-1, -.3, 0))
+	move_hand(doctor, true, to.call(), 1.1); await wait(1.0); p.tween_lids(1.0, 0.0, .28); await wait(.45)
+	Snd.play("e_clip", p.cam, 2.0, "Body"); clip[1].visible = true; for h in p.hands: h.buzz(.4, .06)
+	await wait(.7); tween(1.3, func(v): p.lids(v), 0.0, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT); _forced = true; move_hand(doctor, true, _at_side(doctor, true), 1.6); await wait(3.0)
+	for i in 2:                                                                                   # you try
+		p.tween_lids(1.0, .80, .10); await wait(.11); Snd.play("tok%d" % i, p.cam, -14.0, "Body", 1.0, 1.7); p.tween_lids(.80, 1.0, .16); await wait(.5 + i * .5)
+
+func _needle() -> void:
+	if from == "needle": _close_up(); clip[1].visible = true; _wet(1.0, .3); _wet(-1.0, .3)
+	# He finds it by counting.
+	doctor.look = Vector3(-.12, 1.22, .4); say("y21", doctor); var q := trolley.global_transform
+	for i in 5:
+		var x: float = [-.19, -.105, -.025, .055, .150][i]
+		move_hand(doctor, true, Person.grip(q * Vector3(x + .06, TRAY + .075, -.06), Vector3(-.35, -.45, .8), Vector3(-.2, -1, -.3)), .42); await wait(.44); Snd.play("e_steel%d" % (i % 5), q * Vector3(x, TRAY, 0), -9.0 if i < 4 else -4.0); await wait([.42, .40, .50, .62, .9][i])
+	hold(syringe, doctor, true, Vector3(0, 0, .122), Vector3(0, -.12, -1), Vector3(.75, -.6, 0), _aim, 1.7); _tip = Vector3(.15, .02, -.27); Snd.play("e_steel2", syringe, -4.0); await wait(1.9)
+	# The cap comes off, a flick with a fingernail, a bead on the point.
+	move_hand(doctor, false, Person.grip(_eye(1.0) + _face.basis * Vector3(.02, -.03, -.36), Vector3(.7, .1, .6), Vector3(.5, -.6, -.5)), .9); await wait(1.0); Snd.play("e_flick", syringe, 0.0); _bead(); await wait(1.2); cap.visible = false; Snd.play("tok0", syringe, -8.0, "World", 1.0, 1.5); move_hand(doctor, false, _at_side(doctor, false), 1.1)
+	doctor.look = _eye(1.0) + Vector3(-.05, .03, .3); await say("y22", doctor); p.pulse = 104.0; p.breathing = true
+	# One: past the corner of your eye, and into your cheek.
+	_go(Vector3(.055, -.012, -.105), 5.5); tween(5.0, func(v): _shake = v, 1.0, 1.9); await wait(5.7); _go(Vector3(.016, -.044, -.030), 2.2); await wait(2.15)
+	Snd.play("e_prick", p.cam, -9.0, "Body"); for h in p.hands: h.buzz(.7, .07)
+	await wait(.5); _go(Vector3(.09, -.03, -.17), .8, Tween.TRANS_QUAD); await say("y23", doctor); await wait(.8)
+	# Two: he covers the other one. Now there is only this.
+	doctor.look = _eye(-1.0) + Vector3(0, 0, .3); move_hand(doctor, false, Person.grip(_eye(-1.0) + _face.basis * Vector3(-.03, -.02, -.22), Vector3(.2, .1, 1), Vector3(1, -.3, 0)), 1.0); await wait(.9)
+	Snd.play("e_click1", p.cam, -2.0, "Body"); tween(.45, func(v): tears.set_shader_parameter("cup", Vector2(v, 0)), 0.0, 1.0); _one_eye(1); await wait(.7); move_hand(doctor, false, _at_side(doctor, false), 1.4); doctor.look = _eye(1.0) + Vector3(.06, .02, .3)
+	say("y24", doctor); _go(Vector3(.020, -.006, -.052), 5.2); tween(5.0, func(v): _shake = v, 1.6, 2.8); p.pulse = 118.0; await wait(5.4)
+	await wait(1.6); _go(Vector3(.034, .012, -.066), 1.2); await wait(1.3); _go(Vector3(.012, -.014, -.036), 1.6); await wait(2.0)
+	_go(Vector3(.05, -.01, -.13), 1.1, Tween.TRANS_QUAD); doctor.look = doctor.head_at() + Vector3(-.5, .1, 1.0); await wait(2.6)
+	# Three.
+	doctor.look = _eye(1.0) + Vector3(.0, .0, .3); _shake = 1.5; _go(Vector3(.006, -.002, -.032), 4.2); await wait(3.4); await say("y25", doctor); await _in_it_goes(1)
+
+func _which() -> void:
+	if from == "which": _close_up(); clip[1].visible = true; _one_eye(1); tears.set_shader_parameter("cup", Vector2(1, 0)); _dark_eye[1] = true; p.lose_eye(1, .05); hold(syringe, doctor, true, Vector3(0, 0, .122), Vector3(0, -.12, -1), Vector3(.75, -.6, 0), _aim, .1); cap.visible = false
+	# Nothing to see at all. A stool, paper.
+	drop(syringe); syringe.visible = false; move_hand(doctor, true, _at_side(doctor, true), .6); await wait(1.4); await say("y26", doctor); await wait(1.2)
+	_near = false; roll(Vector3(-.03, LOW, -.80), 0.0, 1.4); Snd.play("paper", doctor, 0.0); _far = .80; await wait(1.6)
+	file.visible = true; hold(file, doctor, false, Vector3(-.108, -.02, 0), Vector3(-.15, .2, -1), Vector3(.9, 0, -.3), func(): return doctor._head.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(.004, -.02, .205)), .1); doctor.look = doctor.head_at() + Vector3(0, -.10, 1.0)
+	Snd.play("e_click2", p.cam, -2.0, "Body"); tween(.6, func(v): tears.set_shader_parameter("cup", Vector2(v, 0)), 1.0, 0.0); _side = -1.0; await wait(2.2)
+	# He reads it with his nose.
+	tween(4.0, func(v): _scan = v, 0.0, 1.0); var f: Dictionary = _held[file]; f.at = func(): return doctor._head.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(lerpf(-.05, .05, _scan), -.02 + .03 * _scan, .168)); await wait(1.6)
+	await say("y27", doctor); await wait(.5); _turn_file(); await wait(3.2)
+	doctor.look = p.eye(); await say("y28", doctor); await wait(.6)
+	drop(file); file.visible = false; _motor(1.6); p.pulse = 126.0
+	# The other hand, from the other side. It does not stop this time.
+	p.tween_lids(1.0, 0.0, .3); await wait(.5); Snd.play("e_clip", p.cam, 2.0, "Body"); clip[0].visible = true; await wait(.5); tween(1.0, func(v): p.lids(v), 0.0, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT)
+	_near = true; _far = .62; syringe.visible = true; plunger.position = Vector3.ZERO; _tip = Vector3(.17, .0, -.27); _shake = 2.2; hold(syringe, doctor, false, Vector3(0, 0, .122), Vector3(0, -.12, -1), Vector3(-.75, -.6, 0), _aim, .1); _one_eye(0); doctor.look = _eye(-1.0) + Vector3(0, 0, .3); await wait(1.4)
+	_go(Vector3(.012, -.004, -.046), 5.0); await wait(5.2); Snd.play("breath_sharp", p.cam, -4.0, "Body"); await wait(.7); _go(Vector3(.004, 0, -.030), 1.6); await wait(1.4); await _in_it_goes(0)
+
+func _better() -> void:
+	if from == "better": _raise()
+	p.dark(1.0); p.breathing = false; tween(16.0, func(v): p.pulse = v, 96.0, 31.0); set_process(false); room.visible = false
+	for i in 9: get_tree().create_timer(1.1 + i * 1.75).timeout.connect(func(): Snd.play("e_drip%d" % (i % 3), Vector3(HOOK.x * -_at_arm, .02, HOOK.z), -8.0))
+	await wait(5.5)
+	_motor(1.6); await wait(3.2); Snd.play("e_click0", p.cam, 0.0, "Body"); await wait(1.4); await say("y29", p.cam, 0.0); await wait(1.2); Snd.play("e_click1", p.cam, 0.0, "Body"); await wait(2.4)
+	for k in _loops: Snd.fade(_loops[k], -60.0, 2.6, true)
+	await wait(2.4); p.pulse = 0.0; await wait(2.2); p.eyes_back()
+
+var _scan := 0.0
+var _over_eye := 1.0
+
+func _in_it_goes(i: int) -> void:
+	_go(Vector3(0, 0, .004), .55, Tween.TRANS_QUAD); await wait(.42); Snd.play("e_prick", null, 3.0, "Body"); for h in p.hands: h.buzz(1.0, .18)
+	_shake = .5; await wait(.8); Snd.play("e_fill", null, 0.0, "Body"); tween(1.9, func(v): plunger.position.z = v, 0.0, -.034)
+	tween(4.2, func(v): _milk(i, v), 0.0, 1.0); for h in p.hands: h.buzz(.35, 1.6)
+	await wait(3.4); p.lose_eye(i, 3.2); _dark_eye[i] = true; await wait(3.4); clip[i].visible = false
+
+# ================================================================ small things
+
+func say(id: String, who, vol := 3.0) -> void:
+	Snd.play(id, who._head if who is Person else who, vol); await wait(maxf(Snd.length(id) - .25, .4))
+func _face_of(who: Person) -> Vector3: return who.head_at() + Vector3(0, .02, 0)
+func _wet(e: float, v: float) -> void: var w: Vector2 = tears.get_shader_parameter("wet"); w[1 if e > 0.0 else 0] = v; tears.set_shader_parameter("wet", w)
+func _milk(i: int, v: float) -> void: var w: Vector2 = tears.get_shader_parameter("milk"); w[i] = v; tears.set_shader_parameter("milk", w)
+func _go_up(v: float) -> void: var by := UP * v - seat.position.y; seat.position.y += by; p.slide_by(Vector3(0, by, 0))
+func _raise() -> void: _go_up(1.0)
+func _motor(sec: float) -> void: var v = Snd.play("e_motor_loop", Vector3(0, .4, .1), -5.0); v.gain = -40.0; Snd.fade(v, 0.0, .15); get_tree().create_timer(sec - .15).timeout.connect(func(): Snd.fade(v, -50.0, .25, true))
+func _chart_on(v: float) -> void: chart.set_shader_parameter("on", v); chart_light.light_energy = 1.25 * v
+func _go(to: Vector3, sec: float, how := Tween.TRANS_SINE) -> void:
+	if _going and _going.is_valid(): _going.kill()
+	_going = tween(sec, func(v): _tip = v, _tip, to, how)
+var _going: Tween
+
+## How far the room has been darkened for the little lights.
+func _stage(v: float) -> void:
+	lamp.light_energy = lerpf(1.1, 0.0, minf(v * 1.3, 1.0)); lamp_glow.visible = v < .7; fill.light_energy = lerpf(.34, .010, v); env.ambient_light_energy = lerpf(.62, .04, v); pane.emission_energy_multiplier = lerpf(.55, .04, v); hall.light_energy = 0.0
+	if from != "": _chart_on(0.0)
+
+func _spark(at: Vector2, on: float) -> void:
+	var d := Basis(Vector3.UP, -deg_to_rad(at.x)) * Basis(Vector3.RIGHT, deg_to_rad(at.y)) * Vector3.FORWARD; spark.position = SIT + Vector3(0, UP, 0) + d * 1.6; spark.visible = true
+	await tween(.22, func(v): spark_mat.set_shader_parameter("on", v), 0.0, on).finished; await wait(.42); await tween(.30, func(v): spark_mat.set_shader_parameter("on", v), on, 0.0).finished; spark.visible = false
+
+## A lens goes past the hole, and behind it the room has changed.
+func _flip(to: int, change: Callable) -> void:
+	Snd.play("e_click%d" % (randi() % 3), mask, 1.0); tween(.30, func(v): for l in lens: l.rotation.z = v, 0.0, TAU); await wait(.05); p.tween_dark(0.0, 1.0, .06); await wait(.09); change.call()
+	for m in film: m.albedo_color = Color(.52, .66, .42, .20) if to == 1 else Color(1.0, .86, .62, .07)
+	fill.light_color = Color(.70, .86, .62) if to == 1 else Color(.78, .88, .95); await wait(.10); p.tween_dark(1.0, 0.0, .10); await wait(.2)
+
+func _lay_out(n: int) -> void: syringe.visible = n == 2; cap.visible = n == 2; cloth.visible = n == 0
+func _coat(on: bool) -> void: nurse_mat.albedo_color = Color(.12, .13, .19) if on else Color(.80, .90, 1.0)
+func _door(v: float) -> void: for d in door: d.rotation.y = v
+func _bead() -> void: tween(.5, func(v): bead.scale = Vector3.ONE * maxf(v, .01), 0.0, 1.0); bead.visible = true
+var _only := -1
+func _one_eye(i: int) -> void: _only = i; thin.set_shader_parameter("only", i)
+func _turn_file() -> void:
+	var a: Transform3D = file.global_transform; var b := Transform3D(Basis(Vector3.RIGHT, -.10), _eye(-1.0) + Vector3(.03, -.07, -.40)); Snd.play("paper", file, -4.0); _scan = 0.0; tween(1.1, func(v): _scan = v); _held[file].at = func(): return a.interpolate_with(b, _scan)
+	(_held[file] as Dictionary).grip = _grip(false, Vector3(.108, -.02, 0), Vector3(-.2, .3, 1), Vector3(-.9, 0, .3)); doctor.look = p.eye() + Vector3(.1, .03, .3)
+
+func _eye(side: float) -> Vector3: return p.cam.global_transform * Vector3(HALF * side, 0, 0)
+## Where the point is, and how it lies. It gets there in the end, wherever you look.
+func _aim() -> Transform3D:
+	var t := _now; var j := Vector3(sin(t * 37.0) + .6 * sin(t * 53.0 + 1.0), sin(t * 41.0 + 2.0) + .5 * sin(t * 61.0), .4 * sin(t * 33.0 + 1.0)) * .00055 + Vector3(sin(t * 1.7) + .5 * sin(t * 3.1 + 1.0), sin(t * 2.1 + 2.0) + .4 * sin(t * 4.3), .5 * sin(t * 1.3)) * .0018
+	var o := (_tip + j * _shake * smoothstep(.002, .03, _tip.length())) * Vector3(_side, 1, 1); var z := (_face.basis * (_back * Vector3(_side, 1, 1))).normalized(); var x := _face.basis.y.cross(z).normalized()
+	return Transform3D(Basis(x, z.cross(x), z), _eye(_side) + _face.basis * o)
+func _over(_s: float) -> Transform3D: return Transform3D(Basis(_face.basis.x.normalized(), Vector3.UP, Vector3.BACK), _eye(_over_eye) + _face.basis * Vector3(0, .055, -.075))
+
+func _nearest() -> Hand:
+	for h in p.hands: if h.seen and not h.left: return h
+	for h in p.hands: if h.seen: return h
+	return p.hands[1]
+func _give(h: Hand) -> void:
+	_offer = 2; _have = h; button.visible = true; h.clasp = Hand.closed(1.02, 1.55, .85, [Vector3(-.024, -.014, -.028), Vector3(-.044, -.022, -.050), Vector3(-.066, -.030, -.066), Vector3(-.070, -.036, -.086)]); h.buzz(.4, .05); Snd.play("cuff0", button, -6.0)
+
+## A person on the floor, or on the stool.
+func _stand(who: Person, at: Vector3, yaw: float) -> void: who.position = at; who.rotation.y = yaw; who.rest_later = true; who._look = Vector3.ZERO; who.visible = true
+func sit(at: Vector3, yaw: float) -> void: _stand(doctor, at, yaw); doctor.lean = .10; doctor.rest_later = false; doctor.hand_l = _at_side(doctor, true); doctor.hand_r = _at_side(doctor, false)
+func turn(who: Person, yaw: float, sec: float) -> void: var a := who.rotation.y; tween(sec, func(k): who.rotation.y = lerp_angle(a, yaw, k))
+func roll(to: Vector3, yaw: float, sec: float, vol := -4.0) -> void:
+	var a := doctor.position; var b := doctor.rotation.y; Snd.play("e_stool%d" % (randi() % 2), doctor.position + Vector3(0, .35, 0), vol); tween(sec, func(k): doctor.position = a.lerp(to, k); doctor.rotation.y = lerp_angle(b, yaw, k))
+	if not _held.values().any(func(q): return q.who == doctor and q.left): move_hand(doctor, true, _rel(_at_side(doctor, true), to, yaw), sec)
+	if not _held.values().any(func(q): return q.who == doctor and not q.left): move_hand(doctor, false, _rel(_at_side(doctor, false), to, yaw), sec)
+func _rel(t: Transform3D, at: Vector3, yaw: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, yaw), at) * doctor.transform.affine_inverse() * t
+func walk(who: Person, to: Vector3, yaw: float, sec: float) -> void:
+	var a := who.position; var ya := who.rotation.y; who.rest_later = true
+	tween(sec, func(k): who.position = a.lerp(to, k) + Vector3(0, -absf(sin(k * sec * 5.0)) * .012 * sin(k * PI), 0); who.rotation.y = lerp_angle(ya, yaw, k))
+	for i in int(sec / .6): get_tree().create_timer(i * .6 + .1).timeout.connect(func(): Snd.play("step%d" % (randi() % 4), who, -8.0))
+func _at_side(who: Person, left: bool) -> Transform3D:
+	var g := who.global_transform; var s := 1.0 if left else -1.0
+	return Person.grip(g * Vector3(.23 * s, 1.04, .26), g.basis * Vector3(-.25 * s, -.45, 1.0), Vector3.DOWN) if who == doctor and who.position.y < -.1 else Person.grip(g * Vector3(.24 * s, .98, .20), g.basis * Vector3(-.2 * s, -.7, .5), g.basis * Vector3(-s, 0, 0))
+func _hands_on(who: Person, at: Vector3, only_left := false) -> void:
+	who.rest_later = false; who.hand_l = Person.grip(at + Vector3(.10, .03, -.06), Vector3(-.2, -.35, .9), Vector3(0, -1, -.3))
+	who.hand_r = _at_side(who, false) if only_left else Person.grip(at + Vector3(-.12, .02, -.05), Vector3(.2, -.35, .9), Vector3(0, -1, -.3))
+func _hands_at(who: Person, at: Vector3, sec: float) -> void:
+	var g := who.global_basis; for left in [true, false]: move_hand(who, left, Person.grip(at + g * Vector3(.055 if left else -.055, .055, -.150), g * Vector3(-.15 if left else .15, -.45, .9), Vector3(0, -1, 0) + g * Vector3(0, 0, -.3)), sec)
+func _hands_away(who: Person, sec: float) -> void: for left in [true, false]: move_hand(who, left, _at_side(who, left), sec)
+func _feel_along() -> void:
+	for i in 4: get_tree().create_timer(.3 + i * .75).timeout.connect(func(): move_hand(doctor, true, Person.grip(Vector3(.47 + .07 * i, .945, -.70 + .015 * i), Vector3(-.1, -.4, .9), Vector3(0, -1, -.3)), .6); Snd.play("e_steel%d" % i, trolley, -13.0))
+func move_hand(who: Person, left: bool, to: Transform3D, sec: float) -> void:
+	who.rest_later = false; var a := who.hand_l if left else who.hand_r; var qa := a.basis.orthonormalized().get_rotation_quaternion(); var qb := to.basis.orthonormalized().get_rotation_quaternion()
+	var f := func(k: float):
+		var t := Transform3D(Basis(qa.slerp(qb, k)), a.origin.lerp(to.origin, k) + Vector3(0, sin(k * PI) * .035 * minf(a.origin.distance_to(to.origin) * 3.0, 1.0), 0))
+		if left: who.hand_l = t
+		else: who.hand_r = t
+	_still(who, left); who.set_meta("tw_l" if left else "tw_r", tween(sec, f))
+func _still(who: Person, left: bool) -> void:
+	var key := "tw_l" if left else "tw_r"
+	if who.has_meta(key) and who.get_meta(key).is_valid(): who.get_meta(key).kill()
+
+## How a wrist sits on a thing: which point of it is between thumb and finger, which way the fingers go, where the palm is. All in the thing's own frame.
+func _grip(left: bool, at: Vector3, fingers: Vector3, palm: Vector3) -> Transform3D:
+	var g := Person.grip(Vector3.ZERO, fingers, palm); g.origin = at - g.basis * (HOLD * Vector3(1, 1, 1 if left else -1)); return g
+## Somebody picks a thing up, and it goes where at() says. Their hand goes with it.
+func hold(n: Node3D, who: Person, left: bool, at: Vector3, fingers: Vector3, palm: Vector3, to: Callable, sec: float) -> void:
+	_still(who, left); who.rest_later = false; n.visible = true; _held[n] = {"who": who, "left": left, "grip": _grip(left, at, fingers, palm), "at": to, "was": n.global_transform, "w": 0.0, "hand": who.hand_l if left else who.hand_r}
+	var e: Dictionary = _held[n]; tween(sec, func(v): e.w = v)
+	if left: tween(minf(sec, .4), func(v): who.fine_l = v, who.fine_l, 1.0)
+	else: tween(minf(sec, .4), func(v): who.fine_r = v, who.fine_r, 1.0)
+func drop(n: Node3D) -> void:
+	if not _held.has(n): return
+	var e: Dictionary = _held[n]; _held.erase(n)
+	if e.left: tween(.3, func(v): e.who.fine_l = v, 1.0, 0.0)
+	else: tween(.3, func(v): e.who.fine_r = v, 1.0, 0.0)
+
+## Straight to the moment you have your chin on the rest, for testing.
+func _close_up() -> void:
+	_bleeding(1.1); _raise(); _lay_out(2); trolley.visible = true; trolley.position = Vector3(.60, 0, -.72); nurse.visible = false; _alone = true; loupes.visible = true; _stage(0.0); lamp.light_energy = 1.9; bounce.light_energy = .42
+	_rest_at = p.eye() + REST * Vector3(1, 1, -1); rest.visible = true; _swing.rest = 0.0; _in = true; _near = true; sit(Vector3(0, LOW, -.62), 0.0); _give(_nearest()); p.tween_dark(1.0, 0.0, .5)
+
+# ================================================================ the blood
+
+## A place on the arm of the chair: x towards your little finger, y up from its top, z towards your elbow, from the middle of your wrist.
+func _on_arm(v: Vector3) -> Vector3: return Vector3(WRIST.x * _at_arm + v.x * _at_arm, ARM + seat.position.y + v.y, WRIST.z + v.z)
+func _hand_frame() -> Transform3D: return Transform3D(Basis.from_scale(Vector3(_at_arm, 1, 1)), _on_arm(Vector3(0, WRIST.y, 0)))
+func _set_stand() -> void: stand.position = HOOK * Vector3(-_at_arm, 1, 1); strap.scale.x = _at_arm; strap.position = Vector3(WRIST.x * _at_arm, ARM, WRIST.z); sleeve.scale.x = _at_arm; sleeve.position.x = WRIST.x * _at_arm; stand.visible = true; bag.visible = true
+func _tie() -> void:
+	_tied.pinned = _hand_frame(); _tied.clasp = Hand.closed(.10, .16, .10, [Vector3(-.024, -.014, -.028), Vector3(-.046, -.016, -.056), Vector3(-.064, -.016, -.084), Vector3(-.076, -.018, -.106)]); strap.visible = true; sleeve.visible = true
+## Straight to where it has all been done, for testing.
+func _bleeding(level: float) -> void: _at_arm = -1.0; _tied = p.hands[0]; _set_stand(); _tie(); wings.visible = true; tape.visible = true; _stick = {"v": 1, "deep": .016, "yaw": 0.0, "pitch": .10, "slide": 0.0}; line.set_shader_parameter("fill", 1.0); _flow = 1.0; _level = level; _bleed(0)
+func _poke(k: String, v: float, sec: float, how := Tween.TRANS_SINE) -> void: tween(sec, func(q): _stick[k] = q, _stick[k], v, how)
+func _hurt(v: float) -> void:
+	_blue = maxf(_blue, .05 + _blue * 1.12 + .03 * v) if _blue < .7 else _blue; _tied.buzz(v, .05 + .12 * v); Snd.play("e_prick", strap, -14.0 + 9.0 * v, "Body", 1.0, 1.25 - .25 * v); p.pulse = minf(p.pulse + 2.0, 112.0)
+func _hold_wings(on: bool, sec: float) -> void:
+	var left := _at_arm > 0.0
+	if on: hold(wings, doctor, left, Vector3(0, .005, .043), Vector3(0, -.95, -.42), Vector3(0, -.30, .95), _wings_at, sec)
+	else: drop(wings); _in_hand = false
+## The point of the winged needle goes into the back of your hand from the side of the knuckles, along the vein.
+func _wings_at() -> Transform3D:
+	var f := _hand_frame(); var v: Vector3 = VEINS[_stick.v]; var b := Basis(Vector3.UP, _stick.yaw) * Basis(Vector3.RIGHT, _stick.pitch); var z: Vector3 = b * Vector3.FORWARD
+	return Transform3D(Basis(-b.x, b.y, z), v - z * float(_stick.deep)) if _at_arm > 0.0 and false else _in_scene(f, v - z * float(_stick.deep), Basis(-b.x, b.y, z))
+func _in_scene(f: Transform3D, at: Vector3, b: Basis) -> Transform3D: var z := f.basis * b.z; var y := f.basis * b.y; return Transform3D(Basis(y.cross(z), y, z).orthonormalized(), f * at)
+func _bleed(_i: int) -> void: tween(16.0, func(q): _ran = q, _ran, 1.0, Tween.TRANS_QUAD, Tween.EASE_OUT); tween(9.0, func(q): _blue = q, _blue, 1.0)
+
+func _blood(dt: float) -> void:
+	if not strap.visible and not wings.visible: return
+	if wings.visible and not _held.has(wings): wings.global_transform = _wings_at()
+	var f := _hand_frame(); _tied.bleed(f, _ran, _blue) if _tied != null else null; var w := wings.global_transform; var deep := float(_stick.deep); ridge.visible = wings.visible and deep > .002 and not _held.is_empty() or tape.visible
+	if ridge.visible: var z := (w.basis.z * Vector3(1, .15, 1)).normalized(); ridge.global_transform = Transform3D(Basis(Vector3.UP.cross(z).normalized() * .0026, Vector3.UP * (.0012 + .0006 * sin(_now * 9.0)), z * (.006 + deep * .5)), f * (VEINS[_stick.v] as Vector3) - z * deep * .45 + Vector3(0, -.0004, 0))
+	if tape.visible: tape.global_transform = Transform3D(w.basis, w * Vector3(0, .0024, .031))
+	var a := w * Vector3(0, 0, .046); var b := bag.global_transform * Vector3(0, -.024, 0); var out := a + w.basis.z * .05 + Vector3(0, .004, 0); var pts := PackedVector3Array()
+	for i in 16: var t := i / 15.0; var q := a.lerp(out, minf(t * 7.0, 1.0)).lerp(b, smoothstep(.10, 1.0, t)); q.y -= .16 * sin(clampf((t - .08) / .92, 0, 1) * PI); pts.append(q)
+	line.set_shader_parameter("pts", pts)
+	_level += _flow * dt / 62.0 * (1.0 if _level < 1.0 else .42); bag_mat.set_shader_parameter("level", _level); bag_mat.set_shader_parameter("swing", .05 * sin(_now * 1.9) * exp(-_level)); bag.rotation.z = .012 * sin(_now * 1.4); pointer.rotation.z = -TAU * _level * 27.0 / 72.0 * (1.0 + .006 * sin(_now * 6.0))
+	var faint := smoothstep(1.05, 1.9, _level) * .62; tears.set_shader_parameter("faint", faint * (1.0 + .12 * sin(_now * p.pulse / 60.0 * TAU)))
+	if _level > 1.25:                                                              # it has begun to run over
+		_drip -= dt
+		if _drip < 0.0: _drip = randf_range(1.0, 2.4); Snd.play("e_drip%d" % (randi() % 3), Vector3(stand.position.x, .02, stand.position.z), -10.0)
+		puddle.visible = true; puddle.scale = Vector3.ONE * minf((_level - 1.2) * 1.3, 1.0)
+
+# ================================================================ every frame
+
+func _process(dt: float) -> void:
+	if doctor == null: return
+	_now += dt; _follow(dt); _button(dt); _carry(); _blood(dt)
+	mask.transform = _about(POST, _swing.mask * 1.9) * Transform3D(Basis(Vector3.UP, _mask_yaw), _mask_at); rest.transform = _about(POST, _swing.rest * 1.7) * Transform3D(Basis.IDENTITY, _rest_at)
+	if mask.visible: var h := _mask_home(); _mask_at = _mask_at.lerp(h, 1.0 - exp(-dt * 7.0)); _mask_yaw = lerpf(_mask_yaw, clampf(_yaw(), -.45, .45), 1.0 - exp(-dt * 5.0))
+	stool.position = Vector3(doctor.position.x, 0, doctor.position.z); stool.visible = doctor.visible and doctor.position.y < -.1; stool.rotation.y = _rolled * 3.0
+	var look := (doctor.look - doctor.head_at()); var d := doctor._head.global_basis.inverse() * look.normalized()
+	for i in 2: big[i].set_shader_parameter("look", Vector2(d.x, d.y) * .35 + Vector2(.03 * sin(_now * 1.3), .02 * sin(_now * .9)))
+	tears.set_shader_parameter("one_view", not p.xr); tears.set_shader_parameter("seen_by", float(_only))
+	if _forced and p.pulse > 90.0: bounce.position = _eye(0.0) + Vector3(0, -.22, -.30)
+
+func _about(at: Vector3, a: float) -> Transform3D: return Transform3D(Basis.IDENTITY, at) * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -at)
+func _yaw() -> float: var f := -p.cam.global_basis.z; return atan2(-f.x, -f.z)
+func _mask_home() -> Vector3: return p.eye() + Basis(Vector3.UP, _mask_yaw) * Vector3(0, 0, -.026)
+var _mask_yaw := 0.0
+
+func _follow(dt: float) -> void:
+	var f := -p.cam.global_basis.z; var b := Basis(Vector3.UP, clampf(_yaw(), -.60, .60)) * Basis(Vector3.RIGHT, clampf(asin(clampf(f.y, -1, 1)), -.45, .45))
+	_face = Transform3D(Basis(_face.basis.orthonormalized().get_rotation_quaternion().slerp(b.get_rotation_quaternion(), 1.0 - exp(-dt * 6.0))), p.eye())
+	if not _near: return
+	# Lean back and the stool comes after you, very politely.
+	var to := Vector3(clampf(p.eye().x, -.35, .35), LOW, p.eye().z - _far); var was := doctor.position; doctor.position = was.lerp(to, 1.0 - exp(-dt * 2.2)); var by := was.distance_to(doctor.position); _rolled += by
+	if by / maxf(dt, .001) > .10 and _now > _creaked: _creaked = _now + 1.4; Snd.play("e_stool%d" % (randi() % 2), doctor.position + Vector3(0, .35, 0), -8.0)
+	_rest_at = _rest_at.lerp(p.eye() + REST * Vector3(1, 1, -1), 1.0 - exp(-dt * 5.0))
+var _creaked := 0.0
+
+func _button(dt: float) -> void:
+	if _offer == 1:
+		for h in p.hands: if h.seen and h.holding() and h.grip().distance_to(button.global_position) < .13: _give(h); break
+	var down := false
+	if _offer == 2:
+		for h in p.hands: if h.squeezing() or h.has_meta("press"): down = true
+		var s := 1.0 if _have.left else -1.0
+		if _have.seen: button.global_transform = _have.carry() * Transform3D(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), Vector3(s * .006, -.036, -.080))
+		else: button.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(.325, .795, -.12))
+		if down and not _pressed:
+			Snd.play("e_button", button, -4.0); Snd.play("e_buzz", Vector3(2.6, 1.5, -.9), -7.0); _have.buzz(.35, .03); _heard = 1.4 if _alone else 0.0
+	_pressed = down; _press = lerpf(_press, 1.0 if down else 0.0, 1.0 - exp(-dt * 30.0)); press.position.y = -.0035 * _press
+	if _heard > 0.0: _heard -= dt; doctor.look = doctor.look.lerp(Vector3(1.9, 1.5, -.5), 1.0 - exp(-dt * 5.0))
+	var a := button.global_transform * Vector3(0, -.078, 0); var b := Vector3(1.88, .42, .30); var pts := PackedVector3Array()
+	for i in 16: var t := i / 15.0; var q := a.lerp(b, t); q.y = maxf(q.y - 3.2 * t * (1.0 - t) * minf(.55, a.distance_to(b)), .02); pts.append(q)
+	cord.set_shader_parameter("pts", pts)
+
+func _carry() -> void:
+	for n: Node3D in _held.keys():
+		var e: Dictionary = _held[n]; var to: Transform3D = e.at.call(); var w := smoothstep(0.0, 1.0, float(e.w))
+		var pick := smoothstep(0.0, .35, float(e.w)); var lift := smoothstep(.30, 1.0, float(e.w)); n.global_transform = (e.was as Transform3D).interpolate_with(to, lift) if e.w < 1.0 else to
+		var g := n.global_transform.orthonormalized() * (e.grip as Transform3D); g = (e.hand as Transform3D).orthonormalized().interpolate_with(g.orthonormalized(), pick if e.w < 1.0 else 1.0); w = w
+		if e.left: e.who.hand_l = g
+		else: e.who.hand_r = g
+
+# ================================================================ the set
+
+var tape: MeshInstance3D
+var puddle: MeshInstance3D
+var nurse_mat: StandardMaterial3D
+var cloth: MeshInstance3D
+var bead: MeshInstance3D
+
+func _build() -> void:
+	process_priority = -5
+	var we := WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.060, .072, .074); env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 3.4; env.tonemap_exposure = 1.1; we.environment = env; add_child(we)
+	room = Node3D.new(); add_child(room); _walls(); _things(); _people(); _lamps(); _near_you()
+	_loops = {"clock": Snd.play("e_clock_loop", Vector3(1.30, 2.10, -3.27), -9.0), "rain": Snd.play("e_rain_loop", Vector3(0, TALL, -1.35), -6.0, "World", 1.6), "air": Snd.play("room_loop", null, -16.0)}
+	_stage(0.0); _chart_on(1.0 if from == "" else 0.0); lamp.light_energy = .55 if from == "" else 1.1
+
+func _flat(id: String, tint := Color.WHITE, n := 1.0) -> StandardMaterial3D:
+	var m := Mat.baked(id, n).duplicate() as StandardMaterial3D; m.albedo_color = tint; m.metallic = 0.0; m.metallic_texture = null; m.ao_texture = load("res://art/clinic_shade.png"); m.ao_on_uv2 = true; m.ao_light_affect = .75; return m
+
+## One side of the room, or a piece of it: q is the piece, in metres from its lower left corner as you look at it. The shade in the corners was worked out beforehand.
+func _side_of(which: String, mat: Material, q: Rect2, size: float) -> void:
+	var w: float = ROOM[1] - ROOM[0]; var d: float = ROOM[3] - ROOM[2]; var a := .05; var g := .10; var b := a + w + g; var o := {"front": Vector2(a, a), "back": Vector2(a, a + TALL + g), "floor": Vector2(a, a + 2 * TALL + 2 * g), "ceiling": Vector2(b, a), "left": Vector2(b, a + d + g), "right": Vector2(b, a + d + TALL + 2 * g)}
+	var at := func(u: float, v: float) -> Vector3:
+		match which:
+			"front": return Vector3(ROOM[0] + u, v, ROOM[2])
+			"back": return Vector3(ROOM[0] + u, v, ROOM[3])
+			"floor": return Vector3(ROOM[0] + u, 0, ROOM[2] + v)
+			"ceiling": return Vector3(ROOM[0] + u, TALL, ROOM[2] + v)
+			"left": return Vector3(ROOM[0], v, ROOM[2] + u)
+		return Vector3(ROOM[1], v, ROOM[2] + u)
+	var n: Vector3 = {"front": Vector3.BACK, "back": Vector3.FORWARD, "floor": Vector3.UP, "ceiling": Vector3.DOWN, "left": Vector3.RIGHT, "right": Vector3.LEFT}[which]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var nx := maxi(int(q.size.x / .3), 1); var ny := maxi(int(q.size.y / .3), 1); var t: Vector3 = (at.call(1.0, 0.0) - at.call(0.0, 0.0)).normalized(); var vv: Vector3 = (at.call(0.0, 1.0) - at.call(0.0, 0.0)).normalized(); var flip := t.cross(vv).dot(n) < 0.0
+	for j in ny + 1:
+		for i in nx + 1:
+			var u := q.position.x + q.size.x * i / nx; var v := q.position.y + q.size.y * j / ny
+			st.set_normal(n); st.set_tangent(Plane(t, 1.0 if flip else -1.0)); st.set_uv(Vector2(u, -v) / size); st.set_uv2((o[which] + Vector2(u, v)) / 10.0); st.add_vertex(at.call(u, v))
+	for j in ny:
+		for i in nx:
+			var k := j * (nx + 1) + i
+			for c in ([0, nx + 1, 1, 1, nx + 1, nx + 2] if not flip else [0, 1, nx + 1, 1, nx + 2, nx + 1]): st.add_index(k + c)
+	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = mat; room.add_child(m)
+
+func _walls() -> void:
+	var tile := _flat("clinic_tile"); var paint := _flat("clinic_plaster"); var w: float = ROOM[1] - ROOM[0]; var d: float = ROOM[3] - ROOM[2]; var up := 1.04; var x0: float = DOOR[0] - ROOM[0]; var x1: float = DOOR[1] - ROOM[0]
+	for s in [["back", w], ["left", d], ["right", d]]: _side_of(s[0], tile, Rect2(0, 0, s[1], up), 1.0); _side_of(s[0], paint, Rect2(0, up, s[1], TALL - up), 2.0)
+	_side_of("front", tile, Rect2(0, 0, x0, up), 1.0); _side_of("front", tile, Rect2(x1, 0, w - x1, up), 1.0); _side_of("front", paint, Rect2(0, up, x0, TALL - up), 2.0); _side_of("front", paint, Rect2(x1, up, w - x1, TALL - up), 2.0); _side_of("front", paint, Rect2(x0, DOOR[2], x1 - x0, TALL - DOOR[2]), 2.0)
+	_side_of("floor", _flat("clinic_lino"), Rect2(0, 0, w, d), 1.6)
+	var c := _flat("clinic_ceiling"); var sx: float = SKY[0] - ROOM[0]; var ex: float = SKY[1] - ROOM[0]; var sz: float = SKY[2] - ROOM[2]; var ez: float = SKY[3] - ROOM[2]
+	_side_of("ceiling", c, Rect2(0, 0, w, sz), 2.4); _side_of("ceiling", c, Rect2(0, ez, w, d - ez), 2.4); _side_of("ceiling", c, Rect2(0, sz, sx, ez - sz), 2.4); _side_of("ceiling", c, Rect2(ex, sz, w - ex, ez - sz), 2.4)
+	# the evening over the roof light, and the corridor
+	Build.panel(room, Vector3(0, TALL + .29, -1.35), Vector2(.92, .82), Vector3.DOWN, Vector3.FORWARD, Mat.glow(Color(.060, .078, .098)))
+	var h := _flat("clinic_plaster", Color(.75, .78, .72)); h.ao_enabled = false; var f := _flat("clinic_lino", Color(.7, .7, .7)); f.ao_enabled = false; var mx: float = (DOOR[0] + DOOR[1]) / 2; var z := -3.36
+	Build.panel(room, Vector3(mx, 0, z - .8), Vector2(3.2, 1.6), Vector3.UP, Vector3.FORWARD, f, Rect2(0, 0, 2, 1)); Build.panel(room, Vector3(mx, 1.3, z - 1.6), Vector2(3.2, 2.6), Vector3.BACK, Vector3.UP, h, Rect2(0, 0, 1.6, 1.3)); Build.panel(room, Vector3(mx, 2.6, z - .8), Vector2(3.2, 1.6), Vector3.DOWN, Vector3.FORWARD, h, Rect2(0, 0, 1.6, .8))
+	solid.rooms = [AABB(Vector3(ROOM[0], 0, ROOM[2]), Vector3(w, TALL, d))]; solid.block(Vector3(1.50, 0, -2.75), Vector3(1.95, 2.05, -1.48)); solid.block(Vector3(.03, 1.05, -3.31), Vector3(.57, 1.98, -3.17))
+
+func _things() -> void:
+	var n: Node3D = load("res://art/clinic_room.glb").instantiate(); room.add_child(n)
+	pane = _own("clinic_room"); pane.emission_enabled = true; pane.emission = Color(.62, .66, .50); pane.emission_energy_multiplier = .55
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): m.material_override = pane if m.name == "glass" else Mat.baked("clinic_room"); if m.name in ["glass", "door"]: door.append(m)
+	chart = ShaderMaterial.new(); chart.shader = load("res://episodes/eye_of_the_needle/chart.gdshader"); chart.set_shader_parameter("letters", load("res://art/clinic_chart.png")); Build.panel(room, Vector3(.30, 1.52, -3.3 + .099), Vector2(.504, .860), Vector3.BACK, Vector3.UP, chart)
+	for q in [["dial", Vector3(1.30, 2.10, -3.3 + .028), Vector2(.254, .254), Vector3.BACK], ["section", Vector3(1.895, 1.62, -.62), Vector2(.44, .60), Vector3.LEFT], ["colour", Vector3(-1.895, 1.62, -1.22), Vector2(.32, .44), Vector3.RIGHT], ["wash", Vector3(1.30, 1.50, -3.295), Vector2(.28, .40), Vector3.BACK]]:
+		var m := StandardMaterial3D.new(); m.albedo_texture = load("res://art/clinic_%s.png" % q[0]); m.roughness = .35 if q[0] != "wash" else .7; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; Build.panel(room, q[1], q[2], q[3], Vector3.UP, m)
+	_glass_eyes()
+	seat = Node3D.new(); room.add_child(seat); chair = Build.model(seat, "clinic_chair", Mat.baked("clinic_chair")); _cape(); _for_blood()
+	mask = Build.model(room, "clinic_mask", Mat.baked("clinic_mask")); mask.visible = false; for q in ["lens_l", "lens_r"]: lens.append(mask.find_child(q, true, false))
+	for s in [-1.0, 1.0]:
+		var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(1.0, .86, .62, .07); film.append(m); Build.panel(mask, Vector3(.032 * s, 0, -.020), Vector2(.040, .040), Vector3.BACK, Vector3.UP, m)
+	rest = Build.model(room, "clinic_rest", Mat.baked("clinic_rest")); rest.visible = false
+	# the trolley, and what can be picked up from it
+	var all: Node3D = load("res://art/clinic_tools.glb").instantiate(); var mat := Mat.baked("clinic_tools"); trolley = Node3D.new(); room.add_child(trolley); trolley.visible = false; trolley.position = Vector3(.60, 0, -.72)
+	thin = ShaderMaterial.new(); thin.shader = load("res://episodes/eye_of_the_needle/lone.gdshader"); for k in [["skin", "a"], ["bumps", "n"], ["orm", "r"]]: thin.set_shader_parameter(k[0], load("res://art/clinic_tools_%s.png" % k[1]))
+	var get := func(id: String, to: Node3D, m: Material) -> MeshInstance3D: var q: MeshInstance3D = all.find_child(id, true, false).duplicate(); q.transform = Transform3D.IDENTITY; q.material_override = m; to.add_child(q); return q
+	get.call("mesh", trolley, mat); cloth = Build.mesh(trolley, _draped(), Vector3(0, TRAY, 0), _own("sheet", Color(.15, .27, .25)))
+	syringe = Node3D.new(); trolley.add_child(syringe); syringe.position = Vector3(.150, TRAY + .008, -.075); get.call("syringe", syringe, thin); plunger = get.call("plunger", syringe, thin)
+	var g := Mat.plain(Color(.80, .88, .86, .20), .05); g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; g.metallic_specular = .8; Build.tube(syringe, Vector3(0, 0, .0918), Vector3(0, 0, .1518), .0064, g, 20)
+	cap = get.call("cap", syringe, mat); cap.position = Vector3(0, 0, -.004); var ball := SphereMesh.new(); ball.radius = .0011; ball.height = .0024; ball.radial_segments = 10; ball.rings = 6; bead = Build.mesh(syringe, ball, Vector3(0, -.0008, -.0004), Mat.plain(Color(.92, .90, .72, 1), .02)); bead.visible = false
+	for i in 2: var c: MeshInstance3D = get.call("clip", p.cam, _for_eye(i)); c.position = Vector3(HALF * (1 if i == 1 else -1), 0, -.036); c.scale = Vector3(1.64 * (1 if i == 1 else -1), 1.64, 1.64); c.visible = false; c.extra_cull_margin = 1.0; clip.append(c)
+	drops = get.call("drops", room, mat); drops.visible = false; button = Node3D.new(); room.add_child(button); button.position = Vector3(1.10, 1.0, -2.2); get.call("button", button, mat); press = get.call("press", button, mat); button.visible = false
+	file = Node3D.new(); room.add_child(file); get.call("file", file, mat); var pm := StandardMaterial3D.new(); pm.albedo_texture = load("res://art/clinic_form.png"); pm.roughness = .8; pm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; Build.panel(file, Vector3(.002, -.001, .0014), Vector2(.210, .296), Vector3.BACK, Vector3.UP, pm); file.visible = false; file.position = Vector3(-.9, .9, -1.7); all.free()
+	for q in [drops, button, file, syringe]: for m: GeometryInstance3D in q.find_children("*", "GeometryInstance3D", true, false): m.extra_cull_margin = .2
+	cord = ShaderMaterial.new(); cord.shader = load("res://episodes/eye_of_the_needle/cable.gdshader"); cord.set_shader_parameter("skin", Color(.10, .10, .10)); var o := _flex(cord); button.add_child(o); o.top_level = true
+	stool = Node3D.new(); room.add_child(stool); var dark := Mat.plain(Color(.03, .03, .032), .45); Build.tube(stool, Vector3(0, .10, 0), Vector3(0, .46, 0), .028, dark)
+	for i in 5: var a := TAU * i / 5.0; var e := Vector3(cos(a) * .27, .055, sin(a) * .27); Build.tube(stool, Vector3(0, .13, 0), e + Vector3(0, .03, 0), .016, dark, 8); Build.tube(stool, e + Vector3(-sin(a) * .016, -.027, cos(a) * .016), e + Vector3(sin(a) * .016, -.027, -cos(a) * .016), .028, dark, 14)
+
+func _own(id: String, tint := Color.WHITE) -> StandardMaterial3D: var m := Mat.baked(id).duplicate() as StandardMaterial3D; m.albedo_color = tint; return m
+func _for_eye(i: int) -> ShaderMaterial: var m := thin.duplicate() as ShaderMaterial; m.set_shader_parameter("only", i); m.set_shader_parameter("shine", .8); return m
+
+## Two trays of glass eyes in the cupboard. All of them look at the chair.
+func _glass_eyes() -> void:
+	var ball := SphereMesh.new(); ball.radius = .0122; ball.height = .0244; ball.radial_segments = 16; ball.rings = 10; var i := 0
+	for q in [[1.187, Color(.17, .25, .29)], [1.447, Color(.16, .085, .035)]]:
+		var m := ShaderMaterial.new(); m.shader = load("res://core/eye.gdshader"); m.set_shader_parameter("iris", q[1]); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = ball; mm.instance_count = 18
+		for a in 9:
+			for b in 2:
+				var at := Vector3(1.745 + .055 * b, q[0] + .006, -2.72 + .15 + a * .1125); mm.set_instance_transform(a * 2 + b, Transform3D(Basis.looking_at(at - SIT, Vector3.UP) if i != 13 else Basis.looking_at(Vector3(0, 1, .2), Vector3.RIGHT), at)); i += 1
+		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = m; room.add_child(o)
+
+## The strap, the needle with wings, the stand with its balance, and the bag.
+func _for_blood() -> void:
+	var all: Node3D = load("res://art/clinic_draw.glb").instantiate(); var mat := Mat.baked("clinic_draw"); var get := func(id: String, to: Node3D) -> MeshInstance3D: var q: MeshInstance3D = all.find_child(id, true, false).duplicate(); q.transform = Transform3D.IDENTITY; q.material_override = mat; to.add_child(q); return q
+	strap = Node3D.new(); seat.add_child(strap); get.call("mesh", strap); strap.visible = false; wings = get.call("wings", room); wings.visible = false; wings.position = Vector3(-.55, .95, -.75); wings.extra_cull_margin = .1
+	stand = Node3D.new(); room.add_child(stand); get.call("stand", stand); pointer = get.call("pointer", stand); pointer.position = Vector3(0, 1.02, .034); stand.visible = false; stand.scale = Vector3(1, .92, 1)
+	bag_mat = ShaderMaterial.new(); bag_mat.shader = load("res://episodes/eye_of_the_needle/bag.gdshader"); bag_mat.set_shader_parameter("label", load("res://art/clinic_bag.png")); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 0
+	for s in [1.0, -1.0]:
+		for j in 25: for i in 17: st.set_uv(Vector2(i / 16.0, j / 24.0)); st.set_normal(Vector3(0, 0, s)); st.add_vertex(Vector3((i / 16.0 * 2.0 - 1.0) * .056, j / 24.0 * .172, s))
+		for j in 24: for i in 16: var a := n + j * 17 + i; for q in ([a, a + 17, a + 1, a + 1, a + 17, a + 18] if s > 0.0 else [a, a + 1, a + 17, a + 1, a + 18, a + 17]): st.add_index(q)
+		n += 25 * 17
+	bag = MeshInstance3D.new(); bag.mesh = st.commit(); bag.material_override = bag_mat; bag.custom_aabb = AABB(Vector3(-.08, -.04, -.05), Vector3(.16, .24, .10)); stand.add_child(bag); bag.position = Vector3(0, .655, .004); bag.visible = false; get.call("ports", bag)
+	line = ShaderMaterial.new(); line.shader = load("res://episodes/eye_of_the_needle/cable.gdshader"); line.set_shader_parameter("r", .0019); line.set_shader_parameter("skin", Color(.50, .52, .49)); line.set_shader_parameter("rough", .15); line.set_shader_parameter("fill", 0.0); var o := _flex(line); wings.add_child(o); o.top_level = true
+	var skin := Mat.plain(Color(.66, .47, .37), .62); var ball := SphereMesh.new(); ball.radius = 1.0; ball.height = 2.0; ball.radial_segments = 16; ball.rings = 10; ridge = Build.mesh(room, ball, Vector3.ZERO, skin); ridge.visible = false; ridge.top_level = true; ridge.extra_cull_margin = .1
+	var plaster := Mat.plain(Color(.60, .55, .44), .85); var tb := BoxMesh.new(); tb.size = Vector3(.052, .0006, .012); tape = Build.mesh(room, tb, Vector3.ZERO, plaster); tape.visible = false; tape.top_level = true
+	var pool := CylinderMesh.new(); pool.top_radius = .17; pool.bottom_radius = .18; pool.height = .003; pool.radial_segments = 40; pool.rings = 0; puddle = Build.mesh(stand, pool, Vector3(.03, .002, .06), Mat.plain(Color(.055, .003, .002), .05)); puddle.visible = false; all.free()
+
+func _flex(m: ShaderMaterial) -> MeshInstance3D:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 91: for s in 7: st.set_normal(Vector3.UP); st.set_uv(Vector2(s / 6.0, i / 90.0)); st.add_vertex(Vector3.ZERO)
+	for i in 90: for s in 6: for q in [[0, s], [1, s], [0, s + 1], [0, s + 1], [1, s], [1, s + 1]]: st.add_index((i + q[0]) * 7 + q[1])
+	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = m; o.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 4, 6)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return o
+
+## A sheet over your lap, tucked in behind.
+func _cape() -> void:
+	var line := [Vector3(0, 1.00, .06), Vector3(0, .90, -.02), Vector3(0, .77, -.09), Vector3(0, .700, -.19), Vector3(0, .682, -.34), Vector3(0, .680, -.50), Vector3(0, .655, -.60), Vector3(0, .56, -.655), Vector3(0, .40, -.670), Vector3(0, .26, -.660)]
+	var half := [.15, .20, .225, .25, .25, .25, .245, .24, .245, .25]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var N := 20; var c := Curve3D.new(); for q in line: c.add_point(q)
+	for j in 37:
+		var t := j / 36.0 * 9.0; var k := mini(int(t), 8); var f := t - k; var o: Vector3 = (line[k] as Vector3).cubic_interpolate(line[k + 1], line[maxi(k - 1, 0)], line[mini(k + 2, 9)], f); var w: float = lerpf(half[k], half[k + 1], f)
+		for i in N + 1:
+			var u := (i / float(N) * 2.0 - 1.0); var r := absf(u); var side := pow(r, 5.0); var legs := .022 * cos(u * PI * 2.0) * smoothstep(2.0, 4.0, t) * (1.0 - side); var fold := .006 * sin(u * 17.0 + t * 1.3) * smoothstep(4.0, 9.0, t) + .007 * sin(u * 9.0 - t * 2.1 + sin(t * 1.7) * .8) + .005 * pow(absf(sin(u * 5.0 + t * 1.4 + sin(u * 3.0))), 6.0)
+			var back := smoothstep(6.2, 7.6, t); st.set_uv(Vector2(u * .5, t * .13)); st.add_vertex(o + Vector3(u * w, (-.16 * side - legs * .0 + fold) * (1.0 - back) - legs * (1.0 - back), (.10 * side + fold * 2.0 - legs) * back))
+	for j in 36: for i in N: var a := j * (N + 1) + i; for q in [a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2]: st.add_index(q)
+	st.generate_normals(); st.generate_tangents(); var m := _own("sheet", Color(.17, .25, .24)); m.normal_scale = 1.6; m.cull_mode = BaseMaterial3D.CULL_DISABLED; Build.mesh(seat, st.commit(), Vector3(0, .06, 0), m)
+	# and over the arm that is strapped down, as far as the wrist
+	st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var U := 36; var T := 30
+	for j in T + 1:
+		var t := j / float(T); var z := lerpf(-.126, .22, t); var hem := exp(-t * 14.0); var wide := smoothstep(0.0, .5, t)
+		for i in U + 1:
+			var u := i / float(U) * 2.0 - 1.0; var a := clampf(absf(u) * 1.5, 0.0, 1.0) * PI * .5; var fall := maxf(absf(u) * 1.5 - 1.0, 0.0); var side := smoothstep(.1, .5, absf(u))
+			var crease := .0075 * pow(absf(sin(u * 4.3 + z * 21.0 + .9 * sin(z * 17.0 + u * 2.0))), 5.0) * (1.0 - hem) + .0045 * pow(absf(sin(z * 34.0 - u * 6.0 + 1.3)), 4.0) * side + .0016 * sin(z * 95.0 + u * 14.0)
+			var up := Vector3(signf(u) * sin(a), maxf(cos(a), .15), 0).normalized(); var w := lerpf(.043, .062, wide); var hi := lerpf(.050, .072, wide)
+			st.set_uv(Vector2(u * .3 + .3, t * .3)); st.add_vertex(Vector3(signf(u) * (sin(a) * w + fall * .046 + .010 * sin(z * 40.0 + 1.0) * fall), cos(a) * hi - fall * .26 * (1.0 + .3 * sin(z * 30.0)), z + (.007 * sin(u * 8.0) + .004 * sin(u * 19.0)) * hem) + up * (crease + .0035 * hem))
+	for j in T: for i in U: var a := j * (U + 1) + i; for q in [a, a + 1, a + U + 1, a + 1, a + U + 2, a + U + 1]: st.add_index(q)
+	st.generate_normals(); st.generate_tangents(); var piv := Node3D.new(); seat.add_child(piv); sleeve = Build.mesh(piv, st.commit(), Vector3(WRIST.x, ARM, WRIST.z + .128), m); sleeve.visible = false
+func _draped() -> Mesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in 17:
+		for i in 25:
+			var u := i / 24.0 * 2.0 - 1.0; var v := j / 16.0 * 2.0 - 1.0; var y := .004; for q in [Vector4(-.65, .1, .10, .022), Vector4(-.36, .1, .09, .012), Vector4(-.10, .1, .07, .012), Vector4(.2, .1, .06, .012), Vector4(.55, .05, .06, .016)]: y = maxf(y, q.w * exp(-pow((u - q.x) / q.z, 2.0) - pow((v - q.y) / .62, 4.0)))
+			var over := maxf(absf(u) - .94, 0.0) + maxf(absf(v) - .94, 0.0); st.set_uv(Vector2(u, v) * .35); st.add_vertex(Vector3(u * .285, y + .003 * sin(u * 14.0 + v * 5.0) - over * .25, v * .195))
+	for j in 16: for i in 24: var a := j * 25 + i; for q in [a, a + 1, a + 25, a + 1, a + 26, a + 25]: st.add_index(q)
+	st.generate_normals(); st.generate_tangents(); return st.commit()
+
+func _people() -> void:
+	doctor = Person.new(); add_child(doctor); doctor.setup("head_c", Color(.60, .45, .38), Color(.24, .32, .36)); nurse = Person.new(); add_child(nurse); nurse.setup("head_d", Color(.36, .23, .165), Color(.10, .055, .028))
+	for e in doctor._eyes: ((e as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("cloud", .85)
+	for q in [[doctor, Color(.74, .72, .62)], [nurse, Color(.80, .90, 1.0)]]:
+		var m := Mat.baked("gown", .4).duplicate() as StandardMaterial3D; m.albedo_color = q[1]
+		for b: MeshInstance3D in q[0]._s.find_children("*", "MeshInstance3D", true, false) + ([] if not q[0]._s.get_parent() is MeshInstance3D else [q[0]._s.get_parent()]): b.material_override = m
+		if q[0] == nurse: nurse_mat = m
+	var ap: Node3D = load("res://art/apron.glb").instantiate(); var am := Mat.baked("apron").duplicate() as StandardMaterial3D; am.metallic = 0.0; am.metallic_texture = null; am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; am.alpha_scissor_threshold = .5; am.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var sk: MeshInstance3D = ap.find_children("*", "MeshInstance3D", true, false)[0]; sk.get_parent().remove_child(sk); doctor._s.add_child(sk); sk.owner = null; sk.skeleton = NodePath(".."); sk.material_override = am; sk.custom_aabb = AABB(Vector3(-1.2, -.2, -1.2), Vector3(2.4, 2.4, 2.4)); ap.free()
+	loupes = Build.model(doctor._head, "clinic_loupes", Mat.baked("clinic_loupes")); loupes.visible = false
+	for s in [-1.0, 1.0]:
+		var at := Transform3D(Basis.IDENTITY, Vector3(.0315 * s, .004, .0965)) * Transform3D(Basis(Vector3.UP, -.10 * s) * Basis(Vector3.RIGHT, .10), Vector3.ZERO); var m := ShaderMaterial.new(); m.shader = load("res://episodes/eye_of_the_needle/loupe.gdshader"); big.append(m)
+		var q := QuadMesh.new(); q.size = Vector2(.0212, .0212); var o := Build.mesh(loupes, q, Vector3.ZERO, m); o.transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 0, .0325)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var g := ShaderMaterial.new(); g.shader = load("res://episodes/eye_of_the_needle/spark.gdshader"); glints.append(g); var k := QuadMesh.new(); k.size = Vector2(.030, .030); var w := Build.mesh(doctor._head, k, Vector3(.0315 * s, .006, .140), g); w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## He pulls the lamp over: from where it hangs, onto this place.
+func _light_on(to: Vector3, power: float, sec: float) -> void:
+	var a := lamp.quaternion; var b := Transform3D(Basis.IDENTITY, lamp.position).looking_at(to, Vector3.FORWARD).basis.get_rotation_quaternion(); var e := lamp.light_energy
+	tween(sec, func(v): lamp.quaternion = a.slerp(b, v); lamp.light_energy = lerpf(e, power, v))
+func _lamps() -> void:
+	chart_light = Build.soft_light(self, Vector3(.30, 1.52, -2.95), Color(1.0, .94, .80), 1.25, 3.4)
+	lamp = SpotLight3D.new(); add_child(lamp); lamp.look_at_from_position(Vector3(.20, 1.98, -.22), Vector3(.02, .9, -.62), Vector3.FORWARD); lamp.spot_range = 3.0; lamp.spot_angle = 44; lamp.spot_angle_attenuation = 1.7; lamp.spot_attenuation = 1.0; lamp.light_color = Color(1.0, .93, .82); lamp.shadow_enabled = true; lamp.shadow_bias = .05; lamp.shadow_normal_bias = 2.0; lamp.shadow_blur = 1.8
+	lamp_glow = glow(self, lamp.position, .26, Color(1.0, .90, .74), .9)
+	fill = Build.soft_light(self, Vector3(-.25, 2.35, -1.45), Color(.70, .84, .88), .34, 4.6); bounce = Build.soft_light(self, Vector3(0, 1.05, -.32), Color(1.0, .88, .74), .16, 1.3); hall = Build.soft_light(self, Vector3(-1.1, 2.2, -4.1), Color(.92, .95, .74), 0.0, 2.6)
+
+func _near_you() -> void:
+	tears = ShaderMaterial.new(); tears.shader = load("res://episodes/eye_of_the_needle/tears.gdshader"); tears.render_priority = 110; for k in ["wet", "milk", "cup"]: tears.set_shader_parameter(k, Vector2.ZERO)
+	var q := QuadMesh.new(); q.size = Vector2(.9, .9); film_near = Build.mesh(p.cam, q, Vector3(0, 0, -.12), tears); film_near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; film_near.extra_cull_margin = 2.0
+	spark_mat = ShaderMaterial.new(); spark_mat.shader = load("res://episodes/eye_of_the_needle/spark.gdshader"); var s := QuadMesh.new(); s.size = Vector2(.060, .060); spark = Build.mesh(self, s, Vector3(0, 1.3, -1.6), spark_mat); spark.visible = false; spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+var film_near: MeshInstance3D
+
+func _exit_tree() -> void:
+	if is_instance_valid(film_near): film_near.queue_free()
+	for c in clip: if is_instance_valid(c): c.queue_free()

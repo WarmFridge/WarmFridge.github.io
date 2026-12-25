@@ -341,6 +341,8 @@ def head(name, age, seed, hair, tone):
     bake(name, shells, 2048, paint, head_fine, ao_scale=.9, detail=.8)
 def head_a(): head('head_a', 1.0, 0.0, [.42, .40, .38], [.735, .535, .435])
 def head_b(): head('head_b', 0.12, 9.0, [.105, .070, .055], [.640, .435, .335])
+def head_c(): head('head_c', 1.25, 4.0, [.62, .60, .56], [.700, .520, .440])          # Dr. Amory
+def head_d(): head('head_d', 0.40, 6.5, [.060, .042, .036], [.455, .290, .205])          # Nurse Bell
 
 # Surgical gown with gloved hands. T-pose, 1.78 m, facing +z. Colour: y = glove.
 SH, EL, WR = (0.185, 1.445, -0.02), (0.462, 1.445, -0.025), (0.715, 1.445, -0.015)
@@ -407,6 +409,39 @@ def gown():
         if k == 1: return (noise(p * 420) - .5) * .00022
         return (noise(p * V(90, 45, 90)) - .5) * .0030 + (noise(p * V(210, 100, 210)) - .5) * .0010
     bake('gown', shells, 2048, paint, fine, b, .034, 1.0, weights, detail=2.0)
+
+# An apron for a man who expects to be splashed: the front of the gown, a little further out, with the same bones. Its outline is in the picture.
+def apron():
+    import json, struct
+    from sculpt import OUT, write_glb, save_png
+    b = open(os.path.join(OUT, 'gown.glb'), 'rb').read(); L = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + L]); off = 28 + L
+    def acc(i):
+        a = j['accessors'][i]; bv = j['bufferViews'][a['bufferView']]; n = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]; return np.frombuffer(b, {5126: np.float32, 5121: np.uint8, 5123: np.uint16, 5125: np.uint32}[a['componentType']], a['count'] * n, off + bv.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, n)
+    pr = j['meshes'][0]['primitives'][0]; at = pr['attributes']; v, n, idx, w = acc(at['POSITION']).astype(float), acc(at['NORMAL']).astype(float), acc(at['JOINTS_0']), acc(at['WEIGHTS_0']) / 255.; t = acc(pr['indices']).reshape(-1, 3).astype(int)
+    # the same point can be several corners: weld them, then smooth, so that it hangs like one stiff sheet
+    key = np.round(v * 5e3).astype(int); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); V_, N_ = v[first], np.zeros((len(first), 3)); np.add.at(N_, inv, n); N_ /= np.linalg.norm(N_, axis=1)[:, None] + 1e-9; F_ = inv[t]; F_ = F_[(F_[:, 0] != F_[:, 1]) & (F_[:, 1] != F_[:, 2]) & (F_[:, 0] != F_[:, 2])]
+    keep = (np.abs(V_[:, 0]) < .262) & (V_[:, 1] > .44) & (V_[:, 1] < 1.53) & (N_[:, 2] > -.15) & (V_[:, 2] > -.10); F_ = F_[keep[F_].all(1)]; used = np.unique(F_); m = np.full(len(V_), -1); m[used] = np.arange(len(used)); V_, N_, F_ = V_[used], N_[used], m[F_]; idx, w = idx[first][used], w[first][used]
+    e = np.concatenate([F_[:, [0, 1]], F_[:, [1, 2]], F_[:, [2, 0]]]); e = np.concatenate([e, e[:, ::-1]]); deg = np.bincount(e[:, 0], minlength=len(V_))[:, None]
+    base = V_.copy()
+    for i in range(26): s = np.zeros_like(V_); np.add.at(s, e[:, 0], V_[e[:, 1]]); V_ = V_ * .45 + .55 * s / deg
+    V_[:, [0, 1]] = base[:, [0, 1]]; V_[:, 2] = np.maximum(V_[:, 2], base[:, 2]) + .007; V_[:, 0] *= 1.02
+    fn = np.cross(V_[F_[:, 1]] - V_[F_[:, 0]], V_[F_[:, 2]] - V_[F_[:, 0]]); N_ = np.zeros_like(V_); [np.add.at(N_, F_[:, i], fn) for i in range(3)]; N_ /= np.linalg.norm(N_, axis=1)[:, None]
+    uv = np.stack([V_[:, 0] / .56 + .5, (1.53 - V_[:, 1]) / 1.12], 1); tg = V(1, 0, 0) - N_ * N_[:, :1]; tg /= np.linalg.norm(tg, axis=1)[:, None]; tg = np.c_[tg, np.full(len(tg), -1.) if False else np.ones(len(tg))]
+    write_glb('apron', V_, F_, N_, tg, uv, [dict(n=q['name'], p=-1, a=(0, 0, 0)) for q in j['nodes'][1:]] and bones_of(j), (idx, w)); print('apron', len(V_), 'verts', len(F_), 'tris')
+    # ---- the picture: thick black rubber, gone brown at the folds, wiped but not washed
+    W, H = 512, 1024; y, x = np.mgrid[:H, :W].astype(float); X, Y = (x / W - .5) * .56, 1.53 - y / H * 1.12; q = np.stack([X, Y, 0 * X], -1).reshape(-1, 3); f = lambda k, o=5: fbm(q * k, o).reshape(H, W); st = lambda a, b, z: np.clip((z - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((z - a) / (b - a), 0, 1))
+    half = np.where(Y > 1.10, .118 + .115 * st(1.30, 1.08, Y), .233); d = np.minimum(half - np.abs(X), np.minimum(1.375 - Y, Y - .47)); strap = .013 - np.abs(np.abs(X) - (.098 - .020 * st(1.37, 1.52, Y))); strap = np.where(Y > 1.36, strap, -1); tie = np.where(np.abs(X) > .20, .011 - np.abs(Y - 1.085), -1); d = np.maximum(np.maximum(d, strap), tie)
+    a = (d > 0).astype(float); hem = np.exp(-((d - .011) / .0012) ** 2); big, mid, fin = f(5.), f(V(26, 9, 26)), f(170., 3); c = np.array([.030, .027, .026]) * (.75 + .6 * big)[..., None]; mix_ = lambda p, r, k: p * (1 - k[..., None]) + np.array(r) * k[..., None]
+    c = mix_(c, (.120, .080, .052), .55 * st(.52, .72, mid)); c = mix_(c, (.30, .27, .23), .16 * st(.60, .74, f(V(60, 14, 60), 4))); c = mix_(c, (.010, .009, .009), .8 * hem)
+    run = st(.56, .70, f(V(30, 2.2, 30), 4)) * st(1.34, 1.18, Y) * st(.60, .95, Y); spl = st(.655, .70, f(46., 4)) * np.exp(-((X - .03) / .13) ** 2 - ((Y - 1.10) / .20) ** 2); old = np.clip(.75 * run * np.exp(-((X + .02) / .12) ** 2) + spl, 0, 1); c = mix_(c, (.085, .018, .010), .85 * old)
+    h_ = .0016 * mid + .0004 * fin + .0010 * hem - .0015 * st(.012, .0, d); gx = np.gradient(h_, .56 / W, axis=1); gy = np.gradient(h_, 1.12 / H, axis=0); nn = np.stack([-gx * 1.3, gy * 1.3, np.ones_like(gx)], -1); nn /= np.linalg.norm(nn, axis=-1, keepdims=True)
+    from PIL import Image; srgb = np.clip(c, 0, 1) ** (1 / 2.2); Image.fromarray((np.dstack([srgb, a]) * 255).round().astype(np.uint8)).save(os.path.join(OUT, 'apron_a.png'), optimize=True); save_png(os.path.join(OUT, 'apron_n.png'), nn * .5 + .5); save_png(os.path.join(OUT, 'apron_r.png'), np.stack([np.ones((H, W)) * .95, np.clip(.30 + .25 * mid - .12 * old + .12 * fin, .12, 1), 0 * X], -1))
+
+def bones_of(j):
+    """The bones of a model written by sculpt.py, back in the shape write_glb() wants them."""
+    N = j['nodes'][1:]; up = {c - 1: i for i, q in enumerate(N) for c in q.get('children', [])}; at = {}
+    for i, q in enumerate(N): at[i] = np.array(q['translation'], float) + (at[up[i]] if i in up else 0)
+    return [dict(n=q['name'], p=up.get(i, -1), a=tuple(at[i])) for i, q in enumerate(N)]
 
 # ---------------------------------------------------------------- the roach (centimetres, head towards +z). Colour: y leg weight, z leg phase, w wing case
 def roach_parts(p):
