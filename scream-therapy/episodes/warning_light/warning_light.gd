@@ -682,10 +682,10 @@ func _shader(id: String, tex := "", airy := true) -> ShaderMaterial:
 func _build() -> void:
 	process_priority = -5; var we := WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.44, .52, .66); env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 5.0; env.tonemap_exposure = 1.12; we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.light_color = Color(1, .74, .46); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 6.0; sun.shadow_bias = .03; add_child(sun); sun.look_at_from_position(Vector3(-.459, .30, .888), Vector3.ZERO)
-	outside = _shader("outside"); outside.render_priority = -100; for k in ["land", "site"]: outside.set_shader_parameter(k, load("res://art/%s_a.png" % k)); outside.set_shader_parameter("cloud", load("res://art/cloud.png"))
+	outside = _shader("outside"); outside.render_priority = -100; outside.set_shader_parameter("land", load("res://art/land_a.png")); outside.set_shader_parameter("cloud", load("res://art/cloud.png"))
 	var ball := SphereMesh.new(); ball.radius = 2900.0; ball.height = 5800.0; ball.radial_segments = 32; ball.rings = 16; var sky := Build.mesh(self, ball, Vector3.ZERO, outside); sky.extra_cull_margin = 6000.0; sky.set_script(load("res://episodes/slack_water/follow.gd")); sky.set("ear", p)
 	# on the ground
-	land = Node3D.new(); add_child(land); var things := _shader("props"); for id in ["trees", "village", "site"]: Build.model(land, id, things)
+	land = preload("res://episodes/warning_light/land.gd").new(); add_child(land); land.setup(_shader, outside)
 	# the mast
 	mast = Node3D.new(); add_child(mast); lattice = _shader("mast", "mast"); for m: MeshInstance3D in Build.model(mast, "mast", lattice).find_children("*", "MeshInstance3D", true, false): m.extra_cull_margin = 40.0
 	stays = _shader("stay"); _make_stays()

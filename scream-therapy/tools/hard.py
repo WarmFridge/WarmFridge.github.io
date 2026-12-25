@@ -33,6 +33,15 @@ def curve(P, n=4):
         for t in np.arange(n) / n: out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
     return np.array(out + [P[-1]])
 
+def coons(c0, c1, d0, d1, bulge=None):
+    """A skin stretched between four lines: c0 and c1 run the same way, d0 joins their beginnings and d1 their ends. bulge(u, v) lifts it off along its normal; u runs along c0, v along d0."""
+    c0, c1, d0, d1 = (np.asarray(q, float) for q in (c0, c1, d0, d1)); m, n = len(c0), len(d0); u = np.linspace(0, 1, m)[None, :, None]; v = np.linspace(0, 1, n)[:, None, None]
+    P = (1 - v) * c0[None] + v * c1[None] + (1 - u) * d0[:, None] + u * d1[:, None] - ((1 - u) * (1 - v) * c0[0] + u * (1 - v) * c0[-1] + (1 - u) * v * c1[0] + u * v * c1[-1])
+    if bulge: N = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1)); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9); P = P + N * np.array([[bulge(a, b) for a in u.ravel()] for b in v.ravel()])[..., None]
+    return P
+def even(P, n):
+    """The same line with n points at even distances."""
+    P = np.asarray(P, float); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; t = np.linspace(0, L[-1], n); return np.stack([np.interp(t, L, P[:, k]) for k in range(P.shape[1])], -1)
 def ears(P):
     """Triangles of a simple outline in the plane, counter-clockwise."""
     P = np.asarray(P, float); ix = list(range(len(P))); area = lambda a, b, c: (P[b, 0] - P[a, 0]) * (P[c, 1] - P[a, 1]) - (P[c, 0] - P[a, 0]) * (P[b, 1] - P[a, 1]); out = []
@@ -140,9 +149,10 @@ class Kit:
             if head == 'hex': s.loft([[V(r * c * np.cos(a), r * c * np.sin(a), z) for a in np.arange(6) / 6 * 2 * np.pi] for c, z in ((1, -r * .3), (1, r * .55), (.86, r * .7))], mat, (False, True), 40)
             else: s.loft([[V(r * c * np.cos(a), r * c * np.sin(a), z) for a in np.arange(8) / 8 * 2 * np.pi] for c, z in ((1, -r * .2), (.94, r * .26), (.55, r * .55))], mat, (False, True), 70)
     # ---- out
-    def bake(s, name, size=1024, mats=None, rays=40, near=.012, far=None, tone=None, floor=None, eyes=None, away=.25, keep=()):
+    def bake(s, name, size=1024, mats=None, rays=40, near=.012, far=None, tone=None, floor=None, eyes=None, away=.25, keep=(), sun=None, room=None):
         """Writes art/<name>.glb and its textures. near is how wide the worn edges and the dirt in the joints are, in metres. floor: the height of the ground it stands on.
-        Triangles that cannot be seen from anywhere are left out (not in the nodes named in keep). eyes: where people look at it from; what is turned away from all of them gets fewer texels."""
+        Triangles that cannot be seen from anywhere are left out (not in the nodes named in keep). Whatever is in the nodes glass and lens lets everything through. eyes: where people look at it from; what is turned away from all of them gets fewer texels.
+        sun: the way to a low sun that never moves, for things that stand still. How much of it gets through then takes the place of the metal in <name>_r.png. room: triangles of whatever else could stand in its way."""
         import xatlas
         mats = {**MATS, **(mats or {})}; size = min(size, int(os.environ.get('SMALL', size))); at = xatlas.Atlas()
         for p in s.parts:
@@ -160,10 +170,10 @@ class Kit:
             p['N'], p['V'], p['Q'], p['T'] = np.array(N), v[sv], p['q'][sv], np.array(tn)
         # everything the rays can hit
         from embreex import rtcore_scene; from embreex.mesh_construction import TriangleMesh
-        tris = np.concatenate([put(x, p['v'])[p['t']] for p in s.parts for x in p['xf']]); tris = tris if floor is None else np.concatenate([tris, [[V(-1e3, floor, -1e3), V(0, floor, 2e3), V(2e3, floor, -1e3)]]]); sc = rtcore_scene.EmbreeScene(); TriangleMesh(sc, tris.astype(np.float32)); q3 = np.concatenate([p['v'] for p in s.parts]); ext = float((q3.max(0) - q3.min(0)).max()); far = far or min(ext * .35, 1.5)
+        tris = np.concatenate([put(x, p['v'])[p['t']] for p in s.parts if p['node'] not in ('glass', 'lens') for x in p['xf']]); tris = tris if floor is None else np.concatenate([tris, [[V(-1e3, floor, -1e3), V(0, floor, 2e3), V(2e3, floor, -1e3)]]]); sc = rtcore_scene.EmbreeScene(); TriangleMesh(sc, tris.astype(np.float32)); q3 = np.concatenate([p['v'] for p in s.parts]); ext = float((q3.max(0) - q3.min(0)).max()); far = far or min(ext * .35, 1.5)
         parts, was = [], sum(len(p['t']) * len(p['xf']) for p in s.parts)
         for p in s.parts:                                                             # leave out what nobody can see, and split off what is turned away
-            open_, near_ = _seen(sc, p, eyes) if p['node'] not in keep else (np.ones(len(p['T']), bool), np.ones(len(p['T']), bool))
+            open_, near_ = _seen(sc, p, eyes) if p['node'] not in keep and not p.get('stay') else (np.ones(len(p['T']), bool), np.ones(len(p['T']), bool))
             for k, d in ((open_ & near_, 1.), (open_ & ~near_, away)):
                 if not k.any(): continue
                 ix, tt = np.unique(p['T'][k], return_inverse=True); parts.append({**p, 'V': p['V'][ix], 'N': p['N'][ix], 'Q': p['Q'][ix], 'T': tt.reshape(-1, 3), 'den': p['den'] * d})
@@ -174,9 +184,12 @@ class Kit:
         for i, p in enumerate(s.parts): a, b, w = at[i]; a = np.asarray(a); v.append(p['V'][a]); n.append(p['N'][a]); q.append(p['Q'][a]); uv.append(np.asarray(w, float)); t.append(np.asarray(b).astype(int).reshape(-1, 3) + off); pid.append(np.full(len(a), i)); off += len(a)
         v, n, q, t, uv, pid = (np.concatenate(k) for k in (v, n, q, t, uv, pid)); tg = tangents(v, t, uv, n); unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]
         first = np.array([p['xf'][0] for p in s.parts]); wv = np.einsum('nij,nj->ni', first[pid][:, :3, :3], v) + first[pid][:, :3, 3]; wn = unit(np.einsum('nij,nj->ni', first[pid][:, :3, :3], n))
+        if sun is not None:
+            far_ = rtcore_scene.EmbreeScene(); TriangleMesh(far_, np.concatenate([tris] + ([np.asarray(room, float)] if room is not None and len(room) else [])).astype(np.float32))
         half = max(size // 2, 256); tri, bar = _raster(uv * half, t, half); m = tri >= 0; ti, b = t[tri[m]], bar[m][..., None]; got = _shine(sc, (wv[ti] * b).sum(1), unit((wn[ti] * b).sum(1)), rays, near, far); maps = []; w = np.maximum(gaussian_filter(m.astype(float), .8), 1e-6); ix = distance_transform_edt(~m, return_distances=False, return_indices=True)
+        if sun is not None: got = (*got, _sunny(far_, (wv[ti] * b).sum(1), unit((wn[ti] * b).sum(1)), sun))
         for k in got: im = np.zeros((half, half)); im[m] = k; maps.append(np.where(m, gaussian_filter(im, .8) / w, 0)[ix[0], ix[1]])
-        tri, bar = _raster(uv * size, t, size); m = tri >= 0; ti, b = t[tri[m]], bar[m][..., None]; ys, xs = np.nonzero(m); part = pid[ti[:, 0]]; ao, cav, edge = (map_coordinates(k, [(ys + .5) * half / size - .5, (xs + .5) * half / size - .5], order=1, mode='nearest') for k in maps)
+        tri, bar = _raster(uv * size, t, size); m = tri >= 0; ti, b = t[tri[m]], bar[m][..., None]; ys, xs = np.nonzero(m); part = pid[ti[:, 0]]; ao, cav, edge, *lit = (map_coordinates(k, [(ys + .5) * half / size - .5, (xs + .5) * half / size - .5], order=1, mode='nearest') for k in maps)
         P = (wv[ti] * b).sum(1); N = unit((wn[ti] * b).sum(1)); Q = (q[ti] * b).sum(1); T0 = (tg[ti] * b).sum(1); W = np.where(T0[:, 3:] < 0, -1., 1.); N0 = unit((n[ti] * b).sum(1)); T0 = T0[:, :3]; T0 = unit(T0 - N0 * (T0 * N0).sum(1, keepdims=True)); B0 = np.cross(N0, T0) * W
         J = np.array([np.linalg.lstsq(np.c_[p['v'], np.ones(len(p['v']))], p['q'], rcond=None)[0][:3] for p in s.parts])                                      # how a part's own axes change along the prop's
         cr = lambda a, k: a[t[:, k]] - a[t[:, 0]]; A3 = np.linalg.norm(np.cross(cr(v, 1), cr(v, 2)), axis=1).sum(); d1, d2 = cr(uv, 1), cr(uv, 2); A2 = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]).sum(); texel = np.sqrt(A3 / A2) / size; e = max(texel * .7, 1.5e-4)
@@ -189,7 +202,7 @@ class Kit:
                 ma = ma if ma[1] else (ma[0], lambda g: np.zeros(len(g.q))); h0 = ma[1](spot()); Nn[lot, 0] = -(ma[1](spot(T0[lot])) - h0) / e; Nn[lot, 1] = -(ma[1](spot(B0[lot])) - h0) / e
         Nn[:, :2] = clamp(Nn[:, :2], -1.6, 1.6); Nn = unit(Nn); C = tone(C, P, N, ao) if tone else C; ix = distance_transform_edt(~m, return_distances=False, return_indices=True)
         def tex(vals, ch): im = np.zeros((size, size, ch), np.float32); im[m] = vals; return im[ix[0], ix[1]]
-        os.makedirs(OUT, exist_ok=True); save_png(os.path.join(OUT, name + '_a.png'), tex(C, 3)); save_png(os.path.join(OUT, name + '_n.png'), tex(Nn * .5 + .5, 3)); save_png(os.path.join(OUT, name + '_r.png'), _small(tex(np.stack([ao, Ro, Me], -1), 3))); out = {}
+        os.makedirs(OUT, exist_ok=True); save_png(os.path.join(OUT, name + '_a.png'), tex(C, 3)); save_png(os.path.join(OUT, name + '_n.png'), tex(Nn * .5 + .5, 3)); save_png(os.path.join(OUT, name + '_r.png'), _small(tex(np.stack([ao, Ro, lit[0] if lit else Me], -1), 3))); out = {}
         for i, p in enumerate(s.parts):
             k = pid == i; tt = t[k[t[:, 0]]] - np.nonzero(k)[0][0]
             for x in p['xf']: A = x[:3, :3]; fl = np.linalg.det(A) < 0; out.setdefault(p['node'], []).append((put(x, v[k]), tt[:, ::-1] if fl else tt, unit(n[k] @ np.linalg.inv(A)), np.c_[unit(tg[k][:, :3] @ A.T), tg[k][:, 3:] * (-1 if fl else 1)], uv[k]))
@@ -238,6 +251,12 @@ def _shine(sc, P, N, rays, near, far):
     for i in range(rays): u = (i + .5) / rays; w = ph + i * 2.39996; r = np.sqrt(u); D = X * (r * np.cos(w))[:, None] + Y * (r * np.sin(w))[:, None] + N * np.sqrt(1 - u); d = go(P + N * 2e-4, D, far); a += np.minimum(d / far, 1) ** .6; c += np.minimum(d / (near * 2.5), 1)
     for i in range(16): u = (i + .5) / 16; w = ph + i * 2.39996; r = np.sqrt(u); D = X * (r * np.cos(w))[:, None] + Y * (r * np.sin(w))[:, None] - N * np.sqrt(1 - u); e += np.minimum(go(P - N * 2e-4, D, near * 2) / near, 1)
     return a / rays, c / rays, clamp(1 - e / 16, 0, 1)
+
+def _sunny(sc, P, N, sun, n=20, wide=.035):
+    """How much of the sun gets to each place past everything in the way, with a soft rim. Which way the place faces is not in it."""
+    s = np.asarray(sun, float); s = s / np.linalg.norm(s); x = np.cross(s, (0, 1, 0)); x /= np.linalg.norm(x); y = np.cross(x, s); o = np.zeros(len(P)); f32 = lambda q: np.ascontiguousarray(q, np.float32); O = f32(P + N * 6e-3)
+    for i in range(n): r, w = wide * np.sqrt((i + .5) / n), i * 2.39996; D = s + x * r * np.cos(w) + y * r * np.sin(w); o += np.asarray(sc.run(O, f32(np.tile(D / np.linalg.norm(D), (len(P), 1))), dists=np.full(len(P), 80, np.float32), query='DISTANCE')) > 79.9
+    return o / n
 
 def write(name, nodes, pivot={}):
     """nodes: (name, vertices, triangles, normals, tangents, uv). pivot: where a node has its origin."""

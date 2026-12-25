@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bjo546wol358"
-path="res://.godot/imported/village.glb-6dd44a5068469df3f0f7f665ff7e9b5d.scn"
+uid="uid://d1jmxg2oil742"
+path="res://.godot/imported/mast_car.glb-50a1696859e1f0c6030652f333668edb.scn"
 
 [deps]
 
-source_file="res://art/village.glb"
-dest_files=["res://.godot/imported/village.glb-6dd44a5068469df3f0f7f665ff7e9b5d.scn"]
+source_file="res://art/mast_car.glb"
+dest_files=["res://.godot/imported/mast_car.glb-50a1696859e1f0c6030652f333668edb.scn"]
 
 [params]
 
