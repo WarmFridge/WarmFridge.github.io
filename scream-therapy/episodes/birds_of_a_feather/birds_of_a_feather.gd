@@ -84,7 +84,7 @@ func run() -> void:
 	_stand(); _build()
 	p.dark(1.0); p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
 	await _warm(); await prepare()
-	var parts := ["job", "alone", "strike", "hut", "in", "her", "calm", "eye", "round", "left"]; var at := maxi(parts.find(from), 0)
+	var parts := ["job", "alone", "strike", "hut", "in", "her", "calm", "eye", "round", "left", "coat"]; var at := maxi(parts.find(from), 0)
 	if at <= 0: await _the_job()
 	if at <= 1: await _alone()
 	if at <= 2: await _strike()
@@ -95,7 +95,8 @@ func run() -> void:
 	if at <= 6: await _calm()
 	if at <= 7: await _the_eye()
 	if at <= 8: await _round()
-	await _left()
+	if at <= 9: await _left()
+	await _coat()
 	await _after()
 	finished.emit()
 
@@ -297,7 +298,7 @@ func _calm() -> void:
 	if got: _lit = 1.0; await say("f_r3", 4.0, radio); _lit = .35; await wait(1.8)
 	_lit = 1.0; await say("f_r4", 4.0, radio); await wait(.5); await say("f_r5", 4.0, radio); _lit = .12
 	hut.bar_free = true; hut.assist = false; await _until(func(): return hut.bar_out, 9.0 if p.xr else 1.0); hut.bar_away(); await wait(.5)
-	await _until(func(): return hut.angle.max() > .55, 6.0 if p.xr else .5); Snd.play("shutter", HUT + Vector3(0, 1.4, Hut.Z0), 0.0); var a0: Array = hut.angle.duplicate(); hut.set_meta("wide", true); tween(1.6, func(v): for i in 2: hut.angle[i] = maxf(hut.angle[i], lerpf(a0[i], 1.22, v)); hut.spin[i] = 0.0); await wait(4.2)
+	await _until(func(): return hut.angle.max() > .55, 6.0 if p.xr else .5); Snd.play("shutter", HUT + Vector3(0, 1.4, Hut.Z0), 0.0); hut.hooked = true; await wait(1.0); Snd.play("bar_in", HUT + Vector3(.42, 1.4, Hut.Z0), -6.0); await wait(3.2)
 	await _robin(); await wait(1.2)
 
 ## Standing on the front of her coat, where it can get at the eye she has left.
@@ -334,11 +335,16 @@ func _left() -> void:
 	await wait(3.0); await say("f_d4", 9.0, van); await wait(5.4)
 	# the last of the light goes with him, and the cloud leaves the moon
 	tween(6.5, func(v): _veil = v; hut.moon = 1.0 - v, 1.0, .05); await wait(1.4); _near = 0.0; crows[0].come(HUT + Vector3(-.6, 3.0, -14.0), func(): return Transform3D(Basis(Vector3.UP, PI), HUT + Vector3(.03, .985, lerpf(-.86, -.70, _near))), 2.6); await wait(2.6); Snd.play("claw3", crows[0], 4.0); p.pulse = 126.0; await wait(2.0)
-	crows[1].come(WINDOW + Vector3(3.0, 1.2, .8), func(): var f := Basis(Vector3.UP, body.face.get_euler().y); return Transform3D(f * Basis(Vector3.UP, .35), p.eye() + f * Vector3(.215, -.215, .065)), 1.3); await wait(1.3); Snd.play("claw2", crows[1], 0.0, "World", .5); await wait(1.7); Snd.play("tok0", crows[1], -4.0, "World", .4); await wait(1.5)
+	crows[1].process_priority = 25; crows[1].come(WINDOW + Vector3(3.0, 1.2, .8), func(): var c := body._torso.global_transform; return Transform3D(Basis(Vector3.UP, body.face.get_euler().y + .35), c * Vector3(.172, -.234, .046)), 1.3); await wait(1.3); Snd.play("claw2", crows[1], 0.0, "World", .5); await wait(1.7); Snd.play("tok0", crows[1], -4.0, "World", .4); await wait(1.5)
 	for i in 3: tween(.30, func(v): _near = v, i / 3.0, (i + 1) / 3.0); Snd.play("claw%d" % i, crows[0], 0.0); await wait(1.0)
-	# up on to the front of your coat
-	Snd.fade(_loops.get("roost"), -40.0, .4, true); _facing = 0; _to_you(0, .55); await wait(.6); Snd.play("claw1", crows[_facing], 3.0, "World", .5); for h in p.hands: h.buzz(.4, .06)
-	p.pulse = 138.0; await wait(1.5); Snd.play("tok0", crows[_facing], -5.0, "World", .4); await wait(1.7)
+
+## Up on to the front of your coat.
+func _coat() -> void:
+	if from == "coat": _after_it(); _dusk = 1.0; _wide(); _stare = 1.0; hut.fire = 0.0; hut.moon = 1.0; _veil = .05; _beam = 0.0; flock.gather(["near", "ground", "room", "wire", "fence", "tree", "lane"], 1500, .06, true); _loop("roost", "roost_loop", -13.0, .2); p.breathing = true; farmer.pluck(1); await wait(.6)
+	Snd.fade(_loops.get("roost"), -40.0, .4, true); _facing = 0; _climb = 0.0; _to_you(0, .55); await wait(.6); Snd.play("claw1", crows[_facing], 3.0, "World", .5); for h in p.hands: h.buzz(.4, .06)
+	p.pulse = 138.0; await wait(1.1)
+	for i in 4: _hitch((i + 1) / 4.0, .16); Snd.play("claw%d" % (i % 3), crows[_facing], 2.0, "World", .4); Snd.play("cloth_rip%d" % (i % 2), crows[_facing], -14.0, "World", .4); for h in p.hands: h.buzz(.25, .04); await wait([.55, .75, .5, .9][i])
+	Snd.play("tok0", crows[_facing], -5.0, "World", .4); await wait(1.5)
 	await _take_eye(0); p.pulse = 156.0; Snd.play("gasp0", null, 3.0, "Body"); _shooed = 99.0
 	# it lets the one you have left see the one you have not
 	tween(.5, func(v): _tilt = v, 0.0, 1.0); await wait(2.3); Snd.play("claw2", HUT + Vector3(-1.2, 1.1, .3), 2.0); await wait(1.0); var it := crows[_facing].carry; crows[_facing].carry = null; if it != null: _toss(it, _in_front())
@@ -352,16 +358,27 @@ var _facing := -1                        # the one that is looking into your eye
 var _tilt := 0.0
 var _stab := 0.0
 var _shooed := 0.0
+var _climb := 0.0                        # 0 where it lands, 1 at your collar
+func _hitch(to: float, sec: float) -> void: tween(sec, func(v): _climb = v, _climb, to)
+## It holds on to the front of your coat the way it would to a tree, with its back to the room, and looks up at you.
 func _to_you(c: int, sec: float) -> void:
-	var b := crows[c]; b.size = 1.0; b.watch = 1.0
-	b.come(b.global_position if b.state != Visitor.OFF else HUT + Vector3([-.6, 0.0, .9, -1.2, 1.2][c], 1.75, .2), func():
-		var e := p.eye(); var f := Basis(Vector3.UP, p.cam.global_basis.get_euler().y); var x := lerpf(-.012, .034, _tilt) - .034 * _stab * (1.0 - _tilt * 2.0) * .5; x *= 1.0 if p.xr else 3.2; return Transform3D(f * Basis(Vector3.UP, PI + .16 * (1.0 - 2.0 * _tilt)), e + f * Vector3(x, -.300 + .025 * _stab, -.355 + .125 * _stab)), sec)
+	var b := crows[c]; b.size = 1.0; b.watch = 1.0; b.low = 1.25; b.process_priority = 25
+	b.come(b.global_position if b.state != Visitor.OFF else HUT + Vector3([-.6, 0.0, .9, -1.2, 1.2][c], 1.75, .2), _on_your_coat, sec)
+func _on_your_coat() -> Transform3D:
+	var c := body._torso.global_transform; var y := lerpf(-.50, -.335, _climb); var x := lerpf(-.012, .026, _tilt)
+	var out := -c.basis.z.normalized(); var up := c.basis.y.normalized(); var a := lerpf(1.36, .80, _stab)
+	var stand := out * sin(a) + up * cos(a); var head := up * sin(a) - out * cos(a); var side := stand.cross(-head)
+	var t := Transform3D(Basis(side, stand, -head) * Basis(Vector3.UP, .16 * (1.0 - 2.0 * _tilt)), c * Vector3(x, y, _front(y)))
+	if _stab > 0.0: t.origin += (p.cam.global_transform * Vector3(lerpf(-.032, .032, _tilt), 0, -.015) - t * Vector3(0, .185, -.185)).limit_length(.45) * _stab                # wherever your head is
+	return t
+## How far the coat stands out at this height.
+func _front(y: float) -> float: return -lerpf(.090, .112, smoothstep(-.34, -.48, y))
 ## Push it away and there is another one.
 func _shoo(dt: float) -> void:
 	_shooed -= dt
 	if _facing < 0 or _shooed > 0.0 or _stab > 0.0: return
 	for h in p.hands:
-		if h.seen and not h.guessed and h.speed > .45 and h.palm().distance_to(crows[_facing].global_position + Vector3(0, .2, 0)) < .19: h.buzz(.7, .08); Snd.play("off1", crows[_facing], 3.0, "World", 1.0); crows[_facing].go(); _facing = {0: 2, 2: 3, 3: 4, 4: 0}[_facing]; _to_you(_facing, .42); _shooed = .8; return
+		if h.seen and not h.guessed and h.speed > .45 and h.palm().distance_to(crows[_facing].global_transform * Vector3(0, .15, -.02)) < .19: h.buzz(.7, .08); Snd.play("off1", crows[_facing], 3.0, "World", 1.0); crows[_facing].go(); _facing = {0: 2, 2: 3, 3: 4, 4: 0}[_facing]; _climb = .55; _to_you(_facing, .42); _hitch(1.0, .5); _shooed = .8; return
 func _take_eye(i: int) -> void:
 	_shooed = 9.0; tween(.09, func(v): _stab = v); crows[_facing].peck(); await wait(.075); Snd.play("eye%d" % i, null, 5.0, "Body"); p.lose_eye(i, .16); p.glare(.75, Color(.9, .06, .02)); tween(.45, func(v): p.glare(v, Color(.7, .03, .01)), .75, 0.0); for h in p.hands: h.buzz(1.0, .35)
 	Snd.play("ringing", null, 0.0, "Body"); await wait(.16); tween(.28, func(v): _stab = v, 1.0, 0.0); await wait(.3); _shooed = .5
@@ -369,7 +386,7 @@ func _take_eye(i: int) -> void:
 func _after_it() -> void:                         # for looking at one part of it only
 	p.dark(0.0); hut.barred = true; hut.bar.transform = Transform3D(Basis.IDENTITY, Hut.SLOT); hut.angle = [.012, .012]; hut.lamp_on = 0.0; hut.fire = .16; for i in hut.holes.size(): hut.break_hole(i)
 	hut.crack_glass(3); _she_is_dead(); _beam = 0.0; _loop("still", "still_loop", -9.0, .2, HUT + Vector3(0, 1.4, -3), 3.0)
-func _wide() -> void: hut.barred = false; hut.bar_out = true; hut.bar.transform = Transform3D(Basis(Vector3.UP, .5), Vector3(-.3, .03, .2)); hut.angle = [1.22, 1.22]
+func _wide() -> void: hut.barred = false; hut.bar_out = true; hut.bar.transform = Transform3D(Basis(Vector3.UP, .5), Vector3(-.3, .03, .2)); hut.angle = [Hut.WIDE, Hut.WIDE]; hut.hooked = true
 
 func _after() -> void:
 	p.pulse = 0.0; p.breathing = false; p.limits = AABB(); await wait(3.8)
@@ -694,7 +711,7 @@ func _build() -> void:
 	farmer = Figure.new(); add_child(farmer); farmer.dress("farmer", Color(.56, .41, .32)); farmer.scale = Vector3.ONE * .935; farmer.quick = 5.0; farmer.visible = false; _mouth = Node3D.new(); farmer.skull.add_child(_mouth); _mouth.position = Vector3(0, -.066, .095)
 	radio = _make_radio(); _nail = Transform3D(Basis(Vector3.UP, .10) * Basis(Vector3.BACK, -.05), HUT + Vector3(.645, 1.235, Hut.Z0 + .060)); radio.transform = _nail; radio.visible = false
 	_strand = Build.tube(self, Vector3(0, -.5, 0), Vector3(0, .5, 0), .0017, Mat.plain(Color(.24, .018, .015), .18), 6); _strand.visible = false
-	robin = Node3D.new(); add_child(robin); robin.visible = false; Build.model(robin, "robin", Mat.baked("robin", 1.0)).scale = Vector3.ONE * .1; var fm := flock.air.duplicate() as ShaderMaterial; fm.set_shader_parameter("mode", 3); fm.set_shader_parameter("tint", Vector3(5.5, 3.6, 2.2)); fm.set_shader_parameter("rate", 17.0); fm.set_shader_parameter("gulls", 0.0); var fl := Build.model(robin, "crow_fly", fm); fl.scale = Vector3.ONE * .30; fl.set_script(load("res://episodes/birds_of_a_feather/beat.gd")); fl.set("m", fm); _quiet(robin)
+	robin = Node3D.new(); add_child(robin); robin.visible = false; Build.model(robin, "robin", Mat.baked("robin", 1.0)).scale = Vector3.ONE * .1; var fm := Flock.sparrow(flock.air.duplicate() as ShaderMaterial, "robin"); fm.set_shader_parameter("mode", 3); fm.set_shader_parameter("rate", 15.0); fm.set_shader_parameter("gulls", 0.0); var fl := Build.model(robin, "sparrow_fly_hi", fm); fl.scale = Vector3.ONE * .30; fl.set_script(load("res://episodes/birds_of_a_feather/beat.gd")); fl.set("m", fm); _quiet(robin)
 
 func _make_cross() -> void:
 	var n := Node3D.new(); add_child(n); var wood := Mat.baked("planks", 1.0).duplicate() as StandardMaterial3D; wood.albedo_color = Color(.66, .60, .53)
@@ -715,5 +732,5 @@ func _make_wear() -> void:
 
 func _make_truck() -> void:
 	truck = Node3D.new(); add_child(truck); truck.position = Vector3(-2.6, 0, -23.9); truck.rotation.y = PI * .5; Build.model(truck, "truck", _paints(.42)); van = Node3D.new(); add_child(van); van.visible = false; var other := _paints(.34); other.albedo_color = Color(.55, .74, 1.0); Build.model(van, "truck", other)
-	lamp = SpotLight3D.new(); truck.add_child(lamp); lamp.position = Vector3(0, 1.0, -2.5); lamp.rotation.x = -.035; lamp.spot_range = 70.0; lamp.spot_angle = 27.0; lamp.spot_angle_attenuation = .7; lamp.spot_attenuation = .55; lamp.light_color = Color(1.0, .86, .62); lamp.light_specular = .4
+	lamp = SpotLight3D.new(); lamp.set_meta("both", true); truck.add_child(lamp); lamp.position = Vector3(0, 1.0, -2.5); lamp.rotation.x = -.035; lamp.spot_range = 70.0; lamp.spot_angle = 27.0; lamp.spot_angle_attenuation = .7; lamp.spot_attenuation = .55; lamp.light_color = Color(1.0, .86, .62); lamp.light_specular = .4
 	for s in [-1.0, 1.0]: flares.append(glow(truck, Vector3(s * .56, .92, -2.50), 3.4, Color(1.0, .84, .58), 1.0))

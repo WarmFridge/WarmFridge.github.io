@@ -1,6 +1,7 @@
 class_name SeaBody
 extends Node3D
 ## Your own body from the neck down, in oilskins and boots. Sits in the boat, or hangs in the water.
+## The head is there too, but only its shadow: you would be looking at the inside of it.
 
 var p: Player
 var boat: Node3D                         # sitting in this, or null when you are in the water
@@ -13,6 +14,8 @@ var planted := false                     # your chest stays facing the way it is
 var ankle := Vector3.ZERO                # where the rope goes round
 
 var _torso: Node3D
+var _head: MeshInstance3D
+var _nape: MeshInstance3D
 var _thigh: Array[Node3D] = []
 var _shin: Array[Node3D] = []
 var _neck := Vector3.INF
@@ -24,7 +27,17 @@ var _step := -1
 func setup(player: Player) -> void:
 	p = player; top_level = true; process_priority = 20
 	_torso = Build.model(self, "torso", Mat.baked("torso"))
+	_head = _unseen(_skull()); var tube := CylinderMesh.new(); tube.top_radius = .054; tube.bottom_radius = .068; tube.height = 1.0; tube.radial_segments = 12; tube.rings = 0; _nape = _unseen(tube)
 	for i in 2: _thigh.append(Build.model(self, "thigh", Mat.baked("thigh"))); _shin.append(Build.model(self, "shin", Mat.baked("shin")))
+
+func _unseen(m: Mesh) -> MeshInstance3D:
+	var o := Build.mesh(self, m, Vector3.ZERO, Mat.baked("torso")); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; o.top_level = true; return o
+## Skull, jaw, nose and ears in one piece, with the eyes at the middle of it.
+func _skull() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ball := SphereMesh.new(); ball.radius = .5; ball.height = 1.0; ball.radial_segments = 18; ball.rings = 10
+	for q: Array in [[Vector3(0, .022, .088), Vector3(.158, .196, .200)], [Vector3(0, -.062, .040), Vector3(.118, .130, .125)], [Vector3(0, -.030, -.020), Vector3(.030, .050, .040)], [Vector3(-.080, -.012, .090), Vector3(.022, .062, .036)], [Vector3(.080, -.012, .090), Vector3(.022, .062, .036)]]:
+		st.append_from(ball, 0, Transform3D(Basis.from_scale(q[1]), q[0]))
+	return st.commit()
 
 func _aim(n: Node3D, at: Vector3, y: Vector3, z: Vector3) -> void:
 	y = y.normalized(); var x := y.cross(z).normalized(); n.global_transform = Transform3D(Basis(x, y, x.cross(y)), at)
@@ -38,7 +51,8 @@ func _process(dt: float) -> void:
 	_yaw = lerp_angle(_yaw, want, 1.0 - exp(-dt * 1.4))
 	if _neck == Vector3.INF: _neck = neck; _yaw = 0.0
 	_neck = neck
-	face = Basis(Vector3.UP, _yaw); var hip: Vector3
+	face = Basis(Vector3.UP, _yaw); var hip: Vector3; _head.global_transform = c
+	var top := c.origin + c.basis * Vector3(0, -.055, .075); var base := neck + Vector3(0, -.07, 0) + face.z * .02; var along := (top - base).normalized(); _aim(_nape, (top + base) * .5, along, face.z); _nape.scale.y = top.distance_to(base)
 	if ground != INF: _stand(face, dt); return
 	if boat: hip = boat.global_transform * Vector3(0, .33, .60)
 	else: hip = _neck + face * Vector3(sin(_t * .6) * .02, -.565, .02 + sin(_t * .43) * .03)

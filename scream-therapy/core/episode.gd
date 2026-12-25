@@ -5,12 +5,15 @@ extends Node3D
 signal finished
 
 var p: Player
+var loading: Loading                     # on the screen until this is ready
 var from := ""                           # start at a later section, used when testing
 
 func run() -> void: pass
 
 ## Call this once everything is built and the screen is still black.
-func prepare() -> void: await Snd.ready_in(10.0); await Warm.scene(self, p)
+func prepare() -> void:
+	await Snd.ready_in(10.0); await Warm.scene(self, p)
+	if loading: await loading.away()
 
 func wait(sec: float) -> void: await get_tree().create_timer(sec).timeout
 

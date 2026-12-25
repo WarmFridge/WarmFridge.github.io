@@ -14,6 +14,8 @@ uniform float glide = 0.0;              // alone: 1 holds its wings out
 uniform float claws = 0.0;              // alone: feet forward
 uniform vec3 tint = vec3(1.0);
 uniform float seed = 0.37;              // alone
+uniform vec3 joint = vec3(0.036, 0.014, 0.190);       // where a wing starts, how high, and how far out it folds
+uniform bool brown = false;             // a sparrow: a stiff little body, and no gloss
 uniform vec3 air = vec3(0.4);           // the light of the sky, for the gloss on black feathers
 uniform vec3 door = vec3(0.0);          // room: where they come in, and two other ways
 uniform vec3 door2 = vec3(0.0);
@@ -51,9 +53,9 @@ void vertex() {
 		r *= mix(1.0, 0.42, hers); vec3 p = vec3(mid.x + cos(q) * r, mix(mix(low.y + 0.35, high.y - 0.15, C.x), prey.y + (C.x - 0.5) * 0.7, hers) + 0.30 * sin(now * 2.3 + s * 9.0), mid.z + sin(q) * r); vec2 sight = normalize(you.xz - prey.xz + vec2(0.001)); p.xz -= sight * (dot(p.xz - prey.xz, sight) * 0.72 + 0.10) * hers; p = clamp(p, low, high); float arrive = smoothstep(0.0, 1.7, age), leave = gone / 0.9; at = mix(mix(way, p, arrive), way, leave * leave); vec3 dir = vec3(-sin(q) * w, 0.6 * cos(now * 2.3 + s * 9.0), cos(q) * w); dir = mix(p - way, dir, smoothstep(0.6, 1.6, age)); dir = mix(dir, way - p, step(0.01, gone)); M = face(dir + vec3(0.0001), -0.5 * sign(w)); fast = 1.0;
 	} else { s = seed; M = mat3(normalize(A), normalize(B), normalize(C)); at = O; size = length(A); gull = gulls; }
 	// wings
-	float side = v.x < 0.0 ? -1.0 : 1.0; float r = max(abs(v.x) - 0.036, 0.0); out_ = abs(v.x); float ph = now * rate * fast * 6.2832 * mix(0.88, 1.12, h(s + 0.9)) + s * 40.0; float amp = 1.0 - 0.85 * max(hold, mode == 3 ? glide : smoothstep(0.55, 0.9, sin(now * 0.8 + s * 25.0)) * (mode == 0 ? smoothstep(1.5, 3.0, now - B.x) : 1.0));
-	float a1 = (0.16 + 0.78 * sin(ph)) * amp + 0.12 * (1.0 - amp), a2 = (0.62 * sin(ph - 1.05) - 0.10) * amp - 0.05; float w1 = 0.190; float r1 = min(r, w1), r2 = max(r - w1, 0.0); float back = smoothstep(0.0, 1.0, 0.5 + 0.5 * cos(ph)) * 0.45 * amp;
-	if (r > 0.0) { float y0 = v.y - 0.014; float cz = v.z; vec2 k1 = vec2(cos(a1), sin(a1)), k2 = vec2(cos(a1 + a2), sin(a1 + a2)); float bend = smoothstep(w1 - 0.02, w1 + 0.03, r); vec2 q = k1 * r1 + k2 * r2 * (1.0 - 0.35 * back) + mix(vec2(-k1.y, k1.x), vec2(-k2.y, k2.x), bend) * y0; v = vec3(side * (0.036 + q.x), 0.014 + q.y, cz + r2 * back * 0.9 + smoothstep(0.0, 0.2, cz) * 0.0); float an = mix(a1, a1 + a2, bend) * side; mat2 R = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))); n.xy = R * n.xy; tg.xy = R * tg.xy; }
+	float side = v.x < 0.0 ? -1.0 : 1.0; float r = brown && UV.x < 0.504 ? 0.0 : max(abs(v.x) - joint.x, 0.0); out_ = abs(v.x); float ph = now * rate * fast * 6.2832 * mix(0.88, 1.12, h(s + 0.9)) + s * 40.0; float amp = 1.0 - 0.85 * max(hold, mode == 3 ? glide : smoothstep(0.55, 0.9, sin(now * 0.8 + s * 25.0)) * (mode == 0 ? smoothstep(1.5, 3.0, now - B.x) : 1.0));
+	float a1 = (0.16 + 0.78 * sin(ph)) * amp + 0.12 * (1.0 - amp), a2 = (0.62 * sin(ph - 1.05) - 0.10) * amp - 0.05; float w1 = joint.z; float r1 = min(r, w1), r2 = max(r - w1, 0.0); float back = smoothstep(0.0, 1.0, 0.5 + 0.5 * cos(ph)) * 0.45 * amp;
+	if (r > 0.0) { float y0 = v.y - joint.y; float cz = v.z; vec2 k1 = vec2(cos(a1), sin(a1)), k2 = vec2(cos(a1 + a2), sin(a1 + a2)); float bend = smoothstep(w1 - 0.02, w1 + 0.03, r); vec2 q = k1 * r1 + k2 * r2 * (1.0 - 0.35 * back) + mix(vec2(-k1.y, k1.x), vec2(-k2.y, k2.x), bend) * y0; v = vec3(side * (joint.x + q.x), joint.y + q.y, cz + r2 * back * 0.9 + smoothstep(0.0, 0.2, cz) * 0.0); float an = mix(a1, a1 + a2, bend) * side; mat2 R = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))); n.xy = R * n.xy; tg.xy = R * tg.xy; }
 	else { v.y -= 0.018 * sin(ph) * amp; }
 	if (claws > 0.0 && UV.x > 0.4985 && UV.x < 0.5015 && UV.y > 0.2 && UV.y < 0.5 && v.y < -0.015) { float g = -claws * 1.9; vec2 z = v.yz - vec2(-0.030, 0.040); v.yz = vec2(-0.030, 0.040) + mat2(vec2(cos(g), -sin(g)), vec2(sin(g), cos(g))) * z; }
 	if (claws > 0.0) { float w = smoothstep(-0.055, -0.125, VERTEX.z) * step(abs(VERTEX.x), 0.045); float g = -claws * 0.95 * w; vec2 z = v.yz - vec2(0.012, -0.075); v.yz = vec2(0.012, -0.075) + mat2(vec2(cos(g), sin(g)), vec2(-sin(g), cos(g))) * z; n.yz = mat2(vec2(cos(g), sin(g)), vec2(-sin(g), cos(g))) * n.yz; }
@@ -62,6 +64,6 @@ void vertex() {
 }
 void fragment() {
 	vec3 c = texture(tex_a, uv).rgb; if (gull > 0.5) { float l = dot(c, vec3(5.0)); c = uv.x < 0.4985 ? vec3(0.80, 0.80, 0.77) * (0.75 + 0.35 * l) : uv.x < 0.5015 ? vec3(0.75, 0.52, 0.12) : mix(out_ < 0.050 ? vec3(0.80, 0.80, 0.77) * (0.75 + 0.35 * l) : vec3(0.62, 0.64, 0.67) * (0.7 + 0.45 * l), vec3(0.05), smoothstep(0.36, 0.40, out_)); }
-	ALBEDO = c * tint; ROUGHNESS = gull > 0.5 ? 0.6 : 0.44; SPECULAR = gull > 0.5 ? 0.4 : 0.16; NORMAL_MAP = texture(tex_n, uv).rgb; NORMAL_MAP_DEPTH = 0.7; BACKLIGHT = vec3(0.03);
-	float f = 1.0 - abs(dot(normalize(NORMAL), VIEW)); EMISSION = air * (gull > 0.5 ? 0.0 : 0.05 + 0.40 * f * f) * (0.35 + 12.0 * dot(c, vec3(0.33)));
+	ALBEDO = c * tint; ROUGHNESS = brown ? 0.82 : gull > 0.5 ? 0.6 : 0.44; SPECULAR = brown ? 0.3 : gull > 0.5 ? 0.4 : 0.16; NORMAL_MAP = texture(tex_n, uv).rgb; NORMAL_MAP_DEPTH = 0.7; BACKLIGHT = vec3(0.03);
+	float f = 1.0 - abs(dot(normalize(NORMAL), VIEW)); EMISSION = air * (gull > 0.5 || brown ? 0.0 : 0.05 + 0.40 * f * f) * (0.35 + 12.0 * dot(c, vec3(0.33)));
 }

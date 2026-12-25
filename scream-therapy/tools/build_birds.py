@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The birds in "Birds of a Feather...". Usage: python3 tools/build_birds.py [hi mid low far fly plume]
+"""The birds in "Birds of a Feather...". Usage: python3 tools/build_birds.py [hi mid low far fly small plume]
 A perched crow in four sizes, all from one sculpture, with a gull's colours for the same shape, and one with its wings open for the air.
 They face -z with their feet at y = 0. Metres."""
 import sys
@@ -135,6 +135,51 @@ def fly():
         c = np.array([.036, .044, .072]) * dark * (.85 + .34 * br + .3 * wob)[..., None]; c = c * (1 - .6 * split)[..., None]; c = c + np.array([.070, .062, .058]) * (rach * .9 * (1 - .5 * y) + .55 * step(.86, 1, y) * wob + .35 * step(.40, .5, np.abs(u)))[..., None]; A = np.where(m[..., None], c, A); H = np.where(m, rach * 1.1 + .16 * br - .5 * split + 2.4 * (.25 - u * u), H)
     leg = np.abs(x - .5) < .004; A = np.where(leg[..., None], np.where((y > .94)[..., None], V(.02, .010, .008), V(.075, .070, .068)), A); A = A * (.88 + .24 * fineN)[..., None]
     gy, gx = np.gradient(H); k = 9.; nn = np.stack([-gx * k, gy * k, np.ones_like(H)], -1); nn /= np.linalg.norm(nn, axis=-1, keepdims=True); save_png(f'{sculpt.OUT}/crow_fly_a.png', A); save_png(f'{sculpt.OUT}/crow_fly_n.png', nn * .5 + .5)
+# ---------------------------------------------------------------- a sparrow with its wings open. The same sheet layout as the crow, made 1 / .30 too big like the crow, real size in here
+SZ = np.array([-.0530, -.0508, -.0465, -.0405, -.0330, -.0260, -.0180, -.0060, .0080, .0200, .0310, .0410, .0500])
+SX = np.array([.0015, .0072, .0120, .0146, .0153, .0162, .0192, .0232, .0238, .0205, .0152, .0100, .0066]); SY = np.array([.0015, .0072, .0122, .0146, .0150, .0158, .0186, .0222, .0228, .0190, .0134, .0082, .0040]); SC = np.array([.0050, .0056, .0066, .0070, .0060, .0040, .0016, -.0010, -.0015, .0000, .0016, .0026, .0032])
+def small_at(a, z):
+    """A place on its body, a round from the top, z from the face to the rump."""
+    from scipy.interpolate import PchipInterpolator as C
+    return np.stack([C(SZ, SX)(z) * np.sin(a), C(SZ, SC)(z) + C(SZ, SY)(z) * np.cos(a), z], -1)
+def small_mesh(name, big):
+    K = 1 / .30; g = Geo(); UP = V(0, 1, 0); n = 5 if big else 2; m = 2 if big else 1; ov = lambda z: (z - SZ[0]) / (SZ[-1] - SZ[0])
+    zs = np.concatenate([SZ[0] + (SZ[4] - SZ[0]) * np.linspace(0, 1, 12) ** 1.5, np.linspace(SZ[4], SZ[-1], 15)[1:]]) if big else SZ[[0, 2, 4, 6, 8, 10, 12]]; q = 20 if big else 7
+    g.grid([[small_at(a, z) * K for a in np.linspace(0, 2 * np.pi, q + 1)] for z in zs], [[(.49 * j / q, ov(z)) for j in range(q + 1)] for z in zs], True)
+    for a, b, r0 in ((V(0, .0062, -.0500), V(0, .0030, -.0640), .0042), (V(0, .0036, -.0498), V(0, .0018, -.0612), .0032)): g.sweep([a * K, (a * .45 + b * .55 + V(0, .0009, 0)) * K, b * K], [r0 * K, r0 * .62 * K, .0004 * K], 8 if big else 3, lambda i, j, L: (.5, .02))
+    if big:
+        for s in (-1, 1):
+            c = V(s * .0128, .0098, -.0436); g.grid([[(c + .0026 * V(np.sin(t) * np.cos(f), np.cos(t), np.sin(t) * np.sin(f))) * K for f in np.linspace(0, 2 * np.pi, 9)] for t in np.linspace(0, np.pi, 6)], [[(.5, .97)] * 9] * 6)
+            g.sweep([V(s * .0080, -.0205, .0060) * K, V(s * .0085, -.0225, .0180) * K, V(s * .0080, -.0165, .0330) * K], [.0016 * K, .0011 * K, .0010 * K], 5, lambda i, j, L: (.5, .3))
+            for dx in (-.0035, 0, .0035): g.sweep([V(s * .0080, -.0165, .0330) * K, V(s * .0080 + dx, -.0162, .0400) * K, V(s * .0080 + dx * 1.2, -.0185, .0440) * K], [.0009 * K, .0008 * K, .0003 * K], 4, lambda i, j, L: (.5, .3))
+    for i, a in enumerate(np.linspace(-.24, .24, 8 if big else 3)): blade(g, V(np.sin(a) * .03, .010 + .0012 * (4 - abs(i - 3.5)), .135), V(np.sin(a), -.03, np.cos(a)), UP, .175 + .10 * abs(a), .036 if big else .060, n, m, tip=.15)
+    for s in (-1, 1):
+        f = lambda *v: V(s * v[0], v[1], v[2]); sh, el, wr, ha = f(.050, .034, -.052), f(.112, .036, -.006), f(.180, .038, -.066), f(.236, .034, -.058); up = UP * 1.
+        N = 9 if big else 5
+        for i in range(N): t = i / (N - 1); a = .12 + 1.22 * t ** 1.05; blade(g, wr + (ha - wr) * t ** .8 - UP * .0012 * i, f(np.sin(a), 0, np.cos(a)), up, np.interp(t, [0, .35, .72, 1], [.158, .172, .180, .150]), .034 if big else .056, n, m, droop=-.02 - .04 * t, tip=.42, bend=f(0, 0, .08 * t))
+        N = 8 if big else 3
+        for i in range(N): t = i / (N - 1); a = .02 + .10 * t; r = sh + (el - sh) * t * 3 if t < .333 else el + (wr - el) * (t - .333) * 1.5; blade(g, r + UP * .0010 * (N - i), f(np.sin(a), 0, np.cos(a)), up, .158 + .010 * np.sin(t * 3), .040 if big else .090, n if big else 2, m, droop=.04, tip=.25)
+        for row, (L, W, y, N) in enumerate(((.094, .036, .007, 11), (.060, .031, .012, 12), (.034, .028, .015, 11)) if big else ((.086, .110, .010, 3),)):
+            for i in range(N): t = i / (N - 1); r = sh + (el - sh) * t * 4 if t < .25 else el + (wr - el) * (t - .25) * 2.2222 if t < .7 else wr + (ha - wr) * (t - .7) * 3.333; a = .05 + 1.0 * max(t - .55, 0) ** 1.2 * 2; blade(g, r + UP * (y + .0004 * i), f(np.sin(a), -.06, np.cos(a)), up, L * (1 - .20 * t), W, 2 if big else 1, m, .755, .08, .3)
+        g.sweep([sh, el * .5 + sh * .5, el, el * .5 + wr * .5, wr, ha], [.017, .016, .014, .012, .010, .004], 8 if big else 3, lambda i, j, L: (.755 + .24 * j, min(.05 + 3 * L, .5)))
+    g.save(name)
+def small():
+    """A house sparrow in the air, so that it is the same bird as the one that sits."""
+    small_mesh('sparrow_fly_hi', True); small_mesh('sparrow_fly', False); W = 1024; y, x = np.meshgrid((np.arange(W) + .5) / W, (np.arange(W) + .5) / W, indexing='ij'); P2 = np.stack([x, y, x * 0], -1).reshape(-1, 3); A = np.zeros((W, W, 3)); H = np.zeros((W, W)); wob = fbm(P2 * 14, 3).reshape(W, W)
+    # the body: every spot of the sheet is a spot on the bird
+    b = x < .4975; a = x[b] / .49 * 2 * np.pi; z = SZ[0] + y[b] * (SZ[-1] - SZ[0]); p = small_at(a, z); q = side(p); up = np.cos(a); t, r, fu = rows(z / .0042 + .5 * wob[b], ((a + np.pi) % (2 * np.pi) - np.pi) * np.interp(z, [-.05, 0, .05], [.012, .023, .010]), 1.0, np.interp(z, [-.05, -.02, .02], [.0024, .0040, .0050]), .5)
+    k = z - .35 * p[:, 1]; low = step(.30, -.35, up); back = step(.10, .45, up) * step(-.026, -.014, z); streak = step(.30, .08, np.abs(fu)) * back; c = np.tile([.300, .205, .120], (len(p), 1)) * (.80 + .40 * r)[:, None]; c = mix(c, [.085, .058, .040], streak * (.40 + .5 * r)); c = mix(c, [.46, .42, .36], low); c = mix(c, [.33, .29, .235], step(.018, .034, z) * step(.2, .6, up) * .8)
+    hd = step(-.0225, -.0300, z); c = mix(c, [.50, .47, .42], hd); c = mix(c, [.255, .220, .185], step(.62, .80, up) * hd); c = mix(c, [.270, .115, .050], hd * np.exp(-(length((q - V(.0125, .0115, -.0300)) * V(.6, 1.2, .8)) / .0066) ** 2)); c = mix(c, [.270, .115, .050], step(-.030, -.024, z) * step(-.016, -.022, z) * step(.35, .7, up) * .7)
+    d = length((p - V(0, -.006, -.0415)) * V(1.05, .9, .75)); c = mix(c, [.045, .036, .032], step(.0128, .0092, d + .0014 * (noise(p * 500) - .5)) * step(.05, -.3, up)); c = mix(c, [.045, .036, .032], np.exp(-(length((q - V(.0118, .0085, -.0478)) * V(.7, 1.2, .8)) / .0040) ** 2) * .95); ed = step(.80, 1, t) + .5 * step(.42, .5, np.abs(fu)); c = c * (.62 + .38 * (up * .5 + .5))[:, None] * (1 - .16 * ed)[:, None]
+    A[b] = c; H[b] = t * 1.5 + 1.0 * (.25 - fu * fu); A2 = A.copy()
+    c = np.tile([.270, .215, .145], (len(p), 1)) * (.85 + .30 * r)[:, None]; c = mix(c, [.66, .62, .55], low); d = length((p - V(0, -.004, -.0430)) * V(1.0, .92, .92)); c = mix(c, [.42, .43, .44], np.exp(-((d - .0262) / .0028) ** 2) * .7 * step(.62, .30, up)); c = mix(c, [.68, .235, .055], step(.0258, .0222, d + .003 * (noise(p * 400) - .5)) * step(.60, .30, up)); A2[b] = c * (.62 + .38 * (up * .5 + .5))[:, None] * (1 - .16 * ed)[:, None]         # a robin
+    # the feathers of the wings and the tail
+    for lo in (.505, .755):
+        m = (x >= lo - .005) & (x < lo + .245); u = (x - lo) / .24 - .5; rach = np.exp(-(u / .024) ** 2); w = y * 80 - np.abs(u) * 24 + 1.8 * wob; br = noise(np.stack([w * .9, np.abs(u) * 5 + lo * 9, np.sign(u) * 7], -1).reshape(-1, 3)).reshape(W, W) * 1.2 + noise(np.stack([w * 2.6, np.abs(u) * 9 + lo * 5, np.sign(u) * 5], -1).reshape(-1, 3)).reshape(W, W) * .8 - 1.
+        rim = step(.30, .46, np.abs(u) + .05 * wob); tipp = step(.86, .97, y); f = np.array([.125, .088, .060]) if lo < .7 else np.array([.115, .072, .044]); c = f * (.95 + .26 * br + .25 * wob)[..., None]; e = np.array([.400, .275, .165]) if lo < .7 else np.array([.440, .245, .115]); w1 = (rim * (.75 if lo < .7 else .95))[..., None]; c = c * (1 - w1) + e * w1; w2 = (tipp * (.35 if lo < .7 else .80))[..., None]; c = c * (1 - w2) + np.array([.62, .55, .44]) * w2; c = c * (1 - .35 * rach)[..., None]
+        A = np.where(m[..., None], c, A); H = np.where(m, rach * 1.1 + .16 * br + 2.4 * (.25 - u * u), H); c = np.array([.195, .150, .098]) * (.95 + .22 * br + .25 * wob)[..., None]; c = c * (1 - w1 * .7) + np.array([.300, .235, .150]) * w1 * .7; A2 = np.where(m[..., None], c * (1 - .35 * rach)[..., None], A2)
+    leg = np.abs(x - .5) < .004; A = np.where(leg[..., None], np.where((y > .94)[..., None], V(.012, .009, .008), np.where((y > .15)[..., None], V(.36, .22, .16), V(.15, .125, .105))), A); A2 = np.where(leg[..., None], A, A2); save_png(f'{sculpt.OUT}/robin_fly_a.png', A2)
+    gy, gx = np.gradient(H); k = 8.; nn = np.stack([-gx * k, gy * k, np.ones_like(H)], -1); nn /= np.linalg.norm(nn, axis=-1, keepdims=True); save_png(f'{sculpt.OUT}/sparrow_fly_a.png', A); save_png(f'{sculpt.OUT}/sparrow_fly_n.png', nn * .5 + .5)
 def far():
     """The crowd: a crow in ninety triangles, coloured from the same sheet as the ones in the air."""
     g = Geo(); C = [(V(0, .275, -.108), .012), (V(0, .262, -.095), .0255), (V(0, .215, -.066), .037), (V(0, .172, -.030), .054), (V(0, .146, .060), .043), (V(0, .112, .165), .024), (V(0, .088, .238), .020)]; F = [V(0, .8, -.6), V(0, .3, -1), V(0, .85, -.5), V(0, .5, -.86), V(0, .22, -1), V(0, .4, -1), V(0, .4, -1)]

@@ -32,6 +32,7 @@ var spy: Camera3D                       # --cam=x:y:z:tx:ty:tz:fov  look from an
 
 func setup(player: Player, a: Dictionary) -> void:
 	if a.has("log"): Snd.trace = self
+	Warm.skip = a.has("cold")                 # --cold  straight into the scene, nothing got ready first
 	p = player; dir = a.get("shots", "")
 	if a.has("film"):
 		for s in a["film"].split(","):

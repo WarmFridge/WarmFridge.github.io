@@ -174,7 +174,7 @@ def hut():
     r = np.random.RandomState(5)
     for i in range(16): z = r.uniform(Z0 - .2, ZR - .2); spot('hutroof', *(HUT + V(r.uniform(X0, X1), top(z) + .12, z)), r.rand() * 6.28)
     S = lambda x, y, z, a: spot('room', *(HUT + V(x, y, z)), a)                              # inside, for later
-    for x in (-.42, -.20, .02, .24, .42): S(x, .985, Z0 - .15 - r.rand() * .08, 1.571)                          # the sill
+    for x in (-.29, -.15, .19, .31): S(x, .985, Z0 - .15 - r.rand() * .08, 1.571)                          # the sill
     for z in np.arange(-.36, .66, .16): S(X0 + .10 + r.rand() * .04, 1.035, z, 0.)                                       # the mantel
     for x in (-.75, .62):
         for z in np.arange(-.40, 2.3, .22): S(x, 2.115, z + r.rand() * .05, 0.)                                          # the tie beams

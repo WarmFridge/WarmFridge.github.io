@@ -67,8 +67,8 @@ func setup(player: Player) -> void:
 		for i in n: mm.set_instance_transform(i, Transform3D(Vector3(_r.randf(), _r.randf(), _r.randf()), Vector3(i / float(n), _r.randf_range(q[2], q[3]), _r.randf()), Vector3(_r.randf(), _r.randf(), _r.randf()), Vector3.ZERO))
 		mm.visible_instance_count = n
 
-	rooms = Node3D.new(); add_child(rooms); rooms.visible = false; small = _wing(2); large = _wing(2); small.set_shader_parameter("big", .32); small.set_shader_parameter("tint", Vector3(3.0, 2.3, 1.7)); small.set_shader_parameter("gulls", -1.0); small.set_shader_parameter("rate", 13.0); small.set_shader_parameter("spread", 52.0); large.set_shader_parameter("big", .95); large.set_shader_parameter("gulls", .4); large.set_shader_parameter("spread", 24.0)
-	for q in [["crow_fly", 230, small], ["crow_fly_hi", 11, large]]:
+	rooms = Node3D.new(); add_child(rooms); rooms.visible = false; small = _wing(2); large = _wing(2); sparrow(small); small.set_shader_parameter("big", .32); small.set_shader_parameter("rate", 13.0); small.set_shader_parameter("spread", 52.0); large.set_shader_parameter("big", .95); large.set_shader_parameter("gulls", .4); large.set_shader_parameter("spread", 24.0)
+	for q in [["sparrow_fly", 230, small], ["crow_fly_hi", 11, large]]:
 		var rm := _many(q[0], q[1], q[2], false); (get_child(get_child_count() - 1) as Node).reparent(rooms); rm.visible_instance_count = q[1]
 		for i in q[1]: rm.set_instance_transform(i, Transform3D(Vector3(_r.randf(), _r.randf(), _r.randf()), Vector3(i / float(q[1]), _r.randf(), _r.randf()), Vector3(_r.randf(), _r.randf(), _r.randf()), Vector3.ZERO))
 
@@ -83,6 +83,11 @@ func move_to(c: Vector3, fine: float, middling: float) -> void:
 
 func _wing(mode: int) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://episodes/birds_of_a_feather/wing.gdshader"); m.set_shader_parameter("mode", mode); m.set_shader_parameter("tex_a", load("res://art/crow_fly_a.png")); m.set_shader_parameter("tex_n", load("res://art/crow_fly_n.png")); return m
+
+## The coat of a sparrow in the air, on top of any of the ways to fly.
+static func sparrow(m: ShaderMaterial, coat := "sparrow") -> ShaderMaterial:
+	m.set_shader_parameter("tex_a", load("res://art/%s_fly_a.png" % coat)); m.set_shader_parameter("tex_n", load("res://art/sparrow_fly_n.png"))
+	m.set_shader_parameter("brown", true); m.set_shader_parameter("joint", Vector3(.050, .034, .130)); m.set_shader_parameter("gulls", -1.0); m.set_shader_parameter("tint", Vector3.ONE); return m
 
 func _many(id: String, n: int, m: Material, shadow: bool) -> MultiMesh:
 	var from: Node = load("res://art/%s.glb" % id).instantiate(); var mesh: Mesh = from.find_children("*", "MeshInstance3D", true, false)[0].mesh; from.free()

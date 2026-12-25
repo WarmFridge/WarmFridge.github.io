@@ -212,6 +212,9 @@ func _scrape(push: Vector3, claw: bool) -> void:
 		if was == Vector3.INF or was.distance_to(q) > .07: _nail[k] = q
 		elif was.distance_to(q) > .005: _nail[k] = q; scraped.emit(was, q, n)
 
+## Only a real trigger, on a controller.
+func squeezing() -> bool: return controller != null and controller.get_float("trigger") > .6
+
 ## Thumb and first finger together, or the trigger.
 func pinching() -> bool:
 	if controller != null and controller.get_float("trigger") > .6: return true

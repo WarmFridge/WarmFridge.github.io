@@ -38,7 +38,7 @@ func _ready() -> void:
 	var ball := MeshInstance3D.new()
 	var s := SphereMesh.new(); s.radius = 0.06; s.height = 0.12; s.radial_segments = 48; s.rings = 32
 	ball.mesh = s
-	_lids = ShaderMaterial.new(); _lids.shader = load("res://core/lids.gdshader"); _lids.render_priority = 127
+	_lids = ShaderMaterial.new(); _lids.shader = load("res://core/lids.gdshader"); _lids.render_priority = 126      # only the loading title comes after them
 	ball.material_override = _lids
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ball.extra_cull_margin = 10.0

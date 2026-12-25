@@ -10,6 +10,7 @@ var watch := 1.0                         # how much of the time it is looking at
 var size := 1.10
 var jaw := 0.0
 var crouch := 0.0
+var low := 0.0                           # how far down on its legs it stays
 var aim := Vector3(0, 0, -.5)            # hovering: where, from your eyes
 var struck: Callable                     # called when it hits you
 var batted: Callable                     # called when you hit it
@@ -62,7 +63,7 @@ func caw(id: String, vol := 0.0, sec := .3) -> void:
 ## The tip of its beak, in the world.
 func beak() -> Vector3:
 	if _fly.visible: return global_transform * Vector3(0, -.006 - .10 * claws_out * float(state == HOVER), -.196)
-	var b := Basis(Vector3.UP, _turn.x) * Basis(Vector3.RIGHT, _turn.y - 1.1 * _peck); return global_transform * (Vector3(0, .262 - .06 * (crouch + .7 * _peck), -.085) + b * Vector3(0, -.008, -.108))
+	var b := Basis(Vector3.UP, _turn.x) * Basis(Vector3.RIGHT, _turn.y - 1.1 * _peck); return global_transform * (Vector3(0, .262 - .06 * (maxf(crouch, low) + .7 * _peck), -.085) + b * Vector3(0, -.008, -.108))
 func peck() -> void: var t := create_tween(); t.tween_property(self, "_peck", 1.0, .07); t.tween_property(self, "_peck", 0.0, .16)
 
 func _put(at: Vector3, dir: Vector3, roll := 0.0, pitch := 0.0) -> void:
@@ -84,7 +85,7 @@ func _process(dt: float) -> void:
 			_next -= dt
 			if _next < 0.0: _next = randf_range(.35, 1.9); _want = Vector2(randf_range(-1.3, 1.3), randf_range(-.4, .5)) if randf() > watch else Vector2.INF
 			var want := _want; if want == Vector2.INF: var L := global_transform.affine_inverse() * p.eye() - Vector3(0, .262, -.09); want = Vector2(clampf(atan2(-L.x, -L.z) + .42 * sin(floorf(_seed * .8) * 2.4), -2.2, 2.2), clampf(atan2(L.y, Vector2(L.x, L.z).length()), -.8, .9))
-			_turn = _turn.lerp(want, 1.0 - exp(-dt * 22.0)); _sm.set_shader_parameter("turn", _turn + Vector2(0, -1.1 * _peck)); _sm.set_shader_parameter("jaw", jaw); _sm.set_shader_parameter("crouch", crouch + .7 * _peck)
+			_turn = _turn.lerp(want, 1.0 - exp(-dt * 22.0)); _sm.set_shader_parameter("turn", _turn + Vector2(0, -1.1 * _peck)); _sm.set_shader_parameter("jaw", jaw); _sm.set_shader_parameter("crouch", maxf(crouch, low) + .7 * _peck)
 		HOVER:
 			var c: Transform3D = prey.call() if prey.is_valid() else p.cam.global_transform; var goal := c.origin + Basis(Vector3.UP, c.basis.get_euler().y) * aim + Vector3(sin(_seed * 3.1), cos(_seed * 3.9) * .8, sin(_seed * 2.3)) * .05; _next_hit -= dt; _lunge = maxf(_lunge - dt * 4.5, 0.0)
 			if _next_hit < 0.0 and not gentle and _t > 1.3: _next_hit = randf_range(.45, .9); _lunge = 1.0; if struck.is_valid(): struck.call(self)

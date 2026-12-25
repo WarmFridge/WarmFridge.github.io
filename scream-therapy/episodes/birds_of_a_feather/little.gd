@@ -25,8 +25,8 @@ var _was := Vector3.ZERO
 func setup(player: Player, like: ShaderMaterial, coat: Material) -> void:
 	p = player; top_level = true; visible = false
 	_sit = Build.model(self, "robin", coat); _sit.scale = Vector3.ONE * .1; _sit.position.y = -.007
-	var m := like.duplicate() as ShaderMaterial; m.set_shader_parameter("mode", 3); m.set_shader_parameter("tint", Vector3(5.0, 3.5, 2.3)); m.set_shader_parameter("rate", 15.0 + 3.0 * _s); m.set_shader_parameter("gulls", 0.0); m.set_shader_parameter("seed", _s)
-	_wing = Build.model(self, "crow_fly", m); _wing.scale = Vector3.ONE * .30; _wing.set_script(load("res://episodes/birds_of_a_feather/beat.gd")); _wing.set("m", m); (_wing.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).custom_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
+	var m := like.duplicate() as ShaderMaterial; Flock.sparrow(m); m.set_shader_parameter("mode", 3); m.set_shader_parameter("rate", 15.0 + 3.0 * _s); m.set_shader_parameter("seed", _s)
+	_wing = Build.model(self, "sparrow_fly_hi", m); _wing.scale = Vector3.ONE * .30; _wing.set_script(load("res://episodes/birds_of_a_feather/beat.gd")); _wing.set("m", m); (_wing.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).custom_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
 
 ## Through these places, and then to sit where "to" says.
 func fly(via: Array, to: Callable, sec: float, then := Callable()) -> void:

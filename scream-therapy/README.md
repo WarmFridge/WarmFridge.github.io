@@ -2,7 +2,7 @@
 
 Short, grounded VR episodes about common fears, for Meta Quest 3. Each one is its own small story. In most of them you stay in one spot, you can lean and look anywhere, and there is very little to do except be there. No monsters, nothing supernatural.
 
-You start in a room full of windows, one for each fear. Look at one, pinch, and lift it open. Something of what is behind it comes in.
+You start in a room full of windows, one for each fear. Look at one, squeeze the trigger, and lift it open. Something of what is behind it comes in.
 
 - **Dead to the World** (claustrophobia, about five minutes, lying down). You wake up under a sheet, on something with wheels.
 - **Out of Your Depth** (thalassophobia, about six minutes, sitting down). A rowing boat on a clear day.
@@ -17,7 +17,7 @@ You start in a room full of windows, one for each fear. Look at one, pinch, and 
 3. Connect the headset to a computer and drop the APK onto [SideQuest](https://sidequestvr.com/).
 4. In the headset: Library, then *Unknown Sources*, then *Scream Therapy*.
 
-Hand tracking and controllers both work. Pinch or close your hand to pick something up; with controllers, use the trigger or grip. Headphones help.
+You need the controllers to start an episode: squeeze both triggers. After that hand tracking and controllers both work. Pinch or close your hand to pick something up; with controllers, use the trigger or grip. Headphones help.
 
 **To leave at any time**, hold both hands over your eyes for two seconds, or hold B or Y.
 

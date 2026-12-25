@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The lettering in the room with the windows: the title on bare plaster where the wallpaper has come away, a name for every window, and the typed notice.
-Usage: python3 tools/build_menu_title.py [title names notice form]
+Usage: python3 tools/build_menu_title.py [title word names notice form]
 Typefaces, all free: Old Standard TT Bold and Italic (SIL Open Font License), Special Elite (Apache License 2.0). They are read from the folder in FONTS."""
 import os, sys
 import numpy as np
@@ -72,6 +72,13 @@ def title():
     # the edge of the picture has to meet the plain wall
     save('title', out, G(height, .8), k=2.6); Image.fromarray((ink * 255).astype(np.uint8)).save('/tmp/title_ink.png') if '--ink' in sys.argv else None
 
+def word():
+    """Only the letters of the title, for the black while something loads. The same type, the same worn places, nothing behind them."""
+    W, H, M = 1280, 640, 480; H += 2 * M; px = 1000.; r = np.random.RandomState(5); ink = np.zeros((H, W)); wide = int(1.195 * px); h1, h2 = int(.262 * px), int(.187 * px); top = int((H - h1 - h2 - .066 * px) / 2)
+    a, b = fit(BOLD, 'SCREAM', h1, wide, .035); put(ink, worn(a, h1, 3, 1.), int(W / 2 - a.shape[1] / 2), top + h1 - b); a, b = fit(BOLD, 'THERAPY', h2, wide, .045); put(ink, worn(a, h2, 8, 1.), int(W / 2 - a.shape[1] / 2), top + h1 + int(.066 * px) + h2 - b)
+    ink = ink[M:-M]; H -= 2 * M; body = ink * (1 - .80 * ink_gaps((H, W), px / 1000., 21)); red = mix(np.array([.68, .085, .075]), np.array([.50, .045, .045]), cl(.5 + .5 * rough((H, W), 120, r)))
+    Image.fromarray((np.dstack([red, body]) * 255 + .5).astype(np.uint8), 'RGBA').save(os.path.join(ART, 'title_word_a.png'))
+
 NAMES = [('Claustrophobia', 'Dead to the World', 'About 5 minutes, lying down'), ('Thalassophobia', 'Out of Your Depth', 'About 6 minutes, sitting down'), ('Acrophobia', 'The Bigger They Are...', 'About 6 minutes, standing up'),
          ('Entomophobia', 'No Vacancy', 'About 4 minutes, walking around'), ('Ornithophobia', 'Birds of a Feather...', 'About 8 minutes, standing up')] + [(n, '', 'Not open yet') for n in
          ('Trypanophobia', 'Trypophobia', 'Nyctophobia', 'Coulrophobia', 'Ophidiophobia', 'Arachnophobia', 'Scopophobia')]
@@ -99,7 +106,7 @@ def notice():
     def say(text, size, base, left=None, font=TYPED, tr=0.):
         a, b = line(font, text, int(size * px), 1., tr); q = (W - a.shape[1]) // 2 if left is None else int(left * W); y0 = int(base * H) - b; m = np.zeros((H + 400, W)); m[200 + y0:200 + y0 + a.shape[0], q:q + a.shape[1]] = a; np.maximum(ink, m[200:200 + H], out=ink)
     say('HOW A SESSION WORKS', .0195, .165); say('_' * 24, .012, .190)
-    for k, t in enumerate(('1. Look at a window.', '2. Pinch, and lift it open.', '3. To stop, cover your eyes', '   with both hands, or hold', '   B or Y.')): say(t.strip(), .0172, .335 + .128 * k, .085 + (.088 if t[0] == ' ' else 0))
+    for k, t in enumerate(('1. Look at a window.', '2. Hold the trigger and lift.', '3. To stop, cover your eyes', '   with both hands, or hold', '   B or Y.')): say(t.strip(), .0172, .335 + .128 * k, .085 + (.088 if t[0] == ' ' else 0))
     press = cl(.80 + .20 * rough((H, W), 9, r, 2)); c = mix(c, col(.075, .070, .085), cl((G(ink, .8) - .5) * 1.9 + .6) * press)
     save('notice', c, .3 * rough((H, W), 200, r) * .4 - .9 * G(fold, 2) * .4, k=2.)
 
@@ -121,4 +128,4 @@ def form():
     save('form', c, .12 * rough((H, W), 200, r) - .36 * G(fold, 2), k=2.)
 
 if __name__ == '__main__':
-    for f in [a for a in sys.argv[1:] if not a.startswith('--')] or ('title', 'names', 'notice', 'form'): globals()[f]()
+    for f in [a for a in sys.argv[1:] if not a.startswith('--')] or ('title', 'word', 'names', 'notice', 'form'): globals()[f]()

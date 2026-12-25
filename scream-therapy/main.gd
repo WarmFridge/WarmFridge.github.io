@@ -2,22 +2,24 @@ extends Node3D
 ## The room with the windows, then a word about how to sit, then the episode, then the room again.
 
 const LIE := "Lie down on your back."
+const READY := "Squeeze both triggers to start."
 const EPISODES := [
 	{"name": "Claustrophobia", "about": "Dead to the World. About five minutes, lying down.", "script": "res://episodes/cold_storage/cold_storage.gd", "window": "brick", "sound": "w_brick_loop",
-		"lying": true, "first": LIE, "how": "If you can't, sit back, look straight ahead, and pinch again."},
+		"lying": true, "first": LIE, "how": "If you can't, sit back and look straight ahead."},
 	{"name": "Thalassophobia", "about": "Out of Your Depth. About six minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "w_sea_loop",
-		"lying": false, "first": "Sit down.", "how": "Somewhere you can lean and reach out to both sides. Then pinch."},
+		"lying": false, "first": "Sit down.", "how": "Somewhere you can lean and reach out to both sides."},
 	{"name": "Acrophobia", "about": "The Bigger They Are... About six minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "w_height_loop",
-		"lying": false, "stand": true, "first": "Stand up.", "how": "With clear space all around you, and something soft to sit on nearby. Then pinch."},
+		"lying": false, "stand": true, "first": "Stand up.", "how": "With clear space all around you, and something soft to sit on nearby."},
 	{"name": "Entomophobia", "about": "No Vacancy. About four minutes, standing up and walking.", "script": "res://episodes/no_vacancy/no_vacancy.gd", "window": "neon", "sound": "w_neon_loop",
-		"lying": false, "stand": true, "first": "You will be walking.", "how": "Clear two metres by two. Stand at the back of it, facing in. Then pinch."},
+		"lying": false, "stand": true, "first": "You will be walking.", "how": "Clear two metres by two. Stand at the back of it, facing in."},
 	{"name": "Ornithophobia", "about": "Birds of a Feather... About eight minutes, standing up.", "script": "res://episodes/birds_of_a_feather/birds_of_a_feather.gd", "window": "feather", "sound": "w_birds_loop",
-		"lying": false, "stand": true, "first": "Stand up.", "how": "With room to hold both arms straight out. Then pinch."},
+		"lying": false, "stand": true, "first": "Stand up.", "how": "With room to hold both arms straight out."},
 ]
 
 var p: Player
 var room: WindowRoom
 var note: Node3D
+var loading: Loading
 var episode: Episode
 var which := 0
 enum { MENU, SETTLE, STILL, GO }
@@ -31,7 +33,7 @@ var _aim := Vector3.BACK
 
 func _ready() -> void:
 	p = Player.new(); add_child(p)
-	p.wants_out.connect(_leave)
+	p.wants_out.connect(_leave); loading = Loading.new(); add_child(loading); loading.setup(p)
 	var args := {}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
@@ -46,10 +48,11 @@ func _ready() -> void:
 func _show_room() -> void:
 	p.limits = AABB(); p.pulse = 0.0; p.breathing = false
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP)
-	p.lids(1.0); p.glare(0.0); p.dark(1.0); p.rearm(); _step = MENU
+	p.lids(1.0); p.glare(0.0); p.dark(1.0); p.rearm(); _step = MENU; await loading.come()
 	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES); room.chosen.connect(_chosen); await Warm.scene(room, p)
 	var t := 0.0
 	while _first and p.xr and not p.awake and t < 20.0: await get_tree().process_frame; t += get_process_delta_time()          # wait until you have it on
+	await loading.away()
 	if _first: await get_tree().create_timer(.4).timeout
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP); p.rearm(); room.enter(_first); p.tween_dark(1.0, 0.0, .3 if _first else 2.0); _first = false
 
@@ -60,7 +63,7 @@ func _chosen(i: int) -> void:
 	await get_tree().create_timer(1.3).timeout
 	room.queue_free(); room = null
 	note = Node3D.new(); add_child(note)
-	_prompt(EPISODES[which]["first"], EPISODES[which]["how"])
+	_prompt(EPISODES[which]["first"], EPISODES[which]["how"], READY)
 	_calm = 0.0; _held = 0.0; _released = false; _step = SETTLE
 	p.tween_dark(1.0, 0.0, .6)
 
@@ -69,31 +72,27 @@ func _text(t: String, font: String, at: Vector3, size: int, c: Color) -> void:
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	note.add_child(l)
 
-func _pinched() -> bool:
-	if Input.is_key_pressed(KEY_SPACE): return true
-	for h in p.hands:
-		if h.pinching(): return true
-	return false
+## Both triggers at once. Bare hands do not count here: a pinch is too easily made by accident while you are settling down.
+func _squeezed() -> bool: return Input.is_key_pressed(KEY_SPACE) or p.hands.all(func(h: Hand): return h.squeezing())
 
 ## Flat on your back, going by the headset itself.
 func _lying() -> bool: return p.xr and -p.cam.transform.basis.z.y > .72
 
 func _process(dt: float) -> void:
 	if note == null or _step == GO: return
-	_held = _held + dt if _pinched() else 0.0
+	_held = _held + dt if _squeezed() else 0.0
 	if _held == 0.0: _released = true
-	var pinch := _held > .35 and _released
-	if pinch: _released = false
+	var ready := _held > .20 and _released
+	if ready: _released = false; for h in p.hands: h.buzz(.7, .12)
 	var down: bool = EPISODES[which]["lying"]
 	match _step:
 		SETTLE:
-			_calm = _calm + dt if down and _lying() else 0.0
-			if pinch or _calm > 1.2:
-				_flat = _calm > 1.2; _step = STILL; _calm = 0.0; _aim = p.cam.transform.basis.z
+			if ready:
+				_flat = down and _lying(); _step = STILL; _calm = 0.0; _aim = p.cam.transform.basis.z
 				if down: _prompt("Don't move.", "Look straight up. Hands by your sides." if _flat else "Look straight ahead. Hands in your lap.")
 				else: _prompt("Look straight ahead.", "Stand where you are. Keep still for a moment." if EPISODES[which].has("stand") else "Hands on your knees. Keep still for a moment.")
 		STILL:
-			if _flat and not _lying(): _step = SETTLE; _calm = 0.0; _prompt(EPISODES[which]["first"], EPISODES[which]["how"])
+			if _flat and not _lying(): _step = SETTLE; _calm = 0.0; _prompt(EPISODES[which]["first"], EPISODES[which]["how"], READY)
 			# Counts only while your head really is still.
 			var z := p.cam.transform.basis.z
 			if z.angle_to(_aim) > .12: _aim = z; _calm = minf(_calm, 1.0)
@@ -102,9 +101,10 @@ func _process(dt: float) -> void:
 	note.global_transform = note.global_transform.orthonormalized().interpolate_with(_ahead(), 1.0 - exp(-dt * 3.0))
 
 ## One line in front of you, wherever you are facing.
-func _prompt(big: String, small: String) -> void:
+func _prompt(big: String, small: String, last := "") -> void:
 	for c in note.get_children(): c.queue_free()
 	_text(big, "old_standard_bold.ttf", Vector3(0, .07, 0), 104, Color(.80, .77, .69)); _text(small, "special_elite.ttf", Vector3(0, -.12, 0), 46, Color(.62, .63, .58))
+	if last != "": _text(last, "special_elite.ttf", Vector3(0, -.30, 0), 54, Color(.80, .20, .16))
 	note.global_transform = _ahead()
 
 func _ahead() -> Transform3D: return p.cam.global_transform.orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(0, 0, -2.0))
@@ -116,7 +116,8 @@ func _begin() -> void:
 
 func _start(from: String) -> void:
 	if note: note.queue_free(); note = null
-	episode = load(EPISODES[which]["script"]).new(); episode.p = p; episode.from = from
+	p.dark(1.0); await loading.come()
+	episode = load(EPISODES[which]["script"]).new(); episode.p = p; episode.from = from; episode.loading = loading
 	add_child(episode)
 	episode.finished.connect(_end.bind(2.0))
 	p.rearm()

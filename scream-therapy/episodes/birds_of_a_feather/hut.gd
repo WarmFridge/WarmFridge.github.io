@@ -8,9 +8,10 @@ const X1 := 1.75
 const Z0 := -.62
 const Z1 := 2.45
 const EAVE := 2.08
+const WIDE := 1.36                       # radians
 const RIDGE := 2.92
 const ZR := .915
-const SLOT := Vector3(0, 1.36, -.665)    # where the bar lies
+const SLOT := Vector3(0, 1.36, -.584)    # where the bar lies: in the irons, across the front of both shutters
 
 var p: Player
 var ep: Episode
@@ -46,6 +47,7 @@ var _dark: StandardMaterial3D
 var _roof: Node3D
 var _pitch := atan2(RIDGE - EAVE, ZR - Z0)
 var latched := false
+var hooked := false                       # folded right back on their hooks. Nothing shuts them any more
 var leaning := false                     # somebody else has a shoulder to them: they only jump about
 var _side := {}                           # which face of a shutter a hand is on
 var _flames: Array[ShaderMaterial] = []
@@ -196,7 +198,7 @@ func through(i: int, d: float, size: float) -> Transform3D:
 func _lean() -> void: bar.transform = Transform3D(Basis(Vector3.BACK, 1.45) * Basis(Vector3.RIGHT, .16), Vector3(-.80, .525, Z0 + .13))
 func bar_home() -> void:
 	if barred: return
-	barred = true; bar_hand = null; bar_free = false; Snd.play("bar_in", global_position + SLOT, 5.0, "World", .8); var from := bar.transform; create_tween().tween_method(func(u): bar.transform = from.interpolate_with(Transform3D(Basis.IDENTITY, SLOT + Vector3(0, 0, .005)), u), 0.0, 1.0, .10)
+	barred = true; bar_hand = null; bar_free = false; Snd.play("bar_in", global_position + SLOT, 5.0, "World", .8); var from := bar.transform; create_tween().tween_method(func(u): bar.transform = from.interpolate_with(Transform3D(Basis.IDENTITY, SLOT), u), 0.0, 1.0, .10)
 func bar_away() -> void:
 	if not barred: return
 	barred = false; bar_out = true; bar_free = false; bar_hand = null; Snd.play("bar_in", bar, 0.0); _fall()
@@ -210,6 +212,7 @@ func _process(dt: float) -> void:
 	_t += dt; _knock = maxf(_knock - dt * 5.0, 0.0); _rattle = maxf(_rattle - dt * 4.0, 0.0); _hands(dt)
 	for i in 2:                                                              # the shutters
 		var s := -1.0 if i == 0 else 1.0; var most := 1.25; held[i] = false
+		if hooked: spin[i] = 0.0; angle[i] = move_toward(angle[i], WIDE, dt * maxf(.25, (WIDE - angle[i]) * 4.0)); leaf[i].rotation.y = s * angle[i]; continue
 		if barred: most = .035
 		elif latched: most = .02
 		elif push > 0.0 and (leaning or not p.hands.any(func(h): return h.seen)): most = maxf(.16 + .10 * sin(_t * 1.7), angle[i] - dt * .9)       # nobody's hands can be seen, so somebody else is leaning on them

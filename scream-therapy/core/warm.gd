@@ -5,9 +5,10 @@ class_name Warm
 ## Here everything is drawn once, a few things at a time, hidden or not, under every mix of lamps the scene can have.
 
 const AT_ONCE := 10                       # new things per frame
+static var skip := false                  # --cold, when only a picture is wanted
 
 static func scene(root: Node3D, p: Player) -> void:
-	if DisplayServer.get_name() == "headless": return
+	if DisplayServer.get_name() == "headless" or skip: return
 	var tree := root.get_tree(); var mode := root.process_mode; root.process_mode = Node.PROCESS_MODE_DISABLED; p.dark(1.0)
 	for _i in 2: await tree.process_frame          # whatever the scene has just thrown away has to be gone before anything is counted
 	if not is_instance_valid(root) or not root.is_inside_tree(): return
@@ -19,7 +20,7 @@ static func scene(root: Node3D, p: Player) -> void:
 			lamps[k].append(n)
 			if n.has_meta("both"): both.append(n)
 		elif n is GeometryInstance3D:
-			if p.is_ancestor_of(n) and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).render_priority == 127: continue      # your eyelids stay shut
+			if p.is_ancestor_of(n) and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).render_priority == 126: continue      # your eyelids stay shut
 			all.append(n); var k := _kind(n)
 			if not groups.has(k): groups[k] = []
 			groups[k].append(n)

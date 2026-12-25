@@ -35,8 +35,11 @@ void vertex() {
 }
 void fragment() {
 	vec3 c = texture(tex_a, UV).rgb; if (gull > 0.5) { c = plain ? mix(vec3(0.80, 0.80, 0.78), vec3(0.42, 0.45, 0.49), smoothstep(0.02, 0.10, own.z) * smoothstep(0.12, 0.17, own.y)) : texture(tex_b, UV).rgb; }
-	float eye = 0.0; vec3 e = vec3(abs(own.x), own.yz) - vec3(0.0225, 0.2680, -0.1188); float size = clamp(far * 0.00115, 0.0062, 0.030);
+	float eye = 0.0;
 	if (plain) { ROUGHNESS = 0.62; } else { vec3 r = texture(tex_r, UV).rgb; ROUGHNESS = r.g; NORMAL_MAP = texture(tex_n, UV).rgb; NORMAL_MAP_DEPTH = 1.0; AO = r.r; AO_LIGHT_AFFECT = 0.4; eye = r.b; }
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5) * (1.0 - gull); c += vec3(0.010, 0.016, 0.055) * rim;
-	ALBEDO = c; SPECULAR = 0.42; float shine = max(eye * 0.8, far > 3.5 ? smoothstep(size, size * 0.45, length(e)) : 0.0); EMISSION = vec3(1.0, 0.70, 0.36) * shine * lit * 3.2 + air * rim * 0.10 + vec3(1.0, 0.78, 0.50) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0) * lit * (0.10 + c * 1.2);
+	SPECULAR = 0.42; 
+	// every eye the same: black and wet, with one small light in it
+	eye = smoothstep(0.35, 0.65, eye); ALBEDO = mix(c, vec3(0.006, 0.005, 0.005), eye); ROUGHNESS = mix(ROUGHNESS, 0.05, eye); SPECULAR = mix(SPECULAR, 0.75, eye); rim *= 1.0 - eye;
+	float glint = eye * smoothstep(0.93, 0.985, dot(NORMAL, normalize(vec3(-0.30, 0.62, 0.72)))); EMISSION = (air * 0.9 + 0.012 + vec3(1.0, 0.78, 0.50) * lit * 0.35) * glint + air * rim * 0.10 + vec3(1.0, 0.78, 0.50) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0) * lit * (0.10 + c * 1.2);
 }
