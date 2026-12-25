@@ -1,9 +1,9 @@
-; Pick Your Phobia: a Godot 4.7 project for Meta Quest 3.
+; Scream Therapy: a Godot 4.7 project for Meta Quest 3.
 config_version=5
 
 [application]
 
-config/name="Pick Your Phobia"
+config/name="Scream Therapy"
 config/description="Short, grounded first-person episodes about common fears."
 config/version="0.1.0"
 run/main_scene="res://main.tscn"

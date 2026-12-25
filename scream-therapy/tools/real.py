@@ -7,7 +7,7 @@ from scipy.io import wavfile
 from scipy.signal import resample_poly, stft, istft
 import build_morgue_audio as A
 from build_morgue_audio import SR, bp, lp, hp, env, cl, add, T, wet
-HERE = os.path.dirname(os.path.abspath(__file__)); CLIPS = os.environ.get('CLIPS', os.path.expanduser('~/.cache/pick-your-phobia-clips')); BASE = 'https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/'
+HERE = os.path.dirname(os.path.abspath(__file__)); CLIPS = os.environ.get('CLIPS', os.path.expanduser('~/.cache/scream-therapy-clips')); BASE = 'https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/'
 _raw, used, R = {}, {}, np.random.RandomState(5)
 def rnd(a, b): return a + (b - a) * R.rand()
 def pick(q): return q[R.randint(len(q))]

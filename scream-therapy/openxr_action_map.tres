@@ -30,7 +30,7 @@ toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
 
 [sub_resource type="OpenXRActionSet" id="OpenXRActionSet_5bppb"]
 resource_name = "godot"
-localized_name = "Pick Your Phobia"
+localized_name = "Scream Therapy"
 actions = [SubResource("OpenXRAction_6ivru"), SubResource("OpenXRAction_vfhwq"), SubResource("OpenXRAction_5w03k"), SubResource("OpenXRAction_typ1r"), SubResource("OpenXRAction_clvbf")]
 
 [sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_3k6la"]

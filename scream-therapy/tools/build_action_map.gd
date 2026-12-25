@@ -2,7 +2,7 @@ extends SceneTree
 # Builds openxr_action_map.tres with only what the game uses.
 func _init() -> void:
 	var map := OpenXRActionMap.new()
-	var s := OpenXRActionSet.new(); s.resource_name = "godot"; s.localized_name = "Pick Your Phobia"
+	var s := OpenXRActionSet.new(); s.resource_name = "godot"; s.localized_name = "Scream Therapy"
 	var top := PackedStringArray(["/user/hand/left", "/user/hand/right"]); var a := {}
 	for d in [["trigger", "Trigger", OpenXRAction.OPENXR_ACTION_FLOAT], ["grip", "Grip", OpenXRAction.OPENXR_ACTION_FLOAT], ["by_button", "B or Y", OpenXRAction.OPENXR_ACTION_BOOL], ["grip_pose", "Grip pose", OpenXRAction.OPENXR_ACTION_POSE], ["haptic", "Haptic", 4]]:
 		var x := OpenXRAction.new(); x.resource_name = d[0]; x.localized_name = d[1]; x.action_type = d[2]; x.toplevel_paths = top

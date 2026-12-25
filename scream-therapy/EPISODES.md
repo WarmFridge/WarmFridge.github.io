@@ -7,19 +7,19 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 | 1 | Claustrophobia | **Dead to the World.** Taken for dead, tagged, and put away. | No |
 | 2 | Heights | **The Bigger They Are...** Three hundred metres up a radio mast to change the red lamp. Standing. | No |
 | 3 | Spiders | **Hanging by a Thread.** Night feeding at an insect house. One tank is open. | Yes |
-| 4 | Needles | **You Won't Feel a Thing.** A routine blood donation where the nurse keeps missing the vein. | Yes |
+| 4 | Needles | **The Eye of the Needle.** An eye clinic. Your chin is on the rest, your eyelids are clipped open, and the surgeon's hand is not steady. | Undecided |
 | 5 | Clowns | **No Laughing Matter.** A child's birthday. The booked clown rings to say he is running late. | No |
 | 6 | Bugs | **No Vacancy.** The last room in a dirty motel: first the kitchen, then the bathroom. You walk around for this one. | Later |
-| 7 | Snakes | **Snake in the Grass.** Under the house to fix a pipe, on your stomach. | No |
+| 7 | Snakes | **Don't Let It Rattle You.** You wake up in a tent. Something heavy is in the sleeping bag with you, and you must not move. | Undecided |
 | 8 | Birds | **Birds of a Feather...** Standing in for a scarecrow, arms out, in a field at dusk. Then a stone hut with two windows. See below. | No |
-| 9 | Trypophobia | **The Hole Truth.** A skin clinic, a magnifier, and your own hand. | Yes |
+| 9 | Trypophobia | **The Hole Truth.** The skin clinic, the room next to the eye clinic. A magnifier, tweezers, and your own hand. | Undecided |
 | 10 | Thalassophobia | **Out of Your Depth.** A rowing boat, a flat blue sea, and a friend on the radio. | No |
-| 11 | Nyctophobia | **Meet Your Match.** A power cut, a box of matches, and someone in the hall who says they are home. | Yes |
+| 11 | Nyctophobia | **Meet Your Match.** A power cut, seven matches, and somebody who only moves while they are out. | Undecided |
 | 12 | Being watched | **Make Yourself at Home.** See below. Last on purpose. | Yes |
 
 **12, being watched.** You are watching television in your living room. Small things are not where you left them. By the end you understand that someone has been living in the house the whole time.
 
-Finished so far: numbers 1, 2, 6, 8 and 10. What comes next is still open. The rest is a plan, not a promise.
+Finished so far: numbers 1, 2, 6, 8 and 10. Next are 4, 9 and 11, once the notes from the first playthrough have been dealt with.
 
 **8, birds.** Strongly inspired by Hitchcock's *The Birds*: no music, no reason given, ordinary birds that simply gather. More of them each time you look away, and the quiet is worse than the noise. At one point it seems to be over, and you are allowed to believe it. Every bird you see has flown there: none of them simply appears. The farmer who hired you shuts herself in the hut with you, and does not get out of it.
 

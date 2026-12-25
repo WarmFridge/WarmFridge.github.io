@@ -1,19 +1,19 @@
-name: Pick Your Phobia (Quest APK)
+name: Scream Therapy (Quest APK)
 
-# Builds the Quest game in pick-your-phobia/ whenever it changes and publishes the APK as a pre-release,
+# Builds the Quest game in scream-therapy/ whenever it changes and publishes the APK as a pre-release,
 # so Sunup's "latest release" download link keeps pointing at Sunup.
 on:
   push:
     paths:
-      - 'pick-your-phobia/**'
-      - '.github/workflows/pick-your-phobia.yml'
+      - 'scream-therapy/**'
+      - '.github/workflows/scream-therapy.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: pick-your-phobia-${{ github.ref }}
+  group: scream-therapy-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: pick-your-phobia
+        working-directory: scream-therapy
     steps:
       - uses: actions/checkout@v5
 
@@ -74,7 +74,7 @@ jobs:
           else
             STORE_PASSWORD="$(openssl rand -hex 16)"; KEY_ALIAS=game
             echo "::add-mask::$STORE_PASSWORD"
-            keytool -genkeypair -keystore "$key" -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" -alias game -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Pick Your Phobia"
+            keytool -genkeypair -keystore "$key" -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" -alias game -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Scream Therapy"
             echo "No permanent key configured: signing with this build's own key."
           fi
           {
@@ -85,24 +85,24 @@ jobs:
 
       - name: Build the APK
         run: |
-          sed -i "s|^version/code=.*|version/code=${{ github.run_number }}|; s|^version/name=.*|version/name=\"0.3.${{ github.run_number }}\"|" export_presets.cfg
+          sed -i "s|^version/code=.*|version/code=${{ github.run_number }}|; s|^version/name=.*|version/name=\"0.4.${{ github.run_number }}\"|" export_presets.cfg
           mkdir -p build
           ~/godot/godot --headless --path . --xr-mode off --import > import.log 2>&1 || { tail -40 import.log; exit 1; }
-          ~/godot/godot --headless --path . --xr-mode off --install-android-build-template --export-release Quest build/pick-your-phobia.apk > export.log 2>&1 || { tail -80 export.log; exit 1; }
+          ~/godot/godot --headless --path . --xr-mode off --install-android-build-template --export-release Quest build/scream-therapy.apk > export.log 2>&1 || { tail -80 export.log; exit 1; }
           if grep -q "SCRIPT ERROR" import.log export.log; then grep -A4 "SCRIPT ERROR" import.log export.log; exit 1; fi
-          ls -la build/pick-your-phobia.apk
+          ls -la build/scream-therapy.apk
 
       - name: Check it is a proper Quest app
         run: |
-          apk=build/pick-your-phobia.apk
+          apk=build/scream-therapy.apk
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify "$apk"
           unzip -l "$apk" | grep -q lib/arm64-v8a/libopenxr_loader.so
           "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q com.oculus.intent.category.VR
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pick-your-phobia-apk
-          path: pick-your-phobia/build/pick-your-phobia.apk
+          name: scream-therapy-apk
+          path: scream-therapy/build/scream-therapy.apk
 
       - name: Publish release
         env:
@@ -110,9 +110,9 @@ jobs:
         run: |
           cat > notes.md <<'NOTES'
           **Install on a Meta Quest 3** (needs developer mode, which you turn on once in the Meta Horizon phone app)
-          1. Download **pick-your-phobia.apk** below.
+          1. Download **scream-therapy.apk** below.
           2. Plug the headset into a computer, open SideQuest, and drag the file onto it.
-          3. In the headset open Library, choose **Unknown Sources**, and start **Pick Your Phobia**.
+          3. In the headset open Library, choose **Unknown Sources**, and start **Scream Therapy**.
 
           Five episodes, each behind its own window in the menu. To stop at any time, hold both hands over your eyes, or hold B or Y.
           - **Dead to the World** (claustrophobia, about five minutes, lying down)
@@ -123,8 +123,8 @@ jobs:
 
           If a new version refuses to install over an old one, uninstall the old one first.
           NOTES
-          gh release create "pick-your-phobia-v0.3.${{ github.run_number }}" build/pick-your-phobia.apk \
+          gh release create "scream-therapy-v0.4.${{ github.run_number }}" build/scream-therapy.apk \
             --target "${{ github.sha }}" \
-            --title "Pick Your Phobia 0.3.${{ github.run_number }} (Quest)" \
+            --title "Scream Therapy 0.4.${{ github.run_number }} (Quest)" \
             --notes-file notes.md \
             --prerelease --latest=false

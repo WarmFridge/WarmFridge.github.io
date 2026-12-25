@@ -1,4 +1,4 @@
-# Pick Your Phobia
+# Scream Therapy
 
 Short, grounded VR episodes about common fears, for Meta Quest 3. Each one is its own small story. In most of them you stay in one spot, you can lean and look anywhere, and there is very little to do except be there. No monsters, nothing supernatural.
 
@@ -12,10 +12,10 @@ You start in a room full of windows, one for each fear. Look at one, pinch, and 
 
 ## Install
 
-1. Download `pick-your-phobia.apk` from the newest *Pick Your Phobia* entry on the [releases page](https://github.com/WarmFridge/WarmFridge.github.io/releases).
+1. Download `scream-therapy.apk` from the newest *Scream Therapy* entry on the [releases page](https://github.com/WarmFridge/WarmFridge.github.io/releases).
 2. Turn on developer mode for your headset in the Meta Horizon phone app. This is a one-time step.
 3. Connect the headset to a computer and drop the APK onto [SideQuest](https://sidequestvr.com/).
-4. In the headset: Library, then *Unknown Sources*, then *Pick Your Phobia*.
+4. In the headset: Library, then *Unknown Sources*, then *Scream Therapy*.
 
 Hand tracking and controllers both work. Pinch or close your hand to pick something up; with controllers, use the trigger or grip. Headphones help.
 
@@ -23,7 +23,7 @@ Hand tracking and controllers both work. Pinch or close your hand to pick someth
 
 ## How it is put together
 
-A Godot 4.7 project. Open the folder in Godot, or let GitHub Actions build it (`.github/workflows/pick-your-phobia.yml`).
+A Godot 4.7 project. Open the folder in Godot, or let GitHub Actions build it (`.github/workflows/scream-therapy.yml`).
 
 | Folder | What is in it |
 | --- | --- |

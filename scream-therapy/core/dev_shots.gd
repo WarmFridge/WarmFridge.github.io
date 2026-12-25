@@ -38,6 +38,7 @@ func setup(player: Player, a: Dictionary) -> void:
 	for s in a.get("left", "").split(",", false): reach_left.append(Array(s.split(":")).map(func(q): return float(q)))
 	for s in a.get("walk", "").split(",", false): walk.append(Array(s.split(":")).map(func(q): return float(q)))
 	claw = a.has("claw"); grip = float(a.get("grip", "-1"))
+	if a.has("fov"): p.cam.fov = float(a["fov"])    # --fov=60  closer than you would see it
 	if a.has("cam"):
 		var v: PackedStringArray = a["cam"].split(":"); spy = Camera3D.new(); add_child(spy); spy.near = .01; spy.fov = float(v[6])
 		spy.look_at_from_position(Vector3(float(v[0]), float(v[1]), float(v[2])), Vector3(float(v[3]), float(v[4]), float(v[5])), Vector3.FORWARD if a.has("up") else Vector3.UP); spy.make_current()

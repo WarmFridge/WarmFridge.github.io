@@ -76,8 +76,8 @@ func _build() -> void:
 	var cap := CylinderMesh.new(); cap.top_radius = .03; cap.bottom_radius = .10; cap.height = .07; Build.mesh(self, cap, Vector3(0, 2.72, 0), metal)
 	var flame := SphereMesh.new(); flame.radius = .022; flame.height = .06; Build.mesh(self, flame, Vector3(0, 2.62, 0), Mat.glow(Color(1.0, .70, .34), 1.0))
 	# lettering
-	_text("Pick Your Phobia", Vector3(0, 2.555, -2.12), 150, Color(.80, .77, .70))
-	_text("Look at a window. Pinch, and lift it open.\nTo leave at any time, hold both hands over your eyes, or hold B or Y.", Vector3(0, 2.355, -2.10), 40, Color(.70, .68, .62))
+	_text("Scream Therapy", Vector3(0, 2.555, -2.12), 150, Color(.80, .77, .70))
+	_text("Every window is a session. Look at one, pinch, and lift it open.\nTo stop at any time, hold both hands over your eyes, or hold B or Y.", Vector3(0, 2.355, -2.10), 40, Color(.70, .68, .62))
 	_name = _text("", Vector3.ZERO, 104, Color(.88, .86, .78)); _about = _text("", Vector3.ZERO, 50, Color(.70, .70, .66))
 
 func _text(t: String, at: Vector3, size: int, c: Color) -> Label3D:
