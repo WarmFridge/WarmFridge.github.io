@@ -9,6 +9,8 @@ var hands: Array[Hand] = []
 var xr := false
 var flat_look := Vector2.ZERO            # desktop preview only
 var limits := AABB()                     # the head cannot leave this box
+var walls: Callable                      # or this room: takes a point and how near it may come, returns the way out
+var awake := false                       # the headset is on and showing the game
 var breathing := false
 var pulse := 0.0                         # heart rate, 0 = silent
 var breath := 0.0                        # -1..1, chest movement for the sheet
@@ -57,12 +59,13 @@ func _start_xr() -> void:
 		var rates := o.get_available_display_refresh_rates()
 		if rates.has(72.0): o.display_refresh_rate = 72.0
 		Engine.physics_ticks_per_second = 72)
+	o.session_focussed.connect(func(): awake = true)
 	o.pose_recentered.connect(func(): place(_eye, _gaze, _crown))
 
 ## Puts your eyes at a point in the scene, looking along gaze with the top of your head towards crown.
 ## Works whether you are really lying down or sitting up.
 func place(eye: Vector3, gaze: Vector3, crown: Vector3) -> void:
-	_eye = eye; _gaze = gaze.normalized(); _crown = crown.normalized()
+	_off = Vector3.ZERO; _eye = eye; _gaze = gaze.normalized(); _crown = crown.normalized()
 	var h := cam.transform if xr else Transform3D.IDENTITY
 	var g := -h.basis.z
 	var up: Vector3
@@ -99,7 +102,30 @@ func _process(dt: float) -> void:
 	_check_out(dt)
 	_body(dt)
 
+## Walls are as solid for your head as they are for your hands: the room stops, and you with it. Once you step back, it slowly comes back to where it was.
+const FACE := .13
+var _off := Vector3.ZERO
+var _was := Vector3.ZERO
+func _keep_head_out() -> void:
+	var e := cam.global_position; var push := Vector3.ZERO
+	for _i in 6:
+		var o: Vector3 = walls.call(e + push, FACE)
+		if o.length_squared() < 1e-8: break
+		push += o
+	if push.length_squared() > 1e-8:
+		global_position += push; _off += push
+		if not _bumped:
+			Snd.play("m_thud", e + push - push.normalized() * .1, -16.0, "World", .5, 1.2)
+			for h in hands: h.buzz(.4, .05)
+		_bumped = true
+	else:
+		var gone := _off.limit_length(minf((e - _was).length() * .11, .02))
+		if gone.length_squared() > 1e-9 and (walls.call(e - gone, FACE + .02) as Vector3) == Vector3.ZERO: global_position -= gone; _off -= gone
+		if (walls.call(e, FACE + .03) as Vector3) == Vector3.ZERO: _bumped = false
+	_was = cam.global_position
+
 func _keep_head_in() -> void:
+	if walls.is_valid(): _keep_head_out()
 	if limits.size == Vector3.ZERO: return
 	var e := cam.global_position
 	var q := e.clamp(limits.position, limits.end)
@@ -113,23 +139,28 @@ func _keep_head_in() -> void:
 	elif e.distance_to(e.clamp(limits.position + Vector3.ONE * .02, limits.end - Vector3.ONE * .02)) < 0.001:
 		_bumped = false
 
-## Leaving never needs a menu: cover your eyes for a moment, or hold B or Y.
+## Leaving never needs a menu: cover your eyes for a moment, or hold B or Y. It gets dark while you do, so you can tell it is working.
+const HOLD := 1.9
 func _check_out(dt: float) -> void:
 	var over := 0
 	for h in hands:
 		if h.seen:
 			var to := h.palm() - cam.global_position
-			h.near_eyes = to.length() < 0.19 and to.normalized().dot(-cam.global_basis.z) > 0.25 and h.palm_normal().dot(-to.normalized()) > 0.35
+			var d := to.length(); var way := to / maxf(d, .001); var ahead := way.dot(-cam.global_basis.z); var facing := h.palm_normal().dot(-way)
+			h.near_eyes = d < .19 and ahead > .25 and facing > .35
+			h.closing = d < .36 and ahead > .45 and facing > .30
+		elif h.closing: h.near_eyes = true            # a hand right in front of the headset covers its cameras too, so it was last seen on its way there
 		if h.near_eyes: over += 1
 	var held := over == 2 or _pads[0].is_button_pressed("by_button") or _pads[1].is_button_pressed("by_button") or Input.is_key_pressed(KEY_ESCAPE)
 	_out = _out + dt if held else maxf(_out - dt * 3.0, 0.0)
-	if _out > 2.2:
+	_lids.set_shader_parameter("cover", 1.0 if _out < -1.0 else smoothstep(.25, HOLD - .1, _out))
+	if _out > HOLD:
 		_out = -1000.0
 		wants_out.emit()
 
 func rearm() -> void:
 	_out = 0.0
-	for h in hands: h.near_eyes = false
+	for h in hands: h.near_eyes = false; h.closing = false
 
 func _body(dt: float) -> void:
 	if pulse > 0.0:

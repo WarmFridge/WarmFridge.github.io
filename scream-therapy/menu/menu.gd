@@ -1,27 +1,41 @@
 class_name WindowRoom
 extends Node3D
-## The main menu. A round room with twelve windows, one for each fear. The ones that are ready can be opened:
-## look at one, pinch, and lift the sash. None of them shows you what is going to happen.
+## The main menu. A room with twelve windows, one for each fear, and the title on the wall in front of you. The windows that are ready can be opened:
+## look at one, pinch, and lift the sash. None of them shows you what is going to happen, but something always gets in.
 
 signal chosen(i: int)
 
-const SIDES := 12
-const R := 2.30                          # from the middle of the room to each window
-const SILL := .86
+const SIDES := 12                        # windows
+const ROUND := 2.4854                    # from the middle of the room to every corner
+const HALF := deg_to_rad(19.0)           # the wall with the title is wider than the others: this much to either side
+const STEP := (TAU - 2.0 * HALF) / SIDES
+const R := ROUND * cos(STEP * .5)        # from the middle to a window
+const SIDE := 2.0 * ROUND * sin(STEP * .5)
+const FRONT := ROUND * cos(HALF)
+const WIDE := 2.0 * ROUND * sin(HALF)
+const SILL := .80
 const W := .80
-const H := 1.26
-const ORDER: Array[int] = [11, 0, 10, 1, 9, 2, 8, 3, 7, 4, 6, 5]     # episode number to wall, nearest the front first
+const H := 1.16
+const TALL := 2.78
+const SIGN := 2.215                      # the middle of the name above each window
+const TOP := 2.42                        # the picture of the title hangs from here
+const ORDER: Array[int] = [11, 0, 10, 1, 9, 2, 8, 3, 7, 4, 6, 5]     # window number to wall, nearest the title first
+const LATER: Array[String] = ["w_needles_loop", "w_holes_loop", "w_dark_loop", "w_clowns_loop", "w_snakes_loop", "w_spiders_loop", "w_watched_loop"]
 
 var p: Player
 var episodes: Array = []
 var opened := false
 
-var _walls: Array[Node3D] = []
-var _sash: Array[Node3D] = []
+var _walls: Array[Node3D] = []           # twelve windows, and then the title
+var _out: Array[Vector3] = []            # which way each of them faces, from the middle
+var _far: Array[float] = []
+var _in: Array[Transform3D] = []
+var _sash := {}
 var _lit: Array[float] = []
 var _tell: Array[Callable] = []          # called each frame with (how awake 0..1, seconds)
-var _name: Label3D
-var _about: Label3D
+var _glass: Array[ShaderMaterial] = []   # what is behind each window
+var _signs: Array[ShaderMaterial] = []
+var _spills := {}
 var _looking := -1
 var _held := false
 var _grab_y := 0.0
@@ -34,6 +48,20 @@ var _env: Environment
 var _t := 0.0
 var _ready_at := 1.2
 var _lamp: OmniLight3D
+var _hang: Node3D
+var _flame: ShaderMaterial
+var _title: SpotLight3D
+var _bulb: StandardMaterial3D
+var _paper_flat: Array = []              # the sheets on the floor
+var _creep := 0.0
+var _dim := 1.0
+var _wind := 0.0
+var _ang := Vector2(.014, .006)          # how far the lamp hangs from straight down, and how fast that changes
+var _vel := Vector2.ZERO
+var _up := 1.0                           # how far the room has come to life
+var _shine := 1.0                        # the light over the title
+var _next_creak := 6.0
+var _r := RandomNumberGenerator.new()
 
 func setup(player: Player, list: Array) -> void:
 	p = player; episodes = list
@@ -41,7 +69,31 @@ func setup(player: Player, list: Array) -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; _env.ambient_light_color = Color(.150, .155, .170); _env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; _env.tonemap_white = 3.0
 	we.environment = _env; add_child(we)
 	_build()
-	_sounds["attic"] = Snd.play("attic_loop", null, -13.0, "World")
+	for i in episodes.size(): var s := Spill.new(); _walls[ORDER[i]].add_child(s); s.setup(self, episodes[i]["window"]); _spills[i] = s
+	_day(0.0)
+	p.walls = solid
+	for h in p.hands: h.walls = solid; h.hit.connect(_knock)
+
+func _exit_tree() -> void:
+	p.walls = Callable()
+	for h in p.hands: h.walls = Callable()
+
+## The first time there is only the title, under a lamp that takes a moment to catch. After that the room is simply there.
+func enter(first: bool) -> void:
+	_t = 0.0; _ready_at = 5.2 if first else 1.2
+	_sounds["attic"] = Snd.play("attic_loop", null, -15.0, "World")
+	var music := func(sec: float): for q in [["record", "m_record_loop", _far_room(), -3.0, 4.0], ["strings", "m_strings_loop", null, -15.0, 1.0]]: var v = Snd.play(q[1], q[2], q[3], "World", q[4]); v.gain = -40.0; Snd.fade(v, 0.0, sec); _sounds[q[0]] = v
+	if not first: _day(1.0); music.call(2.5); return
+	_shine = 0.0; _day(0.0)
+	for q in [[1.0, .55], [1.08, 0.0], [1.42, .35], [1.47, .0], [1.60, .8], [1.68, .25], [1.76, 1.0]]:
+		await _until(q[0]); _shine = q[1]
+		if q[0] in [1.0, 1.42, 1.60]: Snd.play("m_lamp%d" % (0 if q[0] == 1.0 else 1), _title.global_position, -2.0, "World", 1.4, _r.randf_range(.95, 1.08))
+	music.call(3.0); await _until(4.4); create_tween().tween_method(_day, 0.0, 1.0, 2.2).set_trans(Tween.TRANS_SINE)
+func _until(t: float) -> void: while _t < t: await get_tree().process_frame
+func _far_room() -> Vector3: return Vector3(3.2, .4, 5.4)
+func _day(v: float) -> void:
+	_up = v
+	for m in _glass + _signs: m.set_shader_parameter("room_up", v)
 
 # ---------------------------------------------------------------- the room
 
@@ -53,51 +105,138 @@ func _build() -> void:
 	var still := Node3D.new(); add_child(still)
 	# floor boards and a roof that comes to a point
 	Build.panel(still, Vector3.ZERO, Vector2(5.4, 5.4), Vector3.UP, Vector3.FORWARD, wood, Rect2(0, 0, 4.5, 4.5))
-	var side := 2.0 * R * tan(PI / SIDES)
-	for w in SIDES:
-		var a := (w + .5) * TAU / SIDES; var n := Node3D.new(); add_child(n); _walls.append(n)
-		n.transform = Transform3D(Basis(Vector3.UP, -a), Vector3(sin(a), 0, -cos(a)) * R)                # local: x to the right, z back into the room
-		var still_w := Node3D.new(); n.add_child(still_w); _wall(still_w, side, wood, trim, paper, w)
+	var under := trim.duplicate() as StandardMaterial3D; under.cull_mode = BaseMaterial3D.CULL_DISABLED; under.albedo_color = Color(.50, .46, .43); var tip := Vector3(0, 3.75, 0)
+	for w in SIDES + 1:
+		var a := HALF + (w + .5) * STEP if w < SIDES else 0.0; var half := STEP * .5 if w < SIDES else HALF; var n := Node3D.new(); add_child(n); _walls.append(n); _out.append(Vector3(sin(a), 0, -cos(a))); _far.append(R if w < SIDES else FRONT)
+		n.transform = Transform3D(Basis(Vector3.UP, -a), _out[w] * _far[w]); _in.append(n.transform.affine_inverse())                # local: x to the right, z back into the room
+		var still_w := Node3D.new(); n.add_child(still_w)
+		if w < SIDES: _wall(still_w, SIDE, wood, trim, paper, w)
+		else: _front(n, still_w, trim, paper)
 		Build.merge(still_w)
-		var m := Node3D.new(); still.add_child(m); m.transform = n.transform
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var tip := Vector3(0, 3.75, -.0) + Vector3(0, 0, R)
-		var e0 := Vector3(-side * .5, 2.78, 0); var e1 := Vector3(side * .5, 2.78, 0); var nn := (tip - e0).cross(e1 - e0).normalized()
-		for q in [[e0, Vector2(0, 0)], [e1, Vector2(1.0, 0)], [tip, Vector2(.5, 2.1)]]: st.set_normal(-nn if nn.y > 0 else nn); st.set_tangent(Plane(Vector3.RIGHT, 1.0)); st.set_uv(q[1]); st.add_vertex(q[0])
+		var e0 := Vector3(sin(a - half), 0, -cos(a - half)) * ROUND + Vector3(0, TALL, 0); var e1 := Vector3(sin(a + half), 0, -cos(a + half)) * ROUND + Vector3(0, TALL, 0); var nn := (tip - e0).cross(e1 - e0).normalized(); nn = -nn if nn.y > 0.0 else nn; var span := e0.distance_to(e1) / 1.2
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for q in [[e0, Vector2(0, 0)], [e1, Vector2(span, 0)], [tip, Vector2(span * .5, 2.1)]]: st.set_normal(nn); st.set_tangent(Plane((e1 - e0).normalized(), 1.0)); st.set_uv(q[1]); st.add_vertex(q[0])
 		for k in [0, 2, 1]: st.add_index(k)
-		var roof := MeshInstance3D.new(); roof.mesh = st.commit(); var rm := trim.duplicate() as StandardMaterial3D; rm.cull_mode = BaseMaterial3D.CULL_DISABLED; rm.albedo_color = Color(.50, .46, .43); roof.material_override = rm; m.add_child(roof)
-		var r := Build.beam(m, Vector3.ZERO, Vector3(.07, .09, 2.5), trim, w % 8); var from := Vector3(-side * .5, 2.76, 0); var z := (tip - from).normalized(); var x := Vector3.UP.cross(z).normalized(); r.transform = Transform3D(Basis(x, z.cross(x), z), (from + tip) * .5)
+		var roof := MeshInstance3D.new(); roof.mesh = st.commit(); roof.material_override = under; still.add_child(roof)
+		var r := Build.beam(still, Vector3.ZERO, Vector3(.07, .09, 2.72), trim, w % 8); var from := e0 - Vector3(0, .02, 0); var z := (tip - from).normalized(); var x := Vector3.UP.cross(z).normalized(); r.transform = Transform3D(Basis(x, z.cross(x), z), (from + tip) * .5)
+	Build.beam(still, HOOK + Vector3(0, .054, 0), Vector3(1.24, .11, .10), trim, 5)
 	Build.merge(still)
 	for i in episodes.size(): _window(i)
 	for i in range(episodes.size(), SIDES): _shuttered(i, pale, trim)
+	for i in SIDES: _sign(i, trim)
 	_lit.resize(SIDES); _lit.fill(0.0)
-	_lamp = OmniLight3D.new(); _lamp.position = Vector3(0, 2.50, 0); _lamp.omni_range = 5.5; _lamp.light_color = Color(1.0, .72, .44); _lamp.light_energy = 1.5; _lamp.omni_attenuation = 1.1; _lamp.light_specular = .4; add_child(_lamp)
-	var metal := Mat.plain(Color(.10, .09, .08), .5, .7)
-	Build.tube(self, Vector3(0, 2.74, 0), Vector3(0, 3.7, 0), .006, metal, 6)
-	var cap := CylinderMesh.new(); cap.top_radius = .03; cap.bottom_radius = .10; cap.height = .07; Build.mesh(self, cap, Vector3(0, 2.72, 0), metal)
-	var flame := SphereMesh.new(); flame.radius = .022; flame.height = .06; Build.mesh(self, flame, Vector3(0, 2.62, 0), Mat.glow(Color(1.0, .70, .34), 1.0))
-	# lettering
-	_text("Scream Therapy", Vector3(0, 2.555, -2.12), 150, Color(.80, .77, .70))
-	_text("Every window is a session. Look at one, pinch, and lift it open.\nTo stop at any time, hold both hands over your eyes, or hold B or Y.", Vector3(0, 2.355, -2.10), 40, Color(.70, .68, .62))
-	_name = _text("", Vector3.ZERO, 104, Color(.88, .86, .78)); _about = _text("", Vector3.ZERO, 50, Color(.70, .70, .66))
+	_light(); _sheets()
 
-func _text(t: String, at: Vector3, size: int, c: Color) -> Label3D:
-	var l := Label3D.new(); l.text = t; l.font = load("res://art/covered_by_your_grace.ttf"); l.font_size = size; l.pixel_size = .0015; l.modulate = c; l.outline_size = 0; l.position = at; l.line_spacing = 6
-	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.render_priority = 5
-	add_child(l)
-	return l
+## An old lamp on a chain. It hangs from a beam, between you and the title, and it swings if you push it.
+func _light() -> void:
+	_hang = Node3D.new(); add_child(_hang); _hang.position = HOOK; _hang.add_child(load("res://menu/lamp.gd").new())
+	_lamp = OmniLight3D.new(); _lamp.position = FLAME; _lamp.omni_range = 6.5; _lamp.light_color = Color(1.0, .72, .44); _lamp.light_energy = 1.5; _lamp.omni_attenuation = 1.1; _lamp.light_specular = .4; _hang.add_child(_lamp)
+
+const HOOK := Vector3(0, 3.235, -.98)
+const FLAME := Vector3(0, -1.0, 0)
+
+## The wall you face: bare plaster where the paper has come away, the title on it, and a typed notice underneath.
+func _front(n: Node3D, still_w: Node3D, trim: Material, paper: Material) -> void:
+	var t := Mat.baked("title", 1.0); Build.panel(still_w, Vector3(0, TOP - .65, .0), Vector2(1.62, 1.30), Vector3.BACK, Vector3.UP, t)
+	Build.panel(still_w, Vector3(0, (TOP + TALL) * .5, 0), Vector2(1.62, TALL - TOP), Vector3.BACK, Vector3.UP, paper, Rect2(0, -(TALL - TOP) / 1.2, 1.35, (TALL - TOP) / 1.2)); Build.panel(still_w, Vector3(0, (TOP - 1.30 + SILL) * .5, 0), Vector2(1.62, TOP - 1.30 - SILL), Vector3.BACK, Vector3.UP, paper, Rect2(0, 1.30 / 1.2, 1.35, (TOP - 1.30 - SILL) / 1.2))
+	_skirt(still_w, WIDE, trim, 12)
+	var note := Mat.baked("notice", 1.0); Build.panel(still_w, Vector3(.0, 1.105, .006), Vector2(.62, .458), Vector3.BACK, Vector3(.012, 1, 0).normalized(), note); var tin := Mat.plain(Color(.34, .31, .27), .45, .8)
+	for s in [-1.0, 1.0]: Build.tube(still_w, Vector3(s * .285, 1.312, .004), Vector3(s * .285, 1.312, .011), .0055, tin, 8)
+	_title = SpotLight3D.new(); _title.position = BULB; _title.light_color = Color(1.0, .80, .55); _title.spot_range = 3.2; _title.spot_angle = 74.0; _title.spot_angle_attenuation = .7; _title.spot_attenuation = .55; _title.light_specular = .25; n.add_child(_title); _title.look_at_from_position(n.global_transform * BULB, n.global_transform * Vector3(0, 1.52, 0), Vector3.UP)
+	var o: Node3D = load("res://menu/picture_light.gd").new(); n.add_child(o); o.position = BULB - Vector3(0, .0585, .2395)
+
+const BULB := Vector3(0, 2.60, .2395)
+
+## What every wall has: boards up to the sill, a rail, a skirting board, a beam along the top, a post in each corner, and more wall above the roof line in case it moves.
+func _skirt(n: Node3D, side: float, trim: Material, w: int) -> void:
+	Build.panel(n, Vector3(0, SILL * .5, .0), Vector2(side, SILL), Vector3.BACK, Vector3.UP, trim, Rect2(.125 * w, 0, side / 1.2, SILL / 1.2)); Build.panel(n, Vector3(0, TALL + .22, .0), Vector2(side, .44), Vector3.BACK, Vector3.UP, trim, Rect2(.125 * w, 0, side / 1.2, .36))
+	Build.beam(n, Vector3(0, SILL - .035, .015), Vector3(side, .05, .05), trim, w % 8); Build.beam(n, Vector3(0, .07, .012), Vector3(side, .14, .03), trim, (w + 3) % 8); Build.beam(n, Vector3(0, 2.74, .02), Vector3(side, .09, .05), trim, (w + 5) % 8)
+	for s in [-1.0, 1.0]: Build.beam(n, Vector3(s * side * .5, 1.61, .0), Vector3(.07, 3.22, .07), trim, (w + 1) % 8)
 
 func _wall(n: Node3D, side: float, wood: Material, trim: Material, paper: Material, w: int) -> void:
-	var top := SILL + H; var g := (side - W) * .5
-	for s in [-1.0, 1.0]: Build.panel(n, Vector3(s * (W * .5 + g * .5), SILL + (2.78 - SILL) * .5, 0), Vector2(g, 2.78 - SILL), Vector3.BACK, Vector3.UP, paper, Rect2(.1 * w + (.0 if s < 0 else (W + g) / 1.2), 0, g / 1.2, (2.78 - SILL) / 1.2))
-	Build.panel(n, Vector3(0, top + (2.78 - top) * .5, 0), Vector2(W, 2.78 - top), Vector3.BACK, Vector3.UP, paper, Rect2(.1 * w + g / 1.2, 0, W / 1.2, (2.78 - top) / 1.2))
-	Build.panel(n, Vector3(0, SILL * .5, .0), Vector2(side, SILL), Vector3.BACK, Vector3.UP, trim, Rect2(.125 * w, 0, 1.0, SILL / 1.2))
-	Build.beam(n, Vector3(0, SILL - .035, .015), Vector3(side, .05, .05), trim, w % 8); Build.beam(n, Vector3(0, .07, .012), Vector3(side, .14, .03), trim, (w + 3) % 8); Build.beam(n, Vector3(0, 2.74, .02), Vector3(side, .09, .05), trim, (w + 5) % 8)
+	var top := SILL + H; var g := (side - W) * .5; _skirt(n, side, trim, w)
+	for s in [-1.0, 1.0]: Build.panel(n, Vector3(s * (W * .5 + g * .5), SILL + (TALL - SILL) * .5, 0), Vector2(g, TALL - SILL), Vector3.BACK, Vector3.UP, paper, Rect2(.1 * w + (.0 if s < 0 else (W + g) / 1.2), 0, g / 1.2, (TALL - SILL) / 1.2))
+	Build.panel(n, Vector3(0, top + (TALL - top) * .5, 0), Vector2(W, TALL - top), Vector3.BACK, Vector3.UP, paper, Rect2(.1 * w + g / 1.2, 0, W / 1.2, (TALL - top) / 1.2))
 	for s in [-1.0, 1.0]:
-		Build.beam(n, Vector3(s * side * .5, 1.39, .0), Vector3(.07, 2.78, .07), trim, (w + 1) % 8)
 		Build.beam(n, Vector3(s * (W * .5 + .040), SILL + H * .5, .018), Vector3(.085, H + .06, .036), wood, (w + 2 + int(s)) % 8)      # casing
 		Build.beam(n, Vector3(s * (W * .5 + .001), SILL + H * .5, -.07), Vector3(.016, H, .15), trim, (w + 4) % 8)                       # the depth of the wall
 	Build.beam(n, Vector3(0, top + .045, .022), Vector3(W + .24, .09, .044), wood, (w + 6) % 8); Build.beam(n, Vector3(0, SILL + .012, .035), Vector3(W + .26, .034, .17), wood, (w + 7) % 8)
 	Build.beam(n, Vector3(0, top - .001, -.07), Vector3(W, .016, .15), trim, (w + 4) % 8); Build.beam(n, Vector3(0, SILL + .004, -.09), Vector3(W, .016, .13), wood, (w + 7) % 8)
+
+## The name of a fear, on a board over its window.
+func _sign(i: int, trim: Material) -> void:
+	var n := _walls[ORDER[i]]; var b := Node3D.new(); n.add_child(b); b.position = Vector3(0, SIGN, .020); b.rotation.z = [.006, -.008, .003, -.004, .009, -.012, .010, -.006, .012, -.010, .005, -.008][i]
+	var s := Node3D.new(); b.add_child(s); var tin := Mat.plain(Color(.30, .27, .24), .5, .8)
+	for k in [-1.0, 1.0]: Build.beam(s, Vector3(0, k * .0705, 0), Vector3(1.105, .137, .022), trim, (i + int(k) + 1) % 8)
+	for x in [-.525, .525]: for y in [-.070, .070]: Build.tube(s, Vector3(x, y, .010), Vector3(x, y, .0145), .0052, tin, 7)
+	Build.merge(s)
+	var m := ShaderMaterial.new(); m.shader = load("res://menu/board.gdshader"); m.set_shader_parameter("ink", load("res://art/names.png")); m.set_shader_parameter("wood_a", load("res://art/planks_a.png")); m.set_shader_parameter("wood_n", load("res://art/planks_n.png"))
+	m.set_shader_parameter("part", Vector4((i % 2) * .5, (i / 2) / 6.0, .5, 1.0 / 6.0)); m.set_shader_parameter("board", float((i * 3) % 7)); m.set_shader_parameter("ready", 1.0 if i < episodes.size() else 0.0); _signs.append(m)
+	Build.panel(b, Vector3(0, 0, .0118), Vector2(1.10, .275), Vector3.BACK, Vector3.UP, m)
+
+## Session sheets, lying where they fell.
+func _sheets() -> void:
+	var plane := PlaneMesh.new(); plane.size = Vector2(.21, .297); plane.subdivide_width = 5; plane.subdivide_depth = 7; _r.seed = 11; var a := load("res://art/form_a.png"); var b := load("res://art/form_n.png")
+	for i in 8:
+		var m := ShaderMaterial.new(); m.shader = load("res://menu/sheet.gdshader"); m.set_shader_parameter("tex_a", a); m.set_shader_parameter("tex_n", b); m.set_shader_parameter("curl", _r.randf_range(.04, .30)); m.set_shader_parameter("seed", _r.randf())
+		var an := [.10, -.62, .95, -1.75, 2.35, 3.05, -2.55, 1.6][i] as float; var d := _r.randf_range(1.55, 2.12); var o := Build.mesh(self, plane, Vector3(sin(an) * d, .010 + .001 * i, -cos(an) * d), m); o.rotation.y = -an + _r.randf_range(-.8, .8); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.extra_cull_margin = .3
+		_paper_flat.append([o, m, o.transform, _r.randf_range(.0, .55), _r.randf_range(.55, 1.55), _r.randf_range(.9, 2.05), _r.randf_range(1.5, 2.6), _r.randf() * TAU, an, d])
+
+# ---------------------------------------------------------------- what the room does when something gets in
+
+func swing(much: float) -> void: _wind = much
+func _sway(dt: float) -> void:
+	_vel += (-9.6 * _ang - .22 * _vel + Vector2(sin(_t * 1.9), 1.0 + sin(_t * 2.7)) * _wind) * dt; if _ang.length() < .012: _vel += Vector2(sin(_t * .7), cos(_t * .9)) * .012 * dt
+	var at := HOOK + Vector3(_ang.x, -1.08, _ang.y)
+	for h in p.hands:
+		if not h.seen: continue
+		for i in [4, 9, 14, 19, 24, 11, 6, 21]:
+			var d := at - h.shown[i]; var flat := Vector2(d.x, d.z); var far := flat.length()
+			if absf(d.y) < .20 and far < .165 and far > .001:
+				var by := flat / far * (.165 - far); _ang += by; _vel = _vel.lerp(by / maxf(dt, .005) * .35, .5).limit_length(2.6)
+				if _t > _next_clink: _next_clink = _t + .5; Snd.play("m_lamp1", at, -8.0, "World", .8, _r.randf_range(.9, 1.1)); h.buzz(.25, .04)
+	_ang = _ang.limit_length(.75); _hang.rotation = Vector3(-_ang.y, 0, _ang.x)
+var _next_clink := 0.0
+func dim(v: float) -> void: _dim = v
+## All the walls come in by this many metres.
+func creep(by: float) -> void:
+	_creep = by
+	for w in SIDES + 1: _walls[w].position = _out[w] * (_far[w] - by); _in[w] = _walls[w].transform.affine_inverse()
+	for q in _paper_flat: var d := minf(q[9], R - by - .19); (q[0] as Node3D).position = Vector3(sin(q[8]) * d, (q[2] as Transform3D).origin.y, -cos(q[8]) * d)
+## The wind takes the sheets off the floor and round the room.
+func whirl(t: float, _dt: float) -> void:
+	for q in _paper_flat:
+		var u: float = t - .25 - q[3]; if u < 0.0: continue
+		var o: MeshInstance3D = q[0]; var k := smoothstep(0.0, 1.1, u); var an: float = q[8] + q[6] * (u * u / (u + .7)); var d := lerpf(q[9], q[4], k); var y := lerpf(.01, q[5] + .22 * sin(u * 2.3 + q[7]), k * k)
+		var B := Basis(Vector3.UP, -an) * Basis.from_euler(Vector3(sin(u * 5.1 + q[7]) * 1.1 + u * 2.0, u * 1.7, cos(u * 3.7 + q[7]) * .9) * k); o.transform = Transform3D(Basis((q[2] as Transform3D).basis.get_rotation_quaternion().slerp(B.get_rotation_quaternion(), k)), Vector3(sin(an) * d, y, -cos(an) * d)); (q[1] as ShaderMaterial).set_shader_parameter("wind", k)
+
+# ---------------------------------------------------------------- solid walls
+
+## Everything in the room you can touch: floor, walls, window frames and glass, sills. near is how close a point may come. Returns the way out.
+func solid(q: Vector3, near: float) -> Vector3:
+	var out := Vector3(0, near - q.y, 0) if q.y < near else Vector3.ZERO
+	if Vector2(q.x, q.z).length() < R - _creep - .14 - near: return out
+	var most := 0.0; var side := Vector3.ZERO
+	for w in SIDES + 1:
+		if _out[w].x * q.x + _out[w].z * q.z < _far[w] - _creep - .14 - near: continue
+		var l := _in[w] * q; var o := _in_wall(w, l, near); var d := o.length()
+		if d > most: most = d; side = _walls[w].basis * o
+	return side if most > out.y else out
+
+func _in_wall(w: int, l: Vector3, near: float) -> Vector3:
+	var window := w < SIDES
+	if window and absf(l.x) < W * .5 + .13 + near and l.y > SILL - .005 - near and l.y < SILL + .029 + near and l.z < .12 + near and l.z > -.03:       # the sill sticks out
+		var above := SILL + .029 + near - l.y; var below := l.y - SILL + .005 + near; var before := .12 + near - l.z
+		return Vector3(0, 0, before) if before <= above and before <= below else Vector3(0, above, 0) if above <= below or l.z < .0 else Vector3(0, -below, 0)
+	if l.z >= near: return Vector3.ZERO
+	var out := Vector3(0, 0, near - l.z)
+	if not window: return out
+	# in the opening you can go as far as the glass
+	var over := Vector2(maxf(absf(l.x) - W * .5 + near, 0.0) * -signf(l.x), minf(SILL + H - near - l.y, 0.0)); if l.y < SILL + .029: return out
+	var glass := maxf(-.034 + near - l.z, 0.0); var by := Vector3(over.x, over.y, glass); return by if by.length() < out.z else out
+
+func _knock(at: Vector3, speed: float) -> void:
+	if speed > .25 and _t > 1.0: Snd.play("m_thud", at, clampf(-30.0 + speed * 12.0, -28.0, -12.0), "World", .7, _r.randf_range(1.5, 1.8))
 
 ## One of the two sliding halves: a frame, a cross, and the glass.
 func _half(to: Node3D, y: float, z: float, m: Material, glass: Material, b: int) -> Node3D:
@@ -110,51 +249,50 @@ func _half(to: Node3D, y: float, z: float, m: Material, glass: Material, b: int)
 
 func _window(i: int) -> void:
 	var n := _walls[ORDER[i]]; var wood := Mat.baked("planks", 1.0).duplicate() as StandardMaterial3D; wood.albedo_color = Color(.92, .90, .86)
-	var glass := ShaderMaterial.new(); glass.shader = load("res://menu/pane.gdshader"); glass.set_shader_parameter("dirt", load("res://art/glass_a.png"))
+	var ep: String = episodes[i]["window"]; var glass := ShaderMaterial.new(); glass.shader = load("res://menu/pane.gdshader"); glass.set_shader_parameter("dirt", load("res://art/glass_a.png"))
 	var low := glass.duplicate() as ShaderMaterial
-	_half(n, SILL + H * .5 - .01, -.085, wood, glass, 1); _sash.append(_half(n, SILL + .015, -.050, wood, low, 4))
+	_half(n, SILL + H * .5 - .01, -.085, wood, glass, 1); _sash[i] = _half(n, SILL + .015, -.050, wood, low, 4)
 	var inv := (Transform3D(n.transform.basis * Basis(Vector3.RIGHT, Vector3.UP, Vector3.FORWARD), n.transform * Vector3(0, SILL, 0))).affine_inverse()
-	match episodes[i]["window"]:
+	match ep:
 		"brick":
 			Build.panel(n, Vector3(0, SILL + H * .5, -.185), Vector2(W + .1, H + .1), Vector3.BACK, Vector3.UP, Mat.baked("brick", 1.3), Rect2(.1, .1, (W + .1) / 1.2, (H + .1) / 1.2))
 			var l := Build.soft_light(n, Vector3(.10, SILL + H - .06, -.125), Color(.80, .92, 1.0), .5, 1.5); l.omni_attenuation = 1.4
 			_tell.append(func(k: float, t: float):
 				var hum := 1.0 if sin(t * 1.7) + sin(t * 4.1) > -1.5 else .35
-				l.light_energy = (.55 + 1.0 * k) * hum
+				l.light_energy = (.55 + 1.0 * k) * hum * _up
 				var br := .5 - .5 * cos(t * 1.55); low.set_shader_parameter("fog", k * (.55 + .45 * br)))
 		"sea":
 			var m := ShaderMaterial.new(); m.shader = load("res://menu/sea_window.gdshader"); m.set_shader_parameter("to_window", inv)
 			Build.panel(n, Vector3(0, SILL + H * .5, -.135), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m)
-			var l2 := Build.soft_light(n, Vector3(0, SILL + .80, .30), Color(.50, .80, .95), .5, 3.6); glow(n, Vector3(0, SILL + .74, .02), 2.3, Color(.35, .62, .75), .13)
+			_glass.append(m); var l2 := Build.soft_light(n, Vector3(0, SILL + .80, .30), Color(.50, .80, .95), .5, 3.6); var g2 := glow(n, Vector3(0, SILL + .74, .02), 2.3, Color(.35, .62, .75), .13)
 			_tell.append(func(k: float, t: float):
-				l2.light_energy = (1.5 + 1.3 * k) * (1.0 + .10 * sin(t * 1.3) + .06 * sin(t * 2.9)); m.set_shader_parameter("awake", k); m.set_shader_parameter("bright", .74 + .30 * k))
-
+				l2.light_energy = _up * (1.5 + 1.3 * k) * (1.0 + .10 * sin(t * 1.3) + .06 * sin(t * 2.9)); m.set_shader_parameter("awake", k); m.set_shader_parameter("bright", .74 + .30 * k); g2.visible = _up > .5)
 		"height":
 			var m := ShaderMaterial.new(); m.shader = load("res://menu/height_window.gdshader"); m.set_shader_parameter("to_window", inv)
 			Build.panel(n, Vector3(0, SILL + H * .5, -.135), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m)
-			var l3 := Build.soft_light(n, Vector3(0, SILL + .55, .30), Color(1.0, .56, .34), .5, 3.0); glow(n, Vector3(0, SILL + .50, .02), 2.0, Color(.80, .38, .20), .08)
-			_tell.append(func(k: float, _t3: float): l3.light_energy = .8 + .8 * k; m.set_shader_parameter("awake", k))
+			_glass.append(m); var l3 := Build.soft_light(n, Vector3(0, SILL + .55, .30), Color(1.0, .56, .34), .5, 3.0); glow(n, Vector3(0, SILL + .50, .02), 2.0, Color(.80, .38, .20), .08); var g3 := n.get_child(n.get_child_count() - 1)
+			_tell.append(func(k: float, _t3: float): g3.visible = _up > .5; l3.light_energy = _up * (.8 + .8 * k); m.set_shader_parameter("awake", k))
 
 		"neon":
 			var m := ShaderMaterial.new(); m.shader = load("res://menu/neon_window.gdshader"); m.set_shader_parameter("cloth", load("res://art/curtain_a.png"))
 			Build.panel(n, Vector3(0, SILL + H * .5, -.135), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m)
-			var l4 := Build.soft_light(n, Vector3(0, SILL + .70, .30), Color(1.0, .20, .12), .5, 3.0); var g4 := glow(n, Vector3(.06, SILL + .78, .02), 1.9, Color(.90, .16, .10), .10)
+			_glass.append(m); var l4 := Build.soft_light(n, Vector3(0, SILL + .70, .30), Color(1.0, .20, .12), .5, 3.0); var g4 := glow(n, Vector3(.06, SILL + .78, .02), 1.9, Color(.90, .16, .10), .10)
 			_tell.append(func(k: float, t: float):
-				var on := smoothstep(.0, .06, fmod(t, 2.3)) * (1.0 - smoothstep(1.35, 1.42, fmod(t, 2.3))) * (.92 + .08 * sin(t * 61.0)); l4.light_energy = (.10 + 1.5 * on) * (.7 + .7 * k); g4.visible = on > .5; m.set_shader_parameter("awake", k); m.set_shader_parameter("lit", on))
+				var on := smoothstep(.0, .06, fmod(t, 2.3)) * (1.0 - smoothstep(1.35, 1.42, fmod(t, 2.3))) * (.92 + .08 * sin(t * 61.0)); l4.light_energy = _up * (.10 + 1.5 * on) * (.7 + .7 * k); g4.visible = on > .5 and _up > .5; m.set_shader_parameter("awake", k); m.set_shader_parameter("lit", on))
 
 		"feather":
 			var m := ShaderMaterial.new(); m.shader = load("res://menu/bird_window.gdshader"); m.set_shader_parameter("to_window", inv)
 			Build.panel(n, Vector3(0, SILL + H * .5, -.135), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m)
-			var l5 := Build.soft_light(n, Vector3(0, SILL + .70, .30), Color(.86, .80, .58), .5, 3.0); var seen := {"many": .08, "was": false}
+			_glass.append(m); var l5 := Build.soft_light(n, Vector3(0, SILL + .70, .30), Color(.86, .80, .58), .5, 3.0); var seen := {"many": .08, "was": false}
 			_tell.append(func(k: float, _t5: float):
 				if k > .6: seen["was"] = true
 				elif k < .04 and seen["was"]: seen["was"] = false; seen["many"] = minf(seen["many"] * 1.7 + .04, .97); m.set_shader_parameter("many", seen["many"])
-				l5.light_energy = .7 + .7 * k; m.set_shader_parameter("awake", k))
+				l5.light_energy = _up * (.7 + .7 * k); m.set_shader_parameter("awake", k))
 
 func _shuttered(i: int, pale: Material, trim: Material) -> void:
 	var n := _walls[ORDER[i]]; var r := RandomNumberGenerator.new(); r.seed = 40 + i; var s := Node3D.new(); n.add_child(s)
 	var tints := [Color(.55, .42, .22), Color(.22, .30, .42), Color(.40, .22, .16), Color(.30, .40, .28), Color(.27, .25, .21)]
-	var m := ShaderMaterial.new(); m.shader = load("res://menu/behind.gdshader"); m.set_shader_parameter("tint", tints[i % 5]); m.set_shader_parameter("seed", r.randf())
+	var m := ShaderMaterial.new(); m.shader = load("res://menu/behind.gdshader"); m.set_shader_parameter("tint", tints[i % 5]); m.set_shader_parameter("seed", r.randf()); _glass.append(m)
 	Build.panel(n, Vector3(0, SILL + H * .5, -.13), Vector2(W, H), Vector3.BACK, Vector3.UP, m)
 	var lv := W * .5
 	for side in [-1.0, 1.0]:
@@ -173,33 +311,30 @@ func _shuttered(i: int, pale: Material, trim: Material) -> void:
 # ---------------------------------------------------------------- looking and opening
 
 func _process(dt: float) -> void:
-	_t += dt
-	_lamp.light_energy = 1.5 * (1.0 + .05 * sin(_t * 7.0) + .04 * sin(_t * 11.3) + .03 * sin(_t * 23.0))
-	var z := -p.cam.global_basis.z; z.y = 0.0; var best := -1; var most := .955
+	_t += dt; var flick := 1.0 + .05 * sin(_t * 7.0) + .04 * sin(_t * 11.3) + .03 * sin(_t * 23.0); _lamp.light_energy = 1.5 * _up * _dim * flick; _title.light_energy = 2.3 * _shine * (.35 + .65 * _dim) * (1.0 + .02 * sin(_t * 41.0))
+	_sway(dt)
+	for c in _hang.get_children(): if c.has_method("burn"): c.burn(_up * _dim * flick)
+	for c in _walls[SIDES].get_children(): if c.has_method("burn"): c.burn(_shine)
+	var z := -p.cam.global_basis.z; z.y = 0.0; var best := -1; var most := .962
 	for w in SIDES:
-		var c := (_walls[w].global_position - p.eye()); c.y = 0.0; var d := c.normalized().dot(z.normalized())
+		var c := _walls[w].global_position - p.eye(); c.y = 0.0; var d := c.normalized().dot(z.normalized())
 		if d > most: most = d; best = ORDER.find(w)
-	if not _held and not opened: _look_at(best)
-	for i in SIDES:
-		_lit[i] = lerpf(_lit[i], 1.0 if i == _looking else 0.0, 1.0 - exp(-dt * 2.6)); _tell[i].call(_lit[i], _t)
-	for l in [_name, _about]: l.modulate.a = lerpf(l.modulate.a, 1.0 if _looking >= 0 else 0.0, 1.0 - exp(-dt * 6.0))
+	if not _held and not opened: _look_at(best if _t > _ready_at - .6 and _up > .9 else -1)
+	for i in SIDES: _lit[i] = lerpf(_lit[i], 1.0 if i == _looking else 0.0, 1.0 - exp(-dt * 2.6)); _tell[i].call(_lit[i], _t); _signs[i].set_shader_parameter("awake", _lit[i])
+	_next_creak -= dt
+	if _next_creak < 0.0 and not opened:                 # an old house, and not an empty one
+		_next_creak = _r.randf_range(8.0, 21.0); var a := atan2(-p.cam.global_basis.z.x, p.cam.global_basis.z.z) + PI + _r.randf_range(-1.3, 1.3); Snd.play("m_creak%d" % (_r.randi() % 6), Vector3(sin(a) * 3.0, [.1, 3.2][_r.randi() % 2], -cos(a) * 3.0), -8.0, "World", 2.0, _r.randf_range(.88, 1.08))
 	if opened or _t < _ready_at: return
 	_open(dt)
 
 func _look_at(i: int) -> void:
 	if i == _looking: return
 	_looking = i
-	for k in _sounds.keys():
-		if k != "attic": Snd.fade(_sounds[k], -40.0, .8, true); _sounds.erase(k)
+	if _sounds.has("w"): Snd.fade(_sounds["w"], -40.0, .9, true); _sounds.erase("w")
+	for q in [["strings", -7.0], ["record", -5.0]]: if _sounds.has(q[0]): Snd.fade(_sounds[q[0]], q[1] if i >= 0 else 0.0, 1.4)
 	if i < 0: return
-	var n := _walls[ORDER[i]]; var at := n.global_transform * Vector3(0, SILL + .7, -.3)
-	_name.global_transform = n.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, SILL - .150, .16)); _about.global_transform = n.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, SILL - .275, .16))
-	if i < episodes.size():
-		_name.text = episodes[i]["name"]; _about.text = episodes[i]["about"]
-		var v = Snd.play(episodes[i]["sound"], at, -6.0, "World", 1.4); v.gain = -30.0; Snd.fade(v, 0.0, 1.2); _sounds["w"] = v
-	else:
-		_name.text = "Not yet"; _about.text = ""
-		if _t > 2.0: Snd.play("shutter%d" % (i % 2), at, -10.0, "World", 1.2, randf_range(.9, 1.1))
+	var at := _walls[ORDER[i]].global_transform * Vector3(0, SILL + .7, -.3); var ready := i < episodes.size()
+	var v = Snd.play(episodes[i]["sound"] if ready else LATER[i - episodes.size()], at, -3.0 if ready else -7.0, "World", 1.6); v.gain = -34.0; Snd.fade(v, 0.0, 1.3); _sounds["w"] = v
 
 func _pincher() -> Hand:
 	for h in p.hands:
@@ -209,6 +344,10 @@ func _pincher() -> Hand:
 func _open(dt: float) -> void:
 	var h := _pincher(); var on := h != null or Input.is_key_pressed(KEY_SPACE)
 	if not on: _ready_at = 0.0
+	if on and not _held and _looking >= episodes.size() and _ready_at == 0.0:          # it is nailed shut
+		_ready_at = 9e9; get_tree().create_timer(.7).timeout.connect(func(): _ready_at = 0.0); Snd.play("shutter%d" % (_looking % 2), _walls[ORDER[_looking]].global_transform * Vector3(0, SILL + .5, 0), -5.0, "World", 1.3, _r.randf_range(.92, 1.08))
+		if h: h.buzz(.3, .08)
+		return
 	if on and not _held and _looking >= 0 and _looking < episodes.size() and _ready_at == 0.0:
 		_held = true; _grab_hand = h; _grab_y = h.palm().y if h else 0.0; _grab_t = 0.0
 		_rumble = Snd.play("sash_up", _sash[_looking], -4.0, "World", 1.4)
@@ -229,9 +368,11 @@ func _open(dt: float) -> void:
 	if _lift >= .36:
 		opened = true; var v := _looking
 		create_tween().tween_method(func(k): _set_sash(v, k), _lift, H * .5 - .06, .7).set_trans(Tween.TRANS_SINE)
-		if _sounds.has("w"): Snd.fade(_sounds["w"], 9.0, .8)
+		if _sounds.has("w"): Snd.fade(_sounds["w"], 5.0, .8)
+		for q in ["strings", "record"]: if _sounds.has(q): Snd.fade(_sounds[q], -26.0, 1.6)
+		get_tree().create_timer(.25).timeout.connect(func(): _spills[v].go())
 		get_tree().create_timer(.65).timeout.connect(func(): Snd.play("sash_drop", _sash[v], -9.0, "World", 1.4, 1.2))
-		get_tree().create_timer(1.5).timeout.connect(func(): chosen.emit(v))
+		get_tree().create_timer(Spill.LASTS[episodes[v]["window"]]).timeout.connect(func(): chosen.emit(v))
 
 func _set_sash(i: int, y: float) -> void: _sash[i].position.y = SILL + .015 + y
 

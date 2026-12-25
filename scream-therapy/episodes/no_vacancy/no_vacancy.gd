@@ -90,6 +90,7 @@ func run() -> void:
 	for h in p.hands: h.solids.append(_solid)
 	for _i in 4: await get_tree().process_frame
 	for n in ["hole", "burst", "gap", "fall", "pool", "walls", "bowl", "geyser", "chest", "lampbugs"]: _amount(n, 0.0)
+	await prepare()
 	if from == "": await _arrive()
 	if from in ["", "wall"]: await _wall()
 	if from in ["", "wall", "burst"]: await _burst()

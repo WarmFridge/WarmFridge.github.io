@@ -63,9 +63,26 @@ LEVELS = os.path.join(HERE, 'sound_levels.json')
 def save(name, x, gain=0., q=5):
     """At the loudness the mix was made for."""
     want = json.load(open(LEVELS)).get(name, .2); x = np.asarray(x, float); x = hp(x, 28) if not name.endswith('_loop') else x; have = np.sqrt((hp(x, 120) ** 2).mean()) if name.endswith('_loop') else loud(x); x = tame(x * want / have * 10 ** (gain / 20)); A.save(name, x, np.abs(x).max(), q)
+def save2(name, L, Rt, rms, q=4):
+    """The same in stereo, for music that does not come from anywhere in particular."""
+    import io, wave
+    x = np.stack([np.asarray(L, float), np.asarray(Rt, float)], 1); x *= rms / np.sqrt((x ** 2).mean()); top = np.abs(x).max(); x = np.tanh(x / top * 1.2) / np.tanh(1.2) * min(top, .95); b = io.BytesIO()
+    with wave.open(b, 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype('<i2').tobytes())
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '-', '-c:a', 'libvorbis', '-q:a', str(q), os.path.join(A.OUT, name + '.ogg')], input=b.getvalue(), check=True); print(f'{name} {len(x) / SR:.1f}s stereo')
+def disc(item, file):
+    """An old gramophone record from the Library of Congress National Jukebox, by way of archive.org. Published before 1926, so it belongs to everybody."""
+    f = f'{CLIPS}/disc/{file}'
+    if not os.path.exists(f): os.makedirs(os.path.dirname(f), exist_ok=True); subprocess.run(['curl', '-s', '-L', '--fail', '--retry', '3', '-A', 'sound-build/1.0', '-o', f, f'https://archive.org/download/{item}/{file}'], check=True)
+    return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, 'f4').astype(float)
+RECORDS = """
+## The gramophone in the menu
+
+"Berceuse" from the opera Jocelyn by Benjamin Godard (1849 to 1895), played by the Venetian Trio (Howard Rattay, Rosario Bourdon, Francis J. Lapitino) for the Victor Talking Machine Company on 23 September 1913. Digitized by the Library of Congress for the National Jukebox, and in the public domain. The copy used here is [loc-jukebox-133778-berceuse](https://archive.org/details/loc-jukebox-133778-berceuse) on the Internet Archive. It has been slowed down and moved to another room.
+"""
 def credits():
     lock = open(os.path.join(CLIPS, 'lock'), 'w'); fcntl.flock(lock, fcntl.LOCK_EX); p = os.path.join(HERE, 'sound_credits.json'); have = json.load(open(p)) if os.path.exists(p) else {}; job = os.path.basename(sys.argv[0]); have[job] = sorted(set(have.get(job, []) if len(sys.argv) > 1 else []) | set(used), key=int); json.dump(have, open(p, 'w'), indent=1)
     ids = sorted(set(sum(have.values(), [])), key=int); m = ABOUT or about()
     with open(os.path.join(HERE, '..', 'CREDITS-SOUNDS.md'), 'w') as f:
         f.write('# Where the recorded sounds come from\n\nEvery recording below was put in the public domain (CC0) by the person who made it, on freesound.org. They were fetched through the FSD50K collection (Fonseca, Favory, Pons, Font, Serra: "FSD50K: an open dataset of human-labeled sound events"). They have been cut, layered and mixed for the game. Thank you to everyone on this list.\n\n| Recording | Made by |\n| --- | --- |\n')
         for k in ids: t = m[k]['title'].replace('|', '/').strip(); f.write(f"| [{t}](https://freesound.org/s/{k}/) | {m[k]['uploader']} |\n")
+        f.write(RECORDS)

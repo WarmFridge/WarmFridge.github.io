@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 // What you see through the second window: a flat sea on a fine day, with the water halfway up the glass.
+uniform float room_up = 1.0;                 // 0 before the room comes to life
 uniform mat4 to_window;                 // world to window: x along the sill, y up from the sill, z out through the glass
 uniform float awake = 0.0;              // 1 while you look at it
 uniform float level = 0.44;             // where the water stands on the glass, metres above the sill
@@ -52,5 +53,5 @@ void fragment() {
 		c *= 1.0 - 0.55 * awake * smoothstep(0.16, -0.12, body);
 		c = mix(c, vec3(0.50, 0.70, 0.72), smoothstep(0.014, 0.0, under) * 0.55);
 	}
-	ALBEDO = c * bright;
+	ALBEDO = (c * bright) * room_up;
 }

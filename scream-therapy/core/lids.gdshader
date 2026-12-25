@@ -3,6 +3,7 @@ render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, shadows
 // Your own eyelids, plus fades and glare. Drawn on a small ball around the head.
 uniform float open : hint_range(0, 1) = 1.0;
 uniform float dark : hint_range(0, 1) = 0.0;
+uniform float cover = 0.0;               // your own hands over your eyes
 uniform vec4 glare : source_color = vec4(1.0, 0.97, 0.9, 0.0);
 uniform vec2 lost = vec2(0.0);           // your left eye, and your right one
 uniform bool one_view = false;            // no headset: half the picture each
@@ -26,5 +27,5 @@ void fragment() {
 	if (one_view) { float m = smoothstep(0.47, 0.53, SCREEN_UV.x); gone = max(lost.x * (1.0 - m), lost.y * m); }
 	float turn = atan(d.y, d.x); float off = acos(clamp(-d.z, -1.0, 1.0)) * 57.3 + 5.0 * sin(turn * 5.0 + 1.0) + 3.0 * sin(turn * 11.0); float edge = gone * 215.0 - 25.0; float black = gone > 0.0 ? smoothstep(edge + 16.0, edge - 4.0, off) : 0.0;
 	ALBEDO = mix(ALBEDO, mix(vec3(0.20, 0.004, 0.0), vec3(0.0), smoothstep(edge + 4.0, edge - 34.0, off)), black);
-	ALPHA = max(max(a, dark), black);
+	ALBEDO = mix(ALBEDO, vec3(0.0), cover); ALPHA = max(max(max(a, dark), black), cover);
 }

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 // The third window: open country just after sunset, and one small red light a long way up.
+uniform float room_up = 1.0;                 // 0 before the room comes to life
 uniform mat4 to_window;                 // world to window: x along the sill, y up from the sill, z out through the glass
 uniform float awake = 0.0;              // 1 while you look at it
 varying vec3 wp;
@@ -23,5 +24,5 @@ void fragment() {
 	vec2 r = a - vec2(0.082, 0.205); float on = smoothstep(0.15, 0.85, 0.5 + 0.5 * sin(t * 1.9)); float e = length(r);
 	c += vec3(1.0, 0.09, 0.05) * on * (smoothstep(0.0055, 0.0025, e) * 1.6 + exp(-e * 60.0) * 0.55 + exp(-e * 14.0) * 0.13) * (0.75 + 0.55 * awake);
 	float haze = smoothstep(0.42, 0.62, fbm(a * 3.0 + vec2(t * 0.05, 0.0))); c = mix(c, vec3(0.085, 0.085, 0.13), haze * awake * 0.45 * smoothstep(0.10, 0.40, a.y));
-	ALBEDO = c * (0.80 + 0.30 * awake);
+	ALBEDO = (c * (0.80 + 0.30 * awake)) * room_up;
 }

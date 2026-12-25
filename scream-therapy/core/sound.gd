@@ -40,6 +40,7 @@ func _ready() -> void:
 	var lim := AudioEffectHardLimiter.new()
 	lim.ceiling_db = -0.5
 	AudioServer.add_bus_effect(0, lim)
+	_reader = Thread.new(); _reader.start(_read_all, Thread.PRIORITY_LOW)
 	for i in CHANNELS:
 		var low := AudioEffectLowPassFilter.new()
 		low.db = AudioEffectFilter.FILTER_6DB
@@ -64,13 +65,40 @@ func muffle(hz: float) -> void: _world.cutoff_hz = hz
 func muffled() -> float: return _world.cutoff_hz
 
 func stream(id: String) -> AudioStream:
-	if not _cache.has(id):
-		var s: AudioStream = load("res://audio/%s.ogg" % id)
-		if s is AudioStreamOggVorbis and id.ends_with("_loop"): s.loop = true
-		_cache[id] = s
-	return _cache[id]
+	_lock.lock(); var s: AudioStream = _cache.get(id); _lock.unlock()
+	return s if s else _open(id)
+
+func _open(id: String) -> AudioStream:
+	var s: AudioStream = load("res://audio/%s.ogg" % id)
+	if s is AudioStreamOggVorbis and id.ends_with("_loop"): s.loop = true
+	_lock.lock(); _cache[id] = s; _lock.unlock()
+	return s
+
+## Every sound in the game, read in quietly on the side while you are still choosing a window. Reading one at the moment it is needed holds up the picture.
+var _lock := Mutex.new()
+var _reader: Thread
+var _enough := false
+
+func _read_all() -> void:
+	var ids: Array = Array(ResourceLoader.list_directory("res://audio")).filter(func(f): return f.ends_with(".ogg")).map(func(f): return f.trim_suffix(".ogg"))
+	var first := func(f: String) -> bool: return f.begins_with("w_") or f.begins_with("m_") or f.begins_with("spill") or f.begins_with("sash") or f.begins_with("shutter") or f == "attic_loop"
+	ids.sort_custom(func(a, b): return first.call(a) and not first.call(b) if first.call(a) != first.call(b) else a < b)
+	for id in ids:
+		if _enough: return
+		_lock.lock(); var have := _cache.has(id); _lock.unlock()
+		if not have: _open(id)
+
+## Waits until they are all in, but never longer than this.
+func ready_in(most: float) -> void:
+	var t := 0.0
+	while _reader and _reader.is_alive() and t < most: await get_tree().process_frame; t += get_process_delta_time()
+
+func _exit_tree() -> void:
+	_enough = true
+	if _reader: _reader.wait_to_finish()
 
 func length(id: String) -> float: return stream(id).get_length()
+func length_of(s: AudioStream) -> float: return INF if s is AudioStreamOggVorbis and s.loop else s.get_length()
 
 ## at: Vector3, Node3D or null for a sound inside your own head.
 var trace: Node                          # the developer tool, when it wants a log of what plays when
@@ -141,8 +169,12 @@ func _update(v: Voice, k: float) -> void:
 	var rt := total - (ild if side < 0.0 else -absf(side) * 2.0)
 	var back := clampf(l.z / d, 0.0, 1.0)
 	var cut := lerpf(18500.0, 5200.0, back * (1.0 - near * 0.5)) / (1.0 + maxf(d - 3.0, 0.0) * 0.18)
-	v.delay.tap1_delay_ms = lerpf(v.delay.tap1_delay_ms, itd if side > 0.0 else 0.0, k)
-	v.delay.tap2_delay_ms = lerpf(v.delay.tap2_delay_ms, itd if side < 0.0 else 0.0, k)
+	if v.fresh:
+		# A sound reaches the far ear a little later. That is settled once, when a short sound starts, and never touched again:
+		# moving a delay while something plays through it skips samples, which is a crackle every time you turn your head.
+		v.fresh = false; var brief := length_of(v.player.stream) < 1.5
+		v.delay.tap1_delay_ms = itd if brief and side > 0.0 else 0.0
+		v.delay.tap2_delay_ms = itd if brief and side < 0.0 else 0.0
 	v.delay.tap1_level_db = clampf(lerpf(v.delay.tap1_level_db, lt, k), -60.0, 0.0) if total <= 0.0 else clampf(lt - total, -60.0, 0.0)
 	v.delay.tap2_level_db = clampf(lerpf(v.delay.tap2_level_db, rt, k), -60.0, 0.0) if total <= 0.0 else clampf(rt - total, -60.0, 0.0)
 	_loud(v, maxf(total, 0.0))

@@ -9,6 +9,9 @@ var from := ""                           # start at a later section, used when t
 
 func run() -> void: pass
 
+## Call this once everything is built and the screen is still black.
+func prepare() -> void: await Snd.ready_in(10.0); await Warm.scene(self, p)
+
 func wait(sec: float) -> void: await get_tree().create_timer(sec).timeout
 
 func tween(sec: float, f: Callable, a = 0.0, b = 1.0, ease_type := Tween.TRANS_SINE) -> Tween:

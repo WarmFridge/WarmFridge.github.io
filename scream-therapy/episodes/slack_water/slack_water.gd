@@ -85,7 +85,7 @@ func run() -> void:
 	p.wants_out.connect(func(): set_process(false))
 	p.place(EYE, Vector3.FORWARD, Vector3.UP)
 	p.dark(1.0); p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
-	await _warm()
+	await _warm(); await prepare()
 	if from in ["", "line"]: await _calm()
 	if from in ["", "line", "deep"]: await _deep()
 	if from in ["", "line", "deep", "wave"]: await _swamped()

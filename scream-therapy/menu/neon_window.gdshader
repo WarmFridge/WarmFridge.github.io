@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 // The fourth window: a cheap curtain with a red sign going on and off behind it, and one moth that likes it there.
+uniform float room_up = 1.0;                 // 0 before the room comes to life
 uniform sampler2D cloth : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float awake = 0.0;              // 1 while you look at it
 uniform float lit = 1.0;                // the sign
@@ -14,5 +15,5 @@ void fragment() {
 	float w = 1.0 + 1.6 * awake; vec2 m = vec2(0.57 + 0.17 * sin(t * 0.9 * w) * cos(t * 0.37), 0.40 + 0.13 * sin(t * 1.27 * w + 1.0) + 0.03 * sin(t * 7.0)); vec2 d = (u - m) * vec2(0.80, 1.26); float a = 0.6 * sin(t * 1.7); d = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * d;
 	float beat = 0.45 + 0.55 * abs(sin(t * 21.0)); vec2 q = vec2(abs(d.x) / beat, d.y); float wing = max(q.x * 0.9 + abs(q.y + 0.004 - q.x * 0.25) * 1.3 - 0.030, -q.x); float body = length(d * vec2(3.2, 1.0)) - 0.014;
 	k *= 1.0 - 0.88 * smoothstep(0.004, -0.003, min(wing, body));
-	ALBEDO = k * (0.9 + 0.35 * awake);
+	ALBEDO = (k * (0.9 + 0.35 * awake)) * room_up;
 }

@@ -65,7 +65,7 @@ func run() -> void:
 	p.limits = AABB(EYE + Vector3(-.16, -.05, -.12), Vector3(.32, .16, .26))
 	p.dark(1.0); p.lids(0.0)
 	p.pulse = 56.0; p.breathing = true
-	Snd.muffle(380.0)
+	Snd.muffle(380.0); await prepare()
 	if from in ["", "ride"]: await _ride()
 	if from in ["", "ride", "table"]: await _table()
 	if from in ["", "ride", "table", "tag"]: await _tag()

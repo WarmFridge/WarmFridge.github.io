@@ -23,9 +23,11 @@ var real: PackedVector3Array             # tracked joints in world space
 var shown: PackedVector3Array            # joints after collisions
 var speed := 0.0
 var solids: Array[Callable] = []         # each takes a point and returns how far to push it, Vector3.ZERO if free
+var walls: Callable                      # a whole room, at any angle: takes a point and how near it may come, returns the way out
 var tracker: XRHandTracker
 var controller: XRController3D
 var near_eyes := false
+var closing := false                     # nearly there, and the palm is turned to your face
 var ghost = null                         # a Transform3D: where the hand is when nothing can see it
 var guessed := false                     # it is there now
 var raw := 0.0:                          # 0 whole, 1 ruined
@@ -74,7 +76,9 @@ func update(origin: Transform3D, dt: float) -> void:
 	var c := (real[0] + real[11]) * 0.5
 	speed = lerpf(speed, (c - _last).length() / maxf(dt, 0.001), 0.4) if _last != Vector3.ZERO else 0.0
 	_last = c
-	_collide(c, dt); _pinch = pinching()
+	if walls.is_valid(): _lean(c, dt)
+	else: _collide(c, dt)
+	_pinch = pinching()
 	_pose()
 
 func _read(origin: Transform3D) -> bool:
@@ -156,6 +160,33 @@ func _collide(c: Vector3, dt: float) -> void:
 	for i in BONES: shown[i] = real[i] + _shift
 	_scrape(push, claw)
 
+## The same against a room whose walls stand at any angle: out of the wall, and the skin holds on until you drag it.
+func _lean(c: Vector3, dt: float) -> void:
+	var push := _out_of_walls(Vector3.ZERO)
+	if push.length_squared() < 1e-8:
+		_touching = Vector3.ZERO; _slide = 0.0; _shift = _shift.lerp(Vector3.ZERO, 1.0 - exp(-dt * 18.0))
+		if _shift.length_squared() > 1e-8: _shift = _out_of_walls(_shift)
+	else:
+		var n := push.normalized()
+		if _touching == Vector3.ZERO: _anchor = c; hit.emit(c + push, speed)
+		var gap := c - _anchor; gap -= n * gap.dot(n); var far := gap.length()
+		if far > .045: var over := far - .045; _anchor += gap / far * over; _slide += over; gap = gap / far * .045
+		_touching = n; _shift = _shift.move_toward(_out_of_walls(push - gap), maxf(3.2, speed * 1.6) * dt)       # round a corner it slides, it never jumps
+		if _slide > .05: slid.emit(c + push, _slide); _slide = 0.0
+	for i in BONES: shown[i] = real[i] + _shift
+
+## From a given shift, the least it takes to have every joint back in the room.
+func _out_of_walls(from: Vector3) -> Vector3:
+	var push := from
+	for _pass in 8:
+		var worst := Vector3.ZERO; var most := 1e-8
+		for i in range(1, BONES):
+			var o: Vector3 = walls.call(real[i] + push, SKIN); var l := o.length_squared()
+			if l > most: most = l; worst = o
+		if most <= 1e-8: break
+		push += worst
+	return push
+
 ## How far joint i would be inside something, along the way it is being pushed out.
 func _depth(i: int, axis: int) -> float:
 	var d := 0.0
@@ -202,7 +233,7 @@ func turned() -> Basis: return _palm(shown).orthonormalized()
 
 ## Back to an ordinary pair of hands between episodes.
 func reset() -> void:
-	solids.clear(); ghost = null; raw = 0.0; alive = 1.0; _mesh.material_override = _mat
+	solids.clear(); walls = Callable(); ghost = null; raw = 0.0; alive = 1.0; _mesh.material_override = _mat
 	for s in [hit, slid, scraped]:
 		for c in s.get_connections(): s.disconnect(c["callable"])
 

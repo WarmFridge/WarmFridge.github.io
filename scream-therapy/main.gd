@@ -3,15 +3,15 @@ extends Node3D
 
 const LIE := "Lie down on your back."
 const EPISODES := [
-	{"name": "Claustrophobia", "about": "Dead to the World. About five minutes, lying down.", "script": "res://episodes/cold_storage/cold_storage.gd", "window": "brick", "sound": "brick_loop",
+	{"name": "Claustrophobia", "about": "Dead to the World. About five minutes, lying down.", "script": "res://episodes/cold_storage/cold_storage.gd", "window": "brick", "sound": "w_brick_loop",
 		"lying": true, "first": LIE, "how": "If you can't, sit back, look straight ahead, and pinch again."},
-	{"name": "Thalassophobia", "about": "Out of Your Depth. About six minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "lap_loop",
+	{"name": "Thalassophobia", "about": "Out of Your Depth. About six minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "w_sea_loop",
 		"lying": false, "first": "Sit down.", "how": "Somewhere you can lean and reach out to both sides. Then pinch."},
-	{"name": "Acrophobia", "about": "The Bigger They Are... About six minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "wind_loop",
+	{"name": "Acrophobia", "about": "The Bigger They Are... About six minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "w_height_loop",
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With clear space all around you, and something soft to sit on nearby. Then pinch."},
-	{"name": "Entomophobia", "about": "No Vacancy. About four minutes, standing up and walking.", "script": "res://episodes/no_vacancy/no_vacancy.gd", "window": "neon", "sound": "neon_loop",
+	{"name": "Entomophobia", "about": "No Vacancy. About four minutes, standing up and walking.", "script": "res://episodes/no_vacancy/no_vacancy.gd", "window": "neon", "sound": "w_neon_loop",
 		"lying": false, "stand": true, "first": "You will be walking.", "how": "Clear two metres by two. Stand at the back of it, facing in. Then pinch."},
-	{"name": "Ornithophobia", "about": "Birds of a Feather... About eight minutes, standing up.", "script": "res://episodes/birds_of_a_feather/birds_of_a_feather.gd", "window": "feather", "sound": "still_loop",
+	{"name": "Ornithophobia", "about": "Birds of a Feather... About eight minutes, standing up.", "script": "res://episodes/birds_of_a_feather/birds_of_a_feather.gd", "window": "feather", "sound": "w_birds_loop",
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With room to hold both arms straight out. Then pinch."},
 ]
 
@@ -22,6 +22,7 @@ var episode: Episode
 var which := 0
 enum { MENU, SETTLE, STILL, GO }
 var _step := MENU
+var _first := true                       # the title has not been seen yet
 var _held := 0.0
 var _released := true
 var _calm := 0.0
@@ -38,16 +39,19 @@ func _ready() -> void:
 	if (args.has("shots") or args.has("film") or args.has("log")) and ResourceLoader.exists("res://core/dev_shots.gd"):                 # developer tool, see README
 		var d: Node = load("res://core/dev_shots.gd").new(); add_child(d); d.setup(p, args)
 	which = int(args.get("episode", "0"))
+	if args.has("again"): _first = false
 	if args.has("from") or args.has("play"): _start(args.get("from", ""))
 	else: _show_room()
 
 func _show_room() -> void:
 	p.limits = AABB(); p.pulse = 0.0; p.breathing = false
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP)
-	p.lids(1.0); p.glare(0.0); p.tween_dark(1.0, 0.0, 2.0); p.rearm()
-	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES)
-	room.chosen.connect(_chosen)
-	_step = MENU
+	p.lids(1.0); p.glare(0.0); p.dark(1.0); p.rearm(); _step = MENU
+	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES); room.chosen.connect(_chosen); await Warm.scene(room, p)
+	var t := 0.0
+	while _first and p.xr and not p.awake and t < 20.0: await get_tree().process_frame; t += get_process_delta_time()          # wait until you have it on
+	if _first: await get_tree().create_timer(.4).timeout
+	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP); p.rearm(); room.enter(_first); p.tween_dark(1.0, 0.0, .3 if _first else 2.0); _first = false
 
 func _chosen(i: int) -> void:
 	which = i
@@ -60,8 +64,8 @@ func _chosen(i: int) -> void:
 	_calm = 0.0; _held = 0.0; _released = false; _step = SETTLE
 	p.tween_dark(1.0, 0.0, .6)
 
-func _text(t: String, at: Vector3, size: int, c: Color) -> void:
-	var l := Label3D.new(); l.text = t; l.font = load("res://art/covered_by_your_grace.ttf"); l.font_size = size; l.pixel_size = .0016; l.modulate = c; l.outline_size = 0; l.position = at; l.line_spacing = 6
+func _text(t: String, font: String, at: Vector3, size: int, c: Color) -> void:
+	var l := Label3D.new(); l.text = t; l.font = load("res://art/" + font); l.font_size = size; l.pixel_size = .0016; l.modulate = c; l.outline_size = 0; l.position = at; l.line_spacing = 6
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	note.add_child(l)
 
@@ -100,7 +104,7 @@ func _process(dt: float) -> void:
 ## One line in front of you, wherever you are facing.
 func _prompt(big: String, small: String) -> void:
 	for c in note.get_children(): c.queue_free()
-	_text(big, Vector3(0, .06, 0), 120, Color(.86, .84, .78)); _text(small, Vector3(0, -.13, 0), 44, Color(.56, .60, .59))
+	_text(big, "old_standard_bold.ttf", Vector3(0, .07, 0), 104, Color(.80, .77, .69)); _text(small, "special_elite.ttf", Vector3(0, -.12, 0), 46, Color(.62, .63, .58))
 	note.global_transform = _ahead()
 
 func _ahead() -> Transform3D: return p.cam.global_transform.orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(0, 0, -2.0))

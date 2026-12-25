@@ -79,7 +79,7 @@ func run() -> void:
 	p.wants_out.connect(func(): set_process(false))
 	_stand()
 	p.dark(1.0); p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
-	await _warm()
+	await _warm(); await prepare()
 	if from == "": await _bottom()
 	if from in ["", "ride"]: await _ride()
 	if from in ["", "ride", "top"]: await _bulb()

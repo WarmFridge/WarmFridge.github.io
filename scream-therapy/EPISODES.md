@@ -23,4 +23,4 @@ Finished so far: numbers 1, 2, 6, 8 and 10. Next are 4, 9 and 11, once the notes
 
 **8, birds.** Strongly inspired by Hitchcock's *The Birds*: no music, no reason given, ordinary birds that simply gather. More of them each time you look away, and the quiet is worse than the noise. At one point it seems to be over, and you are allowed to believe it. Every bird you see has flown there: none of them simply appears. The farmer who hired you shuts herself in the hut with you, and does not get out of it.
 
-**The menu** is a round room with a window for each fear. You see something true through each one, never what is going to happen. The ones that are not ready are shuttered.
+**The menu** is a round room with a window for each fear. You see something true through each one, never what is going to happen. The ones that are not ready are shuttered. When you open one, a little of it comes in: cold air and dust from the bricked-up one, sea water and two fish, a gust of rain, cockroaches, feathers and two crows. Then the light goes.

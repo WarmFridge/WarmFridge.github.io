@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""The sound of the room with the windows: an old record playing somewhere else in the house, strings under it, and something real behind every window.
+Usage: python3 tools/build_menu_real.py [record strings windows shut house spills]"""
+import sys
+import numpy as np
+from scipy.signal import fftconvolve
+from real import *
+
+HUSH = 2 ** (-423 / 1200)       # how slowly the record turns. The recording is 23 cents sharp, so its E lands on a true C.
+
+def put_out(name, x, lo=62, gain=0.):
+    """Save it without the part that only shakes the headphones."""
+    if name.endswith('_loop'): n = len(x); x = hp(np.concatenate([x, x]), lo, 3)[n:]
+    else: x = hp(x, lo, 3)
+    save(name, x, gain)
+def wobble(x, by, depth, rate, seed):
+    """Play it back at a speed that is never quite steady."""
+    n = int(len(x) / by); t = np.arange(n) / SR; r = np.random.RandomState(seed); drift = np.interp(t, np.arange(0, t[-1] + 4, 2.7), r.randn(len(np.arange(0, t[-1] + 4, 2.7))))
+    v = by * (1 + depth * np.sin(2 * np.pi * rate * t) + depth * .7 * np.sin(2 * np.pi * rate * .13 * t + 1.) + depth * .6 * drift); q = np.cumsum(v) - v[0]; return np.interp(np.clip(q, 0, len(x) - 1), np.arange(len(x)), x)
+def far(x, rt, mix, top, pre=.02, seed=3):
+    """Through a floor and round a corner."""
+    t = T(rt * 1.2); r = np.random.RandomState(seed); h = r.randn(len(t)) * np.exp(-6.9 * t / rt); h = lp(h, top, 1); h[:int(pre * SR)] = 0; h /= np.sqrt((h ** 2).sum()); return x * (1 - mix) + fftconvolve(x, h)[:len(x)] * mix * 1.3
+
+def record():
+    """Godard's lullaby, Victor, 1913, four semitones down."""
+    x = disc('loc-jukebox-133778-berceuse', 'jukebox-133778_berceuse.mp3'); x = clean(x, .30, 1.25); x = hp(x, 170, 2); x = lp(x, 3400, 2)
+    x = x + .55 * bp(x, 620, 1250, 1)                                                              # a tin horn likes these notes best
+    x = wobble(x, HUSH, .0030, .47, 7); x /= loud(x); n = len(x); x[:int(.4 * SR)] *= np.linspace(0, 1, int(.4 * SR)); x[-int(1.5 * SR):] *= np.linspace(1, 0, int(1.5 * SR))
+    s = n / SR + 9.; y = zeros(s); m = len(y); y[:n] += x
+    dust = ring(lp(hp(cut(371583, .05, 4.9), 300), 5200), 4.2, .5); y += .030 * np.resize(dust, m) / loud(dust)
+    for k in range(int(s / 1.0)): add(y, cut(117512, .02, .09, .8, a=.001, d=.05, lo=250, hi=3000), k * 1.002 + .1, .05 * (.6 + .8 * R.rand()))      # one scratch, once in every turn
+    y = far(y, 1.5, .42, 2300); y = lp(y, 2900, 1); k = int(.5 * SR); y[:k] *= np.linspace(0, 1, k); y[-k:] *= np.linspace(1, 0, k); save('m_record_loop', y, q=3)
+
+NOTE = {'C2': (372817, 0), 'E2': (372822, 0), 'B2': (372815, 0), 'D3': (372819, 0), 'F3': (372824, 0), 'D5': (372820, 0), 'vD3': (374444, 0), 'vF4': (374462, 0), 'vC5': (374443, .1), 'vB5': (374454, 0),
+        'tD3': (372845, -.1), 'tF3': (372849, 0), 'tA3': (372853, 0), 'tC4': (372844, 0), 'tG4': (372852, -.1), 'tB4': (372855, .1), 'tF5': (372850, 0), 'uE4': (374484, 0), 'uE5': (374485, 0), 'uG5': (374476, 0), 'wA4': (374600, 0), 'wC5': (374614, -.1), 'wE5': (374606, 0), 'wG5': (374609, 0), 'wB5': (374613, 0)}
+MIDI = {n: ('C C# D D# E F F# G G# A A# B'.split().index(n.lstrip('vtuw')[:-1]) + 12 * (int(n[-1]) + 1)) for n in NOTE}
+def bowed(who, midi, sec, a=2.5, d=3., seed=0):
+    """A section holding one note for as long as you like: every player changes bow at a different moment."""
+    k, fix = NOTE[who]; r = np.random.RandomState(seed); by = 2 ** ((midi - MIDI[who] + fix) / 12); x = raw(k); x = x[int(.35 * SR):int((len(x) / SR - 1.2) * SR)]; x = pitch(x, by); x = x / np.sqrt((x ** 2).mean()); n = int(sec * SR); y = np.zeros(n); h = len(x); at = -int(r.rand() * h * .5)
+    w = np.sin(np.linspace(0, np.pi, h)) ** .8
+    while at < n:
+        i = max(0, -at); j = min(h, n - at)
+        if j > i: y[at + i:at + j] += (x * w)[i:j]
+        at += int(h * (.42 + .10 * r.rand()))
+    e = np.minimum(np.arange(n) / SR / a, 1) * np.minimum((n - np.arange(n)) / SR / d, 1); return y * np.sin(np.clip(e, 0, 1) * np.pi / 2) ** 2
+def bend(x, semis):
+    """Everybody sliding the same way, very slowly."""
+    v = 2 ** (np.linspace(0, semis, len(x)) / 12); q = np.cumsum(v) - v[0]; return np.interp(np.clip(q, 0, len(x) - 1), np.arange(len(x)), x)
+
+def strings():
+    """A hundred seconds of strings that never settle, in C so that they sit under the record."""
+    s = 104; Lf, Rg = zeros(s), zeros(s)
+    def put(x, at, g, pan):
+        for b, w, late in ((Lf, np.cos((pan + 1) * np.pi / 4), 0.), (Rg, np.sin((pan + 1) * np.pi / 4), .013)): at_loop(b, x, at + late, g * w)
+    m = lambda n: 'C C# D D# E F F# G G# A A# B'.split().index(n[:-1]) + 12 * (int(n[-1]) + 1)
+    for i, pan in enumerate((-.5, .4)): put(lp(bowed('C2', m('C2'), s - .1, .1, .1, 20 + i), 900), 0, .50, pan)                                   # the floor
+    put(lp(bowed('E2', m('G2'), 46, 9, 12, 31), 900), 6, .34, .3); put(lp(bowed('E2', m('F#2'), 40, 10, 12, 32), 900), 58, .34, -.3)               # a fifth, and later the note next to it
+    put(bowed('tF3', m('D#3'), 30, 9, 10, 41), 14, .13, -.6); put(bowed('vD3', m('C3'), 34, 9, 10, 42), 12, .16, .5)
+    put(bend(bowed('tC4', m('C4'), 30, 9, 11, 43), -1.), 40, .10, .7); put(bend(bowed('uE4', m('D#4'), 28, 8, 11, 44), 1.), 43, .08, -.7)          # two notes sliding into each other
+    for w, n, at, sec, g, pan in (('wC5', 'C5', 27, 15, .050, -.8), ('wC5', 'C#5', 30, 14, .046, .8), ('wB5', 'B5', 72, 16, .030, .6), ('wB5', 'C6', 75, 15, .030, -.6), ('wG5', 'F#5', 77, 13, .026, .1)): put(hp(bowed(w, m(n), sec, 6, 7, hash(n) % 97), 400), at, g, pan)
+    for at, k, by, g, pan in ((50.5, 375552, .5, .55, -.2), (91., 375550, .42, .45, .4)): z = pitch(raw(k), by)[:int(9 * SR)]; z = z / loud(z) * .25; put(z[::-1] * np.linspace(0, 1, len(z)) ** 1.5, at - len(z) / SR, g * .5, pan); put(z, at, g * .35, -pan)       # a gong, scraped, backwards into itself
+    z = pitch(raw(396536), .5); put(z / loud(z) * .25, 64.5, .30, .7); z = pitch(raw(396536), .42); put(z / loud(z) * .25, 98., .22, -.7)          # a wet finger on a glass
+    z = pitch(raw(274121)[:int(3.2 * SR)], .5); z = z / loud(z) * .25; put(np.sin(np.linspace(0, np.pi, len(z))) * z, 33., .32, 0.); put(np.sin(np.linspace(0, np.pi, len(z))) * z[::-1], 82., .28, .2)            # voices, much too low
+    out = []
+    for b, sd in ((Lf, 11), (Rg, 12)): r = np.random.RandomState(sd); t = T(6.5); h = r.randn(len(t)) * np.exp(-6.9 * t / 5.2); h = lp(h, 3200, 1) * cl(t / .03); h /= np.sqrt((h ** 2).sum()); w = fftconvolve(np.concatenate([b, b]), h)[len(b):2 * len(b)]; out.append(.55 * b + .75 * w)
+    save2('m_strings_loop', out[0], out[1], .050)
+
+def through(x, top, rt=.5, mix=.25): return wet(np.concatenate([x[-int(1.2 * SR):], x]), rt, mix)[int(1.2 * SR):int(1.2 * SR) + len(x)] if top is None else lp(wet(np.concatenate([x[-int(1.2 * SR):], x]), rt, mix)[int(1.2 * SR):int(1.2 * SR) + len(x)], top)
+def windows():
+    s = 17; x = .9 * ring(cut(256519, .1, 15.6, .86), s, .7)                                    # behind the bricks: somebody breathing slowly, and three dull knocks
+    x = lp(x, 1500); [at_loop(x, lp(cut(k, a, .6, by, a=.001, d=.2), 700), at, g) for k, a, by, at, g in ((233795, .0, .8, 5.1, .9), (233795, .0, .76, 5.75, .8), (233795, .0, .8, 6.4, .9), (233795, .0, .7, 14.2, .7))]
+    [at_loop(x, lp(cut(390858, a, .5, .7, tidy=True, a=.05, d=.2), 1700), at, .42) for a, at in ((.45, 9.6), (.8, 10.4), (1.2, 10.9), (.5, 12.1))]; put_out('w_brick_loop', through(x, 2600, .6, .25))
+    s = 19; x = ring(cut(364694, .2, 21.), s, 1.8); [at_loop(x, lp(cut(31107, a, 2.6, .9, a=.3, d=1.2), 1500), at, .16) for a, at in ((3.2, 3.5), (6.1, 11.8))]; at_loop(x, lp(cut(128093, 6., 4.6, .8, a=1., d=1.6), 700), 13.2, .20); put_out('w_sea_loop', x)
+    s = 19; x = .8 * ring(hp(cut(256862, 1., 22.), 90), s, 2.5) + .28 * ring(cut(113175, .1, 7.6, .8, a=.6, d=.6), 9.5 / 1, .6)[np.arange(int(s * SR)) % int(9.5 * SR)] + .5 * ring(hp(cut(352421, 2., 14.5), 140), s, 1.5)      # a long way up: wind, and a rope end knocking on hollow steel
+    [at_loop(x, cut(181895, a, .5, by, tidy=True, a=.002, d=.3), at, g) for a, by, at, g in ((1.6, 1., 2.2, .5), (3.05, .95, 3.0, .7), (1.6, .9, 8.7, .5), (3.05, 1.05, 9.3, .4), (1.6, 1., 15.8, .6))]; put_out('w_height_loop', x)
+    s = 21; x = ring(lp(cut(134772, .3, 22.), 7000), s, 1.2) * .55; [at_loop(x, cut(278985, a, d, 1., tidy=True, a=.25, d=.3), at, g) for a, d, at, g in ((8.8, 2.2, 1.6, .55), (14.1, 3.2, 8.2, .8), (1., 1.4, 15., .45))]      # night outside a motel: crickets, and a fly on the wrong side of the glass
+    [at_loop(x, cut(84526, 0, .10, rnd(1.2, 1.6), a=.0004, d=.04), at, .35) for at in (4.1, 4.32, 12.9, 13.0, 18.6)]; put_out('w_neon_loop', x)
+    s = 21; x = ring(cut(121142, .2, 21.2), s, .8) * .7; [at_loop(x, hp(cut(120107, a, d, 1.), 120), at, g) for a, d, at, g in ((.5, 1.6, 4.6, .8), (2.4, 1.5, 13.4, .7))]; x += .22 * ring(hp(cut(352421, 2., 14.5), 160), s, 1.5); put_out('w_birds_loop', x)
+
+def shut():
+    """The windows that are still nailed shut. One hint each."""
+    s = 15; x = zeros(s); [at_loop(x, bp(cut(193059, a, d, .82, a=.12, d=.25), 900, 5200), at, .45) for a, d, at in ((.7, 2.9, 1.2), (6.9, 3.4, 7.4))]                     # needles: a drill at the end of a corridor, and steel on a tray
+    [at_loop(x, cut(406270 + k % 4, 0, .16, 1.35 + .1 * k, a=.0008, d=.1), at, .5) for k, at in enumerate((5.6, 5.75, 6.3, 12.8, 13.3))]; put_out('w_needles_loop', through(x, 2600, 1.3, .5))
+    s = 15; x = ring(cut(201613, 1., 15.8), s, 1.) + .35 * ring(lp(cut(345793, .2, 7.6, .7), 1500), s, 1.); put_out('w_holes_loop', through(x, 2400, .4, .2))             # holes: a hive in the wall
+    s = 16; x = zeros(s); [at_loop(x, lp(cut(352627, a, d, .62, a=.3, d=.5), 1500), at, .8) for a, d, at in ((4.4, 1.6, 1.), (4.4, 1.6, 5.2), (4.4, 1.5, 9.3))]             # the dark: a match, then whoever blew it out
+    at_loop(x, cut(237391, .0, .9, .95), 12.4, .55); [at_loop(x, cut(*q, .8, tidy=True, a=.05), at, .55) for q, at in (((248258, .07, 1.), 3.6), ((164494, .87, .75), 8.1))]; put_out('w_dark_loop', through(x, None, .7, .25))
+    s = 17; x = zeros(s); at_loop(x, cut(336606, .02, 1.5, .9), .6, .35); [at_loop(x, cut(157263, .0, 1.5, 2 ** (n / 12), a=.001, d=.8), at, g) for n, at, g in ((-3, 2.6, .5), (0, 3.2, .5), (4, 3.8, .5), (0, 4.4, .45), (-3, 5.1, .5), (-4, 5.9, .5), (-4, 6.9, .4), (-3, 8.3, .4))]      # clowns: a musical box that gives up, and a laugh from the next room
+    at_loop(x, lp(cut(184616, .1, 1.4, .86), 1700), 11.2, .42); put_out('w_clowns_loop', through(x, 3200, 1.1, .4))
+    s = 15; x = zeros(s); [at_loop(x, cut(387215, a, d, 1.15, a=.35, d=.5), at, g) for a, d, at, g in ((0., 2.6, 1., .7), (2.4, 3.2, 6.2, .9))]; [at_loop(x, cut(406089, a, d, .8, a=.3, d=.5), at, .32) for a, d, at in ((.5, 1.7, 4.2), (2.2, 1.9, 11.2))]; at_loop(x, lp(cut(426815, .3, 3.6, .5, a=.6, d=.9), 2600), 9.2, .3); put_out('w_snakes_loop', through(x, 4200, .4, .18))
+    s = 14; x = zeros(s); [at_loop(x, claws(R.randint(8, 15), rnd(1.0, 1.5), (.07, .11)), at, rnd(.6, 1.)) for at in (.4, 1.3, 4.1, 4.9, 5.3, 8.8, 9.2, 11.9)]; [at_loop(x, hp(cut(253638, a, d, 1.15, a=.08, d=.25), 300), at, .55) for a, d, at in ((.6, 1.1, 1.9), (4.2, .8, 6.3), (7.7, 1.5, 10.0))]; [at_loop(x, crackle(.8, .3), at, .28) for at in (2.4, 6.9, 7.1, 12.8)]; put_out('w_spiders_loop', through(x, 5200, .5, .22))
+    s = 18; x = zeros(s); [at_loop(x, lp(cut(403600, a, .55, .8, a=.01, d=.2), 380), at, 1.) for a, at in ((9.7, 1.), (11.8, 1.95), (9.7, 2.9), (11.8, 3.9), (9.7, 4.95))]; [at_loop(x, lp(cut(*q, .7, tidy=True, a=.05), 1500), at, .7) for q, at in (((248258, 1.75, .65), 5.6), ((164494, .87, .75), 12.7))]      # being watched: footsteps overhead. They stop when they are above you.
+    at_loop(x, lp(cut(402461, 9.8, .5), 1800), 15.6, .35); put_out('w_watched_loop', through(x, None, .8, .3))
+
+def house():
+    s = 24; x = ring(lp(cut(256862, 2., 22.), 380), s, 3.) + .16 * ring(lp(cut(352421, 2., 14.), 900), s, 2.); put_out('attic_loop', x)
+    for i, (k, a, d, by) in enumerate(((248258, .07, 1., .74), (164494, .87, .75, .70), (248258, 1.75, .65, .66), (379288, 3.6, 1.1, .62), (265754, 6.7, 1.0, .72), (248258, .07, .9, .60))): put_out(f'm_creak{i}', wet(cut(k, a, d, by, tidy=True, a=.05, d=.15), .9, .28))
+    for i, a in enumerate((4.4, 1.6)): put_out(f'm_lamp{i}', wet(cut([104098, 104095][i], [.2, .4][i], .9, [1.1, 1.25][i], tidy=True, a=.08, d=.25), .6, .2))                         # the lamp on its hook
+
+def spills():
+    d = 6.; x = zeros(d); add(x, cut(224011, .05, 2.7, .82, a=.02, d=1.2), .0, 1.2); add(x, cut(364694, 12.3, 5., .9, a=.3, d=1.8), .3, .8); add(x, cut(143247, 6.4, 5.6, .85, a=.4, d=1.6), .25, .75)          # over the sill and onto the boards
+    for a, g in ((.35, 1.), (.62, .8), (1.0, .7), (1.7, .5), (2.6, .4)): add(x, cut([269007, 269010, 189504][int(a * 10) % 3], .0, .7, rnd(.6, .85), a=.002), a, g)
+    put_out('spill_sea', wet(x, .6, .16)); x = zeros(.5); add(x, lp(cut(269010, .12, .3, .9, a=.001), 3500), 0, .8); add(x, lp(cut(137080, 0, .18, .7, a=.0008), 1600), 0, .9); put_out('fish_slap0', x); x = zeros(.45); add(x, lp(cut(189504, 0., .2, .8, a=.001), 3000), 0, .8); add(x, lp(cut(137082, 0, .18, .8, a=.0008), 1800), 0, .9); put_out('fish_slap1', x)
+    d = 5.5; x = zeros(d)
+    for k in range(120): at = d * rnd(0, .93) ** 1.2; add(x, claws(R.randint(4, 9), rnd(1.6, 2.4), (.05, .08)), at, rnd(.35, .9))
+    for k in range(70): add(x, crackle(rnd(1., 1.6), rnd(.1, .35)), d * rnd(0, .92), rnd(.2, .6))
+    [add(x, cut([137080, 137082, 137081, 137084, 137085][k % 5], 0, .18, rnd(.9, 1.15), a=.0008), rnd(.2, 2.8), rnd(.5, 1.)) for k in range(14)]; x *= np.interp(T(d), (0, .5, 2.6, d), (.4, 1., .9, .15)); put_out('spill_bugs', wet(x, .4, .12))
+    d = 6.; x = zeros(d); y = hp(cut(256862, 5.6, 5.8), 110); add(x, y * np.interp(np.arange(len(y)) / SR, (0, .35, 1.6, 4., 5.8), (.1, 1.3, 1., .8, .1)), 0, 1.3); add(x, cut(113173, .4, 5., 1.15, a=.4, d=1.2), .2, .35); add(x, cut(427549, .3, 5.2, 1., a=.3, d=1.), .3, .6)            # a gust, rain on the floor, and every sheet of paper in the room
+    for a, b in ((.3, 8.6), (.9, 12.9), (1.5, 15.2), (2.4, 9.0), (3.2, 13.4)): add(x, cut(382654, b, 1.1, rnd(.95, 1.2), a=.03, d=.3), a, .7)
+    [add(x, cut(332661, .01, .25, rnd(.9, 1.2)), a, .5) for a in (.25, .38, .55, .8, 1.9, 2.0)]; put_out('spill_gust', x)
+    d = 5.; x = zeros(d)                                                                                        # wings, close
+    for a, k, b, s, g in ((.0, 153277, .0, 1.1, .5), (.25, 94932, .1, 1.3, 1.), (.9, 94932, .2, 1.2, .8), (.5, 153277, .1, 1., .4), (1.7, 94932, .1, 1.3, .6), (.1, 207387, .15, 1.2, .5), (1.3, 207387, .15, 1.6, .4)): add(x, hp(cut(k, b, s, rnd(.95, 1.1), a=.02, d=.2), 110), a, g)
+    for a, b, g in ((.6, 1.5, .8), (2.2, 3.0, .5), (3.1, 3.4, .35)): add(x, cut(129264, b, .9, rnd(.92, 1.02), a=.02, d=.2), a, g)
+    put_out('spill_birds', wet(x, .6, .16))
+    d = 6.; x = zeros(d); add(x, cut(379288, .2, 3.6, .60, a=.2, d=.6), .0, 1.1); add(x, cut(379288, 3.8, 3.2, .52, a=.3, d=.8), 1.5, .9); add(x, cut(265754, 6.6, 1.8, .55, a=.1, d=.5), 2.0, .8); add(x, lp(cut(431390, .2, 2.4, .9, a=.3, d=.8), 420), .1, .5); add(x, lp(cut(431390, .2, 2.4, .8, a=.3, d=.8), 400), 2.3, .45)      # the walls making up their mind
+    for k in range(5): add(x, hp(cut(390858, .3 + .1 * k, 1.1, .45, tidy=True, a=.1, d=.4), 200), .4 + .9 * k, .7)
+    grit = hp(lp(cut(426815, .2, 4., 1.6, a=.3, d=1.), 7000), 1800); add(x, grit, .8, .35); add(x, grit[::-1], 2.6, .3); put_out('spill_brick', wet(x, .8, .2))
+    x = zeros(1.6); add(x, lp(cut(400997, .02, .9, .8), 500), 0, 1.2); add(x, cut(421478, .055, .5, .8, a=.0008), 0, .6); add(x, cut(379407, .01, .25, .7), .02, .5); put_out('m_thud', wet(x, 1.1, .3))
+
+if __name__ == '__main__':
+    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills'): globals()[f]()
+    credits()

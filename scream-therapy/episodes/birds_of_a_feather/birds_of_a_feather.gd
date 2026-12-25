@@ -83,7 +83,7 @@ func run() -> void:
 	p.cam.far = 900.0; p.cam.near = .05
 	_stand(); _build()
 	p.dark(1.0); p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
-	await _warm()
+	await _warm(); await prepare()
 	var parts := ["job", "alone", "strike", "hut", "in", "her", "calm", "eye", "round", "left"]; var at := maxi(parts.find(from), 0)
 	if at <= 0: await _the_job()
 	if at <= 1: await _alone()

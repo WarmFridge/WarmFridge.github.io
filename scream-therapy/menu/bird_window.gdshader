@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 // The fifth window: a flat field, a pale evening, two wires. There are a few more on them whenever you look back.
+uniform float room_up = 1.0;                 // 0 before the room comes to life
 uniform mat4 to_window;                 // world to window: x along the sill, y up from the sill, z out through the glass
 uniform float awake = 0.0;              // 1 while you look at it
 uniform float many = 0.10;              // how full the wires are
@@ -20,5 +21,5 @@ void fragment() {
 		float cell = 0.036; float n = floor(a.x / cell); float r = hash(vec2(n, 3.0 + f)); vec2 p = vec2(fract(a.x / cell) - 0.5 + (hash(vec2(n, 9.0 + f)) - 0.5) * 0.3, (a.y - w) / cell);
 		if (r < many) { float s = hash(vec2(n, 5.0)) > 0.5 ? 1.0 : -1.0; p.x *= s; float k = 1.0 + 0.15 * hash(vec2(n, 6.0)); p /= k; float nod = 0.03 * step(0.8, hash(vec2(n, floor(TIME * 1.4 + r * 9.0)))); float b = min(min(oval(p, vec2(0.0, 0.27), vec2(0.125, 0.25), 0.35), oval(p, vec2(-0.085 - nod, 0.56), vec2(0.082, 0.078), 0.0)), min(oval(p, vec2(-0.175 - nod, 0.545), vec2(0.075, 0.026), 0.05), oval(p, vec2(0.105, 0.02), vec2(0.045, 0.20), 0.35))); c = mix(c, vec3(0.022, 0.022, 0.028), smoothstep(1.12, 0.92, b)); }
 	}
-	ALBEDO = c * (0.50 + 0.36 * awake);
+	ALBEDO = (c * (0.50 + 0.36 * awake)) * room_up;
 }
