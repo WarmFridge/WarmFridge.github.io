@@ -12,9 +12,10 @@ static func fetch(which: String) -> void:
 
 ## Returns when all of it is in. The picture goes on meanwhile.
 static func ready(tree: SceneTree) -> void:
+	var paced := DisplayServer.get_name() != "headless"          # tests without a screen run faster than the clock: there it just waits
 	for f in _asked:
-		while ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await tree.process_frame
-		if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_LOADED: _kept.append(ResourceLoader.load_threaded_get(f))
+		while paced and ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await tree.process_frame
+		var r := ResourceLoader.load_threaded_get(f); if r: _kept.append(r)
 	_asked.clear()
 
 ## Once the scene stands it holds on to what it uses itself.

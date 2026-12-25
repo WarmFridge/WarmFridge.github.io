@@ -105,7 +105,7 @@ func _back(n: Node3D, to: Transform3D, dt: float) -> void:
 
 func _hand(i: int, h: Hand, dt: float) -> void:
 	var on := h.seen and h.holding()
-	if on and not _was[i] and not _has.has(h) and room._up > .5:
+	if on and not _was[i] and not _has.has(h) and not _busy and room._up > .5:
 		var g := h.grip(); var to_pen := _far_pen(g); var to_board := _far_board(g)
 		if not _has.values().has("pen") and to_pen < .11 and to_pen < to_board + .06: _take(h, "pen")
 		elif not _has.values().has("board") and to_board < .06: _take(h, "board")
@@ -180,6 +180,7 @@ func _finish() -> void:
 	await get_tree().create_timer(.5).timeout
 	for q in [[.35, .07], [1.0, .10], [.0, .0]]: room.dim(q[0]); if q[1] > 0.0: await get_tree().create_timer(q[1]).timeout
 	room.shine(0.0); Snd.play("m_lamp0", _light.global_position, -2.0, "World", 1.2)
+	for h: Hand in _has.keys(): if _has[h] == "pen": h.buzz(.5, .06); _drop(h)          # somebody takes it out of your hand
 	await get_tree().create_timer(.75).timeout
 	var s := Snd.play("pen_sign", _board, 3.0, "World", .8); for h: Hand in _has.keys(): if _has[h] == "board": h.buzz(.12, 1.5)
 	await get_tree().create_timer(2.1).timeout

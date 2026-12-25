@@ -339,10 +339,12 @@ func _process(dt: float) -> void:
 	_next_creak -= dt
 	if _next_creak < 0.0 and not opened:                 # an old house, and not an empty one
 		_next_creak = _r.randf_range(8.0, 21.0); var a := atan2(-p.cam.global_basis.z.x, p.cam.global_basis.z.z) + PI + _r.randf_range(-1.3, 1.3); Snd.play("m_creak%d" % (_r.randi() % 6), Vector3(sin(a) * 3.0, [.1, 3.2][_r.randi() % 2], -cos(a) * 3.0), -8.0, "World", 2.0, _r.randf_range(.88, 1.08))
-	if opened or _t < _ready_at or not _form._has.is_empty(): _busy_hands = not _form._has.is_empty(); return
-	if _busy_hands: _busy_hands = _pincher() != null; return             # you have only just put something down
+	for h in p.hands:
+		if _form.has(h): _full[h] = true
+		elif not h.pinching(): _full.erase(h)             # not until you have let go of what you had
+	if opened or _t < _ready_at: return
 	_open(dt)
-var _busy_hands := false
+var _full := {}                          # hands that hold something, or have only just put it down
 
 func _look_at(i: int) -> void:
 	if i == _looking: return
@@ -355,7 +357,7 @@ func _look_at(i: int) -> void:
 
 func _pincher() -> Hand:
 	for h in p.hands:
-		if h.pinching(): return h
+		if h.pinching() and not _full.has(h): return h
 	return null
 
 func _open(dt: float) -> void:
