@@ -22,6 +22,7 @@ var _skip := 0.0
 var film: Array[Vector3] = []
 var spikes := 0.0
 var _last_us := 0
+var needs := false                       # --needs  prints every file the scene is made of, for tools/build_needs.py
 var opening := -1                         # --open=number  opens that window as soon as the menu is there, and counts the seconds from then
 var rub := false                         # --rub  head and hands keep running into the walls, and it reports how far any of them ever got in
 var cover := -1.0                        # --cover=sec  both hands go up over the eyes at that second, and the cameras lose them on the way
@@ -32,6 +33,7 @@ var spy: Camera3D                       # --cam=x:y:z:tx:ty:tz:fov  look from an
 
 func setup(player: Player, a: Dictionary) -> void:
 	if a.has("log"): Snd.trace = self
+	if a.has("fetch"): Needs.fetch(get_parent()._folder(int(a.get("episode", "0"))))      # --fetch  the way it goes when you come from the menu
 	Warm.skip = a.has("cold")                 # --cold  straight into the scene, nothing got ready first
 	p = player; dir = a.get("shots", "")
 	if a.has("film"):
@@ -46,7 +48,7 @@ func setup(player: Player, a: Dictionary) -> void:
 	for s in a.get("reach", "").split(",", false): reach.append(Array(s.split(":")).map(func(q): return float(q)))
 	for s in a.get("left", "").split(",", false): reach_left.append(Array(s.split(":")).map(func(q): return float(q)))
 	for s in a.get("walk", "").split(",", false): walk.append(Array(s.split(":")).map(func(q): return float(q)))
-	claw = a.has("claw"); grip = float(a.get("grip", "-1"))
+	claw = a.has("claw"); needs = a.has("needs"); grip = float(a.get("grip", "-1"))
 	if a.has("fov"): p.cam.fov = float(a["fov"])    # --fov=60  closer than you would see it
 	if a.has("cam"):
 		var v: PackedStringArray = a["cam"].split(":"); spy = Camera3D.new(); add_child(spy); spy.near = .01; spy.fov = float(v[6])
@@ -63,6 +65,7 @@ func setup(player: Player, a: Dictionary) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if needs and get_parent().episode and Engine.get_process_frames() > 40: needs = false; for f in Needs.of(get_parent().episode): print("NEEDS ", f)
 	if opening >= 0:
 		var r: WindowRoom = get_parent().room; p.flat_look = look[0]
 		if r == null or r._t < 1.5: _t = 0.0; return

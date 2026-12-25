@@ -49,19 +49,23 @@ func _show_room() -> void:
 	p.limits = AABB(); p.pulse = 0.0; p.breathing = false
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP)
 	p.lids(1.0); p.glare(0.0); p.beam(Vector3.ZERO, 0.0); p.dark(1.0); p.rearm(); _step = MENU; await loading.come()
-	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES); room.chosen.connect(_chosen); await Warm.scene(room, p)
+	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES); room.chosen.connect(_chosen)
+	if Snd.trace: print("ROOM at %d ms" % Time.get_ticks_msec())
+	await Warm.scene(room, p)
 	var t := 0.0
 	while _first and p.xr and not p.awake and t < 20.0: await get_tree().process_frame; t += get_process_delta_time()          # wait until you have it on
 	await loading.away()
 	if _first: await get_tree().create_timer(.4).timeout
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP); p.rearm(); room.enter(_first); p.tween_dark(1.0, 0.0, .3 if _first else 2.0); _first = false
 
+func _folder(i: int) -> String: return (EPISODES[i]["script"] as String).get_file().get_basename()
+
 func _chosen(i: int) -> void:
 	which = i
 	p.tween_dark(0.0, 1.0, .9)
 	Snd.stop_all(1.2)
 	await get_tree().create_timer(1.3).timeout
-	room.queue_free(); room = null
+	room.queue_free(); room = null; Needs.fetch(_folder(i))
 	note = Node3D.new(); add_child(note)
 	_prompt(EPISODES[which]["first"], EPISODES[which]["how"], READY)
 	_calm = 0.0; _held = 0.0; _released = false; _step = SETTLE
@@ -117,6 +121,8 @@ func _begin() -> void:
 func _start(from: String) -> void:
 	if note: note.queue_free(); note = null
 	p.dark(1.0); await loading.come()
+	await Needs.ready(get_tree())
+	if Snd.trace: print("START at %d ms" % Time.get_ticks_msec())
 	episode = load(EPISODES[which]["script"]).new(); episode.p = p; episode.from = from; episode.loading = loading
 	for h in p.hands: h.tone(EPISODES[which]["skin"])
 	add_child(episode)

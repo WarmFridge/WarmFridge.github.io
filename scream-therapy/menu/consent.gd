@@ -46,6 +46,7 @@ var _quiet := 0.0                        # seconds without anything happening
 var _light: SpotLight3D
 var _glow := 1.0
 var _busy := false
+var _asked := 0
 var _since := 0.0
 var _clear := false                      # the pen has been off the paper since you picked it up
 var _t := 0.0
@@ -88,7 +89,7 @@ func _process(dt: float) -> void:
 	_light.light_energy = room._up * room._dim * (.9 if done else 1.75 * _glow)
 	if done or _busy: return
 	# Nobody has touched it for a while: the pen gives a little roll, and the light over it comes up.
-	if _quiet > 9.0 and room._up > .95: _quiet = 0.0; nudge()
+	if _quiet > (9.0 if _asked < 3 else 28.0) and room._up > .95: _quiet = 0.0; _asked += 1; nudge()
 	if not _down and _long > LEAST: _up_for += dt; if _up_for > 1.1: _finish()
 
 func _home() -> Transform3D: return _rest_p if done else _board.transform * ON_PAPER

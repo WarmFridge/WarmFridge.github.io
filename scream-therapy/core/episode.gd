@@ -12,7 +12,10 @@ func run() -> void: pass
 
 ## Call this once everything is built and the screen is still black.
 func prepare() -> void:
-	await Snd.ready_in(10.0); await Warm.scene(self, p)
+	if Snd.trace: print("BUILT at %d ms" % Time.get_ticks_msec())
+	await Snd.ready_in(10.0)
+	if Snd.trace: print("HEARD at %d ms" % Time.get_ticks_msec())
+	await Warm.scene(self, p); Needs.drop()
 	if loading: await loading.away()
 
 func wait(sec: float) -> void: await get_tree().create_timer(sec).timeout

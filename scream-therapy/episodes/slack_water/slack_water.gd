@@ -99,7 +99,7 @@ func run() -> void:
 	p.wants_out.connect(func(): set_process(false))
 	p.place(EYE, Vector3.FORWARD, Vector3.UP)
 	p.dark(1.0); p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
-	await _warm(); await prepare()
+	await prepare()
 	if from in ["", "line"]: await _calm()
 	if from in ["", "line", "deep"]: await _deep()
 	if from in ["", "line", "deep", "wave", "climb"]: await _swamped()
@@ -113,21 +113,6 @@ func run() -> void:
 func _exit_tree() -> void: p.cam.far = 60.0; p.cam.near = .02
 
 ## Draws everything once behind closed eyes, so nothing stutters the first time you see it.
-func _warm() -> void:
-	set_process(false); p.dark(1.0); low.visible = true; wave_mesh.visible = true; wave.set_shader_parameter("wz", -150.0)
-	var later: Array = [torch, squid, anchor, rope_mesh, loops]; later.append_array(whales); var was := low.position; low.position = Vector3(0, -HANG, -3)
-	for n: Node3D in later: n.visible = true
-	for w in whales: w.global_transform = Transform3D((w.get_meta("home") as Transform3D).basis, Vector3(0, 0, -14))
-	torch.position = Vector3(0, HANG + 1, 2); squid.position = Vector3(0, HANG + 1, -1); anchor.position = Vector3(.5, HANG + 1, 1); wreck.position.y = HANG
-	for _i in 4: await get_tree().process_frame
-	for n: Node3D in later: n.visible = false
-	maw.visible = true; maw.position = Vector3(0, HANG - 5, -2); gut.visible = false; heap.visible = true; spray_mesh.visible = true
-	for _i in 2: await get_tree().process_frame
-	maw.visible = false; gut.visible = true; gut.position = Vector3(0, HANG + 6, 0)
-	for _i in 2: await get_tree().process_frame
-	gut.visible = false; spray_mesh.visible = false
-	low.position = was; low.visible = false; wave_mesh.visible = false; wreck.position = _wreck_at; set_process(true)
-
 # ================================================================ the script
 
 func _calm() -> void:
