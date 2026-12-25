@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The surfaces in "Meet Your Match": an ordinary bedroom, lived in and looked after. Usage: python3 tools/build_dark_textures.py [bedpaper quilt drape walnut matchbox print carpet]"""
+"""The surfaces in "Meet Your Match": an ordinary bedroom, lived in and looked after. Usage: python3 tools/build_dark_textures.py [bedpaper quilt drape walnut matchbox print carpet cellar_brick cellar_flags]"""
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -58,6 +58,23 @@ def matchbox():
     strip = (x >= 768) & (x < 896); dots = .5 + .5 * np.sin(x * 1.05) * np.sin(y * 1.05); a = np.where(strip[..., None], np.where((np.abs(x - 832) < 50)[..., None], (np.array([.185, .095, .085]) * (.7 + .6 * dots)[..., None]), np.array([.59, .15, .10])), a); use = scratches(h, w, 90, 40, 260, 1.57, .10); a = np.where((strip & (np.abs(x - 832) < 50))[..., None], mix(a, col(.52, .42, .36), use * .7), a)
     a = a * (.86 + .18 * f)[..., None]; ed = np.minimum.reduce([np.where(x < 768, np.minimum(x, 767 - x), 99), np.where(x < 768, np.minimum(y % 384, 383 - y % 384), 99)]); a = mix(a, col(.70, .60, .46), step(7, 1, ed + 6 * f) * .7); a = mix(a, a * col(.8, .7, .55), step(.55, .8, g) * .5); save('matchbox', a, f * 1.2 - use * 1.5 + dots * strip, np.where(strip, .95, .72), 0, None, .6)
 
+def cellar_brick():
+    """1.35 m of basement wall: brick that was whitewashed once, and has been coming off in flakes since."""
+    B.R = r = np.random.RandomState(208); h = w = 1024; y, x = np.mgrid[0:h, 0:w].astype(float); f, g, a, d = fbm(h, w, 90, 90, 4), fbm(h, w, 26, 26, 4), fbm(h, w, 4, 4, 6), fbm(h, w, 9, 11, 5); bh, bl = 1024 / 18., 1024 / 6.
+    yy = y + 3 * (g - .5); j = np.floor(yy / bh).astype(int) % 18; xx = x + 5 * (d - .5) + (j % 2) * bl / 2; i = np.floor(xx / bl).astype(int) % 6; u, v = xx % bl, yy % bh; e = np.minimum(np.minimum(u, bl - u), np.minimum(v, bh - v)) + 5 * (f - .5) + 4 * (g - .5); q = r.rand(18, 6)[j, i]; k = r.rand(18, 6)[j, i]
+    brick = step(4.5, 9., e); c = mix(np.ones((h, w, 3)) * col(.36, .33, .28) * (.7 + .6 * f)[..., None], (col(.330, .172, .128) * (.62 + .70 * q)[..., None]) * (.62 + .75 * f)[..., None], brick); hgt = brick * (9 + 5 * k) + f * 3 + g * 3
+    on = a * 1.25 + .34 * (d - .5) + .22 * (f - .5) + .10 * (k - .5) - .10 * (1 - brick); lime = step(.545, .575, on); rim = step(.500, .545, on) * (1 - lime); c = mix(c, c * .62 + col(.10, .09, .07), rim * .55); wash = col(.640, .620, .560) * (.80 + .30 * g + .12 * f)[..., None]; c = mix(c, wash, lime); hgt = hgt * (1 - .45 * lime) + lime * 4.5
+    damp = step(.52, .76, fbm(h, w, 2, 5, 5) + .10 * (d - .5)); c = c * (1 - .42 * damp)[..., None] * mix(np.ones((h, w, 3)), col(1.0, .97, .84), damp); black = step(.62, .80, fbm(h, w, 40, 40, 3) * .5 + damp * .32 + a * .1); c = mix(c, col(.050, .052, .042), black * .75); cr = scratches(h, w, 22, 60, 260); c = c * (1 - .35 * cr * lime)[..., None]
+    save('cellar_brick', c, hgt, cl(.93 - .30 * damp + .05 * f), 0, None, .85)
+
+def cellar_flags():
+    """2 m of flagstones, worn hollow, with damp in the joints."""
+    B.R = r = np.random.RandomState(209); h = w = 1024; y, x = np.mgrid[0:h, 0:w].astype(float); f, g, a, d = fbm(h, w, 80, 80, 4), fbm(h, w, 20, 20, 4), fbm(h, w, 5, 5, 6), fbm(h, w, 10, 10, 4); rows = [0, 210, 470, 640, 880, 1024]; e = np.full((h, w), 1e3); q = np.zeros((h, w)); xx = x + 12 * (d - .5); yy = (y + 10 * (g - .5)) % h
+    for n, (t, b) in enumerate(zip(rows, rows[1:])):
+        cuts = np.sort((np.arange(4 - n % 2) + r.uniform(-.18, .18, 4 - n % 2) + .5 * (n % 2)) / (4 - n % 2) * w) % w; cuts.sort(); m = (yy >= t) & (yy < b); dx = np.min([np.abs((xx - c + w / 2) % w - w / 2) for c in cuts], 0); idx = np.searchsorted(cuts, (xx % w).ravel()).reshape(h, w) % len(cuts); e = np.where(m, np.minimum(dx, np.minimum(yy - t, b - yy)), e); q = np.where(m, r.rand(len(cuts))[idx], q)
+    e = e + 9 * (f - .5) + 6 * (g - .5); s = step(3., 11., e); c = mix(np.ones((h, w, 3)) * col(.060, .055, .045), col(.330, .315, .275) * (.66 + .55 * q)[..., None] * (.62 + .42 * f + .42 * a)[..., None], s); wet = step(.50, .72, fbm(h, w, 3, 3, 5) + .22 * (1 - step(0, 40, e))); c = c * (1 - .50 * wet)[..., None]; coal = step(.60, .74, f * .5 + fbm(h, w, 6, 6, 4) * .5); c = mix(c, col(.040, .038, .036), coal * .8)
+    save('cellar_flags', c, s * 13 + step(8, 60, e) * 4 + f * 2.4 + a * 9 + q * 3, cl(.88 - .52 * wet + .08 * f), 0, None, 1.2)
+
 def print_():
     """The picture over the chest of drawers: a lane in the evening, going away between hedges."""
     B.R = np.random.RandomState(207); h, w = 384, 512; y, x = np.mgrid[0:h, 0:w].astype(float); f, g = fbm(h, w, 8, 10, 6), fbm(h, w, 60, 40, 3); hz = 170 + 16 * np.sin(x / 90.) + 14 * (f - .5); sky = mix(np.ones((h, w, 3)) * col(.36, .40, .44), col(.74, .60, .42), cl(y / 190) ** 1.6); sky = mix(sky, col(.80, .72, .58), step(.55, .8, fbm(h, w, 4, 7, 5)) * .5)
@@ -66,4 +83,4 @@ def print_():
     c = c * (.78 + .3 * g)[..., None] * col(1.0, .93, .78); save('print', c, g * 2, np.full((h, w), .5), 0, None, .4)
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ('bedpaper', 'quilt', 'drape', 'walnut', 'carpet', 'matchbox', 'print'): globals()['print_' if k == 'print' else k]()
+    for k in sys.argv[1:] or ('bedpaper', 'quilt', 'drape', 'walnut', 'carpet', 'matchbox', 'print', 'cellar_brick', 'cellar_flags'): globals()['print_' if k == 'print' else k]()

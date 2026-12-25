@@ -18,6 +18,8 @@ const EPISODES := [
 		"lying": false, "first": "Sit down.", "how": "Upright, with room to lean forward a little."},
 	{"name": "Trypophobia", "skin": "tan", "about": "Hole in One. About six minutes, sitting down.", "script": "res://episodes/hole_in_one/hole_in_one.gd", "window": "holes", "sound": "w_holes_loop",
 		"lying": false, "first": "Sit down.", "how": "Upright, with room for both hands on a table in front of you."},
+	{"name": "Nyctophobia", "skin": "brown", "about": "Meet Your Match. About six minutes, standing up.", "script": "res://episodes/meet_your_match/meet_your_match.gd", "window": "match", "sound": "w_dark_loop",
+		"lying": false, "stand": true, "first": "Stand up.", "how": "With a clear metre all around you."},
 ]
 
 var p: Player

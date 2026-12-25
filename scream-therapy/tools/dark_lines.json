@@ -1,5 +1,5 @@
 {
-  "about": "Meet Your Match. Ruth lives across the road and watches her neighbours' windows, kindly. He is never explained. He is pleased with everything. The line about living on her own is Walter's.",
+  "about": "Meet Your Match. Ruth lives across the road and watches her neighbours' windows, kindly. He is never explained. He is pleased with everything, and helpful. The line about living on her own is Walter's.",
   "speakers": {
     "ruth": {"like": "bf_alice", "speed": 0.9, "feel": 0.55, "hold": 0.45, "room": "phone"},
     "ruth_home": {"like": "bf_alice", "speed": 0.92, "feel": 0.6, "hold": 0.45, "room": "hut"},
@@ -10,14 +10,17 @@
   "lines": {
     "r_1": ["ruth", "Hello? It's Ruth, across the road. I didn't wake you, did I?"],
     "r_2": ["ruth", "Only, your lights have just gone out. All of them at once."],
-    "r_3": ["ruth", "No, dear, it's only yours. Ours are on. Have you got your matches? Strike yourself a match."],
+    "r_3": ["ruth", "No, dear, it's only yours. Ours are on."],
+    "r_31": ["ruth", "It'll be the breaker, down in your basement. Take some matches with you."],
+    "r_32": ["ruth", "Walter says, push the big handle up. If it won't stay up, one of the fuses has gone."],
     "r_4": ["ruth", "And I thought I saw somebody go round the back. I said to Walter, it's late for visitors."],
     "r_5": ["ruth", "Hello? Is that you, dear?"],
     "h_1": ["him_line", "It's all right, Ruth. I'm home now."],
     "r_6": ["ruth", "Oh! Oh, that is a relief. I didn't like to think of you on your own in there."],
     "r_7": ["ruth", "Night night, then. Both of you."],
     "h_2": ["him_down", "Only me!"],
-    "h_3": ["him_down", "Are you still awake?"],
+    "h_3": ["him_down", "Are you down there?"],
+    "h_4": ["him", "You'll be wanting one of these."],
     "r_8": ["ruth", "It's Ruth again. I'm sorry, dear. It's Walter, he's fretting."],
     "r_9": ["ruth", "He says you live on your own."],
     "r_10": ["ruth", "He says, who was that I was talking to?"],

@@ -9,6 +9,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [HF-Request Harbor Bell [remix]Glaneurdesonsriver.wav](https://freesound.org/s/31107/) | hello_flowers |
 | [SNAP.aif](https://freesound.org/s/33835/) | donut |
 | [drip in the sink 1.wav](https://freesound.org/s/34268/) | Dalibor |
+| [bekersschuur01 copy.aif](https://freesound.org/s/35837/) | anysounds |
 | [''' 7.wav](https://freesound.org/s/47609/) | ReadeOnly |
 | [rain on window.wav](https://freesound.org/s/54964/) | Northern Rebel |
 | [crow1.wav](https://freesound.org/s/54973/) | davidworksonline |
@@ -22,6 +23,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [stick snap.wav](https://freesound.org/s/82802/) | payattention |
 | [0005_Crystal Lamp with Swing Front.wav](https://freesound.org/s/84526/) | Andreas.Mustola |
 | [bobbiepeaches02.wav](https://freesound.org/s/85408/) | ReadeOnly |
+| [Rattle1.wav](https://freesound.org/s/94131/) | BMacZero |
 | [wood_pigeon2_takes_flight_24_96.wav](https://freesound.org/s/94932/) | higginsdj |
 | [Skinnjacka.wav](https://freesound.org/s/97167/) | Ryding |
 | [Vårjacka.wav](https://freesound.org/s/97171/) | Ryding |
@@ -94,6 +96,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Shower head squirt number 1](https://freesound.org/s/167118/) | druidbloke |
 | [gurgle then slurp.wav](https://freesound.org/s/167454/) | Kneedless |
 | [Footsteps, Tile, Male Sneakers, Fast Pace.wav](https://freesound.org/s/170505/) | SpliceSound |
+| [Microwave Powers Up and Short-Circuits](https://freesound.org/s/171378/) | JakIsDead |
 | [Creaking Metal - With Metallic Reverb](https://freesound.org/s/172407/) | EagleStealthTeam |
 | [RippingCloth2.wav](https://freesound.org/s/172624/) | FrogPrince79 |
 | [RippingCloth1.wav](https://freesound.org/s/172625/) | FrogPrince79 |
@@ -133,6 +136,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Glass smash under boot (+ footsteps)](https://freesound.org/s/208696/) | peridactyloptrix |
 | [20131203_Closing Locker _ZoomH2nXY.wav](https://freesound.org/s/209656/) | Soundscape_Leuphana |
 | [PageRustle](https://freesound.org/s/211246/) | Tomoyo Ichijouji |
+| [ceramicCups8.wav](https://freesound.org/s/214192/) | kikuchiyo |
 | [Cell door 4.aiff](https://freesound.org/s/214232/) | kd_jack |
 | [CardboardBoxes_05.wav](https://freesound.org/s/215476/) | JoeNovice |
 | [Wet Shoe Squeek](https://freesound.org/s/218537/) | Caboosey1186 |
@@ -321,6 +325,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Raindrops on window sill 1 (short)](https://freesound.org/s/394936/) | giddster |
 | [Running in forest/grass.MP3](https://freesound.org/s/395564/) | SoundsForHim |
 | [spilled coins](https://freesound.org/s/395824/) | Loremonger |
+| [Welding_Electric Sparks.wav](https://freesound.org/s/396240/) | weaveofkev |
 | [ClothingEquip.mp3](https://freesound.org/s/396429/) | SoundEffEcks |
 | [Glass Bowed 04.wav](https://freesound.org/s/396536/) | SinewaveLab |
 | [tear4.bi.wav](https://freesound.org/s/397448/) | yotamorimoto |

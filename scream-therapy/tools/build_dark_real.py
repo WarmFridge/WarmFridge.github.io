@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every sound in "Meet Your Match" that is not a voice: matches, rain, a wooden house at night, and somebody walking about in it.
-Usage: python3 tools/build_dark_real.py [matches night stairs room him]"""
+Usage: python3 tools/build_dark_real.py [matches night stairs room breaker him]"""
 import sys
 import numpy as np
 from real import *
@@ -42,6 +42,18 @@ def room():
     x = zeros(1.); add(x, cut(361154, .61, .28, .9), 0, 1.); add(x, cut(269379, 1.05, .24, .9), .05, .8); save('cord_pulled', x, 0.)
     x = zeros(.5); add(x, bp(cut(269379, 1.05, .24), 330, 3300), .02, 1.); save('extension', x, 0.); save('lamp_flick', cut(84526, 0, .15, 1.1, a=.0004), -4.)
 
+def breaker():
+    """The box in the basement: a big handle, china fuses, and what happens when it is made to hold."""
+    x = zeros(1.4); add(x, cut(128178, 3.87, .28, .70, a=.0008), .02, 1.); add(x, cut(249931, 1.51, .26, .62, a=.0008), 0, .8); add(x, cut(94131, .02, .5, .8, a=.002), .03, .35); add(x, low(82, .05), .02, .5); save('lever_up', wet(lp(x, 5200, 1), .7, .20), 0.)
+    x = zeros(1.4); add(x, cut(94131, .02, .5, .9, a=.002), 0, .6); add(x, cut(249931, .69, .16, .7, a=.0008), .10, .9); add(x, cut(249931, .69, .16, .85, a=.0008), .19, .45); add(x, low(95, .04), .10, .4); save('lever_falls', wet(lp(x, 5200, 1), .7, .20), 0.)
+    x = zeros(.7); add(x, cut(35837, 0., .36, .8, a=.004), 0, .8); add(x, cut(249931, .69, .12, 1.3, a=.0005), .20, .5); save('fuse_out', wet(x, .4, .10), 0.)
+    x = zeros(.8); add(x, cut(35837, 0., .30, .9, a=.004), 0, .6); add(x, cut(214192, .34, .20, .8, a=.0006), .20, .7); add(x, cut(249931, .69, .14, .95, a=.0005), .21, .8); save('fuse_in', wet(x, .4, .10), 0.)
+    x = zeros(.8); add(x, cut(214192, .74, .16, .75, a=.0008), 0, 1.); add(x, cut(249931, .69, .12, .6, a=.001), .004, .4); save('fuse_down', wet(x, .5, .14), 0.)
+    x = zeros(4.); add(x, cut(262510, .54, 3.0, .85, tidy=True, a=.01, d=.5), 0, .9); t = T(4.); add(x, (np.sin(2 * np.pi * 50 * t) + .7 * np.sin(2 * np.pi * 100 * t + 1) + .3 * np.sin(2 * np.pi * 200 * t) + .15 * np.sign(np.sin(2 * np.pi * 100 * t))) * .10 * np.minimum(t / .5, 1), 0, 1.); save('breaker_hum', x, -3.)
+    x = zeros(2.6); add(x, cut(171378, 13.0, 1.2, .8, a=.0004, d=.3), .0, .9); add(x, cut(396240, .12, 1.0, .75, a=.0004, d=.4), 0, 1.); add(x, cut(249931, 1.51, .26, .5, a=.0004), 0, 1.); add(x, low(58, .12, .6), 0, 1.); save('breaker_blows', wet(x, 1.1, .30, 3000), 3.)
+    x = zeros(3.); add(x, cut(262510, 8.78, .3, .9, a=.0006), 0, .5); add(x, cut(262510, .54, 2.2, 1., tidy=True, a=.02, d=.6), .05, .8); save('light_on', x, -3.)
+    x = zeros(3.6); add(x, cut(188204, 3.42, 1.9, .8, tidy=True, a=.03, d=.2), 0, 1.); add(x, cut(128178, 1.27, .24, .8, a=.001), 1.95, .5); save('chair_drawn', wet(x, .9, .24), 0.); x = zeros(2.4); add(x, cut(159645, .60, 1.2, .8, tidy=True, a=.03, d=.3), .1, .9); add(x, cut(188204, 20.26, .4, .85, tidy=True), 0, .5); save('chair_sat', wet(x, .8, .2), 0.)
+
 def him():
     for i, (a, d) in enumerate(((.97, .8), (4.95, .5), (5.53, .5), (2.11, .24))): x = zeros(1.1); add(x, cut(369835, a, d, .82, tidy=True, a=.006, d=.06), 0, 1.); add(x, cut(97167, 3.86, .5, .85, tidy=True, a=.05), 0, .18); save(f'sock{i}', wet(x, .3, .10), 0.)
     for i, (k, a, d) in enumerate(((97171, 4.05, 2.2), (97167, 3.86, 2.1))): save(f'robe{i}', cut(k, a, d, .85, tidy=True, a=.2, d=.4), -2.)
@@ -51,5 +63,5 @@ def him():
     save('shush', cut(240381, .03, 1.1, .86, a=.05, d=.25), 0.)
 
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('matches', 'night', 'stairs', 'room', 'him'): globals()[f]()
+    for f in sys.argv[1:] or ('matches', 'night', 'stairs', 'room', 'breaker', 'him'): globals()[f]()
     credits()

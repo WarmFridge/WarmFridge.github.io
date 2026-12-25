@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Whoever is in the house ("Meet Your Match"), and the dressing gown he is in. Usage: python3 tools/build_dark_people.py [head hung stand sit lean]
-He never moves while anybody can see him, so every pose is sculpted by itself: hung (nobody in it), stand, sit (on the end of the bed), lean (over you).
-They face +z. The origin of hung and stand is on the floor, of sit and lean where he sits. The hands are the game's own, put into the sleeves by episodes/meet_your_match/him.gd."""
+"""Whoever is in the house ("Meet Your Match"), and the dressing gown he is in. Usage: python3 tools/build_dark_people.py [head hung stand sit reach wave]
+He never moves while anybody can see him, so every pose is sculpted by itself: hung (nobody in it), stand, sit (on a chair, his back to you), reach (holding a match out to you), wave.
+They face +z. The origin of hung and stand is on the floor, of sit where he sits. The hands are the game's own, put into the sleeves by episodes/meet_your_match/him.gd."""
 import sys
 import numpy as np
 from sculpt import *
@@ -146,15 +146,15 @@ REST = [((.196, 1.405, -.012), (.252, 1.130, -.030), (.262, .905, .045)), ((-.19
 STAND = Gown(REST)
 HANG = Gown([((.150, 1.415, .0), (.196, 1.120, .010), (.206, .840, .012)), ((-.150, 1.415, .0), (-.192, 1.120, .012), (-.200, .846, .010))], FLAT, body=False)
 SIT = Gown([((.196, .465, .030), (.262, .200, .090), (.150, .175, .315)), ((-.196, .465, .030), (-.262, .200, .090), (-.150, .175, .315))], knees=(.135, .075, .47), slump=.075, bend=.06)
-def _r(x, y, z, a): return rx(V(x, y, z), a)
-LEAN_ = .52
-LEAN = Gown([(_r(.196, .475, .0, LEAN_), (.330, .190, .180), (.330, .045, .400)), (_r(-.196, .475, .0, LEAN_), (-.325, .195, .330), (-.150, .335, .490))], knees=(.170, .050, .40), bend=LEAN_, slump=.02)
 def stand(): gown('him_stand', STAND, (-.40, -.005, -.24), (.40, 1.54, .26), 11000)
 def sit(): gown('him_sit', SIT, (-.42, -.52, -.26), (.42, .62, .64), 10000)
-def lean(): gown('him_lean', LEAN, (-.46, -.52, -.26), (.46, .62, .64), 11000)
+REACH = Gown([REST[0], ((-.196, 1.405, -.012), (-.268, 1.150, .060), (-.120, 1.235, .335))])
+WAVE = Gown([REST[0], ((-.196, 1.405, -.012), (-.400, 1.250, .085), (-.350, 1.500, .185))])
+def reach(): gown('him_reach', REACH, (-.40, -.005, -.24), (.40, 1.54, .46), 11500)
+def wave(): gown('him_wave', WAVE, (-.52, -.005, -.24), (.40, 1.60, .30), 8000)
 def hung():
     hat = lambda p: grown(hat_sdf)(rx(p - V(0, 1.600, -.010), -.62)); bar = lambda p: np.minimum(smin(capsule(abx(p), (0, 1.462, .0), (.155, 1.420, .0), .0085), capsule(p, (0, 1.46, 0), (0, 1.52, 0), .003), .004), np.abs(np.hypot(np.hypot(p[..., 0], p[..., 1] - 1.545) - .024, p[..., 2])) - .0022)
     gown('him_hung', HANG, (-.32, .27, -.13), (.32, 1.54, .16), 7500, more=((2, hat, (-.23, 1.44, -.26), (.23, 1.84, .24), .0034, 3200), (3, bar, (-.17, 1.40, -.02), (.17, 1.59, .02), .0022, 700)))
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['head', 'hung', 'stand', 'sit', 'lean']: globals()[k]()
+    for k in sys.argv[1:] or ['head', 'hung', 'stand', 'sit', 'reach', 'wave']: globals()[k]()
