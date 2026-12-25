@@ -12,6 +12,8 @@ var hip_at := Vector3.ZERO               # for things that hang on your belt
 var face := Basis.IDENTITY
 var planted := false                     # your chest stays facing the way it is, however much you look round
 var ankle := Vector3.ZERO                # where the rope goes round
+var lean := Basis.IDENTITY               # what is upright for you, when the thing you stand on leans
+var perch := Callable()                  # not a floor but a ladder: (which foot, your hip, dt) gives the ankle
 
 var _torso: Node3D
 var _head: MeshInstance3D
@@ -31,7 +33,7 @@ func setup(player: Player) -> void:
 	for i in 2: _thigh.append(Build.model(self, "thigh", Mat.baked("thigh"))); _shin.append(Build.model(self, "shin", Mat.baked("shin")))
 
 func _unseen(m: Mesh) -> MeshInstance3D:
-	var o := Build.mesh(self, m, Vector3.ZERO, Mat.baked("torso")); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; o.top_level = true; return o
+	var o := Build.mesh(self, m, Vector3.ZERO, Mat.baked("torso")); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; return o
 ## Skull, jaw, nose and ears in one piece, with the eyes at the middle of it.
 func _skull() -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ball := SphereMesh.new(); ball.radius = .5; ball.height = 1.0; ball.radial_segments = 18; ball.rings = 10
@@ -40,40 +42,41 @@ func _skull() -> ArrayMesh:
 	return st.commit()
 
 func _aim(n: Node3D, at: Vector3, y: Vector3, z: Vector3) -> void:
-	y = y.normalized(); var x := y.cross(z).normalized(); n.global_transform = Transform3D(Basis(x, y, x.cross(y)), at)
+	y = y.normalized(); var x := y.cross(z).normalized(); n.transform = Transform3D(Basis(x, y, x.cross(y)), at)
 
 func _process(dt: float) -> void:
-	_t += dt
-	var c := p.cam.global_transform.orthonormalized(); var neck := c.origin + c.basis * Vector3(0, -.09, .07) + Vector3(0, -.10, 0)
+	# everything below is worked out as if you stood upright, and then the whole of you leans
+	_t += dt; transform = Transform3D(lean, Vector3.ZERO)
+	var c := Transform3D(lean.transposed(), Vector3.ZERO) * p.cam.global_transform.orthonormalized(); var neck := c.origin + c.basis * Vector3(0, -.09, .07) + Vector3(0, -.10, 0)
 	var g := -c.basis.z; var want := atan2(-g.x, -g.z) if absf(g.y) < .85 else _yaw
 	if boat: want = clampf(want, -.5, .5) * .5
 	if planted: want = 0.0
 	_yaw = lerp_angle(_yaw, want, 1.0 - exp(-dt * 1.4))
 	if _neck == Vector3.INF: _neck = neck; _yaw = 0.0
 	_neck = neck
-	face = Basis(Vector3.UP, _yaw); var hip: Vector3; _head.global_transform = c
-	var top := c.origin + c.basis * Vector3(0, -.055, .075); var base := neck + Vector3(0, -.07, 0) + face.z * .02; var along := (top - base).normalized(); _aim(_nape, (top + base) * .5, along, face.z); _nape.scale.y = top.distance_to(base)
-	if ground != INF: _stand(face, dt); return
+	var f := Basis(Vector3.UP, _yaw); face = lean * f; var hip: Vector3; _head.transform = c
+	var top := c.origin + c.basis * Vector3(0, -.055, .075); var base := neck + Vector3(0, -.07, 0) + f.z * .02; var along := (top - base).normalized(); _aim(_nape, (top + base) * .5, along, f.z); _nape.scale.y = top.distance_to(base)
+	if ground != INF: _stand(f, dt); return
 	if boat: hip = boat.global_transform * Vector3(0, .33, .60)
-	else: hip = _neck + face * Vector3(sin(_t * .6) * .02, -.565, .02 + sin(_t * .43) * .03)
-	var up := (_neck - hip).normalized(); _aim(_torso, hip + up * .79, up, face.z)
+	else: hip = _neck + f * Vector3(sin(_t * .6) * .02, -.565, .02 + sin(_t * .43) * .03)
+	var up := (_neck - hip).normalized(); _aim(_torso, hip + up * .79, up, f.z)
 	for i in 2:
-		var s := -1.0 if i == 0 else 1.0; var h := hip + face * Vector3(s * .088, -.01, -.02); var k: Vector3; var a: Vector3; var toe := -face.z
+		var s := -1.0 if i == 0 else 1.0; var h := hip + f * Vector3(s * .088, -.01, -.02); var k: Vector3; var a: Vector3; var toe := -f.z
 		if boat:
 			k = boat.global_transform * Vector3(s * .135, .445, .175); a = boat.global_transform * Vector3(s * .145, -.02, .10); toe = -boat.global_basis.z
 		else:
 			var w := sin(_t * 1.25 + i * 2.6) * kick; var t := (Vector3(s * .16, -1.0, -.62 - .30 * w)).normalized(); var q := (Vector3(s * .02, -1.0, .30 + .32 * sin(_t * 1.25 + i * 2.6 - .9) * kick)).normalized()
 			if i == 1: t = t.lerp(Vector3(.05, -1, -.04), pull).normalized(); q = q.lerp(Vector3(-.03, -1, .02), pull).normalized()
 			else: t = t.lerp(Vector3(-.30, -.72, -.75), pull * .7).normalized()
-			k = h + face * t * .425; a = k + face * q * .43; toe = -face.z + face * Vector3(0, -.55 - .5 * pull * i, 0)
+			k = h + f * t * .425; a = k + f * q * .43; toe = -f.z + f * Vector3(0, -.55 - .5 * pull * i, 0)
 		k = h + (k - h).normalized() * .425
-		var z := (h - k).normalized(); var x := face.x; var y := z.cross(x).normalized(); x = y.cross(z); _thigh[i].global_transform = Transform3D(Basis(x, y, z), h)
+		var z := (h - k).normalized(); var x := f.x; var y := z.cross(x).normalized(); x = y.cross(z); _thigh[i].transform = Transform3D(Basis(x, y, z), h)
 		_aim(_shin[i], k, k - a, -toe)
-		if i == 1: ankle = k + (a - k).normalized() * .345
+		if i == 1: ankle = lean * (k + (a - k).normalized() * .345)
 
 ## On your own two feet. They stay where they are until you have moved away from them, then follow one at a time.
 func _stand(f: Basis, dt: float) -> void:
-	var hip := _neck + Vector3(0, -.565, 0) + f.z * .05; hip.y = maxf(hip.y, ground + .30); hip_at = hip; var up := (_neck - hip).normalized(); _aim(_torso, hip + up * .79, up, f.z)
+	var hip := _neck + Vector3(0, -.565, 0) + f.z * .05; hip.y = maxf(hip.y, ground + .30) if not perch.is_valid() else hip.y; hip_at = lean * hip; var up := (_neck - hip).normalized(); _aim(_torso, hip + up * .79, up, f.z)
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0; var h := hip + f * Vector3(s * .088, -.01, 0); var want := Vector3(hip.x, ground, hip.z) + f * Vector3(s * .115, 0, .015)
 		if _foot[i] == Vector3.INF: _foot[i] = want
@@ -82,7 +85,8 @@ func _stand(f: Basis, dt: float) -> void:
 			_foot[i] = _foot[i].lerp(want, 1.0 - exp(-dt * 14.0))
 			if _foot[i].distance_to(want) < .025: _step = -1
 		var lift := .05 if _step == i and _foot[i].distance_to(want) > .05 else 0.0; var a := Vector3(_foot[i].x, ground + .062 + lift, _foot[i].z)
-		var d := a - h; var L := clampf(d.length(), .30, .853); var dir := d.normalized(); var x := (L * L + .425 * .425 - .43 * .43) / (2.0 * L); var out := sqrt(maxf(.425 * .425 - x * x, .0001)); var fw := (-f.z - dir * dir.dot(-f.z)).normalized(); var k := h + dir * x + fw * out
-		var z := (h - k).normalized(); var y := z.cross(f.x).normalized(); _thigh[i].global_transform = Transform3D(Basis(y.cross(z), y, z), h); _aim(_shin[i], k, k - a, f.z)
+		if perch.is_valid(): a = lean.transposed() * (perch.call(i, hip_at, dt) as Vector3)
+		var d := a - h; var L := clampf(d.length(), .30, .853); var dir := d.normalized(); var x := (L * L + .425 * .425 - .43 * .43) / (2.0 * L); var out := sqrt(maxf(.425 * .425 - x * x, .0001)); var way := -f.z if not perch.is_valid() else (f.x * s * .8 - f.z * .5).normalized(); var fw := (way - dir * dir.dot(way)).normalized(); var k := h + dir * x + fw * out
+		var z := (h - k).normalized(); var y := z.cross(f.x).normalized(); _thigh[i].transform = Transform3D(Basis(y.cross(z), y, z), h); _aim(_shin[i], k, k - a, f.z)
 
 func hidden(v: bool) -> void: visible = not v

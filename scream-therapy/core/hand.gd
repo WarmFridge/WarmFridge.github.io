@@ -47,6 +47,16 @@ var alive := 1.0:                        # 0 is morgue pale
 		alive = v
 		if _mat: _mat.set_shader_parameter("alive", v)
 
+## Closed round something: 25 joints as in REST, or empty for your own fingers. See closed().
+var clasp := PackedVector3Array():
+	set(v):
+		if v != clasp: clasp = v; _jump = true
+## Holding on to something that does not move with you: where the wrist is, as frame() gives it. null when it is free.
+var pinned = null:
+	set(v):
+		if (v == null) != (pinned == null): _jump = true
+		pinned = v
+
 var _skel: Skeleton3D
 var _mesh: MeshInstance3D
 var _shift := Vector3.ZERO
@@ -55,6 +65,10 @@ var _touching := Vector3.ZERO
 var _last := Vector3.ZERO
 var _slide := 0.0
 var _pinch := false
+var _jump := false                       # the hand is about to be somewhere else: go there, do not appear there
+var _was := PackedVector3Array()
+var _glide := PackedVector3Array()
+var _gliding := 0.0
 var _mat: ShaderMaterial
 var _nail: PackedVector3Array = [Vector3.INF, Vector3.INF, Vector3.INF, Vector3.INF, Vector3.INF]
 
@@ -62,7 +76,7 @@ func setup(is_left: bool) -> void:
 	left = is_left
 	_mat = ShaderMaterial.new(); _mat.shader = load("res://core/hand.gdshader")
 	for k in ["a", "n", "r", "w", "t"]: _mat.set_shader_parameter("tex_" + k, load("res://art/hand_%s.png" % k))
-	real.resize(BONES); shown.resize(BONES)
+	real.resize(BONES); shown.resize(BONES); _was.resize(BONES); _glide.resize(BONES)
 	var root: Node = load("res://art/hand.glb").instantiate()
 	add_child(root)
 	_skel = root.find_children("*", "Skeleton3D", true, false)[0]
@@ -75,16 +89,29 @@ func setup(is_left: bool) -> void:
 	visible = false
 
 func update(origin: Transform3D, dt: float) -> void:
-	seen = _read(origin)
+	var before := seen; seen = _read(origin)
 	visible = seen
 	if not seen:
-		_touching = Vector3.ZERO; _shift = Vector3.ZERO
+		_touching = Vector3.ZERO; _shift = Vector3.ZERO; _gliding = 0.0
 		return
+	if not clasp.is_empty():
+		var f := frame(real); for i in range(1, BONES): real[i] = f * clasp[i]
 	var c := (real[0] + real[11]) * 0.5
 	speed = lerpf(speed, (c - _last).length() / maxf(dt, 0.001), 0.4) if _last != Vector3.ZERO else 0.0
 	_last = c
-	if walls.is_valid(): _lean(c, dt)
+	if pinned != null:
+		var f: Transform3D = pinned; var pose: PackedVector3Array = PackedVector3Array(REST) if clasp.is_empty() else clasp
+		for i in BONES: shown[i] = f * pose[i]
+		_touching = Vector3.ZERO; _shift = Vector3.ZERO; _slide = 0.0
+	elif walls.is_valid(): _lean(c, dt)
 	else: _collide(c, dt)
+	if _jump:
+		_jump = false; _gliding = 1.0 if before else 0.0
+		for i in BONES: _glide[i] = _was[i] - shown[i]
+	if _gliding > .003:
+		_gliding *= exp(-dt * 20.0)
+		for i in BONES: shown[i] += _glide[i] * _gliding
+	for i in BONES: _was[i] = shown[i]
 	_pinch = pinching()
 	_pose()
 
@@ -244,11 +271,27 @@ func grip() -> Vector3:
 	if tracker != null and tracker.has_tracking_data and not pinching(): return (shown[6] + shown[21]) * .5 + palm_normal() * .035
 	return (shown[4] + shown[9]) * .5
 
+## The whole hand as one thing: from REST to the scene. A left hand is a right hand in a mirror, so its basis has the mirror in it.
+func frame(q := shown) -> Transform3D:
+	var m := Vector3(-1, 1, 1) if left else Vector3.ONE; var p := PackedVector3Array([q[0] * m, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, q[6] * m]); p.resize(BONES); p[21] = q[21] * m
+	return Transform3D(Basis.from_scale(m) * (_palm(p).orthonormalized() * _palm(PackedVector3Array(REST)).orthonormalized().transposed()), q[0])
+## The same without the mirror, for things you carry. The thumb is at -x in the right hand and at +x in the left.
+func carry() -> Transform3D: var f := frame(); return Transform3D(f.basis * Basis.from_scale(Vector3(-1, 1, 1)), f.origin) if left else f
+
+## Fingers bent by so much at the knuckle, in the middle and at the tip, and a thumb put where it belongs.
+static func closed(knuckle: float, middle: float, tip: float, thumb: Array[Vector3]) -> PackedVector3Array:
+	var o := PackedVector3Array(REST); var bend := [0.0, knuckle, middle, tip]
+	for i in 4: o[1 + i] = thumb[i]
+	for f in range(1, 5):
+		var first := 5 + (f - 1) * 5; var rot := Basis.IDENTITY
+		for i in range(1, 5): rot = rot * Basis(Vector3.RIGHT, -bend[i - 1]); o[first + i] = o[first + i - 1] + rot * (REST[first + i] - REST[first + i - 1])
+	return o
+
 func turned() -> Basis: return _palm(shown).orthonormalized()
 
 ## Back to an ordinary pair of hands between episodes.
 func reset() -> void:
-	solids.clear(); walls = Callable(); ghost = null; raw = 0.0; alive = 1.0; tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
+	solids.clear(); walls = Callable(); ghost = null; clasp = PackedVector3Array(); pinned = null; raw = 0.0; alive = 1.0; tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
 	for s in [hit, slid, scraped]:
 		for c in s.get_connections(): s.disconnect(c["callable"])
 

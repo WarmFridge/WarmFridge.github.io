@@ -96,8 +96,11 @@ def hook():
     """A big steel snap hook. The eye for the strap is at the origin, the hook hangs below it, 15 cm long."""
     g = Geo(); a = np.linspace(0, 2 * np.pi, 22, endpoint=False); C = lambda P, r, n=8, k=0.: g.sweep(P, r, n, lambda i, j, L: (j * .1, L), True, (0, 0, 1))
     C(np.array([V(.026 * np.cos(t), .010 * np.sin(t) - .006, 0) for t in np.append(a, a[0])]), .0052)
-    P = [V(-.004, -.018, 0), V(-.020, -.032, 0), V(-.030, -.055, 0), V(-.031, -.090, 0), V(-.024, -.122, 0), V(-.004, -.138, 0), V(.018, -.130, 0), V(.028, -.112, 0), V(.027, -.098, 0)]; g.sweep(P, [.0075, .0080, .0080, .0080, .0080, .0080, .0075, .0065, .0050], 10, lambda i, j, L: (j * .1, L), False, (0, 0, 1))
-    g.sweep([V(.004, -.020, 0), V(.022, -.036, 0), V(.029, -.066, 0), V(.028, -.096, 0)], [.0060, .0052, .0046, .0044], 8, lambda i, j, L: (j * .1, L), False, (0, 0, 1)); g.save('hook')
+    def smooth(P, R, n):
+        P = np.array(P, float); u = np.linspace(0, len(P) - 1, n); from scipy.interpolate import CubicSpline
+        return list(CubicSpline(np.arange(len(P)), P)(u)), list(np.interp(u, np.arange(len(P)), R))
+    g.sweep(*smooth([V(-.004, -.018, 0), V(-.020, -.032, 0), V(-.030, -.055, 0), V(-.031, -.090, 0), V(-.024, -.122, 0), V(-.004, -.138, 0), V(.018, -.130, 0), V(.028, -.112, 0), V(.027, -.098, 0)], [.0075, .0080, .0080, .0080, .0080, .0080, .0075, .0065, .0050], 34), 12, lambda i, j, L: (j * .1, L), False, (0, 0, 1))
+    g.sweep(*smooth([V(.004, -.020, 0), V(.022, -.036, 0), V(.029, -.066, 0), V(.028, -.096, 0)], [.0060, .0052, .0046, .0044], 14), 10, lambda i, j, L: (j * .1, L), False, (0, 0, 1)); g.save('hook')
 def bag():
     """A canvas bucket for tools, open at the top, hanging from y = 0."""
     g = Geo(); N = 30; f = lambda a, y: 1 + .035 * np.sin(5 * a + 9 * y) + .025 * np.sin(8 * a - 14 * y + 1) + .05 * np.cos(2 * a) * (1 + y * 3); ring = lambda r, y: [V(r * f(b, y) * np.cos(b), y + .006 * np.sin(3 * b), r * f(b, y) * np.sin(b)) for b in np.linspace(0, 2 * np.pi, N + 1)]

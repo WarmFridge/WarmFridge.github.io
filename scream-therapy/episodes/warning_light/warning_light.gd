@@ -1,21 +1,37 @@
 extends Episode
-## WARNING LIGHT. Acrophobia, about six minutes, standing up.
+## WARNING LIGHT. Acrophobia, about nine minutes, standing up.
 ##
-## An open steel cage on the side of a three hundred metre radio mast, a man on the radio, and a red bulb to change at the top.
-## Scene frame: the cage floor stays at y = 0 round the origin and the world moves. You face -z, the mast is on your right.
+## An open steel cage on the side of a three hundred metre radio mast, a man on the radio, and two red bulbs to change at the top.
+## The lift takes you to the first. It dies there, so you hook on to the mast itself and climb the bars to the second, and then the lift goes
+## all the way down without you.
+## Scene frame: you stay where you are and the world moves. You face -z, the mast is on your right. Its top is laid out as if the floor of the lift,
+## at three hundred metres, were at the origin (the "head"), and "your place" is the same thing at the height you have got to.
 
 const TOP := 300.0
 const FLOOR := Vector3(-1.25, 0, 0)              # the cage floor, seen from the middle of the mast
-const WIRE := Vector3(.30, 0, -.62)              # the safety wire, in the cage
-const RAIL := Vector3(-.12, 1.115, -.505)        # where the yellow hook hangs
+const WIRE := Vector3(.47, 0, -.60)              # the safety wire beside the lift
+const LADDER := Vector3(.20, 0, -1.14)           # the bars up the mast
+const MAST_WIRE := Vector3(.47, 0, -1.10)        # and the wire beside them
+const RUNG := .30
+const DEAD := .90                                # how far the lift still gets after the first bulb
+const SOCKETS := [Vector3(-.24, 1.06, -.97), Vector3(.20, 9.28, -1.14)]
+const RAIL := Vector3(-.12, 1.10, -.532)         # where the yellow hook hangs
 const HIP := Vector3(.165, .02, -.045)           # the radio, from your hips
-const SOCKET := Vector3(.03, 1.06, -.99)         # the lamp holder, with the cage at the top
+const BELT := Vector3(-.185, .035, -.02)         # and the bulb
 const BAG := Vector3(-.395, .985, -.12)
 const FALL := Vector3(-.2, 0, -.9798)            # the way it goes
 const BACK := [Vector3(.2, 0, .9798), Vector3(-.9485, 0, -.3167), Vector3(.7485, 0, -.6631)]
-const LEVELS := [74.0, 148.0, 222.0, 296.0]
 const STRAP := 1.12
-const HOOK := .150                       # from the eye of the hook to the middle of its mouth
+const HOOK := .150                               # from the eye of the hook to the middle of its mouth
+const RING := Vector3(-.50, 0, .85)              # which way the rings on the wires stick out
+const GAIN := 1.35                               # a pull on the bars takes you a little further than your arm went
+const IN_LIFT := AABB(Vector3(-.43, .25, -.60), Vector3(.86, 1.82, 1.02))
+const LEANING := AABB(Vector3(-.43, .25, -1.00), Vector3(.86, 1.82, 1.42))
+const ON_BARS := AABB(Vector3(-.12, .25, -.96), Vector3(.62, 2.00, .36))
+
+class Late extends Node:                 # the half of a frame that comes after your hands have been read
+	var f: Callable
+	func _process(dt: float) -> void: f.call(dt)
 
 var env: Environment
 var sun: DirectionalLight3D
@@ -23,6 +39,7 @@ var body: SeaBody
 var land: Node3D                         # the ground and all that stands on it
 var mast: Node3D
 var cage: Node3D
+var guide: Node3D                        # what runs past the lift: wire and rails
 var gate: Node3D
 var head: Node3D                         # the top of the mast
 var outside: ShaderMaterial
@@ -30,80 +47,96 @@ var stays: ShaderMaterial
 var lattice: ShaderMaterial
 var wire: ShaderMaterial
 var strap: ShaderMaterial
-var rain: ShaderMaterial
 var hook: Node3D
 var radio: Node3D
 var bag: Node3D
-var old: Node3D
+var rope: Node3D                         # what the lift hangs from
+var tail: Node3D                         # and what is left of it
+var puff: MeshInstance3D
+var late: Late
 var fresh: Array[Node3D] = []            # new bulbs left in the bag
 var frays: Array[Node3D] = []
+var rings: Array[Node3D] = []            # one on the wire of the lift, one on the wire of the mast
+var weather: Weather
 
 var _air: Array[ShaderMaterial] = []
+var _wet: Array = []                     # [material, roughness, colour] of all bare steel
 var _now := 0.0
 var _h := .35                            # the cage floor above the ground
 var _v := 0.0
 var _go := 0.0                           # where the winch is taking you
 var _speed := 4.3
+var _loose := false                      # nothing is holding the lift
+var _landed := false
+var _up := .35                           # the height of your own place
+var _up_to := .35
+var _low := .35                          # as far down, and as far up, as you can climb
+var _high := .35
+var _side := Vector3.ZERO                # and where it is, seen from above
+var _side_to := Vector3.ZERO
+var _on_bars := false                       # you are on the bars, not in the lift
+var _box := IN_LIFT                      # where your head can be
+var _your := Transform3D.IDENTITY        # your place, in the scene
+var _you := Basis.IDENTITY               # which way up you are
 var _dusk := 0.0
 var _storm := 0.0
 var _lean := 0.0                         # the mast, in radians
 var _lean_v := 0.0
 var _lean_to := 0.0
+var _sway := Vector2.ZERO
+var _sway_v := Vector2.ZERO
+var _gust := 0.0
 var _going := false                      # nothing is holding it any more
 var _hang := false                       # and nothing is under your feet
+var _torn := false                       # not even the strap
 var _c := Vector3.ZERO                   # your chest, from the foot of the mast
 var _cv := Vector3.ZERO
 var _foot := Vector3.ZERO
 var _gone := Vector4(-1, -1, -1, -1)
-var _clipped := false
-var _hook_at := RAIL
-var _have := {}                          # what each hand holds: hand -> [node, transform in the hand]
+var _on := ""                            # what the hook is on: "", "lift" or "mast"
+var _rehook := false                     # it may be taken off again
+var _ring_y: Array[float] = [1.28, DEAD + 1.30]
+var _have := {}                          # what each hand carries: hand -> [node, kind]
+var _holds := {}                         # what each hand holds on to: hand -> {node, a, b, kind, local}
+var _lead: Hand                          # the hand that is pulling you up
+var _lead_y := 0.0
 var _radio_state := 0                    # 0 on your hip and calling, 1 answered
-var _turn := 0.0
-var _lamp := 0                           # 0 the old one is in, 1 it is out, 2 a new one is in, 3 given up
-var _lit: Node3D
-var _drops: Array = []                   # [node, height above the ground, speed, sideways]
-var _glow: MeshInstance3D
-var _lamp_light: OmniLight3D
+var _lamps: Array = []                   # {at, old, state: 0 the old one is in, 1 it is out, 2 a new one is in, 3 given up; turn, lit, glow, light}
+var _which := 0
+var _belting := false
+var _belt: Node3D
+var _drops: Array = []                   # [node, height above the ground, speed]
 var _loops := {}
 var _creak := 3.0
 var _busy := 1.0                         # how much the steel complains
-var _flow := Vector3.ZERO
 var _tracks: Array[ShaderMaterial] = []
 var _smashed := 0
 var _over := false                       # you have leaned out
+var _rods: Array = []                    # everything a hand can hold or bump into: [node, from, to, radius, kind]
+var _near: Array = [[], []]
+var _feet := [{"k": 0, "was": 0, "t": 1.0}, {"k": 1, "was": 1, "t": 1.0}]
+var _tall := 1.6
 
 func run() -> void:
 	p.cam.far = 3200.0; p.cam.near = .05
 	_build()
-	p.wants_out.connect(func(): set_process(false))
+	p.wants_out.connect(func(): set_process(false); late.set_process(false))
 	_stand()
 	p.dark(1.0); p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
-	await _warm(); await prepare()
-	if from == "": await _bottom()
-	if from in ["", "ride"]: await _ride()
-	if from in ["", "ride", "top"]: await _bulb()
-	if from in ["", "ride", "top", "down"]: await _ticking()
-	if from in ["", "ride", "top", "down", "snap"]: await _snap()
-	await _falls()
+	_go = _h; await get_tree().process_frame; await prepare()
+	var parts := ["bottom", "ride", "top", "bars", "climb", "tip", "snap", "falls"]; var first := maxi(parts.find(from), 0)
+	if first > 0: _skip_to(parts[first])
+	for i in range(first, parts.size()): await call("_" + parts[i])
 	await _after()
 	finished.emit()
 
-func _exit_tree() -> void: p.cam.far = 60.0; p.cam.near = .02
+func _exit_tree() -> void:
+	p.cam.far = 60.0; p.cam.near = .02; p.walls = Callable()
 
 ## Your real floor is the cage floor, if you are standing. If you are not, you still stand here.
 func _stand() -> void:
-	var tall := p.cam.transform.origin.y if p.xr else 1.62
-	p.place(Vector3(0, tall if tall > 1.32 and tall < 2.02 else 1.60, .14), Vector3.FORWARD, Vector3.UP); p.limits = AABB(Vector3(-.43, .25, -.60), Vector3(.86, 1.82, 1.02))
-
-func _warm() -> void:
-	set_process(false); for n in frays: n.visible = true
-	_h = TOP; _place()
-	for _i in 3: await get_tree().process_frame
-	_h = .35; _place()
-	for _i in 2: await get_tree().process_frame
-	for n in frays: n.visible = false
-	_go = _h; set_process(true)
+	var tall := p.cam.transform.origin.y if p.xr else 1.62; _tall = tall if tall > 1.32 and tall < 2.02 else 1.60
+	p.place(Vector3(0, _tall, .14), Vector3.FORWARD, Vector3.UP); p.walls = _room
 
 # ================================================================ the script
 
@@ -114,13 +147,12 @@ func _bottom() -> void:
 	if not await _until(func(): return _radio_state == 1, 11.0): _radio_state = 1; Snd.play("unclip", radio, 0.0)
 	await wait(.5); await say("m1"); await wait(.8)
 	await say("m2")
-	var did := await _until(func(): return _clipped, 17.0)
-	if not did: _clip()
+	var did := await _until(func(): return _on == "lift", 17.0)
+	if not did: _clip("lift")
 	await wait(1.0); await say("m3" if did else "m3b"); await wait(.7)
 	await say("m4")
 
 func _ride() -> void:
-	if from == "ride": p.dark(0.0); _clip(); _radio_state = 1; _loop("field", "field_loop", -8.0, .1)
 	Snd.play("hoist_go", cage, 2.0, "World", 1.2); await wait(.7)
 	_loop("hoist", "hoist_loop", -7.0, .8); _loop("wind", "wind_loop", -30.0, .1); _go = 163.0; tween(95.0, func(v): _dusk = v, 0.0, .30, Tween.TRANS_LINEAR)
 	Snd.fade(_loops["field"], -34.0, 15.0); Snd.fade(_loops["wind"], 20.0, 34.0)
@@ -138,70 +170,118 @@ func _ride() -> void:
 	while _h < TOP - .25: await wait(.05)
 	_h = TOP; _v = 0.0; _stop_hoist(); _jolt(.35); await wait(3.0)
 
-func _bulb() -> void:
-	if from == "top": p.dark(0.0); _clip(); _radio_state = 1; _h = TOP; _go = TOP; _dusk = .30; _loop("wind", "wind_loop", -10.0, .1)
+func _top() -> void:
 	p.pulse = 80.0; p.breathing = true
 	await say("m8"); await wait(.6)
 	Snd.play("gate_drop", gate, 5.0, "World", 1.0); var t := create_tween(); t.tween_property(gate, "rotation:x", -PI + .05, .62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t.tween_property(gate, "rotation:x", -PI + .22, .22); t.tween_property(gate, "rotation:x", -PI + .05, .25)
-	await wait(.55); _jolt(.5); p.limits = AABB(Vector3(-.43, .25, -1.02), Vector3(.86, 1.82, 1.44)); p.pulse = 92.0
+	await wait(.55); _jolt(.5); _box = LEANING; p.pulse = 92.0
 	await wait(2.6); await say("m9")
-	tween(70.0, func(v): _dusk = v, _dusk, .46, Tween.TRANS_LINEAR); tween(80.0, func(v): _storm = v, 0.0, .34, Tween.TRANS_LINEAR)
-	if not await _until(func(): return _lamp == 1, 16.0):
+	tween(70.0, func(v): _dusk = v, _dusk, .46, Tween.TRANS_LINEAR); tween(80.0, func(v): _storm = maxf(_storm, v), 0.0, .34, Tween.TRANS_LINEAR)
+	if not await _until(func(): return _lamps[0].state == 1, 16.0):
 		await say("m9b")
-		if not await _until(func(): return _lamp == 1, 17.0): await _blown_out()
+		if not await _until(func(): return _lamps[0].state == 1, 17.0): await _blown_out()
+	var old: Node3D = _lamps[0].old
 	if _held(old): await wait(.8); await say("m10"); await _until(func(): return not _held(old), 14.0); _let_go(old)
 	_busy = .25
 	await _until(func(): return _smashed > 0, 10.0)
 	await wait(1.3); await say("m11"); await wait(1.0)
-	if _lamp == 1 and not _holding_new(): await say("m12")
-	await _until(func(): return _lamp == 2 or _drops_new(), 30.0)
-	if _lamp != 2 and _drops_new():
-		await wait(2.0); await say("m12b"); await _until(func(): return _lamp == 2 or (fresh.is_empty() and not _holding_new()), 26.0)
-	if _lamp == 2: await wait(1.2); await say("m13")
-	else: _lamp = 3; await say("m13b")
-	_busy = 1.0; await wait(1.5)
+	if _lamps[0].state == 1 and not _holding_new(): await say("m12")
+	await _until(func(): return _lamps[0].state == 2 or _drops_new(), 30.0)
+	if _lamps[0].state != 2 and _drops_new():
+		await wait(2.0); await say("m12b"); await _until(func(): return _lamps[0].state == 2 or (fresh.size() < 2 and not _holding_new()), 26.0)
+	if _lamps[0].state == 2: await wait(1.2); await say("m13")
+	else: _lamps[0].state = 3; await say("m13b")
+	_busy = 1.0; await wait(1.2)
 
-func _ticking() -> void:
-	if from == "down": p.dark(0.0); _clip(); _radio_state = 1; _h = TOP; _dusk = .46; _storm = .34; gate.rotation.x = -PI + .05; _loop("wind", "wind_loop", -10.0, .1); _light(fresh.pop_back()); p.pulse = 92.0; p.breathing = true; p.limits = AABB(Vector3(-.43, .25, -1.02), Vector3(.86, 1.82, 1.44))
-	_loop("gale", "gale_loop", -34.0, .1); Snd.fade(_loops["gale"], 28.0, 20.0); tween(26.0, func(v): _storm = v, _storm, 1.0); tween(30.0, func(v): _dusk = v, _dusk, .60); tween(20.0, func(v): rain.set_shader_parameter("amount", v), 0.0, .8)
-	await say("m14"); await wait(.4)
-	Snd.play("hoist_go", cage, 2.0, "World", 1.2); await wait(.5); _loop("hoist", "hoist_loop", -8.0, .4); _speed = .55; _go = TOP - 4.75
-	_strand(); await wait(3.4); _strand(); await wait(2.7); _strand(); await wait(1.8)
-	while _h > _go + .02: await wait(.05)
-	_v = 0.0; _stop_hoist(); _jolt(.4); _busy = 0.0; p.pulse = 104.0
-	await wait(1.5); _strand(); await wait(1.6); await say("m15"); await wait(1.4); _strand(); await wait(1.6)
+## The lift dies, and the hook goes from the lift to the mast.
+func _bars() -> void:
+	_which = 1; await say("t1"); _belting = true
+	var did := await _until(func(): return _belt != null, 17.0)
+	if not did:
+		for h in _have.keys(): if _have[h][0].has_meta("new"): _hang_on(_have[h][0]); _free(h)
+		if _belt == null and not fresh.is_empty(): _hang_on(fresh.pop_back())
+		await say("t1b")
+	else: await wait(.6)
+	_belting = false; await say("t1c"); await wait(.4)
+	Snd.play("hoist_go", cage, 2.0, "World", 1.2); await wait(.5); _loop("hoist", "hoist_loop", -8.0, .4); _speed = .62; _go = TOP + DEAD
+	while _h < TOP + DEAD - .06: await wait(.03)
+	_h = TOP + DEAD; _go = _h; _v = 0.0; _stop_hoist(); _jolt(.8); _hurt(); p.pulse = 90.0; _busy = 0.0
+	await wait(2.2); await say("t2"); await wait(2.4); Snd.play("hoist_go", cage, -1.0, "World", 1.2, .92); await wait(.35); _jolt(.5); await wait(2.2)
+	weather.thunder(0); await wait(1.2); await say("t3"); await wait(2.4); _blow(.6); _busy = 1.0; await wait(2.6); await say("t4"); await wait(.7)
+	_rehook = true; await say("t4b")
+	if not await _until(func(): return _on == "mast", 18.0):
+		await say("t4c")
+		if not await _until(func(): return _on == "mast", 14.0): _let_go(hook); _clip("mast")
+	await wait(.7); await say("t4d"); await wait(.3)
+
+func _climb() -> void:
+	_low = TOP + DEAD; _high = _low + 2.75; _on_bars = true; p.pulse = 94.0
+	say("t5"); await _climb_to(_low + .35, 17.0, "t5b")
+	_box = ON_BARS; await _climb_to(_low + 1.0, 9.0); await wait(.3); await say("t6")
+	tween(60.0, func(v): _storm = maxf(_storm, v), _storm, .62, Tween.TRANS_LINEAR); weather.rain(.18, 14.0)
+	await _climb_to(_low + 1.7, 9.0); await say("t7"); await _climb_to(_low + 2.5, 9.0); await wait(.8)
+	await _lift_goes()
+	_high = _tip_height(); weather.rain(.55, 26.0); await wait(1.0); await say("o3"); weather.thunder(1); _blow(1.0)
+	await _climb_to(_low + 3.6, 12.0); await say("o4"); await wait(.8)
+	await _climb_to(_low + 5.0, 9.0); await say("t8"); _blow(1.2); _strand()
+
+## He gets it going after all.
+func _lift_goes() -> void:
+	Snd.play("lift_slips", cage, 9.0, "World", 2.0); _buzz(.5, .3); _jolt(.5); p.pulse = 104.0
+	await wait(1.1); weather.sparks(.7); for _i in 6: _cage_shake = 1.0; await wait(.16)
+	await wait(.2); Snd.play("rope_goes", head.to_global(Vector3(0, 5.4, 0)), 13.0, "World", 3.0); _loose = true; _v = 0.0; rope.visible = false; tail.visible = true; weather.sparks(1.0); _shake = 1.0; _twang = 1.0; _buzz(1.0, .5); _gust = maxf(_gust, .8); _sway_v += Vector2(.020, .036)
+	_hurt(); p.pulse = 126.0; Snd.play("lift_falls", _on_mast(-2.0), 13.0, "World", 4.0)
+	await wait(1.5); say("o1"); await _until(func(): return _landed, 14.0)
+	Snd.play("lift_lands", _on_mast(-26.0), 17.0, "World", 6.0); await wait(.7); _shake = .5; _buzz(.6, .3); _groan(1, 4.0); await wait(3.4); await say("o2"); p.pulse = 108.0
+
+func _tip() -> void:
+	weather.rain(.85, 16.0); await _climb_to(_high - .05, 9.0); p.pulse = 104.0; _blow(1.0); await wait(1.4); await say("t9")
+	tween(40.0, func(v): _storm = maxf(_storm, v), _storm, .85, Tween.TRANS_LINEAR); tween(60.0, func(v): _dusk = maxf(_dusk, v), _dusk, .62, Tween.TRANS_LINEAR); _loop("gale", "gale_loop", -30.0, .1); Snd.fade(_loops["gale"], 18.0, 24.0)
+	if not await _until(func(): return _lamps[1].state == 1, 24.0): await _blown_out()
+	if _belt != null: await wait(1.0); await say("t10")
+	weather.thunder(1); await _until(func(): return _lamps[1].state == 2 or (_belt == null and not _holding_new()), 34.0)
+	if _lamps[1].state == 2: await wait(1.6); await say("t11")
+	else: _lamps[1].state = 3; await wait(1.0); await say("t11b")
+	await wait(1.6); await say("m19"); await wait(1.4)
+	# And now it really starts.
+	weather.rain(1.0, 6.0); weather.near = true; tween(12.0, func(v): _storm = maxf(_storm, v), _storm, 1.0); Snd.fade(_loops["gale"], 30.0, 9.0); _blow(1.6); weather.thunder(2); await wait(2.6); await say("t12"); p.pulse = 112.0; await wait(1.4); _blow(1.8); await wait(3.6)
+	_busy = 0.0; _strand(); await wait(3.0); _strand(); await wait(2.4); _strand(); await wait(1.2); await say("m15"); weather.thunder(2); await wait(1.4); _strand(); await wait(1.3)
 
 func _snap() -> void:
-	if from == "snap": await _skip_to_snap()
 	say("m16")
 	for d in [1.5, 1.15, .9, .62, .45, .30, .20, .13]: _strand(); await wait(d)
-	await wait(.75)
-	Snd.play("stay_go", cage.to_global(Vector3(.6, .8, 1.1)), 12.0, "World", 1.6); _gone.w = 0.0; _lean_to = .062; _lean_v = .050; _buzz(1.0, .5); _hurt(); p.pulse = 122.0
-	await wait(.25); Snd.play("lurch", _on_mast(-3.0), 8.0, "World", 2.0); Snd.play("bag_go", bag, 3.0); _swing_bag = 1.0
-	await wait(4.4); _groan(1, 4.0); await wait(2.2)
-	await say("m17"); await wait(1.2); await say("m18"); _groan(3, 3.0); await wait(1.8); await say("m19"); await wait(1.0); _groan(0, 4.0); await wait(1.8); await say("m20")
-	await wait(2.4); p.pulse = 112.0
-	for d in [1.9, 1.3, .8, .45, .25]: Snd.play("strand%d" % (randi() % 4), _on_mast(-22.0), 14.0, "World", 4.0, .8); await wait(d)
-	Snd.play("stay_go_far", _on_mast(-30.0), 16.0, "World", 5.0); _gone.z = 0.0; _lean_to = .135; _lean_v += .030; _buzz(.8, .4); _hurt(); await wait(1.0); Snd.play("lurch", _on_mast(-4.0), 6.0, "World", 2.0, .9); p.pulse = 130.0
-	await wait(1.6); await say("m21"); await wait(.5); say("m22"); await wait(3.4)
+	await wait(.7); weather.strike(); await wait(.35)
+	Snd.play("stay_go", head.to_global(Vector3(.65, 5.0, .9)), 14.0, "World", 2.4); _gone.w = 0.0; _lean_to = .062; _lean_v = .055; _sway_v += Vector2(.05, .02); _buzz(1.0, .7); _hurt(); _slip(); p.pulse = 126.0
+	await wait(.25); Snd.play("lurch", _on_mast(-3.0), 8.0, "World", 2.0); await wait(1.2); _blow(1.8)
+	await wait(3.2); _groan(1, 4.0); await wait(2.2)
+	await say("m17"); await wait(1.0); await say("m18"); _groan(3, 3.0); weather.thunder(2); await wait(2.6); _groan(0, 4.0); await wait(1.4); await say("m20")
+	await wait(1.6); _blow(2.0); p.pulse = 116.0
+	for d in [1.7, 1.2, .8, .45, .25]: Snd.play("strand%d" % (randi() % 4), _on_mast(-22.0), 14.0, "World", 4.0, .8); _buzz(.3, .04); await wait(d)
+	weather.thunder(2); Snd.play("stay_go_far", _on_mast(-30.0), 16.0, "World", 5.0); _gone.z = 0.0; _lean_to = .135; _lean_v += .034; _sway_v += Vector2(-.03, .04); _buzz(.9, .6); _hurt(); _slip(); await wait(1.0); Snd.play("lurch", _on_mast(-4.0), 7.0, "World", 2.0, .9); p.pulse = 134.0
+	await wait(1.6); await say("m21"); await wait(.4); say("m22"); await wait(3.2)
 
 func _falls() -> void:
-	if from == "falls": await _skip_to_snap(); _gone = Vector4(-1, -1, 4, 9); _lean = .135; _lean_to = .135
-	_gone.y = 0.0; Snd.play("stay_go_far", _on_mast(-40.0), 14.0, "World", 6.0, .85); _loops["fall"] = Snd.play("mast_falls", _on_mast(0.0), 9.0, "World", 2.5); _going = true; _lean_v = maxf(_lean_v, .010); p.pulse = 138.0
-	while _lean < .215: await wait(.02)
-	# The floor is too steep to stand on.
-	Snd.play("feet_go", null, 2.0, "Body"); _let_go_all(); _drop_you()
-	await wait(1.4); Snd.play("breath_sharp", null, -4.0, "Body"); Snd.play("strap_creak1", hook, 6.0)
-	_loop("rush", "rush_loop", -44.0, .1); var on := true
+	weather.strike(); _gone.y = 0.0; Snd.play("stay_go_far", _on_mast(-40.0), 15.0, "World", 6.0, .85); _loops["fall"] = Snd.play("mast_falls", _on_mast(0.0), 11.0, "World", 2.5); _going = true; _lean_v = maxf(_lean_v, .014); p.pulse = 142.0; Snd.fade(_loops["gale"], 34.0, 3.0)
+	var next := 0.0
+	while _lean < .230:
+		await get_tree().process_frame; next -= get_process_delta_time()
+		if next < 0.0: next = randf_range(.35, .8); _shake = randf_range(.6, 1.0); _buzz(.8, .2); Snd.play(["lurch", "stay_go", "gate_drop"][randi() % 3], _on_mast(randf_range(-14.0, -3.0)), randf_range(0.0, 5.0), "World", 2.4, randf_range(.7, .95)); weather.debris(2)
+	# Nobody could hold on to this.
+	Snd.play("feet_go", null, 4.0, "Body"); Snd.play("grip_slip", null, 6.0, "Body"); _let_go_all(); _drop_you(); weather.debris(10)
+	await wait(1.1); Snd.play("breath_sharp", null, -2.0, "Body"); Snd.play("strap_creak1", hook, 8.0); _buzz(1.0, .4); _shake = 1.0
+	_loop("rush", "rush_loop", -44.0, .1); var on := true; var rips := 0
 	while on:
-		await get_tree().process_frame; var fast := _cv.length(); (_loops["rush"] as Snd.Voice).gain = lerpf(12.0, 47.0, clampf(fast / 62.0, 0.0, 1.0)); on = _c.y > 7.0 and _lean < 1.62
-	p.dark(1.0); Snd.stop_all(.05); set_process(false); _buzz(1.0, .4)
+		await get_tree().process_frame; next -= get_process_delta_time(); var fast := _cv.length(); (_loops["rush"] as Snd.Voice).gain = lerpf(14.0, 52.0, clampf(fast / 62.0, 0.0, 1.0)); on = _c.y > 6.0 and _lean < 1.62
+		if next < 0.0: next = randf_range(.25, .6); _shake = randf_range(.5, 1.0); _buzz(clampf(fast / 50.0, .3, 1.0), .25); weather.debris(1); Snd.play(["strand0", "strand1", "bag_go"][randi() % 3], _on_mast(randf_range(-10.0, 0.0)), 6.0, "World", 2.4, randf_range(.6, .9))
+		if rips < 4 and _lean > [.42, .56, .68, .78][rips]: rips += 1; Snd.play("strap_rip", hook, 6.0 + rips, "World", 1.0, 1.1 - .08 * rips); _buzz(.8, .15); _cv += Vector3(0, -.8, 0)
+		if not _torn and _lean > .90: _torn = true; Snd.play("strap_part", hook, 12.0); Snd.play("gasp1", null, 0.0, "Body"); _buzz(1.0, .5); weather.strike()
+	p.dark(1.0); Snd.stop_all(.03); Snd.play("it_lands", null, 2.0, "Body"); _buzz(1.0, .8); set_process(false); late.set_process(false); _level(Basis.IDENTITY, p.eye())
 
 func _after() -> void:
-	p.pulse = 0.0; p.breathing = false; p.limits = AABB(); _hang = false; await wait(3.6)
+	p.pulse = 0.0; p.breathing = false; p.walls = Callable(); _hang = false; await wait(5.2)
 	var s := Snd.play("field_loop", null, -14.0); s.gain = -30.0; Snd.fade(s, 0.0, 5.0); await wait(3.6); Snd.play("crow0", Vector3(-7, 3, -12), 4.0, "World", 4.0); await wait(2.4)
 	radio.global_position = p.eye() + Vector3(.55, -.25, -.45); radio.visible = true; Snd.play("squelch", radio, -3.0); await wait(.3)
-	await say("k1" if _lamp == 2 else "k1b", -4.0); await wait(2.6); await say("k2", -4.0); await wait(.2); Snd.play("squelch", radio, -5.0); await wait(3.2); Snd.fade(s, -40.0, 2.0); await wait(1.4)
+	await say("k1" if _lamps[0].state == 2 and _lamps[1].state == 2 else "k1b", -4.0); await wait(2.6); await say("k2", -4.0); await wait(.2); Snd.play("squelch", radio, -5.0); await wait(3.2); Snd.fade(s, -40.0, 2.0); await wait(1.4)
 
 # ================================================================ pieces of it
 
@@ -214,178 +294,384 @@ func _until(f: Callable, most: float) -> bool:
 		await get_tree().process_frame; t += get_process_delta_time()
 	return false
 
+## Until you are this high. If nothing happens for a while he tells you again, and after that you get there anyway.
+func _climb_to(y: float, patience: float, again := "") -> void:
+	var best := _up; var idle := 0.0; y = minf(y, _high - .03)
+	while _up < y:
+		await get_tree().process_frame; idle += get_process_delta_time()
+		if _up > best + .02 and _lead != null: best = _up; idle = 0.0
+		if idle > patience and again != "": var line := again; again = ""; await say(line); idle = patience * .5
+		elif idle > patience and _lead == null: _get_on(); _up_to = minf(_up_to + get_process_delta_time() * (.55 + .5 * sin(_now * 4.2)), _high)
+
 func _loop(key: String, id: String, vol: float, sec: float) -> void: var v := Snd.play(id, null, vol); v.gain = -40.0; Snd.fade(v, 0.0, sec); _loops[key] = v
 func _stop_hoist() -> void: Snd.fade(_loops.get("hoist"), -40.0, .25, true); Snd.play("hoist_stop", cage, 4.0, "World", 1.2)
 func _buzz(a: float, s: float) -> void: for h in p.hands: h.buzz(a, s)
 func _jolt(a: float) -> void: _shake = a; _buzz(a, .15); Snd.play("mast_ping%d" % (randi() % 3), _on_mast(2.0), 1.0, "World", 1.6)
 func _hurt() -> void: _shake = 1.0; Snd.play("breath_sharp", null, -4.0, "Body")
-func _on_mast(up: float) -> Vector3: return mast.global_transform * Vector3(-.4, _h + up, .2)
+func _slip() -> void:
+	if not _holds.is_empty(): Snd.play("grip_slip", null, 2.0, "Body")
+func _on_mast(up: float) -> Vector3: return mast.global_transform * Vector3(-.4, _up + up, .2)
 func _groan(i: int, vol: float) -> void: Snd.play("mast_creak%d" % i, _on_mast(randf_range(-7.0, 5.0)), vol, "World", 2.6, randf_range(.88, 1.08))
 func _ground(v: Vector3) -> Vector3: return _foot + v
-func _clip() -> void: _clipped = true; Snd.play("hook_on", hook, 4.0); _buzz(.7, .08); _let_go(hook)
 func _held(n: Node3D) -> bool: return _have.values().any(func(q): return q[0] == n)
 func _holding_new() -> bool: return _have.values().any(func(q): return q[0].has_meta("new"))
 func _drops_new() -> bool: return _drops.any(func(q): return q[0].has_meta("new")) or _smashed > 1
+func _tip_height() -> float: return TOP + SOCKETS[1].y + .10 - _tall
+## A gust: you hear it come, and then the whole thing goes over a little further than you thought it could.
+func _blow(a: float) -> void: Snd.play("gust%d" % (randi() % 3), p.eye() + Vector3(-5, 1, 1.5), 4.0 + 5.0 * a, "World", 3.0, randf_range(.9, 1.1)); var t := create_tween(); t.tween_interval(.55); t.tween_callback(func(): _gust = maxf(_gust, a); _sway_v += Vector2(randf_range(-.4, .4), randf_range(.6, 1.0)) * .052 * a * minf(_storm + .3, 1.0); _buzz(.25 * a, .3))
 func _strand() -> void:
-	Snd.play("strand%d" % (randi() % 4), mast.global_transform * Vector3(-.55, 296.0, 1.0), 9.0, "World", 1.5, randf_range(.94, 1.08)); _buzz(.25, .03); _twang = 1.0
+	Snd.play("strand%d" % (randi() % 4), head.global_transform * Vector3(.65, 5.0, .9), 9.0, "World", 1.5, randf_range(.94, 1.08)); _buzz(.25, .03); _twang = 1.0
 	for n in frays:
 		if not n.visible: n.visible = true; break
 
 func _blown_out() -> void:                    # you never took hold of it, so the wind does
-	_groan(0, 5.0); _shake = .7; await wait(.8); Snd.play("bulb_twist", old, 4.0); await wait(.5); _lamp = 1; _fall_away(old)
+	var l: Dictionary = _lamps[_which]; _groan(0, 5.0); _shake = .7; await wait(.8); Snd.play("bulb_twist", l.old, -8.0); await wait(.5); l.state = 1; _fall_away(l.old)
 
-func _skip_to_snap() -> void:
-	p.dark(0.0); _clip(); _radio_state = 1; _h = TOP - 4.75; _go = _h; _dusk = .60; _storm = 1.0; gate.rotation.x = -PI + .05; _loop("gale", "gale_loop", -6.0, .1); _light(fresh.pop_back()); rain.set_shader_parameter("amount", .8); p.breathing = true; p.pulse = 104.0; await wait(.5)
+## For trying out one part of it.
+func _skip_to(part: String) -> void:
+	p.dark(0.0); _radio_state = 1; _loop("wind", "wind_loop", -10.0, .1); _clip("lift"); var at := ["ride", "top", "bars", "climb", "tip", "snap", "falls"].find(part)
+	if at < 1: _loop("field", "field_loop", -8.0, .1); return
+	_h = TOP; _go = TOP; _dusk = .30; p.breathing = true; p.pulse = 92.0
+	if at < 2: return
+	gate.rotation.x = -PI + .05; _box = LEANING; _dusk = .46; _storm = .34; _fall_away(_lamps[0].old); _drops.clear(); _lamps[0].old.visible = false; _light(fresh.pop_back(), 0)
+	if at < 3: return
+	_which = 1; _hang_on(fresh.pop_back()); _h = TOP + DEAD; _go = _h; _up = _h; _up_to = _h; _rehook = true; _clip("mast")
+	if at < 4: return
+	_low = TOP + DEAD; _high = _tip_height(); _on_bars = true; _up = _high - (1.6 if at == 4 else 0.0); _up_to = _up; _h = .3; _loose = true; _landed = true; rope.visible = false; weather.rain(.85, .1); _storm = .7; _side_to = Vector3(LADDER.x, 0, -.86); _side = _side_to; _get_on(); _box = ON_BARS
+	if at < 5: return
+	_fall_away(_lamps[1].old); _drops.clear(); _lamps[1].old.visible = false; var n := _belt; _belt = null; _light(n, 1); _storm = 1.0; _dusk = .62; weather.rain(1.0, .1); weather.near = true; _loop("gale", "gale_loop", 0.0, .1)
+	if at == 6: _gone = Vector4(-1, -1, 4, 9); _lean = .135; _lean_to = .135
 
-func _light(n: Node3D) -> void:
-	_lamp = 2; _lit = n; n.reparent(head); n.transform = Transform3D(Basis.IDENTITY, _socket()); _shine(n, 1.0); _glow.visible = true; _lamp_light.visible = true
-
+func _light(n: Node3D, i: int) -> void:
+	var l: Dictionary = _lamps[i]; l.state = 2; l.lit = n; n.reparent(head); n.transform = Transform3D(Basis.IDENTITY, l.at); _shine(n, 1.0); l.glow.visible = true; l.light.visible = true
 func _shine(n: Node3D, on: float) -> void: (n.get_meta("mat") as ShaderMaterial).set_shader_parameter("on", on)
-func _socket() -> Vector3: return SOCKET + Vector3(0, .0, 0)
-
 func _fall_away(n: Node3D) -> void: var at := n.global_position; n.reparent(self); _drops.append([n, at - _foot, Vector3(-.6, 0, -.5) * (.4 + _storm)])
 
 # ================================================================ your hands
 
-func _take(h: Hand, n: Node3D) -> void: _have[h] = [n, Transform3D(h.turned(), h.grip()).affine_inverse() * n.global_transform]; h.buzz(.4, .04)
+func _take(h: Hand, n: Node3D, kind: String) -> void:
+	_have[h] = [n, kind]; n.set_meta("off", (h.carry() * Grasp.hold(kind, h.left)).affine_inverse() * n.global_transform); h.clasp = Grasp.SHAPE[kind]; h.buzz(.4, .04)
+func _free(h: Hand) -> void: _have.erase(h); _holds.erase(h); h.clasp = PackedVector3Array(); h.pinned = null
 func _let_go(n: Node3D) -> void:
 	for h in _have.keys(): if _have[h][0] == n: _dropped(h)
-func _let_go_all() -> void: for h in _have.keys(): _dropped(h)
+func _let_go_all() -> void:
+	for h in _have.keys(): _dropped(h)
+	for h in _holds.keys(): _free(h)
+	_lead = null
 
 func _dropped(h: Hand) -> void:
-	var n: Node3D = _have[h][0]; _have.erase(h)
-	if n == old or n.has_meta("new"): _fall_away(n)
+	var n: Node3D = _have[h][0]; _free(h)
+	if n == hook: Snd.play("hook_try", hook, -2.0)
+	elif n == radio: _home(radio, _hip_place())
+	elif n.has_meta("new") and _belt == null and (_belting or (_which == 1 and _lamps[1].state != 2)) and n.global_position.distance_to(_belt_place().origin) < (.9 if _belting else .5): _hang_on(n)
+	else: _fall_away(n)
+
+func _hang_on(n: Node3D) -> void: _belt = n; n.reparent(self); _home(n, _belt_place()); Snd.play("unclip", n, -2.0); Snd.play("cloth0", n, -8.0); _buzz(.4, .05)
+## From wherever it is now it goes quickly, and not at once, to where it belongs.
+func _home(n: Node3D, to: Transform3D) -> void: n.set_meta("off", to.affine_inverse() * n.global_transform)
+func _settle(n: Node3D, to: Transform3D, dt: float) -> void:
+	var o: Transform3D = n.get_meta("off", Transform3D.IDENTITY); o = o.interpolate_with(Transform3D.IDENTITY, 1.0 - exp(-dt * 13.0)); n.set_meta("off", o); n.global_transform = to * o
+func _hip_place() -> Transform3D: var f := body.face; return Transform3D(f * Basis(Vector3.UP, -1.05) * Basis(Vector3.RIGHT, .10), _hip() + f * HIP)
+func _belt_place() -> Transform3D: var f := body.face; return Transform3D(f * Basis(Vector3.BACK, .16 + .05 * sin(_now * 2.3)) * Basis(Vector3.RIGHT, PI + .10 + .04 * sin(_now * 1.9)), _hip() + f * BELT)
+func _hip() -> Vector3: return body.hip_at if body.ground != INF else p.eye() + _you * Vector3(0, -.76, 0) + body.face.z * .09
+
+func _clip(to: String) -> void:
+	_on = to; Snd.play("hook_on" if to == "lift" else "ring_on", hook, 5.0); _buzz(.7, .08)
+	for h in _have.keys(): if _have[h][0] == hook: _free(h)
+	if to == "mast": _ring_was = _up + _ring_y[0]
 
 func _reach(dt: float) -> void:
-	for h in p.hands:
-		var shut := h.seen and h.holding(); var g := h.grip() if h.seen else Vector3.INF; var fresh_grab: bool = shut and not h.get_meta("was", false); h.set_meta("was", shut)
-		if _have.has(h):
-			var n: Node3D = _have[h][0]
-			if not h.seen: continue
-			n.global_transform = Transform3D(h.turned(), g) * (_have[h][1] as Transform3D)
-			if n == hook and not _clipped:
-				var q := cage.to_local(n.global_transform * Vector3(0, -HOOK, 0)); var flat := Vector2(q.x - WIRE.x, q.z - WIRE.z).length()
-				if flat < .11 and q.y > .5 and q.y < 2.0: _clip(); continue
-			if n.has_meta("new") and _lamp == 1 and head.to_local(n.global_position).distance_to(_socket()) < .13:
-				_have.erase(h); _light(n); Snd.play("bulb_in", n, 5.0); h.buzz(.8, .12); continue
-			if not shut:
-				if n == hook: Snd.play("hook_try", hook, -2.0)
-				_dropped(h)
-			continue
-		if not h.seen or _hang: continue
-		if g.distance_to(radio.global_position) < (.17 if fresh_grab else 0.0): _radio_state = 1; Snd.play("unclip", radio, 0.0); _have[h] = [radio, Transform3D(Basis.from_euler(Vector3(-.5, 0.0 if h.left else 0.0, 0)), Vector3(0, -.02, -.01))]; h.buzz(.4, .04); continue
-		if fresh_grab and not _clipped and Geometry3D.get_closest_point_to_segment(g, hook.global_position, hook.global_transform * Vector3(0, -.19, 0)).distance_to(g) < .14: _take(h, hook); Snd.play("hook_try", hook, -4.0); continue
-		if fresh_grab and _lamp == 1 and not fresh.is_empty() and g.distance_to(bag.global_position + Vector3(0, -.03, 0)) < .20: var n: Node3D = fresh.pop_back(); n.reparent(self); _have[h] = [n, Transform3D(Basis.IDENTITY, Vector3(0, -.06, 0))]; Snd.play("cloth1", bag, 0.0); h.buzz(.4, .05); continue
-		if shut and _lamp == 0 and _h > TOP - .3 and Geometry3D.get_closest_point_to_segment(g, old.global_position, old.global_position + Vector3(0, .17, 0)).distance_to(g) < .13:
-			if _turn == 0.0: Snd.play("bulb_twist", old, 4.0)
-			_turn += dt / 1.1; old.rotation.y = -_turn * 1.6; h.buzz(.3, .03)
-			if _turn >= 1.0: _lamp = 1; old.reparent(self); _take(h, old); Snd.play("hook_try", old, -2.0)
-		elif _lamp == 0 and _turn > 0.0 and not shut: _turn = 0.0
+	for k in 2:
+		var h := p.hands[k]; var shut := h.seen and h.holding(); var now: bool = shut and not h.get_meta("was", false); h.set_meta("was", shut)
+		if _have.has(h): _carry(h, h.holding(), dt); continue
+		if _holds.has(h): _hold(h, h.holding(), dt); continue
+		if not shut or _hang: continue
+		var g := h.grip(); var c := h.frame() * Grasp.BAR; var l: Dictionary = _lamps[_which]
+		if now:
+			if _by(g, c, radio.global_transform * Vector3(0, .06, -.016)) < .16: _radio_state = 1; Snd.play("unclip", radio, 0.0); _take(h, radio, "radio"); continue
+			if (_on == "" or (_rehook and _on == "lift")) and Geometry3D.get_closest_point_to_segment(c, _eye, _mouth).distance_to(c) < .15: _on = ""; _take(h, hook, "hook"); Snd.play("hook_try", hook, -2.0); continue
+			if not fresh.is_empty() and _h > TOP - .3 and not _loose and _by(g, c, bag.global_position + Vector3(0, -.03, 0)) < .21 and not _holding_new() and (_belting and _belt == null or _which == 0 and l.state == 1 and fresh.size() > 1): var n: Node3D = fresh.pop_back(); n.reparent(self); _take(h, n, "bulb"); Snd.play("cloth1", bag, 0.0); continue
+			if _belt != null and _which == 1 and l.state == 1 and _by(g, c, _belt.global_transform * Vector3(0, .08, 0)) < .20: var n := _belt; _belt = null; _take(h, n, "bulb"); Snd.play("cloth1", n, 0.0); continue
+		if l.state == 0 and (_h > TOP - .3 if _which == 0 else _up > _high - .8) and (_which == 0 or _on_bars):
+			var at: Vector3 = l.old.global_position; var up: Vector3 = l.old.global_basis.y; var q := Geometry3D.get_closest_point_to_segment(c, at + up * .02, at + up * .17)
+			if minf(q.distance_to(c), q.distance_to(g)) < .12:
+				var f := h.frame(h.real); var to := Transform3D(f.basis, at + up * .095 - f.basis * Grasp.BULB); _holds[h] = {"kind": "lamp", "node": l.old, "local": (l.old as Node3D).global_transform.affine_inverse() * to}; h.clasp = Grasp.SHAPE["bulb"]; Snd.play("bulb_twist", l.old, -6.0); h.buzz(.4, .05); continue
+		if not now: continue
+		if _on_bars and _grab_bar(h, c): continue
+		_grab_rail(k, h, c)
+
+func _by(a: Vector3, b: Vector3, q: Vector3) -> float: return minf(a.distance_to(q), b.distance_to(q))
+
+func _carry(h: Hand, shut: bool, dt: float) -> void:
+	var n: Node3D = _have[h][0]; var kind: String = _have[h][1]; var l: Dictionary = _lamps[_which]
+	if h.seen: _settle(n, h.carry() * Grasp.hold(kind, h.left), dt)
+	if n == hook:
+		_eye = n.global_position; _mouth = _eye - n.global_basis.y.normalized() * HOOK; _eye_v = Vector3.ZERO; var i := 1 if _rehook else 0; var r := rings[i]
+		if not _hang and (i == 1 or _on == ""):
+			var q := _mouth_at(i); var local: Vector3 = (r.get_parent() as Node3D).to_local(_mouth); var flat := Vector2(local.x - r.position.x, local.z - r.position.z).length()
+			if _mouth.distance_to(q) < .13 or flat < .11 and absf(local.y - r.position.y) < .5: _ring_y[i] = clampf(local.y + .02, .6, 2.6 if i == 1 else 1.9); _clip("mast" if i == 1 else "lift"); return
+	elif n.has_meta("new"):
+		if l.state == 1 and head.to_local(n.global_position).distance_to(l.at) < .14: _free(h); _light(n, _which); Snd.play("bulb_in", n, 5.0); h.buzz(.8, .12); return
+		if _belting and _belt == null and n.global_position.distance_to(_belt_place().origin) < .17: _free(h); _hang_on(n); return
+	if not shut: _dropped(h)
+
+func _hold(h: Hand, shut: bool, dt: float) -> void:
+	var q: Dictionary = _holds[h]; var y := (p.global_transform.affine_inverse() * h.real[0]).y
+	if q.kind == "lamp":
+		var l: Dictionary = _lamps[_which]
+		if l.state != 0 or l.old != q.node: _free(h); return
+		if shut:
+			l.turn += dt / 1.2; (l.old as Node3D).rotation.y = -l.turn * 1.6; h.buzz(.25, .03)
+			if l.turn >= 1.0: l.state = 1; var n: Node3D = l.old; _free(h); n.reparent(self); _take(h, n, "bulb"); Snd.play("hook_try", n, -6.0)
+			return
+		l.turn = 0.0
+	elif h == _lead: _up_to = clampf(_up_to + clampf(_lead_y - y, -.12, .12) * GAIN, _low, _high); _lead_y = y
+	var gap: float = h.real[0].distance_to((h.pinned as Transform3D).origin) if h.pinned != null and h.seen else 0.0
+	if shut and gap < (1.1 if q.kind == "rung" else .34): return
+	_free(h); h.buzz(.15, .03)
+	if h == _lead:
+		_lead = null
+		for o in _holds: if _holds[o].kind == "rung": _lead = o; _lead_y = (p.global_transform.affine_inverse() * (o as Hand).real[0]).y
+
+const BAR0 := -1.35                      # the lowest of the bars
+const BARS := 34
+## The bars up the mast. They are easy to get hold of: anywhere near one will do.
+func _grab_bar(h: Hand, c: Vector3) -> bool:
+	var q := head.global_transform.affine_inverse() * c
+	if absf(q.x - LADDER.x) > .36 or q.z > LADDER.z + (.66 if not _mounted else .32) or q.z < LADDER.z - .22: return false
+	var i := clampi(roundi((q.y - BAR0) / RUNG), 0, BARS - 1); var y := BAR0 + RUNG * i; if absf(q.y - y) > .24: return false
+	var x := clampf(q.x, LADDER.x - .115, LADDER.x + .115)
+	for o in _holds: if _holds[o].kind == "rung" and absf(_holds[o].at.y - y) < .05 and absf(_holds[o].at.x - x) < .13: x = LADDER.x + (-.075 if h.left else .075)
+	_holds[h] = {"kind": "rung", "at": Vector3(x, y, LADDER.z)}; h.clasp = Grasp.SHAPE["bar"]; _pin(); Snd.play("grab%d" % (randi() % 3), h.shown[0], 0.0); h.buzz(.6, .05)
+	_lead = h; _lead_y = (p.global_transform.affine_inverse() * h.real[0]).y; _get_on(); return true
+
+## One step across, from the floor of the lift to the bars.
+var _mounted := false
+func _get_on() -> void:
+	if _mounted: return
+	_mounted = true; var q := _your.affine_inverse() * p.eye(); _side_to = Vector3(LADDER.x - q.x * .5, 0, -.76 - q.z) if _side_to == Vector3.ZERO else _side_to
+	var hy := (_your.affine_inverse() * _hip()).y + _up - TOP
+	for i in 2: var k := _bar_for(i, hy); _feet[i] = {"k": k, "was": k, "t": 1.0}
+	body.perch = _step
+
+func _bar_for(i: int, hy: float) -> int: return 2 * roundi((hy - .64 - BAR0 - i * RUNG) / (2.0 * RUNG)) + i
+## Your feet find the bars for themselves, one after the other.
+func _step(i: int, _hip_now: Vector3, dt: float) -> Vector3:
+	var f: Dictionary = _feet[i]; var hy := (head.global_transform.affine_inverse() * _hip_now).y; var want := _bar_for(i, hy)
+	if want != f.k and absf(hy - .64 - (BAR0 + RUNG * f.k)) > RUNG * 1.12 and _feet[1 - i].t > .55: f.was = f.k; f.k = want; f.t = 0.0
+	var was: float = f.t; f.t = minf(f.t + dt * 3.0, 1.0); if was < .8 and f.t >= .8: Snd.play("rung%d" % (randi() % 4), head.global_transform * Vector3(LADDER.x, BAR0 + RUNG * f.k, LADDER.z), -4.0, "World", 1.0, randf_range(.93, 1.08))
+	var u := smoothstep(0.0, 1.0, f.t); var y := lerpf(BAR0 + RUNG * f.was, BAR0 + RUNG * f.k, u)
+	return head.global_transform * Vector3(LADDER.x + (-.085 if i == 0 else .085), y + .078, LADDER.z + .10 + .10 * sin(u * PI))
+
+func _grab_rail(k: int, h: Hand, c: Vector3) -> void:
+	var best := .085; var pick := []
+	for r in _rods:
+		if r[4] == "rung": continue
+		var n: Node3D = r[0]; var l := n.global_transform.affine_inverse() * c; var q := Geometry3D.get_closest_point_to_segment(l, r[1], r[2]); var d: float = q.distance_to(l) - r[3] * .5
+		if d < best: best = d; pick = [n, q, (r[2] - r[1]).normalized()]
+	if pick.is_empty(): return
+	var n: Node3D = pick[0]; var f := h.frame(h.real); var along := (n.global_basis * (pick[2] as Vector3)).normalized(); var x := f.basis.x.normalized(); if x.dot(along) < 0.0: along = -along
+	var b := (Basis(Quaternion(x, along)) if x.dot(along) < .9999 else Basis.IDENTITY) * f.basis; var at: Vector3 = n.global_transform * (pick[1] as Vector3)
+	_holds[h] = {"kind": "rail", "node": n, "local": n.global_transform.affine_inverse() * Transform3D(b, at - b * Grasp.BAR)}; h.clasp = Grasp.SHAPE["bar"]; _pin(); Snd.play("grab%d" % (randi() % 3), at, -2.0); h.buzz(.5, .05); _near[k].clear()
+
+## Hands that hold on stay on what they hold.
+func _pin() -> void:
+	for h: Hand in _holds:
+		var q: Dictionary = _holds[h]
+		if q.kind == "rung":
+			var at: Vector3 = head.global_transform * (q.at as Vector3); var b := _your.basis; var to := b.transposed() * (at - p.eye() - b * Vector3(-.17 if h.left else .17, -.26, .02)); b = b * Basis(Vector3.RIGHT, clampf(atan2(to.y, -to.z), -.9, 1.2) * .8 + .12)
+			if h.left: b = b * Basis.from_scale(Vector3(-1, 1, 1))
+			h.pinned = Transform3D(b, at - b * Grasp.BAR)
+		else: h.pinned = (q.node as Node3D).global_transform * (q.local as Transform3D)
+
+## What each hand is close to, and which side of it the hand is on: that is the side it stays on.
+var _sides := [{}, {}]
+func _feel() -> void:
+	for k in 2:
+		var h := p.hands[k]; _near[k].clear()
+		if not h.seen or _holds.has(h) or _hang: _sides[k].clear(); continue
+		var c := (h.real[0] + h.real[11]) * .5; var was: Dictionary = _sides[k]; var inv := {}
+		for i in _rods.size():
+			var r: Array = _rods[i]; var n: Node3D = r[0]
+			if not inv.has(n): inv[n] = n.global_transform.affine_inverse() * c
+			var l: Vector3 = inv[n]; var q := Geometry3D.get_closest_point_to_segment(l, r[1], r[2]); var d := q.distance_to(l)
+			if d > .27: was.erase(i); continue
+			var g := n.global_transform; var out: Vector3 = (g.basis * (l - q)).normalized(); if was.has(i) and (g.basis * (l - q)).dot(was[i]) > -.13: out = was[i]
+			var a: Vector3 = g * (r[1] as Vector3); var b: Vector3 = g * (r[2] as Vector3); var along := (b - a).normalized(); out = (out - along * out.dot(along)).normalized(); was[i] = out; _near[k].append([a, along, a.distance_to(b), r[3], out])
+
+func _steel(q: Vector3, skin: float, k: int) -> Vector3:
+	var o := Vector3.ZERO; var most := 0.0
+	if not _mounted and _your_inv.basis.y.is_finite():
+		var l := _your_inv * q; if l.y < skin and l.y > -.4 and absf(l.x) < .56 and absf(l.z) < .56: most = skin - l.y; o = _your.basis.y * most
+	for r: Array in (_near[k] as Array):
+		var w: Vector3 = q - r[0]; var t: float = w.dot(r[1]); if t < 0.0 or t > r[2]: continue
+		w -= r[1] * t; var u: float = w.dot(r[4]); var need: float = r[3] + skin
+		if u > need or u < -.17 or (w - r[4] * u).length_squared() > need * need: continue
+		if need - u > most: most = need - u; o = r[4] * most
+	return o
+
+## How far your head can go.
+func _room(e: Vector3, _near_it: float) -> Vector3: var q := _your_inv * e; return _your.basis * (q.clamp(_box.position, _box.end) - q)
 
 # ================================================================ every frame
 
+var _your_inv := Transform3D.IDENTITY
 var _shake := 0.0
+var _cage_shake := 0.0
 var _twang := 0.0
-var _swing_bag := 0.0
+var _ring_was := 0.0
 var _bag_v := Vector2.ZERO
 var _bag_a := Vector2.ZERO
+var _eye := RAIL + Vector3(0, -HOOK, 0)  # the hook: the end the strap is on, and the middle of its mouth
+var _eye_v := Vector3.ZERO
+var _mouth := RAIL
+var _u := Vector3.UP
+var _u_v := Vector3.ZERO
 
 func _process(dt: float) -> void:
 	var left := minf(dt, .4)
 	while left > .0001: var q := minf(left, .02); left -= q; _move(q)
-	_place(); _reach(dt); _things(minf(dt, .05)); _noise(dt)
+	_place(dt)
+
+func _afterwards(dt: float) -> void: _reach(dt); _feel(); _dangle(minf(dt, .05)); _things(minf(dt, .05)); _noise(dt)
 
 func _move(dt: float) -> void:
 	_now += dt
-	# the winch
-	var gap := _go - _h; var want := clampf(gap * 1.4, -_speed, _speed); _v = move_toward(_v, want, dt * (1.6 if absf(want) > absf(_v) else 9.0)); _h += _v * dt
+	if _loose:
+		if not _landed:
+			_v += (-9.6 + _v * _v * .0015) * dt; _h += _v * dt
+			if _h < .30: _h = .30; _v = 0.0; _landed = true; weather.sparks(0.0); puff.visible = true; _age = 0.0
+	else: var gap := _go - _h; var want := clampf(gap * 1.4, -_speed, _speed); _v = move_toward(_v, want, dt * (1.6 if absf(want) > absf(_v) else 9.0)); _h += _v * dt
+	if _on_bars: _up += (_up_to - _up) * (1.0 - exp(-dt * 24.0))
+	else: _up = _h; _up_to = _h
+	_side += (_side_to - _side) * (1.0 - exp(-dt * 5.5))
 	# the mast
 	if _going: _lean_v += .049 * sin(_lean) * dt
 	elif _lean_to > 0.0: _lean_v += ((_lean_to - _lean) * 2.6 - _lean_v * .55) * dt
 	_lean += _lean_v * dt
 	for i in 4: if _gone[i] >= 0.0: _gone[i] += dt
-	_shake = maxf(_shake - dt * 1.6, 0.0); _twang = maxf(_twang - dt * 3.0, 0.0)
+	_wave(dt)
+	_shake = maxf(_shake - dt * 1.6, 0.0); _cage_shake = maxf(_cage_shake - dt * 2.0, 0.0); _twang = maxf(_twang - dt * 3.0, 0.0); _gust = maxf(_gust - dt * .45, 0.0); _age += dt
 	if _hang: _swing(dt)
-	_flow += (Vector3(1.4, -7.5, 2.6) - (_cv if _hang else Vector3.UP * _v)) * dt
+
+## It sways: slowly, a long way, and never quite the same. A gust gives it a push, and it takes three or four swings to forget it.
+func _wave(dt: float) -> void:
+	var u := _up / TOP; var a := (.0022 + .0165 * u * u) * (1.0 + 2.9 * _storm) * smoothstep(4.0, 60.0, _up)
+	for i in 2:
+		var w := 1.16 + .17 * i; var was := _sway_v[i]
+		_sway_v[i] += (a * [.65, 1.0][i] * w * w * (.24 * sin(_now * w + i * 1.9) * (1.0 + .45 * sin(_now * .19 + i * 2.1)) - [.0, .22][i] * _storm) - _sway[i] * w * w - _sway_v[i] * .24 * w) * dt
+		if was * _sway_v[i] < 0.0 and absf(_sway[i]) > .022 and not _hang:      # as far as it goes: this is where it groans
+			_groan(randi() % 5, lerpf(-3.0, 4.0, clampf(absf(_sway[i]) / .09, 0.0, 1.0))); for h: Hand in _holds: h.buzz(.3, .12)
+	_sway = (_sway + _sway_v * dt).limit_length(.17)
 
 func _noise(dt: float) -> void:
 	# steel under load is never quiet
 	_creak -= dt * _busy
-	if _creak < 0.0 and _h > 8.0: _creak = randf_range(3.2, 6.5) / (1.0 + _storm * .8 + absf(_v) * .08); if randf() < .72: _groan(randi() % 5, lerpf(-4.0, 3.0, _h / TOP) + 2.0 * _storm)
+	if _creak < 0.0 and _up > 8.0: _creak = randf_range(3.2, 6.5) / (1.0 + _storm * .8 + absf(_v if not _loose else 0.0) * .08); if randf() < .72: _groan(randi() % 5, lerpf(-4.0, 3.0, _up / TOP) + 2.0 * _storm)
 	else: if _creak < 0.0: _creak = 2.0
-	if not _over and _h > TOP - 1.0 and p.eye().z < -.42: _over = true; _groan(0, 6.0); Snd.play("cloth0", null, -6.0, "Body"); _shake = .35; p.pulse = maxf(p.pulse, 104.0)
+	if not _over and _h > TOP - 1.0 and not _mounted and (_your_inv * p.eye()).z < -.42: _over = true; _groan(0, 6.0); Snd.play("cloth0", null, -6.0, "Body"); _shake = .35; p.pulse = maxf(p.pulse, 104.0)
 
-## How the mast stands. It sways, so three hundred metres down the ground slides about, but the cage goes with you.
-func _tilt() -> Basis:
-	var up := _h / TOP; var amp := (.05 + .26 * up * up) * (1.0 + 2.2 * _storm) / maxf(_h, 20.0); var x := sin(_now * .83) * amp + sin(_now * 1.31) * amp * .3; var z := cos(_now * .71) * amp * .8
-	return Basis(Vector3.UP.cross(FALL).normalized(), _lean) * Basis(Vector3.BACK, x) * Basis(Vector3.RIGHT, z)
+func _tilt() -> Basis: return Basis(Vector3.UP.cross(FALL).normalized(), _lean) * Basis(Vector3.BACK, _sway.x) * Basis(Vector3.RIGHT, _sway.y)
 
+## Your own upright goes with whatever you stand on, so it is the horizon that tips.
+func _level(b: Basis, about: Vector3) -> void:
+	var g := p.global_transform; var was := _you.transposed(); var z := was * g.basis.z; z.y = 0.0; z = z.normalized(); var flat := Basis(Vector3.UP.cross(z), Vector3.UP, z)
+	p.global_transform = Transform3D(b * flat, about + b * (was * (g.origin - about))); _you = b
+
+func _anchor() -> Vector3: return Vector3(0, TOP + _ring_y[1], 0) + FLOOR + MAST_WIRE
 ## You, on the end of a strap that is fixed to something that is falling.
 func _swing(dt: float) -> void:
-	var d := _tilt() * (Vector3(0, _h, 0) + FLOOR + Vector3(WIRE.x, 1.30, WIRE.z)) - _c; var L := d.length(); var n := d / L; var a := Vector3(0, -9.81, 0) - _cv * _cv.length() * .0024
-	if L > STRAP: a += n * ((L - STRAP) * 260.0 - (_cv - _hook_v()).dot(n) * 9.0)
-	# You hang in front of the cage. Whatever swings at you, you fend it off.
-	var turn := _tilt(); var q := turn.inverse() * _c - Vector3(0, _h, 0) - FLOOR; var w := turn.inverse() * (_cv - _hook_v()); var room := Vector3(-.12, 0, -1.05)
-	for ax in [0, 2]:
-		if q[ax] > room[ax]: var f := Vector3.ZERO; f[ax] = -(q[ax] - room[ax]) * 60.0 - maxf(w[ax], -.3) * 7.0; a += turn * f
+	var turn := _tilt(); var spin := Vector3.UP.cross(FALL).normalized() * _lean_v; var a := Vector3(0, -9.81, 0) - _cv * _cv.length() * .0024
+	if not _torn:
+		var r := turn * _anchor(); var d := r - _c; var L := d.length(); var n := d / L; var v := spin.cross(r)
+		if L > STRAP: a += n * ((L - STRAP) * 260.0 - (_cv - v).dot(n) * 9.0)
+		# you hang behind the bars. Whatever swings at you, you fend it off
+		var q := turn.inverse() * _c - Vector3(0, TOP, 0) - FLOOR; var w := turn.inverse() * (_cv - v); var edge := LADDER.z + .38
+		if q.z < edge: a += turn * Vector3(0, 0, (edge - q.z) * 70.0 - minf(w.z, .3) * 8.0)
 	_cv += a * dt; _c += _cv * dt
+	var to := ((turn * _anchor() - _c).normalized() * .7 + Vector3.UP * .3) if not _torn else Vector3.UP * .72 + FALL * .70
+	_u_v += ((to.normalized() - _u) * 7.0 - _u_v * 1.5) * dt; _u = (_u + _u_v * dt).normalized()
 
 ## Puts the world where it belongs round you.
-func _place() -> void:
-	var turn := _tilt(); var at := turn * (Vector3(0, _h, 0) + FLOOR)
-	if _hang:
-		_foot = p.eye() + Vector3(0, -.40, -.06) - _c
-	else: _foot = -at
-	var m := Transform3D(turn, _foot); mast.transform = m
-	cage.transform = m * Transform3D(Basis.IDENTITY, Vector3(0, _h, 0) + FLOOR)
-	if not _hang: cage.position += Vector3(sin(_now * 61.0), cos(_now * 53.0), sin(_now * 47.0)) * .0035 * _shake; cage.position.y += .012 * _shake * sin(_now * 22.0)
-	land.position = _foot
+func _place(dt: float) -> void:
+	var turn := _tilt(); var here := Vector3(0, _up, 0) + FLOOR + _side
+	if _hang: _level(Basis(Quaternion(Vector3.UP, _u)), p.eye()); _foot = p.eye() + _you * Vector3(0, -.40, -.06) - _c
+	else: _level(turn, Vector3.ZERO); _foot = -(turn * here)
+	var j := Vector3(sin(_now * 61.0), cos(_now * 53.0), sin(_now * 47.0)) * .0040 * _shake + turn.y * .010 * _shake * sin(_now * 22.0); var m := Transform3D(turn, _foot + j); mast.transform = m
+	_your = m * Transform3D(Basis.IDENTITY, Vector3(0, _up, 0) + FLOOR); _your_inv = _your.affine_inverse(); guide.transform = _your
+	var bent := Basis.IDENTITY if not _landed else Basis(Vector3(.4, 0, 1).normalized(), .22) * Basis.from_scale(Vector3(1.15, .30, 1.10))
+	cage.transform = m * Transform3D(bent, Vector3(0, _h, 0) + FLOOR); cage.position += Vector3(sin(_now * 71.0), cos(_now * 63.0), sin(_now * 57.0)) * .010 * _cage_shake
+	land.position = _foot; puff.position = _foot + FLOOR + Vector3(0, 3.0, 0); body.lean = _you
 	var tip := turn * Vector3(0, 306.0, 0); var low := tan(.30 - .17 * _dusk); var shade := Vector2(tip.x, tip.z) + Vector2(.459, -.888) * tip.y / low
 	outside.set_shader_parameter("foot", _foot); outside.set_shader_parameter("shade", shade); outside.set_shader_parameter("now", _now); lattice.set_shader_parameter("bow", _bow()); stays.set_shader_parameter("bow", _bow())
-	stays.set_shader_parameter("mast", m); stays.set_shader_parameter("foot", _foot); stays.set_shader_parameter("gone", _gone); wire.set_shader_parameter("slide", _h); for t in _tracks: t.set_shader_parameter("slide", _h)
-	for a in _air: a.set_shader_parameter("dusk", _dusk); a.set_shader_parameter("storm", _storm)
-	var k := (1.0 - smoothstep(.35, .95, _dusk)) * (1.0 - .88 * _storm); sun.light_energy = 2.0 * k; sun.visible = k > .02; env.ambient_light_color = Color(.44, .52, .66).lerp(Color(.26, .32, .44), _dusk)
-	rain.set_shader_parameter("flow", _flow); rain.set_shader_parameter("rush", Vector3(1.4, -7.5, 2.6) - (_cv if _hang else Vector3.ZERO))
+	stays.set_shader_parameter("mast", m); stays.set_shader_parameter("foot", _foot); stays.set_shader_parameter("gone", _gone); wire.set_shader_parameter("slide", _up); for t in _tracks: t.set_shader_parameter("slide", _up)
+	weather.tick(minf(dt, .1), _cv if _hang else turn * Vector3(0, _v if not _on_bars else 0.0, 0)); var fl := weather.flash
+	for a in _air: a.set_shader_parameter("dusk", _dusk); a.set_shader_parameter("storm", _storm); a.set_shader_parameter("pour", weather.amount); a.set_shader_parameter("flash", fl)
+	var k := (1.0 - smoothstep(.35, .95, _dusk)) * (1.0 - .88 * _storm); sun.light_energy = 2.0 * k; sun.visible = k > .02; env.ambient_light_color = Color(.44, .52, .66).lerp(Color(.26, .32, .44), _dusk).lerp(Color(.80, .88, 1.0), minf(fl, 1.0)); env.ambient_light_energy = 1.0 + 3.2 * fl
+	rope.visible = not _loose; rope.scale.y = clampf(TOP + 5.78 - _h - 2.34, .01, 26.0)
+	for i in 2: rings[i].position.y = (_ring_y[i] if i == 1 or _on != "mast" else _ring_was - _up)
+	_pin()
 
 func _bow() -> Vector3: return Vector3(FALL.x, 0, FALL.z) * (-14.0 * smoothstep(.2, 1.3, _lean) + .35 * sin(_now * 1.7) * _storm)
-func _hook_v() -> Vector3: var turn := _tilt(); return (Vector3.UP.cross(FALL).normalized() * _lean_v).cross(turn * (Vector3(0, _h, 0) + FLOOR + Vector3(WIRE.x, 1.30, WIRE.z)))
 
 func _drop_you() -> void:
-	_c = p.eye() + Vector3(0, -.40, -.06) - _foot; _cv = _hook_v() + FALL * 1.1 + Vector3(0, .3, 0); _hang = true; p.limits = AABB(); body.ground = INF; body.boat = null; body.kick = 1.6; _buzz(1.0, .3)
+	_c = p.eye() + _you * Vector3(0, -.40, -.06) - _foot; _cv = (Vector3.UP.cross(FALL).normalized() * _lean_v).cross(_tilt() * _anchor()) + FALL * .4 + Vector3(0, .5, 0); _u = _you.y; _u_v = Vector3(.3, 0, .2); _hang = true; p.walls = Callable(); body.perch = Callable(); body.ground = INF; body.boat = null; body.kick = 2.2; _buzz(1.0, .4)
 
-func _chest() -> Vector3: return p.eye() + Vector3(0, -.40, 0) - body.face.z * .105
-func _hook_to(mouth: Vector3, y: Vector3, z: Vector3, dt: float) -> void: hook.global_transform = hook.global_transform.orthonormalized().interpolate_with(Transform3D(Basis(y.cross(z), y, z), mouth + y * HOOK), 1.0 - exp(-dt * 16.0))
+func _chest() -> Vector3: return _hip() + body.face * Vector3(0, .15, -.136)
+func _mouth_at(i: int) -> Vector3: return rings[i].global_transform * (RING.normalized() * .046 + Vector3(0, -.036, 0))
 
+## The hook hangs from whatever its mouth is over, and the strap pulls at the other end. With nothing in its mouth it hangs from the strap.
+func _dangle(dt: float) -> void:
+	if _held(hook): return
+	var chest := _chest(); var axis: Vector3; var g := Vector3(0, -9.81, 0) if not _hang or _torn else (chest - _eye).normalized() * 25.0
+	if _on != "" or not _been:
+		var i := 1 if _on == "mast" else 0; var to := _mouth_at(i) if _on != "" else gate.global_transform * (RAIL - gate.position); axis = (rings[i].global_basis * RING).normalized() if _on != "" else cage.global_basis.x
+		var pull := chest - _eye; var L := pull.length(); _eye_v += (g + pull / L * (1.6 if L < STRAP * .97 else 90.0)) * dt; _eye_v *= exp(-dt * 3.2); _eye += _eye_v * dt; _mouth = _mouth.lerp(to, 1.0 - exp(-dt * 30.0)) if _mouth.distance_to(to) < .6 else to
+		var d := (_eye - _mouth).normalized(); _eye = _mouth + d * HOOK; _eye_v -= d * _eye_v.dot(d)
+	else:
+		axis = body.face.z; var to := chest + body.face * Vector3(.03, -.54, -.15); _eye_v += ((to - _eye) * 90.0 - _eye_v * 9.0) * dt; _eye += _eye_v * dt; _mouth += Vector3(0, -9.81, 0) * dt * .35 - _eye_v * dt * .4; _mouth = _eye + (_mouth - _eye).normalized() * HOOK
+	var y := (_eye - _mouth).normalized(); var z := (axis - y * axis.dot(y)).normalized(); if z.dot(hook.global_basis.z) < 0.0: z = -z
+	var was := hook.global_basis.orthonormalized(); var b := Basis(y.cross(z), y, z); b = Basis(was.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), 1.0 - exp(-dt * 24.0))); hook.global_transform = Transform3D(b, _mouth + b.y * HOOK)
+
+var _been := false                       # it has left the rail
+var _age := 0.0
 func _things(dt: float) -> void:
-	# the hook: on the rail, in your hand, or on the wire
-	if _clipped:
-		var on := cage.global_transform * Vector3(WIRE.x, 1.30 if _hang else 1.24, WIRE.z); var y := (_chest() - on).normalized(); var up := cage.global_basis.y
-		if not _hang: y = (y - up * y.dot(up) * .75).normalized()
-		_hook_to(on, y, (up - y * up.dot(y)).normalized(), dt)
-	elif not _held(hook): _hook_to(cage.global_transform * RAIL, cage.global_basis * Vector3(0, .26, .966), cage.global_basis * Vector3.LEFT, dt)
-	# the radio: on your hip or in your hand
-	if not _held(radio):
-		var f := body.face; var q := body.hip_at if body.ground != INF else p.eye() + Vector3(0, -.76, 0) + f.z * .05; radio.global_transform = Transform3D(f * Basis(Vector3.UP, -1.05) * Basis(Vector3.RIGHT, .10), q + f * HIP)
+	if _on != "" or _held(hook): _been = true
+	if not _held(radio): _settle(radio, _hip_place(), dt)
+	if _belt != null: _settle(_belt, _belt_place(), dt)
+	loop.global_transform = _belt_place(); plate.global_transform = Transform3D(body.face, _chest())
+	# the ring slides up the wire with you
+	if _on == "lift": _ring_y[0] = lerpf(_ring_y[0], clampf((_your_inv * _chest()).y + .26, .9, 1.7), 1.0 - exp(-dt * 3.0))
+	elif _on == "mast" and not _hang: _ring_y[1] = lerpf(_ring_y[1], clampf(head.to_local(_chest()).y + .30, -1.0, BAR0 + RUNG * (BARS - 1)), 1.0 - exp(-dt * 6.0))
 	# the strap, from your chest to the hook
-	var f2 := body.face; var a := _chest(); var b := hook.global_transform * Vector3(0, .012, 0); var pts := PackedVector3Array(); var L := a.distance_to(b); var sag := sqrt(maxf(STRAP * STRAP - L * L, 0.0)) * .42
-	for i in 16: var t := i / 15.0; pts.append(a.lerp(b, t) + Vector3(0, -4.0 * sag * t * (1.0 - t), 0) + (Vector3(sin(_now * 9.0 + t * 7.0), 0, cos(_now * 8.0 + t * 6.0)) * .006 * _storm * sin(t * PI)))
-	strap.set_shader_parameter("pts", pts); strap.set_shader_parameter("across", f2.x)
+	var a := _chest(); var b := hook.global_transform * Vector3(0, .012, 0); var pts := PackedVector3Array(); var limp := _torn
+	if limp: b = a + (Vector3(0, .55, 0) + Vector3(sin(_now * 11.0), 0, cos(_now * 9.0)) * .22)
+	var L := a.distance_to(b); var sag := sqrt(maxf(STRAP * STRAP - L * L, 0.0)) * .42 * (0.0 if limp else 1.0)
+	for i in 16: var t := i / 15.0; pts.append(a.lerp(b, t) + Vector3(0, -4.0 * sag * t * (1.0 - t), 0) + (Vector3(sin(_now * 9.0 + t * 7.0), 0, cos(_now * 8.0 + t * 6.0)) * (.09 * t if limp else .010 * _storm * sin(t * PI))))
+	strap.set_shader_parameter("pts", pts); strap.set_shader_parameter("across", body.face.x)
 	# the bag swings
-	var push := Vector2(sin(_now * .83) * .02, cos(_now * .9) * .02) * (1.0 + 2.0 * _storm); if _swing_bag > 0.0: _bag_v += Vector2(1.6, 2.4); _swing_bag = 0.0
-	_bag_v += ((push - _bag_a) * 26.0 - _bag_v * 1.1) * dt; _bag_a += _bag_v * dt; bag.global_basis = Basis(Vector3.RIGHT, _bag_a.y) * Basis(Vector3.BACK, _bag_a.x)
+	var push := Vector2(sin(_now * .83) * .02, cos(_now * .9) * .02) * (1.0 + 2.0 * _storm); _bag_v += ((push - _bag_a) * 26.0 - _bag_v * 1.1 + Vector2(1, .6) * _shake * 2.0) * dt; _bag_a += _bag_v * dt; bag.basis = Basis(Vector3.RIGHT, _bag_a.y) * Basis(Vector3.BACK, _bag_a.x)
 	for n in frays: n.rotation.z = sin(_now * 34.0 + n.get_index()) * .12 * _twang
 	# what you let fall
 	for q in _drops.duplicate():
 		var n: Node3D = q[0]; q[2] += Vector3(0, -9.81, 0) * dt; q[1] += q[2] * dt; n.global_position = _foot + q[1]; n.rotation += Vector3(2.1, .7, 1.3) * dt
 		if q[1].y < .1: _drops.erase(q); n.visible = false; _smash(n)
-	# the new lamp: dim, bright, dim
-	if _lit != null:
-		var e := .5 + .5 * sin(_now * 2.1 - 1.0); e = smoothstep(.2, .8, e) * .85 + .15; _shine(_lit, e); _lamp_light.light_energy = 2.2 * e; (_glow.material_override as ShaderMaterial).set_shader_parameter("power", .55 * e)
+	# the new lamps: dim, bright, dim, and never quite together
+	for i in 2:
+		var l: Dictionary = _lamps[i]; if l.lit == null: continue
+		var e := .5 + .5 * sin(_now * (2.1 + .13 * i) - 1.0 - i * 1.7); e = smoothstep(.2, .8, e) * .85 + .15; _shine(l.lit, e); l.light.light_energy = 2.2 * e; (l.glow.material_override as ShaderMaterial).set_shader_parameter("power", .55 * e)
+	if puff.visible: (puff.material_override as ShaderMaterial).set_shader_parameter("age", _age)
+	if absf(_wet_now - weather.amount) > .01:
+		_wet_now = weather.amount; for q in _wet: q[0].roughness = lerpf(q[1], .34, _wet_now); q[0].albedo_color = (q[2] as Color).lerp((q[2] as Color) * .58, _wet_now)
+var _wet_now := 0.0
 
 func _smash(n: Node3D) -> void:
 	Snd.play("squelch", radio, -4.0); Snd.play("bulb_smash", radio, 0.0); await wait(.35); _smashed += 2 if n.has_meta("new") else 1
 
 # ================================================================ building it
+
+var plate: Node3D                        # where the strap is made fast to you
+var loop: Node3D                         # on your belt, for the bulb
 
 func _shader(id: String, tex := "", airy := true) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://episodes/warning_light/%s.gdshader" % id)
@@ -394,7 +680,7 @@ func _shader(id: String, tex := "", airy := true) -> ShaderMaterial:
 	return m
 
 func _build() -> void:
-	var we := WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.44, .52, .66); env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 5.0; env.tonemap_exposure = 1.12; we.environment = env; add_child(we)
+	process_priority = -5; var we := WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.44, .52, .66); env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 5.0; env.tonemap_exposure = 1.12; we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.light_color = Color(1, .74, .46); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 6.0; sun.shadow_bias = .03; add_child(sun); sun.look_at_from_position(Vector3(-.459, .30, .888), Vector3.ZERO)
 	outside = _shader("outside"); outside.render_priority = -100; for k in ["land", "site"]: outside.set_shader_parameter(k, load("res://art/%s_a.png" % k)); outside.set_shader_parameter("cloud", load("res://art/cloud.png"))
 	var ball := SphereMesh.new(); ball.radius = 2900.0; ball.height = 5800.0; ball.radial_segments = 32; ball.rings = 16; var sky := Build.mesh(self, ball, Vector3.ZERO, outside); sky.extra_cull_margin = 6000.0; sky.set_script(load("res://episodes/slack_water/follow.gd")); sky.set("ear", p)
@@ -403,16 +689,24 @@ func _build() -> void:
 	# the mast
 	mast = Node3D.new(); add_child(mast); lattice = _shader("mast", "mast"); for m: MeshInstance3D in Build.model(mast, "mast", lattice).find_children("*", "MeshInstance3D", true, false): m.extra_cull_margin = 40.0
 	stays = _shader("stay"); _make_stays()
-	head = Node3D.new(); mast.add_child(head); head.position = Vector3(0, TOP, 0) + FLOOR; _make_head()
+	head = Node3D.new(); mast.add_child(head); head.position = Vector3(0, TOP, 0) + FLOOR; guide = Node3D.new(); add_child(guide); _make_head()
 	cage = Node3D.new(); add_child(cage); _make_cage()
 	hook = Node3D.new(); add_child(hook); Build.model(hook, "hook", _yellow()).scale = Vector3.ONE * 1.35; hook.global_position = RAIL; strap = ShaderMaterial.new(); strap.shader = load("res://episodes/warning_light/strap.gdshader"); strap.set_shader_parameter("tex_a", load("res://art/strap_a.png")); strap.set_shader_parameter("tex_n", load("res://art/strap_n.png")); strap.set_shader_parameter("metres", STRAP); strap.set_shader_parameter("wide", .034); _strap_mesh()
 	body = SeaBody.new(); add_child(body); body.setup(p); body.ground = 0.0
-	radio = _make_radio(); _make_rain()
+	radio = _make_radio(); loop = Node3D.new(); add_child(loop); var leather := Mat.plain(Color(.07, .05, .035), .8); var t := TorusMesh.new(); t.inner_radius = .026; t.outer_radius = .034; t.rings = 20; t.ring_segments = 8; Build.mesh(loop, t, Vector3(0, .012, 0), leather).scale.y = 2.2; Build.box(loop, Vector3(.034, -.028, 0), Vector3(.006, .090, .030), leather); Build.merge(loop)
+	plate = Node3D.new(); add_child(plate); var steel := Mat.plain(Color(.40, .40, .40), .38, .8); Build.box(plate, Vector3(0, 0, .006), Vector3(.062, .070, .010), leather); var d := TorusMesh.new(); d.inner_radius = .018; d.outer_radius = .026; d.rings = 20; d.ring_segments = 8; Build.mesh(plate, d, Vector3(0, -.004, -.006), steel).basis = Basis(Vector3.RIGHT, PI * .5 - .5); Build.merge(plate)
+	puff = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(9, 9); puff.mesh = q; var pm := _shader("puff"); pm.set_shader_parameter("cloud", load("res://art/cloud.png")); puff.material_override = pm; puff.extra_cull_margin = 60.0; puff.visible = false; add_child(puff)
+	weather = Weather.new(); add_child(weather); weather.setup(self)
 	for o: Node in land.find_children("*", "GeometryInstance3D", true, false): (o as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for o in [sky, puff]: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for k in 2: p.hands[k].walls = _steel.bind(k); p.hands[k].hit.connect(func(at: Vector3, fast: float): if fast > .35: Snd.play("grab%d" % (randi() % 3), at, linear_to_db(clampf(fast, .1, 1.6)) - 10.0))
+	late = Late.new(); late.f = _afterwards; late.process_priority = 5; add_child(late)
 
 func _yellow() -> StandardMaterial3D: var m := Mat.baked("zinc", .5).duplicate() as StandardMaterial3D; m.albedo_color = Color(1.9, 1.25, .10); m.metallic = .15; return m
-func _zinc(c := Color(1, 1, 1), scale := 1.0) -> StandardMaterial3D: var m := Mat.baked("zinc", .8).duplicate() as StandardMaterial3D; m.albedo_color = c; m.uv1_triplanar = true; m.uv1_scale = Vector3.ONE * scale; return m
+func _zinc(c := Color(1, 1, 1), scale := 1.0) -> StandardMaterial3D: var m := Mat.baked("zinc", .8).duplicate() as StandardMaterial3D; m.albedo_color = c; m.uv1_triplanar = true; m.uv1_scale = Vector3.ONE * scale; _wet.append([m, m.roughness, c]); return m
+## A round bar that hands know about. drawn is what it looks like, on is the thing it moves with.
+func _rod(drawn: Node3D, on: Node3D, a: Vector3, b: Vector3, r: float, m: Material, kind := "rail", sides := 10) -> void:
+	_rods.append([on, a, b, r, kind]); if m != null: Build.tube(drawn, a, b, r, m, sides)
 
 func _make_stays() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 28; var base := 0; var legs := [Vector3(-.6, 0, .9), Vector3(-.6, 0, -.9), Vector3(.96, 0, 0)]
@@ -424,23 +718,52 @@ func _make_stays() -> void:
 			base += (n + 1) * 2
 	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = stays; o.custom_aabb = AABB(Vector3(-400, -400, -400), Vector3(800, 800, 800)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)
 
-## The top of the mast, laid out as if the cage floor were at its origin.
+func _ring(to: Node3D, at: Vector3, m: Material) -> Node3D:
+	var n := Node3D.new(); to.add_child(n); n.position = at; var d := RING.normalized(); var t := TorusMesh.new(); t.inner_radius = .0195; t.outer_radius = .0275; t.rings = 26; t.ring_segments = 10
+	var o := Build.mesh(n, t, d * .046, m); o.basis = Basis(d, d.cross(Vector3.UP), Vector3.UP); Build.tube(n, Vector3(0, -.040, 0), Vector3(0, .040, 0), .0165, m, 16); for y in [-.036, .036]: Build.tube(n, Vector3(0, y - .005, 0), Vector3(0, y + .005, 0), .021, m, 16)
+	Build.box(n, d * .018, Vector3(.012, .030, .012), m); Build.merge(n); return n
+
+## The top of the mast, laid out as if the cage floor, at three hundred metres, were at its origin.
 func _make_head() -> void:
-	var z := _zinc(Color(1, 1, 1), 2.0); var fixed := Node3D.new(); head.add_child(fixed); var leg := Vector3(.65, .94, -.9); var s := _socket()
-	Build.tube(fixed, leg, Vector3(s.x + .02, s.y - .10, s.z), .019, z, 10); Build.tube(fixed, leg + Vector3(0, -.42, 0), Vector3(.30, .955, -.955), .013, z, 8); Build.tube(fixed, Vector3(s.x, s.y - .115, s.z), Vector3(s.x, s.y - .03, s.z), .034, z, 14); Build.tube(fixed, Vector3(s.x, s.y - .035, s.z), Vector3(s.x, s.y - .002, s.z), .046, Mat.plain(Color(.05, .05, .05), .5), 18)
+	var z := _zinc(Color(1, 1, 1), 2.0); var red := _zinc(Color(1.25, .17, .09), 2.0); red.metallic = .1; var y1 := _zinc(Color(1.5, 1.0, .16), 2.0); y1.metallic = .1; var fixed := Node3D.new(); head.add_child(fixed); var black := Mat.plain(Color(.05, .05, .05), .5)
+	# the first lamp, on an arm off the near leg
+	var leg := Vector3(.65, .94, -.9); var s: Vector3 = SOCKETS[0]
+	Build.tube(fixed, leg, Vector3(s.x + .02, s.y - .10, s.z), .019, z, 10); Build.tube(fixed, leg + Vector3(0, -.42, 0), Vector3(.10, .955, -.94), .013, z, 8)
 	for i in 4: Build.tube(fixed, leg + Vector3(-.02, .02, .02), leg.lerp(s + Vector3(0, -.09, 0), (i + 1) / 4.0) + Vector3(0, -.024, 0), .0045, Mat.plain(Color(.03, .03, .03), .7), 6)
 	for y in [.5, 1.45]: Build.box(fixed, Vector3(.65, y, -.9), Vector3(.13, .07, .13), z)
-	Build.tube(fixed, Vector3(1.25, 6, 0), Vector3(1.25, 13, 0), .06, z, 8); Build.box(fixed, Vector3(1.25, 6, 0), Vector3(1.5, .08, 1.7), z)
+	# the bars
+	var foot := BAR0 - .16; var lid := BAR0 + RUNG * (BARS - 1) + .20
+	for x in [-.18, .18]: _rod(fixed, head, Vector3(LADDER.x + x, foot, LADDER.z), Vector3(LADDER.x + x, lid, LADDER.z), .0195, y1, "stile", 12)
+	for i in BARS:
+		var y := BAR0 + RUNG * i; _rod(fixed, head, Vector3(LADDER.x - .18, y, LADDER.z), Vector3(LADDER.x + .18, y, LADDER.z), .0145, z, "rung", 10)
+		for x in [-.168, .168]: Build.tube(fixed, Vector3(LADDER.x + x - .006, y, LADDER.z), Vector3(LADDER.x + x + .006, y, LADDER.z), .0185, z, 8)
+	for i in 5: var y := -.9 + 1.5 * i; Build.tube(fixed, Vector3(.65, y, -.9), Vector3(LADDER.x + .18, y, LADDER.z), .013, z, 8); Build.tube(fixed, Vector3(.65, y, -.9), Vector3(LADDER.x - .18, y + .02, LADDER.z - .02), .013, z, 8); Build.box(fixed, Vector3(.65, y, -.9), Vector3(.12, .06, .12), z)
+	# from the end of the lattice they go on up a single pole
+	var pole := Vector3(LADDER.x, 0, LADDER.z - .13); Build.tube(fixed, pole + Vector3(0, 3.7, 0), pole + Vector3(0, 9.14, 0), .042, red, 18); Build.tube(fixed, pole + Vector3(0, 9.14, 0), pole + Vector3(0, 9.17, 0), .050, z, 18)
+	for y in [3.8, 5.0, 5.9]: Build.tube(fixed, Vector3(.65, y, -.9), pole + Vector3(0, y, 0), .022, z, 10); Build.box(fixed, pole + Vector3(0, y, 0), Vector3(.12, .09, .12), z)
+	for i in 5: var y := 4.4 + 1.05 * i; for x in [-.18, .18]: Build.tube(fixed, pole + Vector3(0, y, 0), Vector3(LADDER.x + x, y, LADDER.z), .011, z, 8)
+	s = SOCKETS[1]; Build.tube(fixed, pole + Vector3(0, 9.05, 0), Vector3(s.x, s.y - .10, s.z), .019, z, 10); Build.tube(fixed, pole + Vector3(.03, 3.9, .045), pole + Vector3(.03, 9.04, .045), .0060, Mat.plain(Color(.03, .03, .03), .7), 6)
+	for q: Vector3 in SOCKETS: Build.tube(fixed, q + Vector3(0, -.115, 0), q + Vector3(0, -.03, 0), .034, z, 14); Build.tube(fixed, q + Vector3(0, -.035, 0), q + Vector3(0, -.002, 0), .046, black, 18)
+	# the wire beside them
+	var cab := Mat.baked("cable", 1.0).duplicate() as StandardMaterial3D; cab.uv1_scale = Vector3(1, 6, 1); var w := MAST_WIRE; var fine := cab.duplicate() as StandardMaterial3D; fine.uv1_scale = Vector3(1, 120, 1); _rod(fixed, head, w + Vector3(0, foot, 0), w + Vector3(0, lid - .05, 0), .0065, fine, "wire", 8)
+	for y in [foot + .02, lid - .06]: Build.box(fixed, Vector3((w.x + LADDER.x + .18) * .5, y, (w.z + LADDER.z) * .5), Vector3(.13, .030, .05), z)
+	# the end of the lattice, and the wheel the lift hangs from
+	Build.box(fixed, Vector3(1.25, 6, 0), Vector3(1.5, .08, 1.7), z); Build.tube(fixed, Vector3(1.25, 6, 0), Vector3(1.25, 7.3, 0), .05, red, 12); Build.box(fixed, Vector3(.50, 5.93, 0), Vector3(1.35, .10, .08), z); Build.box(fixed, Vector3(-.02, 5.83, 0), Vector3(.05, .16, .12), z); Build.tube(fixed, Vector3(0, 5.80, -.022), Vector3(0, 5.80, .022), .105, Mat.plain(Color(.10, .10, .10), .45, .6), 24)
 	# where the top stay is made fast, and the strands coming off it
-	var a := Vector3(.65, -4.0, .9); Build.box(fixed, a, Vector3(.15, .22, .15), z); var way: Vector3 = (BACK[0] * 196.0 + Vector3(0, -296, 0) - Vector3(-.6, 0, .9)).normalized(); var cab := Mat.baked("cable", 1.0).duplicate() as StandardMaterial3D; cab.uv1_scale = Vector3(1, 6, 1)
+	var a := Vector3(.65, 5.0, .9); Build.box(fixed, a, Vector3(.15, .22, .15), z); var way: Vector3 = (BACK[0] * 196.0 + Vector3(0, -305, 0) - Vector3(-.6, 0, .9)).normalized()
 	Build.tube(fixed, a, a + way * .34, .036, z, 12); Build.merge(fixed)
 	var r := RandomNumberGenerator.new(); r.seed = 9; var bright := Mat.plain(Color(.55, .55, .53), .35, .8)
 	for i in 14:
 		var n := Node3D.new(); head.add_child(n); n.position = a + way * (.40 + .035 * (i % 5)); var ang := r.randf() * TAU; var x := way.cross(Vector3.RIGHT).normalized(); var out := x * cos(ang) + way.cross(x) * sin(ang); var q := out * .016; var dir := (way * .7 + out * .5).normalized()
 		for j in 9: var e := q + dir * .030; Build.tube(n, q, e, .0022, bright, 5); q = e; dir = (dir + out * .32 - way * .20 * j * .35).normalized()
 		Build.merge(n); n.visible = false; frays.append(n)
-	old = _make_lamp(1.0); head.add_child(old); old.position = s
-	_glow = glow(head, s + Vector3(0, .11, 0), 1.5, Color(1, .10, .05), .5); _glow.visible = false; _lamp_light = Build.soft_light(head, s + Vector3(0, .14, 0), Color(1, .12, .06), 2.0, 3.2); _lamp_light.visible = false
+	for i in 2:
+		var old := _make_lamp(1.0); head.add_child(old); old.position = SOCKETS[i]; var g := glow(head, SOCKETS[i] + Vector3(0, .11, 0), 1.5, Color(1, .10, .05), .5); g.visible = false; var l := Build.soft_light(head, SOCKETS[i] + Vector3(0, .14, 0), Color(1, .12, .06), 2.0, 3.2); l.visible = false
+		_lamps.append({"at": SOCKETS[i], "old": old, "state": 0, "turn": 0.0, "lit": null, "glow": g, "light": l})
+	# what runs past the lift all the way up: its safety wire, and what its rollers run on
+	wire = _shader("wire", "cable"); var c := CylinderMesh.new(); c.top_radius = .0065; c.bottom_radius = .0065; c.height = 40.0; c.radial_segments = 8; c.rings = 0; Build.mesh(guide, c, Vector3(WIRE.x, 0, WIRE.z), wire); _rods.append([guide, WIRE + Vector3(0, .2, 0), WIRE + Vector3(0, 2.4, 0), .0065, "wire"])
+	var track := _shader("wire", "zinc"); track.set_shader_parameter("scale", .6); track.set_shader_parameter("tint", .8); _tracks.append(track); for q in [-.52, .52]: var t := CylinderMesh.new(); t.top_radius = .020; t.bottom_radius = .020; t.height = 40.0; t.radial_segments = 10; t.rings = 0; Build.mesh(guide, t, Vector3(.655, 0, q), track)
+	var y2 := _yellow(); rings = [_ring(guide, WIRE + Vector3(0, _ring_y[0], 0), y2), _ring(head, MAST_WIRE + Vector3(0, _ring_y[1], 0), y2)]
 
 func _make_lamp(dirt: float) -> Node3D:
 	var n := Node3D.new(); var m := _shader("lamp", "", false); m.set_shader_parameter("dirty", dirt); Build.model(n, "lamp", m); n.set_meta("mat", m); return n
@@ -450,24 +773,26 @@ func _make_cage() -> void:
 	for i in 27: Build.box(f, Vector3(-W + .04 * i, -.016, 0), Vector3(.0045, .030, W * 2.0), dark)          # a grating: you can see straight through it
 	for i in 11: Build.box(f, Vector3(0, -.006, -W + .104 * i), Vector3(W * 2.0, .008, .006), dark)
 	for s in [-1.0, 1.0]: Build.box(f, Vector3(s * W, -.03, 0), Vector3(.05, .08, W * 2.0 + .05), z); Build.box(f, Vector3(0, -.03, s * W), Vector3(W * 2.0, .08, .05), z)
-	for x in [-1.0, 1.0]: for q in [-1.0, 1.0]: Build.box(f, Vector3(x * W, 1.05, q * W), Vector3(.040, 2.16, .040), z)
+	for x in [-1.0, 1.0]: for q in [-1.0, 1.0]: Build.box(f, Vector3(x * W, 1.05, q * W), Vector3(.040, 2.16, .040), z); _rod(f, cage, Vector3(x * W, .05, q * W), Vector3(x * W, 2.10, q * W), .022, null, "post")
 	for h in [.56, 1.10]:
-		for x in [-1.0, 1.0]: Build.tube(f, Vector3(x * W, h, -W), Vector3(x * W, h, W), .017, y if h > 1.0 else z, 10)
-		Build.tube(f, Vector3(-W, h, W), Vector3(W, h, W), .017, y if h > 1.0 else z, 10)
+		for x in [-1.0, 1.0]: _rod(f, cage, Vector3(x * W, h, -W), Vector3(x * W, h, W), .017, y if h > 1.0 else z)
+		_rod(f, cage, Vector3(-W, h, W), Vector3(W, h, W), .017, y if h > 1.0 else z)
 	for x in [-1.0, 1.0]: Build.box(f, Vector3(x * W, .06, 0), Vector3(.004, .11, W * 2.0), z)
 	Build.box(f, Vector3(0, .06, W), Vector3(W * 2.0, .11, .004), z)
-	for s in [-1.0, 1.0]: Build.box(f, Vector3(s * W, 2.13, 0), Vector3(.045, .045, W * 2.0), z); Build.box(f, Vector3(0, 2.13, s * W), Vector3(W * 2.0, .045, .045), z)
+	for s in [-1.0, 1.0]: Build.box(f, Vector3(s * W, 2.13, 0), Vector3(.045, .045, W * 2.0), z); Build.box(f, Vector3(0, 2.13, s * W), Vector3(W * 2.0, .045, .045), z); _rod(f, cage, Vector3(-W, 2.13, s * W), Vector3(W, 2.13, s * W), .024, null, "post"); _rod(f, cage, Vector3(s * W, 2.13, -W), Vector3(s * W, 2.13, W), .024, null, "post")
 	for i in 9: Build.box(f, Vector3(-W + .13 * i, 2.15, 0), Vector3(.004, .004, W * 2.0), dark); Build.box(f, Vector3(0, 2.154, -W + .13 * i), Vector3(W * 2.0, .004, .004), dark)
-	Build.box(f, Vector3(0, 2.20, 0), Vector3(W * 2.0, .10, .07), z); Build.box(f, Vector3(0, 2.29, 0), Vector3(.10, .12, .05), y); Build.tube(f, Vector3(0, 2.34, 0), Vector3(0, 24.0, 0), .0085, Mat.plain(Color(.16, .16, .16), .5, .5), 8)
+	Build.box(f, Vector3(0, 2.20, 0), Vector3(W * 2.0, .10, .07), z); Build.box(f, Vector3(0, 2.29, 0), Vector3(.10, .12, .05), y)
 	for h in [.25, 1.85]: for q in [-W, W]: Build.box(f, Vector3(W + .045, h, q), Vector3(.06, .08, .07), z); Build.tube(f, Vector3(W + .078, h, q - .032), Vector3(W + .078, h, q + .032), .036, Mat.plain(Color(.05, .05, .05), .7), 14)
 	Build.merge(f)
-	gate = Node3D.new(); cage.add_child(gate); gate.position = Vector3(0, .0, -W - .012); for h in [.56, 1.10]: Build.tube(gate, Vector3(-W + .03, h, 0), Vector3(W - .03, h, 0), .017, y if h > 1.0 else z, 10)
-	for x in [-1.0, 0.0, 1.0]: Build.tube(gate, Vector3(x * (W - .035), .02, 0), Vector3(x * (W - .035), 1.10, 0), .013, z, 8)
+	# what it hangs from: one metre of rope, drawn as long as it has to be, and the end that is left when it goes
+	var steel := Mat.plain(Color(.16, .16, .16), .5, .5); rope = Node3D.new(); cage.add_child(rope); rope.position = Vector3(0, 2.34, 0); Build.tube(rope, Vector3.ZERO, Vector3(0, 1, 0), .0085, steel, 8)
+	tail = Node3D.new(); cage.add_child(tail); var at := Vector3(0, 2.34, 0); for i in 14: var to := at + Vector3(.05 * sin(i * .9) + .012 * i, .30 - .012 * i, .04 * cos(i * 1.3)); Build.tube(tail, at, to, .0085, steel, 6); at = to
+	Build.merge(tail); tail.visible = false
+	gate = Node3D.new(); cage.add_child(gate); gate.position = Vector3(0, .0, -W - .012); for h in [.56, 1.10]: _rod(gate, gate, Vector3(-W + .03, h, 0), Vector3(W - .03, h, 0), .017, y if h > 1.0 else z)
+	for x in [-1.0, 0.0, 1.0]: _rod(gate, gate, Vector3(x * (W - .035), .02, 0), Vector3(x * (W - .035), 1.10, 0), .013, z, "rail", 8)
 	Build.box(gate, Vector3(0, .06, 0), Vector3(W * 2.0 - .06, .11, .004), z); Build.merge(gate)
-	wire = _shader("wire", "cable"); var c := CylinderMesh.new(); c.top_radius = .0065; c.bottom_radius = .0065; c.height = 40.0; c.radial_segments = 8; c.rings = 0; Build.mesh(cage, c, Vector3(WIRE.x, 0, WIRE.z), wire)
-	var track := _shader("wire", "zinc"); track.set_shader_parameter("scale", .6); track.set_shader_parameter("tint", .8); _tracks.append(track); for q in [-W, W]: var t := CylinderMesh.new(); t.top_radius = .020; t.bottom_radius = .020; t.height = 40.0; t.radial_segments = 10; t.rings = 0; Build.mesh(cage, t, Vector3(W + .135, 0, q), track)        # what the rollers run on
 	bag = Node3D.new(); cage.add_child(bag); bag.position = BAG; var cv := Mat.baked("canvas", 1.0).duplicate() as StandardMaterial3D; cv.cull_mode = BaseMaterial3D.CULL_DISABLED; cv.uv1_scale = Vector3(3, 3, 1); Build.model(bag, "bag", cv)
-	for i in 2: var n := _make_lamp(0.0); n.set_meta("new", true); bag.add_child(n); n.position = Vector3(-.035 + .075 * i, -.155 - .02 * i, .01 - .03 * i); n.rotation = Vector3(.18, 0, .12 - .3 * i); fresh.append(n)
+	for i in 3: var n := _make_lamp(0.0); n.set_meta("new", true); bag.add_child(n); n.position = Vector3(-.052 + .052 * i, -.165 - .02 * (i % 2), [.012, -.028, .016][i]); n.rotation = Vector3(.18 - .1 * i, 0, .14 - .14 * i); fresh.append(n)
 
 func _strap_mesh() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 48; var k := 0
@@ -481,8 +806,3 @@ func _make_radio() -> Node3D:
 	var n := Node3D.new(); add_child(n); var m := Mat.baked("walkie", .8).duplicate() as StandardMaterial3D; m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = .25; var k := Mat.plain(Color(.030, .030, .028), .6)
 	Build.box(n, Vector3(0, .06, -.0165), Vector3(.062, .124, .032), k); Build.panel(n, Vector3(0, .06, .0002), Vector2(.060, .122), Vector3.BACK, Vector3.UP, m); Build.tube(n, Vector3(.020, .12, -.016), Vector3(.020, .215, -.016), .0060, k, 10); Build.tube(n, Vector3(-.014, .12, -.016), Vector3(-.014, .136, -.016), .0085, k, 12); Build.box(n, Vector3(-.033, .075, -.016), Vector3(.004, .034, .014), Mat.plain(Color(.45, .10, .03), .6)); Build.merge(n)
 	return n
-
-func _make_rain() -> void:
-	rain = _shader("rain", "", false); var q := QuadMesh.new(); q.size = Vector2(1, 1); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = 700; var r := RandomNumberGenerator.new(); r.seed = 5
-	for i in 700: mm.set_instance_transform(i, Transform3D.IDENTITY); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
-	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = rain; o.custom_aabb = AABB(Vector3(-900, -900, -900), Vector3(1800, 1800, 1800)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)

@@ -8,6 +8,7 @@ uniform sampler2D cloud : repeat_enable, filter_linear_mipmap;
 uniform vec3 foot = vec3(0.0);           // where the mast stands, in the scene
 uniform vec2 shade = vec2(400.0, -800.0);// where the tip of its shadow falls, from the foot
 uniform float now = 0.0;
+uniform vec3 flash_at = vec3(0.0, 0.3, -1.0); // the part of the cloud it lights up from inside
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -24,7 +25,7 @@ void fragment() {
 		c += vec3(1.0, 0.66, 0.30) * far.a * smoothstep(0.30, 0.85, dusk) * 1.7 * (1.0 - in_site);
 		c = through_air(c, t, d);
 	} else {
-		float y = d.y; vec3 top = mix(vec3(0.135, 0.270, 0.500), vec3(0.030, 0.045, 0.095), dusk); c = mix(hz, top, pow(smoothstep(0.0, 0.75, y), 0.60));
+		float y = d.y; vec3 top = mix(vec3(0.135, 0.270, 0.500), vec3(0.030, 0.045, 0.095), dusk); top = mix(top, hz * 0.62, 0.92 * storm); c = mix(hz, top, pow(smoothstep(0.0, 0.75, y), 0.60));
 		float face = dot(normalize(d.xz + 0.0001), SUN_XZ) * 0.5 + 0.5; float el = 0.16 * (1.0 - dusk * 1.25); vec3 sun = normalize(vec3(SUN_XZ.x, el, SUN_XZ.y)); float s = max(dot(d, sun), 0.0);
 		float clear = 1.0 - 0.95 * storm; c += vec3(1.0, 0.58, 0.26) * (pow(s, 7.0) * 0.32 + pow(s, 60.0) * 0.5) * (1.0 - 0.55 * dusk) * clear; c += vec3(1.0, 0.78, 0.50) * smoothstep(0.99955, 0.99985, s) * 14.0 * clear;
 		float edge = cl.r * 0.72 + cl2.r * 0.36 - cl2.g * 0.16; float front = smoothstep(-0.25, 0.75, storm * 1.6 - face * 0.9); float cover = mix(0.60, 0.16, front); float k = smoothstep(cover, cover + 0.26, edge) * smoothstep(0.0, 0.10, y);
@@ -32,6 +33,7 @@ void fragment() {
 		c = mix(c, mix(mix(lit, lit * 0.66, smoothstep(0.55, 0.95, edge)), grey, front), k * mix(0.75, 0.97, front));
 		// rain hanging under the front
 		float rain = storm * smoothstep(0.30, 0.0, y) * smoothstep(0.75, 0.15, face) * (0.5 + 0.7 * texture(cloud, vec2(atan(d.x, -d.z) * 1.7 + y * 0.35, now * 0.004)).r); c = mix(c, hz * mix(1.0, 0.80, smoothstep(0.0, 0.07, y)), clamp(rain, 0.0, 0.9)); c = mix(hz, c, smoothstep(0.0, 0.012, y));
+		float lit_up = pow(max(dot(d, flash_at), 0.0), 5.0); c += vec3(0.62, 0.70, 0.95) * flash * (0.16 + 1.5 * lit_up) * (0.35 + 1.0 * cl2.r) * smoothstep(-0.02, 0.10, y); c = mix(c, hz, 0.55 * pour * smoothstep(0.9, 0.0, y));
 	}
 	ALBEDO = c;
 }

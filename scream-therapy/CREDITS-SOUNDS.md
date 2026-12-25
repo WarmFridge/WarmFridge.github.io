@@ -80,6 +80,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Shower head squirt number 1](https://freesound.org/s/167118/) | druidbloke |
 | [Footsteps, Tile, Male Sneakers, Fast Pace.wav](https://freesound.org/s/170505/) | SpliceSound |
 | [Creaking Metal - With Metallic Reverb](https://freesound.org/s/172407/) | EagleStealthTeam |
+| [RippingCloth2.wav](https://freesound.org/s/172624/) | FrogPrince79 |
 | [RippingCloth1.wav](https://freesound.org/s/172625/) | FrogPrince79 |
 | [pen-signature.wav](https://freesound.org/s/173081/) | deameon1427 |
 | [024.wav](https://freesound.org/s/173600/) | gevaroy |
@@ -131,9 +132,12 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Match Sizzle 01](https://freesound.org/s/237402/) | squareal |
 | [Match Sizzle 03](https://freesound.org/s/237406/) | squareal |
 | [ssh (hush)](https://freesound.org/s/240381/) | wicdz |
+| [thunder 3](https://freesound.org/s/240791/) | greenvwbeetle |
 | [click.wav](https://freesound.org/s/242866/) | Reitanna |
 | [blowing out candle.wav](https://freesound.org/s/242867/) | Reitanna |
+| [Rain Distant Thunder](https://freesound.org/s/243757/) | GeronimoGeronimo |
 | [Skateboard rolling down concrete ramp.wav](https://freesound.org/s/243765/) | Bruno_Garcez |
+| [rain against window](https://freesound.org/s/243774/) | bastipictures |
 | [igniting match.wav](https://freesound.org/s/245856/) | blukotek |
 | [Match - Strike and Light 02.wav](https://freesound.org/s/248236/) | JarredGibb |
 | [MatchBox - Strike and Light 03.wav](https://freesound.org/s/248241/) | JarredGibb |
@@ -221,6 +225,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Gong (gong_scrape_3.wav)](https://freesound.org/s/375552/) | Samulis |
 | [Crashing Waves into Rocks 1](https://freesound.org/s/376799/) | amholma |
 | [destruction of bubble foil.wav](https://freesound.org/s/378284/) | 13GPanska_Langerova_Lucie |
+| [tearing canvas.wav](https://freesound.org/s/378297/) | 13GPanska_Langerova_Lucie |
 | [broken_glass.wav](https://freesound.org/s/378321/) | 13F_Panska_Tlolkova_Matilda |
 | [chuze_rozvrzana_podlaha.wav](https://freesound.org/s/379288/) | 13FPanska_Kamm_Oliver |
 | [12pop.wav](https://freesound.org/s/379407/) | an2netto |
@@ -247,8 +252,12 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Door Creak 01](https://freesound.org/s/390124/) | XPLOman |
 | [060516 lake biwa.mp3](https://freesound.org/s/390287/) | pflanigan |
 | [RockScrape03.wav](https://freesound.org/s/390858/) | nickyg11p |
+| [METAL SFX & FOLEY, Fast light metal scrapes on sand paper.wav](https://freesound.org/s/391767/) | Alexbuk |
 | [crows squawking](https://freesound.org/s/391841/) | LimitSnap_Creations |
+| [METAL SFX & FOLEY, Long light Screeching metal scrapes on stone.wav](https://freesound.org/s/392055/) | Alexbuk |
 | [METAL SFX & FOLEY, light metal tap with reverb (empty canister hit with a coin).wav](https://freesound.org/s/392070/) | Alexbuk |
+| [thunder2.aif](https://freesound.org/s/394070/) | sophoclesarvanitis |
+| [thunder1.aif](https://freesound.org/s/394071/) | sophoclesarvanitis |
 | [Scary old rusty gate squeaking](https://freesound.org/s/394673/) | ihitokage |
 | [inhale](https://freesound.org/s/394732/) | inseedee |
 | [Running in forest/grass.MP3](https://freesound.org/s/395564/) | SoundsForHim |
@@ -263,6 +272,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [jelly beans 01.wav](https://freesound.org/s/398886/) | Anthousai |
 | [squeaky door hinge open and close](https://freesound.org/s/398919/) | bowlingballout |
 | [151920_carroll27_exhale_mono.aif](https://freesound.org/s/398944/) | carroll27 |
+| [thunder - thunder roll 02.wav](https://freesound.org/s/399326/) | Anthousai |
 | [Splash into water](https://freesound.org/s/399577/) | WolffVisuals |
 | [oheň kamna.wav](https://freesound.org/s/400414/) | speedyrce |
 | [Wood panel small snap crack prise](https://freesound.org/s/400653/) | LampEight |
@@ -295,14 +305,17 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Wind_Arctic_Storm_Breeze-013.wav](https://freesound.org/s/407024/) | erothebest |
 | [87. Respiración pesada.wav](https://freesound.org/s/409815/) | las98 |
 | [Fire.000924_0418.wav](https://freesound.org/s/410404/) | AlexanderChe |
+| [PipeBurst.wav](https://freesound.org/s/411691/) | deoking |
 | [WIND CROSSING REEDS - 2](https://freesound.org/s/411846/) | SamuelGremaud |
 | [Banging on a door.MP3](https://freesound.org/s/412857/) | SoundsForHim |
 | [Door Slam](https://freesound.org/s/413274/) | Timmeh515 |
 | [A Murder of Crows](https://freesound.org/s/414320/) | mikeegriffith |
 | [antwerpen duiven vleugels.wav](https://freesound.org/s/415019/) | NickPeeters |
+| [rain_tin_roof.flac](https://freesound.org/s/415236/) | Cheeseness |
 | [crow call Field recording with zoom h2n](https://freesound.org/s/418181/) | Garuda1982 |
 | [Ocean Waves Rough.mp3](https://freesound.org/s/418366/) | SomeoneCool14 |
 | [06 Tehoste_paperinrepiminen6.m4a](https://freesound.org/s/418907/) | ssalo |
+| [Rain.wav](https://freesound.org/s/420469/) | glitterglass |
 | [Back door slam.flac](https://freesound.org/s/421478/) | vacuumfan7072 |
 | [Fire_Crackle_2.wav](https://freesound.org/s/422741/) | KieranKeegan |
 | [Fire_Crackle_1.wav](https://freesound.org/s/422742/) | KieranKeegan |
@@ -313,6 +326,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Match strike 01](https://freesound.org/s/423809/) | scalywhale |
 | [Ignition of matches](https://freesound.org/s/424383/) | Maxyspb |
 | [Sound of the wind](https://freesound.org/s/425044/) | ritacataludo |
+| [Car Accident with Squeal and Crash](https://freesound.org/s/426021/) | HoBoTrails |
 | [Oven Door close 2 incheswav.wav](https://freesound.org/s/426389/) | Jbricker1997 |
 | [paper_rustle_2.wav](https://freesound.org/s/426815/) | StarTowerStudio |
 | [Forest Birds singing](https://freesound.org/s/427085/) | Maxyspb |
@@ -321,10 +335,12 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Spring Loaded Metal Door Creak Open Close 02](https://freesound.org/s/429130/) | leonelmail |
 | [Pasos Tierra.wav](https://freesound.org/s/429802/) | Camilo_Vargas13 |
 | [46. Exhalaciones.wav](https://freesound.org/s/430675/) | juanj105 |
+| [Big impact.wav](https://freesound.org/s/430977/) | AudioPapkin |
 | [Short Increasing Rumble](https://freesound.org/s/431390/) | epicdude959 |
 | [ACRYLIC NAILS TAPPING-St.R.wav](https://freesound.org/s/431535/) | AnnaFalzzzz |
 | [Pressing mic into bedsheets, crackling sponge rumble](https://freesound.org/s/431655/) | scenes |
 | [bird_2.wav](https://freesound.org/s/431748/) | 0b111 |
+| [June Thunder 180601_1418 (2).wav](https://freesound.org/s/432163/) | toiletrolltube |
 | [creaky hinge on the USS North Carolina](https://freesound.org/s/433749/) | ChrisReierson |
 | [Cars - truck idling and revving.wav](https://freesound.org/s/433866/) | jodybruchon |
 | [Retro Fridge](https://freesound.org/s/433998/) | Snake16547 |

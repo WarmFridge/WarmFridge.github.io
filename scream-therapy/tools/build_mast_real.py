@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The real sounds of "The Bigger They Are...": gales, a lift, climbing gear, creaking steel, springs and thunder.
-Usage: python3 tools/build_mast_real.py [wind lift hands steel falls]   (run after build_mast_audio.py, which still makes the radio's squelch)"""
+Usage: python3 tools/build_mast_real.py [wind lift hands steel falls storm climb drop]   (run after build_mast_audio.py, which still makes the radio's squelch)"""
 import sys
 import numpy as np
 from real import *
@@ -47,6 +47,39 @@ def falls():
     for a in (4.6, 9.4, 13.1, 16.2, 18.6): add(x, cut(33835, 0, .12, .6, a=.0003), a, 1.4); add(x, cut(119482, .50, 1.5, .8, tidy=True, a=.001), a, .8); add(x, cut(191766, .14, .8, .8, a=.02), a + .2, 1.1)
     x = x * e + ring(cut(344887, 0, 19., .8), d, 2.) * e ** 1.8 * 1.3; save('mast_falls', np.tanh(x * 1.5))
 
+def storm():
+    """Rain on steel, hard, and thunder from three distances."""
+    s = 12; x = np.tile(ring(cut(415236, 0, 9.9), 9., .8), 2)[:int(14 * SR)]
+    y = ring(x, s, 1.8) * .7 + ring(cut(243774, 2., 14., 1., lo=220), s, 1.8) + .55 * ring(cut(420469, 5., 14., 1.15, lo=260), s, 1.8)
+    for k in range(70): at_loop(y, ping(R.randint(4), rnd(1.5, 2.6))[:int(.3 * SR)], rnd(0, s), rnd(.03, .13))                                                                          # drops on the rungs
+    save('rain_loop', y)
+    x = zeros(11.); add(x, cut(399326, 5., 9., .9, a=.8, d=3.), 0, 1.); add(x, low(38, 3.5, .5), 1.9, .5); save('thunder0', lp(x, 900))                                                       # miles off
+    x = zeros(12.); add(x, cut(394071, 1.7, 9., .85, a=.05, d=3.), 0, 1.); add(x, cut(432163, .8, 7., .8, a=.2, d=3.), 1.2, .7); add(x, low(34, 4., 1.), .4, .9); save('thunder1', lp(x, 2600))
+    x = zeros(9.); add(x, cut(243757, 6.3, 7.5, .8, a=.004, d=3.), .05, .9); add(x, cut(240791, .4, 4.5, .75, a=.002, d=2.), 0, 1.2); add(x, low(40, 2.5, 1.), .05, 1.2); save('thunder2', np.tanh(x * 1.2))
+    x = zeros(8.); add(x, cut(430977, 0, 4., .8, a=.0004, d=2.), 0, 1.4); add(x, cut(394070, .85, 3.4, 1., a=.0004, d=1.5), .0, 1.6); add(x, cut(426021, 1.0, .9, 1.7, a=.0004, d=.5), 0, .9); add(x, cut(243757, 6.3, 6., .7, a=.01, d=3.), .25, 1.); add(x, low(30, 2.8, 1.8), 0, 2.); add(x, ping(1, .6), .02, .8); add(x, creak(5, .4, 3.), .6, .5); save('strike', np.tanh(x * 1.3))      # this one hits the mast
+
+def climb():
+    for i in range(3): x = zeros(.7); add(x, cut(332661, .01, .3, [1.5, 1.7, 1.4][i]), 0, .55); add(x, ping([0, 3, 1][i], [.7, .8, .6][i])[:int(.6 * SR)], .004, .45); add(x, cut(97167, [4.2, 1.2, 2.2][i], .25, 1.4, tidy=True, a=.02, d=.1), .01, .25); save(f'grab{i}', lp(x, 5200))      # a hand closing on wet steel
+    for i in range(4): x = zeros(.8); add(x, cut(332661, .01, .4, [1., .9, 1.1, .95][i]), 0, .8); add(x, clank([0, 3, 0, 4][i], [.75, .8, .85, .7][i])[:int(.7 * SR)], .003, .35); save(f'rung{i}', lp(x, 3000))                  # a boot on the next one
+    x = zeros(1.); add(x, cut(391767, .05, .7, .8, a=.02, d=.2), 0, .5); add(x, cut(97167, 4.2, .6, 1.2, tidy=True, a=.02, d=.2), .05, .6); save('grip_slip', x)
+    G = 405043; x = zeros(.9); add(x, cut(G, 24.43, .3, .95), .02, 1.); add(x, ping(0, 1.1)[:int(.5 * SR)], .07, .5); add(x, cut(364785, .49, .2, 1.2), .08, .3); save('ring_on', x)
+    x = zeros(1.2); add(x, cut(378297, .4, .9, 1.2, a=.01, d=.3), 0, 1.); add(x, cut(172624, 3.6, .8, 1.3, a=.01, d=.3), .05, .6); save('strap_rip', x)
+    x = zeros(2.2); add(x, cut(172624, 3.7, 1.6, 1., a=.004, d=.4), 0, 1.); add(x, cut(33835, 0, .12, .8, a=.0003), .55, 1.6); add(x, clank(4, .8), .57, .5); add(x, cut(191766, .14, .8, 1., a=.02), .62, 1.); save('strap_part', np.tanh(x * 1.2))
+    for i, (a, by) in enumerate(((1.2, .75), (4.8, .62), (9., .7))): x = cut(422859, a % 7, 4., by, a=1.3, d=2.2, lo=60); y = np.zeros(int(4.6 * SR)); add(y, x[:len(y)], 0, 1.); save(f'gust{i}', y)
+
+def drop():
+    """The lift comes to life, slips its brake, breaks its rope, and goes all the way down."""
+    x = zeros(3.2); add(x, clank(0, .8), 0, 1.); add(x, clank(3, .9), .2, .7); add(x, cut(117620, 13.5, 1.8, 1.1, a=.3, d=.4), .1, .9); add(x, cut(394673, .2, 1.4, .8, a=.05, d=.3), 1.1, 1.1); add(x, creak(3, .8), 1.7, .8); add(x, cut(33835, 0, .12, .7, a=.0003), 2.25, 1.8); add(x, cut(119482, .5, 1.5, .8, tidy=True, a=.001, d=.4), 2.25, 1.); add(x, ping(1, .8), 2.5, .7); save('lift_slips', np.tanh(x * 1.1))
+    x = zeros(2.6); add(x, cut(33835, 0, .12, .5, a=.0003), 0, 2.4); add(x, cut(191766, .14, .8, .8, a=.004), .02, 2.); add(x, clank(5, .5), 0, 1.6); add(x, cut(200990, .54, 2., 1.4, a=.002, d=.8), 0, 1.); add(x, low(36, .4, 1.), 0, 1.6); save('rope_goes', np.tanh(wet(x, 1.8, .2, 3400) * 1.1))
+    d = 9.; x = zeros(d); a = cut(406883, 1., 7., 1.1, a=.02, d=.4); a = np.tile(a, 3)[:int(d * SR)]; t = np.arange(len(x)) / SR; add(x, a, 0, 1.); add(x, np.tile(cut(392055, .1, 1.6, .9, a=.1, d=.3), 6)[:int(d * SR)], 0, .8)
+    at = 0.
+    while at < d - .8: add(x, clank(R.randint(6), rnd(.8, 1.3))[:int(.6 * SR)], at, rnd(.5, 1.1)); at += rnd(.08, .16) + .25 * (1 - min(at / 1.5, 1))                     # over the joints in the rails, faster and faster
+    e = np.exp(-t * .52); y = np.zeros_like(x); n = 16
+    for k in range(n): i, j = len(x) * k // n, min(len(x) * (k + 1) // n + 2000, len(x)); w = np.ones(j - i); w[:min(2000, j - i)] *= np.linspace(0, 1, 2000) if k else 1; w[-2000:] *= np.linspace(1, 0, 2000) if k < n - 1 else 1; y[i:j] += lp(x, 9000 * np.exp(-3.1 * k / n) + 300)[i:j] * w
+    save('lift_falls', y * e)
+    x = zeros(5.); add(x, cut(430977, 0, 4.5, .7, a=.002, d=2.), 0, 1.); [add(x, clank(k % 6, rnd(.5, .8)), .02 + .11 * k + .03 * k * k, .7 * .85 ** k) for k in range(8)]; add(x, cut(411691, .05, 1.2, .8, a=.004, d=.4), .02, .8); add(x, low(32, .9, 1.4), 0, 2.); save('lift_lands', lp(wet(x, 3.5, .5, 1500), 1100))
+    x = zeros(6.); add(x, cut(430977, 0, 4.5, .6, a=.0005, d=2.), 0, 1.4); add(x, cut(426021, 1., 1.4, .7, a=.0005, d=.6), 0, 1.); [add(x, clank(k % 6, rnd(.4, .7)), .03 + .14 * k + .04 * k * k, 1. * .85 ** k) for k in range(9)]; add(x, low(28, 1.4, 2.), 0, 2.4); save('it_lands', np.tanh(x * 1.2))      # and at the very end, you
+
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('wind', 'lift', 'hands', 'steel', 'falls'): globals()[f]()
+    for f in sys.argv[1:] or ('wind', 'lift', 'hands', 'steel', 'falls', 'storm', 'climb', 'drop'): globals()[f]()
     credits()

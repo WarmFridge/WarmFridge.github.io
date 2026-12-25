@@ -1,149 +1,64 @@
 {
- "_note": "Who says what in Warning Light. Moss runs the winch and talks over a handheld radio. Control is a long way off.",
- "speakers": {
-  "moss": {
-   "voice": "en_US-bryce-medium",
-   "pace": 1.1,
-   "pitch": -1.4,
-   "room": "radio"
+  "about": "The Bigger They Are... Moss runs the winch and talks over a handheld radio. Control is a long way off.",
+  "speakers": {
+    "moss":      {"like": "bm_george", "speed": 0.95, "feel": 0.50, "hold": 0.45, "room": "radio"},
+    "moss_busy": {"like": "bm_george", "speed": 1.00, "feel": 0.65, "hold": 0.40, "room": "radio"},
+    "moss_fast": {"like": "bm_george", "speed": 1.08, "feel": 1.10, "hold": 0.30, "room": "radio"},
+    "control":   {"like": "bf_isabella", "speed": 0.95, "feel": 0.35, "hold": 0.50, "room": "radio"}
   },
-  "moss_fast": {
-   "voice": "en_US-bryce-medium",
-   "pace": 0.92,
-   "pitch": -0.6,
-   "room": "radio"
-  },
-  "control": {
-   "voice": "en_GB-cori-high",
-   "pace": 1.12,
-   "pitch": -0.6,
-   "room": "radio"
+  "lines": {
+    "m0":  ["moss", "Moss to the mast. Pick up, would you? I'm on your hip."],
+    "m1":  ["moss", "Evening. The red lights have gone out, right at the top. There's two of them. I need you to go up and change the bulbs."],
+    "m2":  ["moss", "Yellow hook, on the rail in front of you. Clip it onto the ring, on the steel wire."],
+    "m3":  ["moss", "That's you clipped on. That strap would hold a car."],
+    "m3b": ["moss", "Near enough. That's you clipped on. That strap would hold a car."],
+    "m4":  ["moss", "Right, up you go. Three hundred metres."],
+    "m5":  ["moss", "You're higher than the church already."],
+    "m5b": ["moss", "It does creak. It's meant to. It's when it stops, I worry."],
+    "m6":  ["moss", "Hang on. She does that. It's an old winch."],
+    "m7":  ["moss", "Don't look at your feet. Everybody looks at their feet."],
+    "m8":  ["moss", "Here's the first one. I'll drop the front for you, so you can get at the bulb."],
+    "m9":  ["moss", "You'll have to lean out for it. Give the old one a quarter turn."],
+    "m9b": ["moss", "It's only stiff. Give it a pull, it'll come."],
+    "m10": ["moss", "Got it? Just let it go. There's nobody under you."],
+    "m11": ["moss", "There it is. Eight seconds. I always count."],
+    "m12": ["moss", "The new ones are in the bag, on your left."],
+    "m12b": ["moss", "That was the new one, wasn't it? There's a spare in the bag."],
+    "m13": ["moss", "There she is. I can see that from here."],
+    "m13b": ["moss", "Leave that one. We'll do it tomorrow."],
+    "t1":  ["moss", "Now the other one, at the very top. Take a bulb out of the bag, and hang it on your belt."],
+    "t1b": ["moss", "There's one on your belt already, look. That'll do."],
+    "t1c": ["moss", "That's it. Both hands free. Up we go."],
+    "t2":  ["moss_busy", "That's not me. It's cut out. Give me a second."],
+    "t3":  ["moss_busy", "It's only a fuse. I've nearly got it."],
+    "t4":  ["moss", "No. Look, you're nearly there. There are bars up the mast, right in front of you. You climb up and do it, and I'll have this going by the time you're back."],
+    "t4b": ["moss", "Take your hook with you. There's another ring, on the bars. Clip onto that one."],
+    "t4c": ["moss", "Hook first. The ring, on the bars."],
+    "t4d": ["moss", "That's it. You're on the mast now."],
+    "t5":  ["moss", "Reach out, and take hold of a bar. Then pull it down to you, and reach for the next."],
+    "t5b": ["moss", "The bars, in front of you. Close your hand on one, and pull it down."],
+    "t6":  ["moss", "That's the way. One hand, then the other. You can't fall. You're clipped on."],
+    "t7":  ["moss_busy", "I've nearly got it going. Two minutes."],
+    "o1":  ["moss_fast", "What was that? Was that the lift? Are you in it? Tell me you're not in it!"],
+    "o2":  ["moss_busy", "No. No, I can see you. You're on the bars. Oh, thank God."],
+    "o3":  ["moss_busy", "That was the only way down. Don't you move. I'm ringing somebody."],
+    "o4":  ["moss", "Forty minutes, they said. Get yourself up to the top, and get that lamp lit, so they can see where you are."],
+    "t8":  ["moss", "You'll feel it move, up there. It's meant to."],
+    "t9":  ["moss", "That's you at the top. Same again. Give the old one a quarter turn."],
+    "t10": ["moss", "Now the one on your belt."],
+    "t11": ["moss", "That's it. Both lit. They'll see that for miles. Now you just sit tight."],
+    "t11b": ["moss", "Never mind the lamp. They'll find you. Now you just sit tight."],
+    "t12": ["moss_busy", "Wind's getting up. Hold on to something."],
+    "m15": ["moss", "What's that ticking?"],
+    "m16": ["moss_fast", "That's not the winch. That's one of the stays. Keep still. Keep still!"],
+    "m17": ["moss_fast", "Oh, God. Are you there? I can see you moving. It's all right. It's still up."],
+    "m18": ["moss_busy", "It's only the top stay that's gone. The others are holding."],
+    "m19": ["moss_busy", "They're on their way. Thirty minutes. You can do thirty minutes."],
+    "m20": ["moss", "You're clipped on. You just hang on there."],
+    "m21": ["moss", "That's the next one."],
+    "m22": ["moss_fast", "I've got to move. I'm right underneath it. I'm sorry. I'm so sorry."],
+    "k1":  ["control", "Control to mast site. We've lost both the top lamps again."],
+    "k1b": ["control", "Control to mast site. There's still no light on the top."],
+    "k2":  ["control", "Could somebody go up and have a look?"]
   }
- },
- "lines": {
-  "m1": [
-   "moss",
-   "Evening. The red light's gone out, right at the top. I need you to go up and change the bulb."
-  ],
-  "m2": [
-   "moss",
-   "Yellow hook, on the rail in front of you. Clip it onto the steel wire."
-  ],
-  "m3": [
-   "moss",
-   "That's you clipped on. That strap would hold a car."
-  ],
-  "m3b": [
-   "moss",
-   "Near enough. That's you clipped on. That strap would hold a car."
-  ],
-  "m4": [
-   "moss",
-   "Right, up you go. Three hundred metres."
-  ],
-  "m5": [
-   "moss",
-   "You're higher than the church already."
-  ],
-  "m6": [
-   "moss",
-   "Hang on. She does that. It's an old winch."
-  ],
-  "m7": [
-   "moss",
-   "Don't look at your feet. Everybody looks at their feet."
-  ],
-  "m8": [
-   "moss",
-   "That's the top. I'll drop the front for you, so you can get at the bulb."
-  ],
-  "m9": [
-   "moss",
-   "You'll have to lean out for it. Give the old one a quarter turn."
-  ],
-  "m9b": [
-   "moss",
-   "It's only stiff. Give it a pull, it'll come."
-  ],
-  "m10": [
-   "moss",
-   "Got it? Just let it go. There's nobody under you."
-  ],
-  "m11": [
-   "moss",
-   "There it is. Eight seconds. I always count."
-  ],
-  "m12": [
-   "moss",
-   "The new one's in the bag, on your left."
-  ],
-  "m12b": [
-   "moss",
-   "That was the new one, wasn't it? There's a spare in the bag."
-  ],
-  "m13": [
-   "moss",
-   "There she is. I can see that from here."
-  ],
-  "m13b": [
-   "moss",
-   "Leave it. We'll do it tomorrow."
-  ],
-  "m14": [
-   "moss",
-   "Wind's getting up. Hold tight, I'm bringing you down."
-  ],
-  "m15": [
-   "moss",
-   "What's that ticking?"
-  ],
-  "m16": [
-   "moss_fast",
-   "That's not the winch. That's one of the stays. Keep still. Keep still!"
-  ],
-  "m17": [
-   "moss_fast",
-   "Oh, God. Are you there? I can see you moving. It's all right. It's still up."
-  ],
-  "m18": [
-   "moss",
-   "It's only the top stay that's gone. The others are holding."
-  ],
-  "m19": [
-   "moss",
-   "I can't bring you down. The cage has jammed. I've rung them. Forty minutes, they said."
-  ],
-  "m20": [
-   "moss",
-   "You're clipped on. You just hang on there."
-  ],
-  "m21": [
-   "moss",
-   "That's the next one."
-  ],
-  "m22": [
-   "moss_fast",
-   "I've got to move. I'm right underneath it. I'm sorry. I'm so sorry."
-  ],
-  "k1": [
-   "control",
-   "Control to mast site. We've lost the top lamp again."
-  ],
-  "k1b": [
-   "control",
-   "Control to mast site. There's still no light on the top."
-  ],
-  "k2": [
-   "control",
-   "Could somebody go up and have a look?"
-  ],
-  "m0": [
-   "moss",
-   "Moss to the mast. Pick up, would you? I'm on your hip."
-  ],
-  "m5b": [
-   "moss",
-   "It does creak. It's meant to. It's when it stops, I worry."
-  ]
- }
 }
