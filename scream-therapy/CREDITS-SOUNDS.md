@@ -10,7 +10,6 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [SNAP.aif](https://freesound.org/s/33835/) | donut |
 | [drip in the sink 1.wav](https://freesound.org/s/34268/) | Dalibor |
 | [''' 7.wav](https://freesound.org/s/47609/) | ReadeOnly |
-| [Metal Door Slam_SoundSmith.wav](https://freesound.org/s/48980/) | Lunardrive |
 | [rain on window.wav](https://freesound.org/s/54964/) | Northern Rebel |
 | [crow1.wav](https://freesound.org/s/54973/) | davidworksonline |
 | [Ship groans in harbour.wav](https://freesound.org/s/73257/) | jakobhandersen |
@@ -30,6 +29,9 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Wooden Door Squeaking Short 3.aif](https://freesound.org/s/104095/) | RutgerMuller |
 | [Wooden Door Squeaking Short 2.aif](https://freesound.org/s/104098/) | RutgerMuller |
 | [Metal Radiator Tapped.aif](https://freesound.org/s/104370/) | RutgerMuller |
+| [TubeSqueak03_NTG3.wav](https://freesound.org/s/109825/) | uwesoundboiz |
+| [TubeSqueak04_NTG3.wav](https://freesound.org/s/109826/) | uwesoundboiz |
+| [TubeSqueak09_NTG3.wav](https://freesound.org/s/109831/) | uwesoundboiz |
 | [wind_howling_01.wav](https://freesound.org/s/113173/) | Fasolt |
 | [wind_howling_03.wav](https://freesound.org/s/113175/) | Fasolt |
 | [Clock Tick.wav](https://freesound.org/s/116636/) | Zermonth |
@@ -43,12 +45,12 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [wood stove latch.wav](https://freesound.org/s/125343/) | adeluc4 |
 | [Door creak 2.wav](https://freesound.org/s/125956/) | Ryding |
 | [lightbulb_smash.wav](https://freesound.org/s/126465/) | pillonoise |
-| [Leather.wav](https://freesound.org/s/127555/) | romulofs |
 | [Ocean and Fog Horn.wav](https://freesound.org/s/128093/) | shepardr |
 | [Unlock and Lock the Front door.wav](https://freesound.org/s/128178/) | FunnyMan374 |
 | [Black Bird/Crow](https://freesound.org/s/129264/) | stair |
 | [paloma.wav](https://freesound.org/s/129355/) | Bernardomatasoto |
 | [Explosion and Rubble/Debris](https://freesound.org/s/132929/) | CkSned |
+| [thump (on carpet)](https://freesound.org/s/133282/) | animationIsaac |
 | [CricketFallEveningNov2011.wav](https://freesound.org/s/134772/) | kvgarlic |
 | [Dump Truck](https://freesound.org/s/134897/) | jberkuta14 |
 | [birds-incl-woodpigeon-crow.wav](https://freesound.org/s/135777/) | echobones |
@@ -104,7 +106,6 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [drill.wav](https://freesound.org/s/193059/) | Nomadyag |
 | [Bubble Wrap Crumple](https://freesound.org/s/199925/) | thedapperdan |
 | [Hand Bell.wav](https://freesound.org/s/200318/) | WebbFilmsUK |
-| [Freezer hum.wav](https://freesound.org/s/200978/) | NHumphrey |
 | [rayjensen - thunder-crack 41k 16bit mono.wav](https://freesound.org/s/200990/) | rayjensen |
 | [Bees.wav](https://freesound.org/s/201613/) | peachmaster |
 | [breathing](https://freesound.org/s/202271/) | dragdark |
@@ -113,6 +114,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Matches.WAV](https://freesound.org/s/205096/) | jadend2 |
 | [Seagulls_Circling.wav](https://freesound.org/s/207131/) | ahill86 |
 | [pigeon_take_off](https://freesound.org/s/207387/) | sinewave1kHz |
+| [Thump.wav](https://freesound.org/s/207824/) | Macif |
 | [jacket zipping and rustling](https://freesound.org/s/208689/) | Ownederd |
 | [Glass smash under boot (+ footsteps)](https://freesound.org/s/208696/) | peridactyloptrix |
 | [20131203_Closing Locker _ZoomH2nXY.wav](https://freesound.org/s/209656/) | Soundscape_Leuphana |
@@ -183,6 +185,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Bubbles.wav](https://freesound.org/s/332658/) | vjoe1985 |
 | [big thud.wav](https://freesound.org/s/332661/) | Reitanna |
 | [big thud3.wav](https://freesound.org/s/332667/) | Reitanna |
+| [big thud2.wav](https://freesound.org/s/332668/) | Reitanna |
 | [Metal Shed Door Close 1](https://freesound.org/s/334683/) | Yoyodaman234 |
 | [music box - wind up 03.wav](https://freesound.org/s/336606/) | Anthousai |
 | [shell crunch - wide 05.wav](https://freesound.org/s/336625/) | Anthousai |
@@ -251,7 +254,6 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Wet Sloppy Eating.wav](https://freesound.org/s/382673/) | bbrocer |
 | [Woman scream.wav](https://freesound.org/s/384213/) | Vidrik |
 | [S010_Engine_Idle_Mono.wav](https://freesound.org/s/385929/) | Pól |
-| [Air compressor - Start run](https://freesound.org/s/386140/) | ldezem |
 | [Forge - Adding coal shortest](https://freesound.org/s/386145/) | ldezem |
 | [Chain pulley 750kg - Pulled up 1 short](https://freesound.org/s/386172/) | ldezem |
 | [Wood - Chopping 1 snappy](https://freesound.org/s/386224/) | ldezem |
@@ -260,6 +262,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Fabric Flap.wav](https://freesound.org/s/389170/) | akennedybrewer |
 | [Crows-Clean_mixdown.wav](https://freesound.org/s/389609/) | 16coreyn |
 | [Thump; close.wav](https://freesound.org/s/389665/) | TylerAM |
+| [Sink; turns on and off; close.wav](https://freesound.org/s/389669/) | TylerAM |
 | [Squeaky Wheels.wav](https://freesound.org/s/389687/) | meggiepie |
 | [Breaking Glass Window.wav](https://freesound.org/s/389793/) | krnash |
 | [Tearing Paper.wav](https://freesound.org/s/389806/) | krnash |
@@ -293,9 +296,12 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Splash into water](https://freesound.org/s/399577/) | WolffVisuals |
 | [oheň kamna.wav](https://freesound.org/s/400414/) | speedyrce |
 | [Wood panel small snap crack prise](https://freesound.org/s/400653/) | LampEight |
+| [metallic thumps.wav](https://freesound.org/s/400866/) | eardeer |
 | [Deep Thumps.wav](https://freesound.org/s/400997/) | eardeer |
 | [GateShutThumps.wav](https://freesound.org/s/401041/) | eardeer |
+| [AlmostThereThumps.wav](https://freesound.org/s/401126/) | eardeer |
 | [humlor i trädgården](https://freesound.org/s/401194/) | straget |
+| [GettingCloserThumps.wav](https://freesound.org/s/401198/) | eardeer |
 | [Man gasp of breath](https://freesound.org/s/401333/) | ckvoiceover |
 | [SFX_Steps_Gravel_Run.wav](https://freesound.org/s/401346/) | GiocoSound |
 | [splatter.wav](https://freesound.org/s/402402/) | MattLeschuck |
@@ -344,6 +350,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [06 Tehoste_paperinrepiminen6.m4a](https://freesound.org/s/418907/) | ssalo |
 | [Rain.wav](https://freesound.org/s/420469/) | glitterglass |
 | [Back door slam.flac](https://freesound.org/s/421478/) | vacuumfan7072 |
+| [Shower Head 1 Run Stop.wav](https://freesound.org/s/421519/) | clgood |
 | [Fire_Crackle_2.wav](https://freesound.org/s/422741/) | KieranKeegan |
 | [Fire_Crackle_1.wav](https://freesound.org/s/422742/) | KieranKeegan |
 | [Fire_Crackle_01.wav](https://freesound.org/s/422851/) | IPaddeh |
@@ -359,6 +366,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [BURP - 2](https://freesound.org/s/426740/) | SamuelGremaud |
 | [paper_rustle_2.wav](https://freesound.org/s/426815/) | StarTowerStudio |
 | [Forest Birds singing](https://freesound.org/s/427085/) | Maxyspb |
+| [BATHROOM FAUCET.wav](https://freesound.org/s/427298/) | tmrobin1 |
 | [Glass Tap](https://freesound.org/s/427389/) | zembacraftworks |
 | [Rain knocking on the window sill - downpour .wav](https://freesound.org/s/427549/) | crazyadamos |
 | [Spring Loaded Metal Door Creak Open Close 02](https://freesound.org/s/429130/) | leonelmail |
@@ -373,7 +381,6 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Pressing mic into bedsheets, crackling sponge rumble](https://freesound.org/s/431655/) | scenes |
 | [bird_2.wav](https://freesound.org/s/431748/) | 0b111 |
 | [June Thunder 180601_1418 (2).wav](https://freesound.org/s/432163/) | toiletrolltube |
-| [creaky hinge on the USS North Carolina](https://freesound.org/s/433749/) | ChrisReierson |
 | [Cars - truck idling and revving.wav](https://freesound.org/s/433866/) | jodybruchon |
 | [Retro Fridge](https://freesound.org/s/433998/) | Snake16547 |
 | [Bird, Robin Isolated](https://freesound.org/s/434024/) | JohnsonBrandEditing |

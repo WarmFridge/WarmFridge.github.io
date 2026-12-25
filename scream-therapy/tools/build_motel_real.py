@@ -5,7 +5,7 @@ import sys
 import numpy as np
 from real import *
 THUD = ((401041, 3.54), (330523, .0), (389665, .46), (330523, .52))      # dull heavy knocks: this scene has its own, no other uses them
-WOOD = ((427298, .62), (418523, 2.18), (389669, .0))
+WOOD = ((330523, .0), (330523, .52), (401041, .18))
 
 def room():
     s = 8; save('fridge_loop', ring(cut(434344, .5, 11.), s, 2.) + .7 * ring(cut(433998, 3., 12.), s, 2.))
@@ -42,7 +42,7 @@ def paper():
     x = zeros(1.2); [add(x, cut(344433, b, .07, 1.1, a=.002, d=.03), a, g) for a, g, b in ((0, .5, .4), (.09, .8, 1.9), (.16, .5, 4.3), (.4, 1., 7.6), (.47, .6, 15.6), (.8, .5, 18.1))]; save('paper_tick', x)
 
 def bath():
-    x = zeros(1.1); add(x, cut(104098, .2, 1.0, 1.2, tidy=True, a=.05, d=.1), 0, 1.); add(x, cut(402461, 9.8, .5), .45, .5); add(x, cut(125343, 2.33, .16), .82, .7); save('tap_turn', wet(x, .6, .2))
+    for i, (k, d) in enumerate(((109826, .5), (109831, .62), (109825, .46))): x = zeros(1.2); add(x, cut(k, 0, d, .55, a=.01, d=.06), 0, 1.); add(x, lp(cut(k, 0, d, .30, a=.02, d=.1), 2600), .02, .5); add(x, cut(125343, 2.33, .16, .8), .72, .45); add(x, lp(cut(421519, .72, .7, .6, a=.2, d=.3), 900), .25, .35); save(f'tap_turn{i}', wet(x, .5, .16))      # rust, turned by hand
     x = zeros(3.4); add(x, cut(144275, 8.05, 1.4, .8, tidy=True, a=.01), 0, 1.); add(x, cut(137028, .03, .9, .7), .85, 1.5); add(x, cut(102702, 1.5, 2.2, .8, a=.1, d=.3), .4, .5); add(x, cut(144275, 2.1, .8, .75, tidy=True), 1.9, .9); add(x, cut(137028, .03, .9, .55), 2.3, .9); save('gurgle', wet(x, 1., .25, 3200))
     for i, hits in enumerate((((0, 1.4),), ((0, 1.2), (.13, .9)), ((0, 1.), (.09, 1.2), (.2, .7)))): x = zeros(1.7); [(add(x, cut([369112, 369110, 369081][i], .055 if i < 2 else .035, .6, [.75, .8, .7][i], a=.0005), a, g), add(x, cut(104370, 4.29, .6, a=.001, d=.3), a, .3 * g)) for a, g in hits]; save(f'pipe_knock{i}', wet(x, .9, .22, 3000))
     x = zeros(1.6); y = cut(167118, .28, .6, .85, a=.004, d=.4); add(x, y, 0, 1.2); add(x, cut(137028, .1, .6, 1.1, lo=200), .10, .7); [add(x, cut(34268, .41 + 1.4 * (k % 2), .2, rnd(.9, 1.2)), .40 + 1.1 * rnd(0, 1) ** 1.5, rnd(.1, .3)) for k in range(5)]; save('shower_cough', wet(x, .8, .25))

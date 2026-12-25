@@ -49,8 +49,8 @@ var _loops := {}
 var _phone := 0                          # 0 on the wall, 1 in your hand, 2 let go of
 var _ringing := false
 var _have := {}                          # hand -> [node, transform in the hand]
-var _off := .12                          # how much of the wallpaper has come away
-var _end := Vector3(0, -.15, .08)
+var _off := .19                          # how much of the wallpaper has come away
+var _end := Vector3(0, -.24, .10)
 var _pulled := false
 var _torn := false
 var _can_peel := false
@@ -92,12 +92,12 @@ func run() -> void:
 	for _i in 4: await get_tree().process_frame
 	for n in ["hole", "burst", "gap", "fall", "pool", "walls", "bowl", "geyser", "chest", "lampbugs"]: _amount(n, 0.0)
 	await prepare()
-	if from == "": await _arrive()
-	if from in ["", "wall"]: await _wall()
-	if from in ["", "wall", "burst"]: await _burst()
-	if from in ["", "wall", "burst", "bath"]: await _hide()
-	if from in ["", "wall", "burst", "bath", "tap"]: await _wash()
-	if from in ["", "wall", "burst", "bath", "tap", "pour"]: await _pour()
+	if from in ["", "ear"]: await _arrive()
+	if from in ["", "ear", "wall"]: await _wall()
+	if from in ["", "ear", "wall", "burst"]: await _burst()
+	if from in ["", "ear", "wall", "burst", "bath"]: await _hide()
+	if from in ["", "ear", "wall", "burst", "bath", "tap"]: await _wash()
+	if from in ["", "ear", "wall", "burst", "bath", "tap", "pour"]: await _pour()
 	await _drain()
 	await _after()
 	finished.emit()
@@ -105,10 +105,11 @@ func run() -> void:
 # ================================================================ the script
 
 func _arrive() -> void:
-	_room_loops(); tween(3.0, func(v): _black = v, 1.0, 0.0); await wait(2.6)
-	Snd.play("tube_tick", tube, -4.0, "World", 1.2); _tube = .25; await wait(1.6)
+	_room_loops(); tween(3.0 if from == "" else .1, func(v): _black = v, 1.0, 0.0)
+	if from == "": await wait(2.6); Snd.play("tube_tick", tube, -4.0, "World", 1.2); _tube = .25; await wait(1.6)
 	_ringing = true; _ring(); await wait(1.2); _send(0)
-	if not await _until(func(): return _phone == 1, 20.0): _pick_up_for_you()
+	if from == "ear": _pick_up_for_you()
+	elif not await _until(func(): return _phone == 1, 20.0): _pick_up_for_you()
 	_ringing = false; _send(1); _call = true
 	# Somebody very quiet on the line, so you bring it to your ear.
 	await wait(.45); Snd.play("n7", handset, -9.0, "World", .30); await _in_one_ear()
@@ -147,16 +148,16 @@ func _swim(_a: float, to: float, sec: float) -> void: tween(sec, func(v): _black
 
 ## It leaves past your cheek, takes one turn round your face and goes home: in under the loose corner of the wallpaper.
 func _flies_off(side: float) -> void:
-	var fly := Node3D.new(); add_child(fly); var o := _single("roach", 1.25, 7); fly.add_child(o); o.rotation.y = PI; o.visible = true; var wings: Array[MeshInstance3D] = []
-	for s: float in [1.0, -1.0]: var w := MeshInstance3D.new(); var q := SphereMesh.new(); q.radius = .5; q.height = 1.0; q.radial_segments = 12; q.rings = 6; w.mesh = q; var m := StandardMaterial3D.new(); m.albedo_color = Color(.32, .19, .09, .42); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = .3; w.material_override = m; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fly.add_child(w); wings.append(w); w.set_meta("s", s)
+	var fly := Node3D.new(); add_child(fly); var o := _single("roach", 1.8, 7); fly.add_child(o); o.rotation.y = PI; o.visible = true; var wings: Array[MeshInstance3D] = []
+	for s: float in [1.0, -1.0]: var w := MeshInstance3D.new(); var q := SphereMesh.new(); q.radius = .5; q.height = 1.0; q.radial_segments = 12; q.rings = 6; w.mesh = q; var m := StandardMaterial3D.new(); m.albedo_color = Color(.62, .46, .27, .55); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = .3; w.material_override = m; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fly.add_child(w); wings.append(w); w.set_meta("s", s)
 	var c := p.cam.global_transform.orthonormalized(); var f := -c.basis.z; f.y = 0.0; f = f.normalized(); var x := f.cross(Vector3.UP) * side; var e := c.origin; var land := STRIP + Vector3(.10, .035, -.012); var path := Curve3D.new(); path.bake_interval = .02
-	var pts: Array[Vector3] = [_ear_spot(side), e + x * .17 + f * .04, e + x * .24 + f * .26 + Vector3(0, .03, 0), e + f * .42 + Vector3(0, .05, 0), e - x * .22 + f * .36 - Vector3(0, .02, 0), e - x * .10 + f * .52 + Vector3(0, .16, 0), e + x * .34 + f * .34 + Vector3(0, .06, 0), e + x * .46 - f * .06 + Vector3(0, .10, 0), land + Vector3(-.10, .12, -.30), land]
+	var pts: Array[Vector3] = [_ear_spot(side), e + x * .17 + f * .04, e + x * .20 + f * .20 + Vector3(0, .01, 0), e + f * .29 - Vector3(0, .01, 0), e - x * .17 + f * .27 - Vector3(0, .05, 0), e - x * .06 + f * .36 + Vector3(0, .07, 0), e + x * .25 + f * .26 + Vector3(0, .05, 0), e + x * .46 - f * .06 + Vector3(0, .10, 0), land + Vector3(-.10, .12, -.30), land]
 	for i in pts.size(): var d := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]) * .18; path.add_point(pts[i], -d, d)
 	var L := path.get_baked_length(); var v := Snd.play("fly_loop", fly, 2.0, "World", .30); var at := 0.0; var was := pts[0]
 	while at < L:
-		var dt := get_process_delta_time(); at = minf(at + dt * (1.05 if at < L * .55 else 1.5), L); var q := path.sample_baked(at, true) + Vector3(sin(_now * 31.0), sin(_now * 37.0 + 1.0), sin(_now * 29.0 + 2.0)) * .004; var go := q - was; was = q; fly.global_position = q
+		var dt := get_process_delta_time(); at = minf(at + dt * (.72 if at < L * .50 else 1.5), L); var q := path.sample_baked(at, true) + Vector3(sin(_now * 31.0), sin(_now * 37.0 + 1.0), sin(_now * 29.0 + 2.0)) * .004; var go := q - was; was = q; fly.global_position = q
 		if go.length() > .0004: fly.global_basis = Basis(fly.global_basis.get_rotation_quaternion().slerp((Basis.looking_at(go.normalized(), Vector3.UP) * Basis(Vector3.RIGHT, .5)).get_rotation_quaternion(), 1.0 - exp(-dt * 14.0)))
-		for w in wings: var s: float = w.get_meta("s"); var a := sin(_now * 210.0) * .9 + .25; w.transform = Transform3D(Basis(Vector3.UP, -.35 * s) * Basis(Vector3.BACK, a * s), Vector3(.003 * s, .004, -.003)) * Transform3D(Basis.from_scale(Vector3(.027, .0006, .011)), Vector3.ZERO); w.position += w.basis.orthonormalized().x * .014 * s
+		for w in wings: var s: float = w.get_meta("s"); var a := sin(_now * 210.0) * .9 + .25; w.transform = Transform3D(Basis(Vector3.UP, -.35 * s) * Basis(Vector3.BACK, a * s), Vector3(.003 * s, .004, -.003)) * Transform3D(Basis.from_scale(Vector3(.040, .0008, .016)), Vector3.ZERO); w.position += w.basis.orthonormalized().x * .021 * s
 		await get_tree().process_frame
 	Snd.stop(v); for w in wings: w.visible = false
 	Snd.play("paper_tick", land, 4.0, "World", 1.0); _flap = 1.0; fly.global_basis = Basis(Vector3.LEFT, Vector3.FORWARD, Vector3.DOWN).inverse(); fly.look_at_from_position(land, land + Vector3(0, -1, 0), Vector3.FORWARD); Snd.play("scuttle0", land, 2.0, "World", 1.0); at = 0.0
@@ -226,7 +227,7 @@ func _wash() -> void:
 	while _turn < 1.0 and _now - t0 < 28.0:
 		await wait(.1); i += 1
 		if i % 38 == 0 and _turn < .1: Snd.play("tap_drip%d" % (randi() % 3), HEAD + Vector3(0, -1.8, 0), 2.0, "World", 1.0)
-	if _turn < 1.0: Snd.play("tap_turn", tap, 0.0); create_tween().tween_property(self, "_turn", 1.0, 1.2); await wait(1.3)
+	if _turn < 1.0: Snd.play("tap_turn0", tap, 0.0); create_tween().tween_property(self, "_turn", 1.0, 1.2); await wait(1.3)
 	_turn = 1.0; _can_turn = false
 
 func _pour() -> void:
@@ -647,7 +648,7 @@ func _taps(dt: float) -> void:
 			var k := h.turned().x; var a := atan2(k.y, k.z); var q := h.grip() - tap.global_position; if Vector2(q.y, q.z).length() > .03: a = atan2(q.y, q.z)
 			if _turn_from.has(h):
 				var d := absf(wrapf(a - _turn_from[h], -PI, PI)); if d < .7: _turn += d / 2.6; _squeak += d
-				if _squeak > .8: _squeak = 0.0; Snd.play("tap_turn", tap, -2.0, "World", 1.0, randf_range(.9, 1.1)); h.buzz(.4, .10)
+				if _squeak > .8: _squeak = 0.0; Snd.play("tap_turn%d" % (randi() % 3), tap, -2.0, "World", 1.0, randf_range(.9, 1.1)); h.buzz(.4, .10)
 			_turn_from[h] = a; _turn += dt * .10
 	_turn = minf(_turn, 1.0); tap.rotation = Vector3(0, PI * .5, 0); tap.rotate_object_local(Vector3.BACK, -_turn * 3.6)
 var _squeak := .5

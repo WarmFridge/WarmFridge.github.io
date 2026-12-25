@@ -104,7 +104,8 @@ func _rub(dt: float) -> void:
 	for k in 2:
 		var h := p.hands[k]
 		if h.has_meta("pose"):
-			for j in range(1, 25): _deep["hand"] = maxf(_deep["hand"], (h.walls.call(h.shown[j], .006) as Vector3).length())
+			var worst := 0.0; for j in range(1, 25): worst = maxf(worst, (h.walls.call(h.shown[j], .006) as Vector3).length())
+			_deep["hand"] = maxf(_deep["hand"], worst); _deep["n"] = _deep.get("n", 0.0) + 1.0; _deep["bad"] = _deep.get("bad", 0.0) + (1.0 if worst > .012 else 0.0)
 			if _were[k] != Vector3.ZERO: _deep["jump"] = maxf(_deep["jump"], h._shift.distance_to(_were[k]))
 		_were[k] = h._shift
 	_deep["head"] = maxf(_deep["head"], (p.walls.call(p.eye(), .12) as Vector3).length())
@@ -114,7 +115,7 @@ func _rub(dt: float) -> void:
 	for k in 2:
 		var h := p.hands[k]; var was: Transform3D = h.get_meta("pose", Transform3D(Basis.IDENTITY, p.eye())); var b := Basis.from_euler(Vector3(sin(_t * .9 + k) * 1.2, _t * .4 + k, sin(_t * .7) * 1.0)); if h.left: b = b * Basis.from_scale(Vector3(-1, 1, 1))
 		h.set_meta("pose", Transform3D(b, was.origin + (p.eye() + p.cam.global_basis * (_goals[k] as Vector3) - was.origin).limit_length(dt * 2.2))); h.set_meta("curl", .3 + .3 * sin(_t * .5))
-	if Engine.get_process_frames() % 600 == 0: print("RUB %.0f s: deepest hand %.1f mm, deepest head %.1f mm, biggest step of a hand %.1f mm" % [_t, _deep["hand"] * 1000.0, _deep["head"] * 1000.0, _deep["jump"] * 1000.0])
+	if Engine.get_process_frames() % 600 == 0: print("RUB %.0f s: a hand more than 12 mm in %.2f %% of the time, deepest hand %.1f mm, deepest head %.1f mm, biggest step of a hand %.1f mm" % [_t, 100.0 * _deep.get("bad", 0.0) / maxf(_deep.get("n", 1.0), 1.0), _deep["hand"] * 1000.0, _deep["head"] * 1000.0, _deep["jump"] * 1000.0])
 
 func _cover() -> void:
 	var u := _t - cover
