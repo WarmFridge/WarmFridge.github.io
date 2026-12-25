@@ -411,7 +411,7 @@ def gown():
         if k == 1: return (noise(p * 420) - .5) * .00022
         return (noise(p * V(90, 45, 90)) - .5) * .0030 + (noise(p * V(210, 100, 210)) - .5) * .0010
     bake('gown', shells, 2048, paint, fine, b, .034, 1.0, weights, detail=2.0)
-    tuck()
+    tuck(); collar()
 
 def tuck():
     """The edge of each arm hole goes in under the sleeve that is sewn over it, and where the box cut a nick in the skirt it is drawn shut. Changes art/gown.glb where it lies, once."""
@@ -431,28 +431,100 @@ def tuck():
         q[near, 0] = np.where(np.abs(v[near, 0]) > .213, s * .213, v[near, 0])
     v[:] = q; open(f, 'wb').write(b); print('tucked', int(cut.sum()), 'points of a nick closed')
 
-# An apron for a man who expects to be splashed: the front of the gown, a little further out, with the same bones. Its outline is in the picture.
-def apron():
+def raw(f):
+    """A model written by sculpt.py, as numbers: points, normals, tangents, uv, bones, weights, triangles, and its description."""
     import json, struct
-    from sculpt import OUT, write_glb, save_png
-    b = open(os.path.join(OUT, 'gown.glb'), 'rb').read(); L = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + L]); off = 28 + L
+    b = open(f, 'rb').read(); L = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + L]); off = 28 + L
     def acc(i):
         a = j['accessors'][i]; bv = j['bufferViews'][a['bufferView']]; n = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]; return np.frombuffer(b, {5126: np.float32, 5121: np.uint8, 5123: np.uint16, 5125: np.uint32}[a['componentType']], a['count'] * n, off + bv.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, n)
-    pr = j['meshes'][0]['primitives'][0]; at = pr['attributes']; v, n, idx, w = acc(at['POSITION']).astype(float), acc(at['NORMAL']).astype(float), acc(at['JOINTS_0']), acc(at['WEIGHTS_0']) / 255.; t = acc(pr['indices']).reshape(-1, 3).astype(int)
+    pr = j['meshes'][0]['primitives'][0]; at = pr['attributes']; w = [acc(at['JOINTS_0']), acc(at['WEIGHTS_0']) / 255.] if 'JOINTS_0' in at else [None, None]
+    return [acc(at['POSITION']).astype(float), acc(at['NORMAL']).astype(float), acc(at['TANGENT']).astype(float), acc(at['TEXCOORD_0']).astype(float), *w, acc(pr['indices']).reshape(-1, 3).astype(int)], j
+
+def over(v, t, xz):
+    """How high something is, from above."""
+    from embreex import rtcore_scene as rs
+    from embreex.mesh_construction import TriangleMesh
+    sc = rs.EmbreeScene(); TriangleMesh(sc, v[t].astype(np.float32)); o = np.stack([xz[:, 0], np.full(len(xz), 1.9), xz[:, 1]], 1).astype(np.float32); h = sc.run(o, np.tile(np.array([0, -1, 0], np.float32), (len(xz), 1)), query='DISTANCE'); return 1.9 - np.where(h > 1.5, np.nan, h)
+
+def strip(rows, uv):
+    """Rows of points to a surface with smooth normals. Every row the same length; closed the long way when the first and the last row are the same."""
+    P = np.asarray(rows, float); A, B = P.shape[:2]; ring = np.abs(P[0] - P[-1]).max() < 1e-6; along = np.gradient(P, axis=0)
+    if ring: along[0] = along[-1] = (P[1] - P[-2]) / 2
+    n = np.cross(np.gradient(P, axis=1), along); n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-12; tg = along - n * (along * n).sum(-1, keepdims=True); tg /= np.linalg.norm(tg, axis=-1, keepdims=True) + 1e-12
+    i, k = np.meshgrid(np.arange(A - 1), np.arange(B - 1), indexing='ij'); a = (i * B + k).ravel(); t = np.concatenate([np.stack([a, a + 1, a + B], 1), np.stack([a + 1, a + B + 1, a + B], 1)])
+    fn = np.cross(P.reshape(-1, 3)[t[:, 1]] - P.reshape(-1, 3)[t[:, 0]], P.reshape(-1, 3)[t[:, 2]] - P.reshape(-1, 3)[t[:, 0]])
+    if (fn * n.reshape(-1, 3)[t[:, 0]]).sum() < 0: t = t[:, [0, 2, 1]]
+    return P.reshape(-1, 3), n.reshape(-1, 3), np.c_[tg.reshape(-1, 3), np.ones(A * B)], np.asarray(uv, float).reshape(-1, 2), t
+
+def borrow(v, idx, w, at, names):
+    """The bones of whatever is nearest."""
+    from scipy.spatial import cKDTree
+    d, i = cKDTree(v).query(at, k=12); g = 1 / (d + .004); W = np.zeros((len(at), names))
+    for a in range(12):
+        for q in range(4): np.add.at(W, (np.arange(len(at)), idx[i[:, a], q]), w[i[:, a], q] * g[:, a])
+    return W / W.sum(1, keepdims=True)
+def four(W): i = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, i, 1); return i, w / w.sum(1, keepdims=True)
+
+NECK = V(0, 0, -.012)
+def collar():
+    """A bound neckline, sewn on top of the hole in the gown. Its inner edge goes with the neck and its outer edge with the shoulders. Changes art/gown.glb where it lies."""
+    from sculpt import OUT, write_glb
+    from scipy.ndimage import gaussian_filter1d as soft
+    f = os.path.join(OUT, 'gown.glb'); (v, n, tg, uv, idx, w, t), j = raw(f); first = j.get('extras', {}).get('collar', len(v)); keep = (t < first).all(1); v, n, tg, uv, idx, w, t = v[:first], n[:first], tg[:first], uv[:first], idx[:first], w[:first], t[keep]
+    A = 56; th = np.linspace(0, 2 * np.pi, A + 1); d = np.stack([np.sin(th), np.cos(th)], 1); R = np.linspace(.061, .112, 40); hi = np.stack([over(v, t, d * r + NECK[[0, 2]]) for r in R]); hi = np.where(np.isnan(hi), np.nanmin(hi, 0), hi)
+    S = np.stack([soft(np.r_[q[:-1], q[:-1], q[:-1]], 1.5)[A:2 * A + 1] for q in hi])
+    top = S[R < .080].max(0) + .0045; top = soft(np.r_[top[:-1], top[:-1], top[:-1]], 2.)[A:2 * A + 1]; rows = []; tape = [(.0570, -.0130), (.0600, -.0015), (.0622, .0012), (.0650, .0022), (.0680, .0014), (.0700, -.0008), (.0708, -.0030), (.0716, -.0036)]
+    for a in range(A + 1):                                         # over the edge of the hole, and then 18 mm down the gown, a cloth's thickness above it
+        P = [(r, top[a] + y) for r, y in tape]; g = np.stack([R, S[:, a]], 1); dn = np.gradient(g, axis=0); nn = np.stack([-dn[:, 1], dn[:, 0]], 1); nn /= np.linalg.norm(nn, axis=1)[:, None]; g = np.r_[[P[-1]], (g + nn * .0026)[R > P[-1][0] + .004]]
+        far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(g, axis=0), axis=1))]; k = np.linspace(0, .020, 8)[1:]; P += [(np.interp(q, far, g[:, 0]), np.interp(q, far, g[:, 1])) for q in k]; r, y = P[-1]; q = np.argmin(np.abs(R - r)); P += [(r - nn[q, 0] * .0022 + dn[q, 0] * .2, y - nn[q, 1] * .0022 + dn[q, 1] * .2), (r - nn[q, 0] * .0080, y - nn[q, 1] * .0080)]
+        rows.append(P)
+    rows = np.array(rows); rows[:-1, 8:] = np.stack([soft(np.concatenate([rows[:-1, 8:, c]] * 3), 1.2, axis=0)[A:2 * A] for c in (0, 1)], -1); rows[-1] = rows[0]; rows = np.stack([d[:, None, 0] * rows[..., 0], rows[..., 1], d[:, None, 1] * rows[..., 0] + NECK[2]], -1)
+    s = np.linspace(0, 1, A + 1) * 6; back_forth = np.abs((s % 2) - 1); across = np.r_[0, np.cumsum(np.linalg.norm(np.diff(rows[0], axis=0), axis=1))]; uv2 = np.stack(np.broadcast_arrays(.180 + .095 * back_forth[:, None], .335 + across[None, :] / 1.57), -1)
+    P, N, T, U, F2 = strip(rows, uv2); names = len(j['nodes']) - 1; node = [q['name'] for q in j['nodes'][1:]]; W = borrow(v, idx, w, P, names); r = np.hypot(P[:, 0], P[:, 2] - NECK[2]); y = P[:, 1] - 1.665
+    st = lambda a, b, z: np.clip((z - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((z - a) / (b - a), 0, 1)); hug = 1 - st(.066, .092, r); low_ = NECK_W(y); W0 = np.zeros_like(W); W0[:, node.index('neck')] = low_; W0[:, node.index('head')] = 1 - low_; i4, w4 = four(W * (1 - hug)[:, None] + W0 * hug[:, None])
+    m = len(v); write_glb('gown', np.r_[v, P], np.r_[t, F2 + m], np.r_[n, N], np.r_[tg, T], np.r_[uv, U], bones_of(j), (np.r_[idx, i4], np.r_[w, w4])); mark('gown', collar=m); print('collar', len(P), 'points', len(F2), 'triangles, top at', top.min().round(3), top.max().round(3))
+
+def NECK_W(y): k = np.clip((y + .092) / -.073, 0, 1); return k * k * (3 - 2 * k)          # the same as in core/head.gdshader
+def mark(name, **what):
+    """Leaves a word in the model's own description."""
+    import json, struct
+    from sculpt import OUT
+    f = os.path.join(OUT, name + '.glb'); b = open(f, 'rb').read(); L = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + L]); j.setdefault('extras', {}).update(what); d = json.dumps(j, separators=(',', ':')).encode(); d += b' ' * (-len(d) % 4); rest = b[20 + L:]; open(f, 'wb').write(b[:8] + struct.pack('<I', 20 + len(d) + len(rest)) + struct.pack('<I', len(d)) + b[16:20] + d + rest)
+
+# An apron for a man who expects to be splashed: the front of the gown, a little further out, with the same bones. Its outline is in the picture.
+def apron(picture=True):
+    from sculpt import OUT, write_glb, save_png
+    (v, n, _, _, idx, w, t), j = raw(os.path.join(OUT, 'gown.glb')); whole = (v, t, idx, w); first = j.get('extras', {}).get('collar', len(v)); t = t[(t < first).all(1)]; v, n, idx, w = v[:first], n[:first], idx[:first], w[:first]; idx0, w0 = idx, w
     # the same point can be several corners: weld them, then smooth, so that it hangs like one stiff sheet
     key = np.round(v * 5e3).astype(int); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); V_, N_ = v[first], np.zeros((len(first), 3)); np.add.at(N_, inv, n); N_ /= np.linalg.norm(N_, axis=1)[:, None] + 1e-9; F_ = inv[t]; F_ = F_[(F_[:, 0] != F_[:, 1]) & (F_[:, 1] != F_[:, 2]) & (F_[:, 0] != F_[:, 2])]
-    keep = (np.abs(V_[:, 0]) < .262) & (V_[:, 1] > .44) & (V_[:, 1] < 1.53) & (N_[:, 2] > -.15) & (V_[:, 2] > -.10); F_ = F_[keep[F_].all(1)]; used = np.unique(F_); m = np.full(len(V_), -1); m[used] = np.arange(len(used)); V_, N_, F_ = V_[used], N_[used], m[F_]; idx, w = idx[first][used], w[first][used]
+    keep = (np.abs(V_[:, 0]) < .262) & (V_[:, 1] > .44) & (V_[:, 1] < 1.41) & (N_[:, 2] > -.15) & (V_[:, 2] > -.10); F_ = F_[keep[F_].all(1)]; used = np.unique(F_); m = np.full(len(V_), -1); m[used] = np.arange(len(used)); V_, N_, F_ = V_[used], N_[used], m[F_]; idx, w = idx[first][used], w[first][used]
     e = np.concatenate([F_[:, [0, 1]], F_[:, [1, 2]], F_[:, [2, 0]]]); e = np.concatenate([e, e[:, ::-1]]); deg = np.bincount(e[:, 0], minlength=len(V_))[:, None]
     base = V_.copy()
     for i in range(26): s = np.zeros_like(V_); np.add.at(s, e[:, 0], V_[e[:, 1]]); V_ = V_ * .45 + .55 * s / deg
     V_[:, [0, 1]] = base[:, [0, 1]]; V_[:, 2] = np.maximum(V_[:, 2], base[:, 2]) + .007; V_[:, 0] *= 1.02
     fn = np.cross(V_[F_[:, 1]] - V_[F_[:, 0]], V_[F_[:, 2]] - V_[F_[:, 0]]); N_ = np.zeros_like(V_); [np.add.at(N_, F_[:, i], fn) for i in range(3)]; N_ /= np.linalg.norm(N_, axis=1)[:, None]
     uv = np.stack([V_[:, 0] / .56 + .5, (1.53 - V_[:, 1]) / 1.12], 1); tg = V(1, 0, 0) - N_ * N_[:, :1]; tg /= np.linalg.norm(tg, axis=1)[:, None]; tg = np.c_[tg, np.full(len(tg), -1.) if False else np.ones(len(tg))]
-    write_glb('apron', V_, F_, N_, tg, uv, [dict(n=q['name'], p=-1, a=(0, 0, 0)) for q in j['nodes'][1:]] and bones_of(j), (idx, w)); print('apron', len(V_), 'verts', len(F_), 'tris')
+    # ---- the strap: from the corner of the bib up the chest, over the shoulder, round behind the neck, and down the other side. It lies on whatever is there
+    PUSH = .011; ends = V_ + N_ * PUSH; from scipy.ndimage import gaussian_filter1d as soft
+    from embreex import rtcore_scene as rs
+    from embreex.mesh_construction import TriangleMesh
+    sc = rs.EmbreeScene(); TriangleMesh(sc, whole[0][whole[1]].astype(np.float32)); s2 = rs.EmbreeScene(); TriangleMesh(s2, ends[F_].astype(np.float32)); wide = np.linspace(-.0128, .0128, 5); st = lambda a, b, z: np.clip((z - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((z - a) / (b - a), 0, 1))
+    mid = lambda Y: .098 - .020 * st(1.37, 1.52, Y); pts = [(mid(y), y, -.02, 1., 0., 0.) for y in np.linspace(1.345, 1.440, 10)[:-1]]                       # a point inside, which way out of it, and which way is along
+    pts += [(.0835 - .0015 * k, 1.440, -.02, np.cos(q), np.sin(q), 0.) for k, q in zip(np.linspace(0, 1, 13), np.linspace(0, np.pi / 2, 13))]
+    ring = np.array([(.0820, -.020), (.0815, -.038), (.0770, -.056), (.0680, -.072), (.0545, -.0845), (.0370, -.0925), (.0190, -.0965), (0., -.0975)]); pts += [(x, 1.42, z, 0., 1., 1.) for x, z in np.stack([np.interp(np.linspace(0, 7, 22)[1:], np.arange(8), ring[:, i]) for i in (0, 1)], 1)]
+    pts = np.array(pts); pts[:, 0] = np.r_[soft(pts[:, 0], 4., mode='nearest')[:-6], pts[-6:, 0]]; go = np.gradient(pts[:, [0, 2]], axis=0); go[pts[:, 5] < 1] = (0, -1); go /= np.linalg.norm(go, axis=1)[:, None]; side = np.stack([-go[:, 1], go[:, 0]], 1); side = soft(side, 1.2, axis=0, mode='nearest'); side[-1] = (0, side[-1, 1]); out = np.stack([0 * pts[:, 3], pts[:, 4], pts[:, 3]], 1)
+    inside = np.stack([pts[:, None, 0] + side[:, None, 0] * wide[None], np.repeat(pts[:, 1:2], 5, 1), pts[:, None, 2] + side[:, None, 1] * wide[None]], -1); O = (inside + out[:, None] * .5).reshape(-1, 3).astype(np.float32); D = np.repeat(-out, 5, 0).astype(np.float32); far = np.minimum(sc.run(O, D, query='DISTANCE'), np.where(np.repeat(pts[:, 1] < 1.52, 5) & (np.repeat(pts[:, 5], 5) < 1), s2.run(O, D, query='DISTANCE'), 9.)).reshape(-1, 5)
+    h = .5 - far; h = np.maximum(h, soft(h, 1.5, axis=0, mode='nearest')); h = np.maximum(h, h.mean(1, keepdims=True) - .002); h = soft(h, 2.4, axis=0, mode='nearest') + .0058; h[0] -= .0030; one = inside + out[:, None] * h[..., None]; rows = np.concatenate([one, (one * V(-1, 1, 1))[-2::-1]])
+    far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(rows[:, 2], axis=0), axis=1))]; Y = 1.515 - np.abs((far / .112) % 2 - 1) * .112
+    P, N, T, U, F2 = strip(rows, np.stack([.5 + (mid(Y)[:, None] + wide[None] * .84) / .56, np.repeat(((1.53 - Y) / 1.12)[:, None], 5, 1)], -1)); P -= N * PUSH; m = len(V_)
+    W = borrow(v, idx0, w0, P, len(j['nodes']) - 1)          # it goes with the gown under it, only stiffer
+    W = W.reshape(len(rows), 5, -1); W = soft(W * .75 + W.mean(1, keepdims=True) * .25, 1.8, axis=0, mode='nearest').reshape(len(P), -1); i4, w4 = four(W)
+    write_glb('apron', np.r_[V_, P], np.r_[F_, F2 + m], np.r_[N_, N], np.r_[tg, T], np.r_[uv, U], bones_of(j), (np.r_[idx, i4], np.r_[w, w4])); print('apron', m + len(P), 'verts', len(F_) + len(F2), 'tris')
+    if not picture: return
     # ---- the picture: thick black rubber, gone brown at the folds, wiped but not washed
     W, H = 512, 1024; y, x = np.mgrid[:H, :W].astype(float); X, Y = (x / W - .5) * .56, 1.53 - y / H * 1.12; q = np.stack([X, Y, 0 * X], -1).reshape(-1, 3); f = lambda k, o=5: fbm(q * k, o).reshape(H, W); st = lambda a, b, z: np.clip((z - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((z - a) / (b - a), 0, 1))
     half = np.where(Y > 1.10, .118 + .115 * st(1.30, 1.08, Y), .233); d = np.minimum(half - np.abs(X), np.minimum(1.375 - Y, Y - .47)); strap = .013 - np.abs(np.abs(X) - (.098 - .020 * st(1.37, 1.52, Y))); strap = np.where(Y > 1.36, strap, -1); tie = np.where(np.abs(X) > .20, .011 - np.abs(Y - 1.085), -1); d = np.maximum(np.maximum(d, strap), tie)
-    a = (d > 0).astype(float); hem = np.exp(-((d - .011) / .0012) ** 2); big, mid, fin = f(5.), f(V(26, 9, 26)), f(170., 3); c = np.array([.030, .027, .026]) * (.75 + .6 * big)[..., None]; mix_ = lambda p, r, k: p * (1 - k[..., None]) + np.array(r) * k[..., None]
+    a = np.clip(d / .0030 + .5, 0, 1); hem = np.exp(-((d - .011) / .0012) ** 2); big, mid, fin = f(5.), f(V(26, 9, 26)), f(170., 3); c = np.array([.030, .027, .026]) * (.75 + .6 * big)[..., None]; mix_ = lambda p, r, k: p * (1 - k[..., None]) + np.array(r) * k[..., None]
     c = mix_(c, (.120, .080, .052), .55 * st(.52, .72, mid)); c = mix_(c, (.30, .27, .23), .16 * st(.60, .74, f(V(60, 14, 60), 4))); c = mix_(c, (.010, .009, .009), .8 * hem)
     run = st(.56, .70, f(V(30, 2.2, 30), 4)) * st(1.34, 1.18, Y) * st(.60, .95, Y); spl = st(.655, .70, f(46., 4)) * np.exp(-((X - .03) / .13) ** 2 - ((Y - 1.10) / .20) ** 2); old = np.clip(.75 * run * np.exp(-((X + .02) / .12) ** 2) + spl, 0, 1); c = mix_(c, (.085, .018, .010), .85 * old)
     h_ = .0016 * mid + .0004 * fin + .0010 * hem - .0015 * st(.012, .0, d); gx = np.gradient(h_, .56 / W, axis=1); gy = np.gradient(h_, 1.12 / H, axis=0); nn = np.stack([-gx * 1.3, gy * 1.3, np.ones_like(gx)], -1); nn /= np.linalg.norm(nn, axis=-1, keepdims=True)

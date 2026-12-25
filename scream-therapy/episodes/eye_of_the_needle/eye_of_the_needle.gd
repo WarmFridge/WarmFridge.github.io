@@ -575,12 +575,12 @@ func _spurt(on: bool) -> void:
 	for i in 9: get_tree().create_timer(.15 + i * .5).timeout.connect(func(): Snd.play("e_splat%d" % (i % 3), doctor, -3.0 - .5 * i); _tied.buzz(.5, .08))
 func _bloody(v: float) -> void:
 	_splash = v; apron.set_shader_parameter("amount", v); for m in sheets: m.set_shader_parameter("amount", v)
-	doctors.set_shader_parameter("spatter", v * .5); doctors.set_shader_parameter("red", v * .75); doctor.stain(v * .7, v); doctor._skin.set_shader_parameter("spatter", v * .62); mess.visible = v > .01; mess.multimesh.visible_instance_count = int(v * mess.multimesh.instance_count)
+	doctors.set_shader_parameter("spatter", v * .5); doctors.set_shader_parameter("red", v * .75); doctor.stain(v * .7, .06); doctor._skin.set_shader_parameter("spatter", v * .62); mess.visible = v > .01; mess.multimesh.visible_instance_count = int(v * mess.multimesh.instance_count)
 
 func _blood(dt: float) -> void:
 	if not strap.visible and not wings.visible: return
 	if wings.visible and not _held.has(wings) and not _loose: wings.global_transform = _wings_at()
-	apron.set_shader_parameter("run", _dribble); doctors.set_shader_parameter("run", _dribble); jet.set_shader_parameter("clock", _now)
+	apron.set_shader_parameter("run", _dribble); jet.set_shader_parameter("clock", _now)
 	if jet_mesh.visible: var j := wings.global_transform; var o := j * Vector3(0, 0, .046); jet.set_shader_parameter("source", o); var to := doctor.head_at() + Vector3(0, -.10, .10) - o; var tt := .27; jet.set_shader_parameter("way", (to + Vector3(0, 4.9 * tt * tt, 0)) / tt); var nn := (to * Vector3(1, 0, 1)).normalized(); jet.set_shader_parameter("wall", Vector4(nn.x, nn.y, nn.z, -nn.dot(o + to)))
 	if tweezers.visible:
 		for i in 2: _legs[i].rotation.x = _open * (1.0 if i == 0 else -1.0) * .5
