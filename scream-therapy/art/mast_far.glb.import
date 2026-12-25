@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://x331fxapp40a"
-path="res://.godot/imported/trees.glb-37822ff65e6ddf6ceabbe93cee0b2c66.scn"
+uid="uid://bb0pu3mvrlits"
+path="res://.godot/imported/mast_far.glb-41cd00dca7dd8ca209f145906d3ef58b.scn"
 
 [deps]
 
-source_file="res://art/trees.glb"
-dest_files=["res://.godot/imported/trees.glb-37822ff65e6ddf6ceabbe93cee0b2c66.scn"]
+source_file="res://art/mast_far.glb"
+dest_files=["res://.godot/imported/mast_far.glb-41cd00dca7dd8ca209f145906d3ef58b.scn"]
 
 [params]
 
