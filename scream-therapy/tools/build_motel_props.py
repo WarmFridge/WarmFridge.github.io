@@ -413,6 +413,23 @@ def rules(im, d):
     d.text((W / 2, H - 42), 'THE MANAGEMENT', fill=(44, 36, 30), font=letters(19), anchor='mm')
 
 # ---------------------------------------------------------------- the telephone, and what you hold to your ear
+def dialplate(k, shell='cream', hole='dark', wheel='wheel'):
+    """The dial, turned round y, face up."""
+    k.lathe([(.0510, .0015), (.0525, .0040), (.0545, .0045), (.0565, .0030), (.0575, .0)], shell, 36, 45); k.lathe([(.0170, .0020), (.0505, .0020), (.0510, .0015)][::-1], hole, 36, 40)
+    k.lathe([(.0, .0072), (.0135, .0074), (.0150, .0085), (.0165, .0080), (.0175, .0066)], 'chrome', 28, 45); k.lathe([(.0175, .0068), (.0225, .0072), (.0232, .0064)], wheel, 36, 40); k.lathe([(.0408, .0064), (.0415, .0072), (.0455, .0070), (.0475, .0058), (.0480, .0036), (.0470, .0030)], wheel, 36, 40)
+    for i in range(12):                                                                                                                                             # the web between the finger holes
+        a = np.radians(30 * i - 62); d, e = V(np.cos(a), 0, -np.sin(a)), V(np.sin(a), 0, np.cos(a)); w = .0036 if i < 10 else .0105; k.loft([[d * r_ + e * w * q * f + V(0, h, 0) for r_, q, f, h in ((R_, 1, f, .0040), (R_, 1, f * .75, .0070), (R_, -1, f * .75, .0070), (R_, -1, f, .0040))] for R_, f in ((.0222, 1.7), (.0265, .9), (.0320, .62), (.0375, .9), (.0420, 1.8))], wheel, (True, True), 40)
+    k.tube([V(.0500 * np.cos(-.42), .003, .0500 * np.sin(-.42)), V(.0440 * np.cos(-.42), .0088, .0440 * np.sin(-.42)), V(.0370 * np.cos(-.50), .0092, .0370 * np.sin(-.50))], [.0024, .0022, .0014], 'chrome', 7)
+def receiver(k, shell='cream', hole='dark'):
+    """The handset of a telephone, along y, both cups towards +z."""
+    path = [V(0, y, -.012 - .020 * np.cos(y / .085 * np.pi / 2)) for y in np.linspace(-.085, .085, 15)]; a = np.arange(20) / 20 * 6.2832
+    k.loft([[q + V(.0135 * (1 + .10 * (abs(q[1]) / .085) ** 3) * np.sign(np.cos(b)) * abs(np.cos(b)) ** .72, 0, -.0108 * np.sign(np.sin(b)) * abs(np.sin(b)) ** .72) for b in a] for q in path], shell, (True, True), 55); [k.tube([q + V(s * .0141 * (1 + .10 * (abs(q[1]) / .085) ** 3), 0, .0) for q in path[2:-2]], .0005, hole, 4) for s in (-1, 1)]
+    for y, rr_, n_ in ((.082, .0265, (0, 6, 12)), (-.082, .0275, (0, 8))):
+        with k.at(T(0, y, 0) @ R('x', np.pi / 2)):
+            k.lathe([(.0, .0118), (rr_ * .60, .0122), (rr_ * .70, .0146), (rr_ * .82, .0158), (rr_ * .94, .0150), (rr_, .0118), (rr_ * 1.0, .0052), (rr_ * .985, .0044), (rr_ * .985, .0036), (rr_ * 1.0, .0028), (rr_ * 1.0, -.006), (rr_ * .97, -.0155), (rr_ * .84, -.0235), (rr_ * .55, -.0268), (.0, -.0275)], shell, 32, 50)
+            for j, m in enumerate(n_):
+                for i in range(max(m, 1)): b = i / max(m, 1) * 6.2832; q = .0062 * j if len(n_) == 3 else .0085 * j; k._m, was = k._m @ T(q * np.cos(b), 0, q * np.sin(b)), k._m; k.lathe([(.0, .0126), (.0017, .0126), (.0018, .0118)], hole, 8); k._m = was
+    k.rod((0, -.098, -.010), (0, -.118, -.008), .0062, hole, 10, .001, .0044)
 def phone():
     """Back of the box on z = 0, the cradle down its left side. The handset lies along y with the ear at the top, both cups towards +z: 21 cm, as the script holds it."""
     k = Kit(); A, H = V(4., 0, 0), V(5., 0, 0); k.pivot = {'phone': A, 'handset': H}
@@ -423,24 +440,13 @@ def phone():
             k.loft([[V(-.062 + x, y + v, z) for x, v in rrect(.044 - 2 * i, .030 - 2 * i, .008, 3)] for i, z in ((0, .056), (0, .0655), (.002, .0680), (.006, .0688))], 'cream', (False, True), 45)
             for q in (-1, 1): k.tube(curve([V(-.062 + q * .0235, y - s * .002, .052), V(-.062 + q * .0250, y - s * .002, .070), V(-.062 + q * .0245, y - s * .002, .081)], 3), [.0042, .0042, .0040, .0040, .0036, .0032, .0022], 'chrome', 8)
         with k.at(T(.036, .012, .0578) @ R('x', np.pi / 2)):                                                                                                                # the dial
-            k.lathe([(.0510, .0015), (.0525, .0040), (.0545, .0045), (.0565, .0030), (.0575, .0)], 'cream', 36, 45); k.lathe([(.0170, .0020), (.0505, .0020), (.0510, .0015)][::-1], 'dark', 36, 40)
-            k.lathe([(.0, .0072), (.0135, .0074), (.0150, .0085), (.0165, .0080), (.0175, .0066)], 'chrome', 28, 45); k.lathe([(.0175, .0068), (.0225, .0072), (.0232, .0064)], 'wheel', 36, 40); k.lathe([(.0408, .0064), (.0415, .0072), (.0455, .0070), (.0475, .0058), (.0480, .0036), (.0470, .0030)], 'wheel', 36, 40)
-            for i in range(12):                                                                                                                                             # the web between the finger holes
-                a = np.radians(30 * i - 62); d, e = V(np.cos(a), 0, -np.sin(a)), V(np.sin(a), 0, np.cos(a)); w = .0036 if i < 10 else .0105; k.loft([[d * r_ + e * w * q * f + V(0, h, 0) for r_, q, f, h in ((R_, 1, f, .0040), (R_, 1, f * .75, .0070), (R_, -1, f * .75, .0070), (R_, -1, f, .0040))] for R_, f in ((.0222, 1.7), (.0265, .9), (.0320, .62), (.0375, .9), (.0420, 1.8))], 'wheel', (True, True), 40)
-            k.tube([V(.0500 * np.cos(-.42), .003, .0500 * np.sin(-.42)), V(.0440 * np.cos(-.42), .0088, .0440 * np.sin(-.42)), V(.0370 * np.cos(-.50), .0092, .0370 * np.sin(-.50))], [.0024, .0022, .0014], 'chrome', 7)
+            dialplate(k)
         with k.at(T(.036, .012, .0602)), k.fine(2.): k.prism([(.0505 * np.cos(q), .0505 * np.sin(q)) for q in np.arange(40) / 40 * 6.2832], .0006, 'numbers', 0, 50, 1)
         with k.at(T(.036, .012, .0660)), k.fine(2.): k.prism([(.0132 * np.cos(q), .0132 * np.sin(q)) for q in np.arange(24) / 24 * 6.2832], .0014, 'card', 0, 50, 1)
         for i in range(5): k.box((.036, -.066 - i * .0065, .0578), (.066 - .006 * abs(i - 2), .0030, .0014), 'dark', .0004, 0)
         k.rod((-.050, -.107, .025), (-.050, -.122, .025), .0055, 'dark', 10, .001, .0040); k.bolt((.036, .086, .0578), (0, 0, 1), .0040, 'chrome')
     with k.node('handset'), k.at(T(*H)):
-        path = [V(0, y, -.012 - .020 * np.cos(y / .085 * np.pi / 2)) for y in np.linspace(-.085, .085, 15)]; a = np.arange(20) / 20 * 6.2832
-        k.loft([[q + V(.0135 * (1 + .10 * (abs(q[1]) / .085) ** 3) * np.sign(np.cos(b)) * abs(np.cos(b)) ** .72, 0, -.0108 * np.sign(np.sin(b)) * abs(np.sin(b)) ** .72) for b in a] for q in path], 'cream', (True, True), 55); [k.tube([q + V(s * .0141 * (1 + .10 * (abs(q[1]) / .085) ** 3), 0, .0) for q in path[2:-2]], .0005, 'dark', 4) for s in (-1, 1)]
-        for y, rr_, n_ in ((.082, .0265, (0, 6, 12)), (-.082, .0275, (0, 8))):
-            with k.at(T(0, y, 0) @ R('x', np.pi / 2)):
-                k.lathe([(.0, .0118), (rr_ * .60, .0122), (rr_ * .70, .0146), (rr_ * .82, .0158), (rr_ * .94, .0150), (rr_, .0118), (rr_ * 1.0, .0052), (rr_ * .985, .0044), (rr_ * .985, .0036), (rr_ * 1.0, .0028), (rr_ * 1.0, -.006), (rr_ * .97, -.0155), (rr_ * .84, -.0235), (rr_ * .55, -.0268), (.0, -.0275)], 'cream', 32, 50)
-                for j, m in enumerate(n_):
-                    for i in range(max(m, 1)): b = i / max(m, 1) * 6.2832; q = .0062 * j if len(n_) == 3 else .0085 * j; k._m, was = k._m @ T(q * np.cos(b), 0, q * np.sin(b)), k._m; k.lathe([(.0, .0126), (.0017, .0126), (.0018, .0118)], 'dark', 8); k._m = was
-        k.rod((0, -.098, -.010), (0, -.118, -.008), .0062, 'dark', 10, .001, .0044)
+        receiver(k)
     def numbers(im, d):
         W, H_ = im.size; d.rectangle((0, 0, W, H_), fill=(206, 194, 156))
         for i, t in enumerate(('1', 'ABC 2', 'DEF 3', 'GHI 4', 'JKL 5', 'MNO 6', 'PRS 7', 'TUV 8', 'WXY 9', '0')): x, y = W / 2 + W * .318 * np.cos(np.radians(62 + 30 * i)), H_ / 2 - H_ * .318 * np.sin(np.radians(62 + 30 * i)); q = t.split(' '); d.text((x, y + (6 if len(q) > 1 else 0)), q[-1], fill=(30, 26, 22), font=letters(30, True, 'Sans'), anchor='mm'); d.text((x, y - 15), q[0], fill=(130, 30, 20), font=letters(11, True, 'Sans'), anchor='mm') if len(q) > 1 else None
