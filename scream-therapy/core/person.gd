@@ -25,6 +25,7 @@ var _s: Skeleton3D
 var _b := {}
 var _rest := {}
 var _head: Node3D
+var _skin: ShaderMaterial
 var _eyes: Array[Node3D] = []
 var _lids: Array[ShaderMaterial] = []
 var _look := Vector3.ZERO
@@ -42,7 +43,9 @@ func setup(head_id: String, skin: Color, iris: Color, glasses := false) -> void:
 		_b[_s.get_bone_name(i)] = i
 		_rest[_s.get_bone_name(i)] = _s.get_bone_global_rest(i).origin
 	_head = Node3D.new(); add_child(_head)
-	Build.model(_head, head_id, Mat.baked(head_id, .55))
+	_skin = ShaderMaterial.new(); _skin.shader = load("res://core/head.gdshader"); _skin.set_shader_parameter("depth", .55)
+	for k in {"skin": "a", "bumps": "n", "orm": "r"}: if ResourceLoader.exists("res://art/%s_%s.png" % [head_id, {"skin": "a", "bumps": "n", "orm": "r"}[k]]): _skin.set_shader_parameter(k, load("res://art/%s_%s.png" % [head_id, {"skin": "a", "bumps": "n", "orm": "r"}[k]]))
+	Build.model(_head, head_id, _skin)
 	var eye_mat := ShaderMaterial.new(); eye_mat.shader = load("res://core/eye.gdshader"); eye_mat.set_shader_parameter("iris", iris)
 	var ball := SphereMesh.new(); ball.radius = EYE_R; ball.height = EYE_R * 2; ball.radial_segments = 24; ball.rings = 14
 	for sx in [1.0, -1.0]:
@@ -105,6 +108,7 @@ func _process(dt: float) -> void:
 	g["neck"] = Transform3D(Basis(Quaternion(g["chest"].basis.orthonormalized()).slerp(Quaternion(hb), .45)), neck0.origin)
 	g["head"] = _child(g["neck"], "neck", "head", hb)
 	_head.transform = g["head"]
+	_skin.set_shader_parameter("bend", Projection(g["head"].affine_inverse() * g["neck"] * Transform3D(Basis.IDENTITY, _rest["head"] - _rest["neck"])))
 	for k in ["hips", "spine", "chest", "neck", "head"]: _s.set_bone_global_pose(_b[k], g[k])
 	_arm("L", 1.0, g["chest"], inv * hand_l, curl_l, pinch_l, key_l)
 	_arm("R", -1.0, g["chest"], inv * hand_r, curl_r, pinch_r, key_r)

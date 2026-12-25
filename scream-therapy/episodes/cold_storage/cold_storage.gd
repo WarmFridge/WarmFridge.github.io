@@ -29,6 +29,7 @@ var halo: Array[ShaderMaterial] = []
 var bulb_mat: StandardMaterial3D
 var bulb_halo: ShaderMaterial
 var lens: StandardMaterial3D
+var lens_at: Node3D
 var door: Node3D
 var tag: Node3D
 var pen_light: Node3D
@@ -54,6 +55,11 @@ var _knocks := 0
 var _moved := false
 var _watch := false
 var _penning := 0.0
+var _pen_on := 0.0                       # 0 his hand is his own, 1 it goes wherever your face goes
+var _pen_off := Vector3(.02, .02, -.20)  # where the little light is, as seen from between your eyes
+var _pen_was := Transform3D.IDENTITY
+var _pen_face := Transform3D.IDENTITY
+var _blind := 0.0                        # how much the lamp hurts at the moment
 
 func run() -> void:
 	for h in p.hands: h.alive = 0.0
@@ -162,7 +168,7 @@ func _table() -> void:
 	harlan.look = Vector3(.12, 2.2, .1)
 	await wait(1.0)
 	Snd.play("lamp_on", lamp, 2.0); Snd.play("lamp_loop", lamp, -20.0)
-	_lamp(1.0); p.glare(1.0); p.tween_lids(.82, .25, .15)
+	_lamp(1.0); p.glare(1.0); p.tween_lids(.82, .25, .15); tween(9.0, func(v): _blind = v, 2.2, .95)
 	tween(3.5, func(v): p.glare(v), 1.0, .0)
 	await wait(1.2)
 	harlan.look = EYE; move_hand(harlan, false, Person.grip(Vector3(.46, 1.0, -.06), Vector3(-1, -.35, .1), Vector3(0, -1, 0)), 1.2)
@@ -183,15 +189,15 @@ func _table() -> void:
 	tween(1.2, func(v): harlan.lean = v, HL, .80)
 	harlan.pinch_r = 1.0; pen_light.visible = true
 	Snd.play("penlight", harlan, 0.0, "World", .6)
-	await _pen_to(Vector3(.050, .20, .02), 1.0)
+	_pen_was = harlan.hand_r; _pen_face = p.cam.global_transform; _pen_off = Vector3(.050, .02, -.21); await tween(1.0, func(v): _pen_on = v, 0.0, 1.0).finished
 	pen_spot.visible = true; _penning = 1.0
-	await _pen_to(Vector3(.034, .155, .012), .5); await wait(.5)
-	await _pen_to(Vector3(.075, .16, .03), .5); await _pen_to(Vector3(.025, .155, .012), .5)
+	await _pen_to(Vector3(.034, .004, -.125), .5); await wait(.6)
+	await _pen_to(Vector3(.080, .010, -.135), .5); await _pen_to(Vector3(.028, .002, -.120), .5)
 	await say("c7", harlan)
-	await _pen_to(Vector3(-.036, .155, .012), .7); await wait(.6)
-	await _pen_to(Vector3(-.075, .165, .03), .5); await _pen_to(Vector3(-.030, .155, .012), .5)
+	await _pen_to(Vector3(-.034, .004, -.125), .7); await wait(.7)
+	await _pen_to(Vector3(-.080, .012, -.135), .5); await _pen_to(Vector3(-.030, .002, -.120), .5)
 	await say("c8", harlan)
-	_penning = 0.0; pen_spot.visible = false; p.glare(0.0)
+	_penning = 0.0; pen_spot.visible = false; _pen_on = 0.0; tween(6.0, func(v): _blind = v, 1.5, .55)                # everything swims for a while
 	Snd.play("penlight", harlan, 0.0, "World", .6)
 	tween(1.4, func(v): harlan.lean = v, .80, HL)
 	move_hand(harlan, false, Person.grip(Vector3(.50, 1.02, -.02), Vector3(-1, -.3, .1), Vector3(0, -1, 0)), 1.2)
@@ -490,10 +496,24 @@ func walk(who: Person, to: Vector3, yaw: float, sec: float) -> void:
 func _walk_off(a: Vector3, b: Vector3, n: int, out: String) -> void:
 	for i in n: get_tree().create_timer(i * .55).timeout.connect(func(): Snd.play("step%d" % (i % 4), a.lerp(b, float(i) / n), 2.0, out))
 
-func _pen_to(o: Vector3, sec: float) -> void:
-	var at := EYE + o
-	move_hand(harlan, false, Person.grip(at + Vector3(.135, .055, -.02), Vector3(-1, -.30, .10), Vector3(.1, -1, 0)), sec)
-	await wait(sec)
+func _pen_to(o: Vector3, sec: float) -> void: await tween(sec, func(v): _pen_off = v, _pen_off, o).finished
+
+## He keeps the light in your face. Turn away and his hand comes round with you.
+func _pen_follow(dt: float) -> void:
+	if _pen_on <= 0.0: return
+	var c := p.cam.global_transform.orthonormalized(); _pen_face = _pen_face.interpolate_with(c, 1.0 - exp(-dt * 16.0)); var tip := _pen_face * _pen_off
+	var back := (-_pen_face.basis.z * .55 + (harlan.head_at() + Vector3(.10, -.12, -.10) - tip).normalized()).normalized()
+	var h := Person.grip(tip, -back, _pen_face.basis.z); h.origin = tip - h.basis * Vector3(.167, -.059, -.030)
+	harlan.hand_r = _pen_was.interpolate_with(h, smoothstep(0.0, 1.0, _pen_on)); harlan.look = c.origin
+
+## The lamp over the table. It hurts while it is new, and you never quite get used to it. A head in the way helps.
+func _dazzle() -> void:
+	if _penning > 0.0: p.beam(pen_spot.global_position, 2.5, Color(.93, .97, 1.0)); return
+	var at := lens_at.global_position; var from_eye := p.eye(); var way := at - from_eye; var open := 1.0
+	for who in [harlan, reyes]:
+		if who.is_visible_in_tree(): var h: Vector3 = who.head_at() + Vector3(0, .03, 0) - from_eye; var k := clampf(h.dot(way) / way.length_squared(), 0.0, 1.0); open *= .30 + .70 * smoothstep(.09, .20, (h - way * k).length())
+	open *= smoothstep(-.55, -.12, you.position.z)                # not once the roof of the drawer is over you
+	p.beam(at, _blind * open if lamp.visible else 0.0)
 
 func _ride_tray(z: float) -> void:
 	p.slide_by(Vector3(0, 0, z - you.position.z)); you.position.z = z
@@ -530,6 +550,7 @@ func _enter_room() -> void: room.visible = true; _bars_on = 0.0; fill.visible = 
 func _people(on: bool) -> void: harlan.visible = on; reyes.visible = on
 
 func _lamp(v: float) -> void:
+	if v > 0.0 and _blind <= 0.0: _blind = .55
 	lamp.visible = v > 0.0; lamp.light_energy = 7.0 * v; bounce.light_energy = .66 * v; bounce.visible = v > 0.0
 	lens.albedo_color = Color(1.0, .95, .84) * (1.0 if v > 0 else .16); lens.albedo_color.a = 1.0
 	for h in halo: h.set_shader_parameter("power", .62 * v)
@@ -604,11 +625,10 @@ func _process(dt: float) -> void:
 	sheet.set_shader_parameter("head", head)
 	if _bars_on > 0.0: _lights_pass(dt)
 	if _watch and p.still > .16 and (p.hands[0].seen or p.hands[1].seen): _moved = true
-	if _penning > 0.0:
-		var to := (pen_spot.global_position - p.eye()); var straight := clampf(1.0 - Vector2(to.x, to.z).length() / .09, 0, 1)
-		p.glare(.12 + .62 * straight * straight, Color(.95, .97, 1.0))
-	_carry_tag(dt)
+	_pen_follow(dt); _carry_tag(dt)
 	pen_light.global_transform = _held(harlan, false)
+	if _penning > 0.0: pen_spot.look_at(p.eye(), p.cam.global_basis.y)
+	_dazzle()
 	if _bulb_e > 0.0:
 		# Deep in the drawer the bulb comes back off all that steel, and the blue of the room is gone.
 		env.ambient_light_color = Color(.075, .105, .115).lerp(Color(.30, .20, .112), smoothstep(-1.0, -2.6, you.position.z) * _bulb_e)
@@ -790,7 +810,7 @@ func _door_face(to: Node3D, at: Vector3, n: int, front: Material, steel: Materia
 func _build_lamp() -> void:
 	var enamel := Mat.plain(Color(.34, .38, .36), .35, .2); var chrome := Mat.plain(Color(.5, .5, .48), .2, 1.0)
 	var at := Vector3(.10, 2.12, .16); var aim := Vector3(.0, 1.0, .12)
-	var head := Node3D.new(); room.add_child(head); head.look_at_from_position(at, aim, Vector3.FORWARD); head.rotate_object_local(Vector3.RIGHT, PI / 2)
+	var head := Node3D.new(); room.add_child(head); head.look_at_from_position(at, aim, Vector3.FORWARD); head.rotate_object_local(Vector3.RIGHT, PI / 2); lens_at = head
 	var dish := CylinderMesh.new(); dish.top_radius = .17; dish.bottom_radius = .40; dish.height = .15; dish.radial_segments = 40; dish.cap_bottom = false
 	Build.mesh(head, dish, Vector3(0, .08, 0), enamel)
 	var inner := Mat.plain(Color(.60, .60, .55), .22, .8); inner.cull_mode = BaseMaterial3D.CULL_FRONT; Build.mesh(head, dish, Vector3(0, .078, 0), inner)

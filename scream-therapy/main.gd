@@ -48,7 +48,7 @@ func _ready() -> void:
 func _show_room() -> void:
 	p.limits = AABB(); p.pulse = 0.0; p.breathing = false
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP)
-	p.lids(1.0); p.glare(0.0); p.dark(1.0); p.rearm(); _step = MENU; await loading.come()
+	p.lids(1.0); p.glare(0.0); p.beam(Vector3.ZERO, 0.0); p.dark(1.0); p.rearm(); _step = MENU; await loading.come()
 	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES); room.chosen.connect(_chosen); await Warm.scene(room, p)
 	var t := 0.0
 	while _first and p.xr and not p.awake and t < 20.0: await get_tree().process_frame; t += get_process_delta_time()          # wait until you have it on

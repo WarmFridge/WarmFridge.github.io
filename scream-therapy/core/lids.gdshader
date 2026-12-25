@@ -5,6 +5,8 @@ uniform float open : hint_range(0, 1) = 1.0;
 uniform float dark : hint_range(0, 1) = 0.0;
 uniform float cover = 0.0;               // your own hands over your eyes
 uniform vec4 glare : source_color = vec4(1.0, 0.97, 0.9, 0.0);
+uniform vec4 beam = vec4(0.0);           // a bright light: where it is, and how badly it blinds you
+uniform vec3 beam_tint : source_color = vec3(1.0, 0.96, 0.87);
 uniform vec2 lost = vec2(0.0);           // your left eye, and your right one
 uniform bool one_view = false;            // no headset: half the picture each
 varying vec3 dir;
@@ -19,9 +21,16 @@ void fragment() {
 	float lid = max(smoothstep(up - soft, up + soft, el), smoothstep(lo + soft, lo - soft, el));
 	lid *= step(open, 0.995);
 	// Light still glows red through closed lids.
-	vec3 red = vec3(0.05, 0.008, 0.004) * (0.25 + glare.a * 3.0);
-	float g = glare.a * (1.0 - lid), a = lid + g;
-	vec3 c = (glare.rgb * g + red * lid) / max(a, 0.001);
+	float b = 0.0;
+	if (beam.w > 0.0) {
+		vec3 to = normalize((VIEW_MATRIX * vec4(beam.xyz, 1.0)).xyz - EYE_OFFSET), at = normalize(VERTEX - EYE_OFFSET); float ang = acos(clamp(dot(to, at), -1.0, 1.0));
+		vec3 s = at - to * dot(at, to); float t = atan(s.y, s.x); float rays = 1.0 + (0.07 * sin(t * 5.0 + 0.7) + 0.05 * sin(t * 13.0 + 2.1) + 0.05 * sin(t * 29.0 + 4.0 + 2.0 * sin(t * 3.0)) + 0.03 * sin(t * 67.0 + 3.0 * sin(t * 5.0))) * exp(-ang * 1.6);
+		b = clamp(beam.w * (1.25 * exp(-ang * ang / 0.050) + 0.62 * rays * exp(-ang / 0.46)), 0.0, 1.0);
+	}
+	vec3 red = vec3(0.05, 0.008, 0.004) * (0.25 + max(glare.a, b) * 3.0);
+	float g = (1.0 - (1.0 - glare.a) * (1.0 - b)) * (1.0 - lid), a = lid + g;
+	vec3 shine = mix(glare.rgb, beam_tint, b / max(b + glare.a, 0.001)) * (1.0 + 1.8 * b * b);
+	vec3 c = (shine * g + red * lid) / max(a, 0.001);
 	ALBEDO = mix(c, vec3(0.0), dark);
 	float gone = int(VIEW_INDEX) == 0 ? lost.x : lost.y;
 	if (one_view) { float m = smoothstep(0.47, 0.53, SCREEN_UV.x); gone = max(lost.x * (1.0 - m), lost.y * m); }
