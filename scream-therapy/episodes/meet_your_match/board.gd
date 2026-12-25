@@ -33,6 +33,7 @@ var held_on := false                             # the handle stays up
 var blue := 0.0                                  # the light of it blowing
 
 var _was := {}
+var _pull := 0.0                                 # how far out your hand was when it took hold
 var _by := {}                                    # how long a hand with something in it has been waiting here
 var _lh: Hand                                    # has the handle
 var _fh: Hand                                    # has a fuse
@@ -66,6 +67,8 @@ func _held(left: bool) -> Transform3D:
 	var a := _pinch[4]; var b := (_pinch[9] + _pinch[14]) * .5; var x := (b - a).normalized(); var z := Vector3(0, 0, 1); z = (z - x * z.dot(x)).normalized(); var t := Transform3D(Basis(x, z.cross(x), z), (a + b) * .5 - z * .030)
 	if left: var f := Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO); t = f * t * f
 	return t
+## Where the hand really is, also while it is holding on to something that will not give.
+static func _real(h: Hand) -> Transform3D: var f := h.frame(h.real); return Transform3D(f.basis * Basis.from_scale(Vector3(-1, 1, 1)), f.origin) if h.left else f
 static func _mirror(t: Transform3D, left: bool) -> Transform3D: return Transform3D(t.basis * Basis.from_scale(Vector3(-1, 1, 1)), t.origin) if left else t
 
 func _process(dt: float) -> void:
@@ -78,7 +81,7 @@ func _process(dt: float) -> void:
 		if h == m.bh: m.drop_box()
 		if what == "lever": _lh = h; h.clasp = Grasp.round_a(BAR, BAR, BAR); h.buzz(.4, .04); _v = 0.0
 		else:
-			_fh = h; _which = dead if what == "dead" else fresh; h.clasp = _pinch; h.buzz(.35, .04); _drop.erase(_which); _off = (h.carry() * _held(h.left)).affine_inverse() * _which.global_transform if _which == fresh or not dead_in else Transform3D.IDENTITY
+			_fh = h; _which = dead if what == "dead" else fresh; _pull = maxf((_real(h) * _held(h.left).origin - _seat().origin).dot(_seat().basis.z), -.03); h.clasp = _pinch; h.buzz(.35, .04); _drop.erase(_which); _off = (h.carry() * _held(h.left)).affine_inverse() * _which.global_transform if _which == fresh or not dead_in else Transform3D.IDENTITY
 			if not _in(_which): Snd.play("fuse_out", _which, -14.0, "World", .6)
 	_fuse_now(dt); _lever_now(dt)
 func _in(n: Node3D) -> bool: return dead_in if n == dead else fresh_in
@@ -95,10 +98,10 @@ func _fuse_now(dt: float) -> void:
 		var v: float = _drop[n] - 9.8 * dt; _drop[n] = v; n.global_position.y += v * dt; n.global_basis = Basis(n.global_basis.orthonormalized().get_rotation_quaternion().slerp((Basis(Vector3.UP, .8) * Basis(Vector3.RIGHT, -PI * .5)).get_rotation_quaternion(), 1.0 - exp(-dt * 10.0))); n.global_position.z = lerpf(n.global_position.z, clampf(n.global_position.z, -.55, -.29), 1.0 - exp(-dt * 9.0)); n.global_position.x = clampf(n.global_position.x, -.19, 1.0)
 		if n.global_position.y < .932: n.global_position.y = .932; _drop.erase(n); Snd.play("fuse_down", n, 0.0, "World", .6)
 	if _fh == null: return
-	var h := _fh; h.pinned = null; var mine := h.carry() * _held(h.left)
+	var h := _fh; h.pinned = null; var mine := _real(h) * _held(h.left)
 	if not h.seen or not h.holding(): _loose(); return
 	if _in(_which):
-		var seat := _seat(); var pull := (h.carry() * _held(h.left).origin - seat.origin).dot(seat.basis.z); var out := clampf(pull * .35, 0.0, .014); _which.global_transform = seat.translated_local(Vector3(0, 0, out)); var as_held := _which.global_transform * Transform3D(Basis(Vector3.BACK, PI if h.left else 0.0), Vector3.ZERO)
+		var seat := _seat(); var pull := (_real(h) * _held(h.left).origin - seat.origin).dot(seat.basis.z) - _pull; var out := clampf(pull * .35, 0.0, .014); _which.global_transform = seat.translated_local(Vector3(0, 0, out)); var as_held := _which.global_transform * Transform3D(Basis(Vector3.BACK, PI if h.left else 0.0), Vector3.ZERO)
 		h.pinned = _mirror(as_held * _held(h.left).affine_inverse(), h.left)
 		if pull > .050:
 			h.pinned = null; _off = mine.affine_inverse() * _which.global_transform; Snd.play("fuse_out", _which, 3.0, "World", .6); h.buzz(.6, .07)
@@ -120,7 +123,7 @@ func _loose() -> void:
 
 func _lever_now(dt: float) -> void:
 	if _lh:
-		var h := _lh; var c := Grasp.middle(BAR, BAR); var t := h.carry(); var piv := global_transform * PIVOT; var q := t * c - piv; var want := clampf(atan2(q.z, q.y) if q.z > 0.0 else (0.0 if q.y > 0.0 else PI), ON, OFF); h.pinned = null
+		var h := _lh; var c := Grasp.middle(BAR, BAR); var t := _real(h); var piv := global_transform * PIVOT; var q := t * c - piv; var want := clampf(atan2(q.z, q.y) if q.z > 0.0 else (0.0 if q.y > 0.0 else PI), ON, OFF); h.pinned = null
 		if not h.seen or not h.holding() or (t * c).distance_to(bar()) > .34: _off_lever()
 		else:
 			var was := turn; turn = lerpf(turn, want, 1.0 - exp(-dt * 16.0)); _turned()

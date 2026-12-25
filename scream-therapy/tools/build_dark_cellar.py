@@ -145,12 +145,12 @@ def fuse():
         k.box((x, SLOT_Y, .058), (.060, .142, .018), 'china', .004, 1); [k.box((x + s * .0265, SLOT_Y, .072), (.0070, .138, .020), 'china', .0020, 1) for s in (-1, 1)]
         for s in (-1, 1): k.box((x, SLOT_Y + s * .046, .0672), (.026, .018, .0014), 'copper', .0004, 0); [k.box((x + q * .009, SLOT_Y + s * .046, .0720), (.0022, .017, .0095), 'copper', .0005, 1) for q in (-1, 1)]
         k.box((x, SLOT_Y, .0672), (.012, .052, .0016), 'gap', 0, 1)
-    k.box((-.130, .128, .0275), (.290, .042, .003), 'names', .0006, 0)
+    k.box((-.130, .128, .0275), (.290, .042, .003), 'names', .0006, 1)
     # the switch: a cast iron box with a lid, and the big handle at its side
     X = .150; k.loft([[V(X + x, .010 + y, z) for x, y in rrect(.190 - 2 * o, .300 - 2 * o, .016, 5)] for z, o in ((.026, 0), (.096, 0))], 'green', (False, False), 40, grain=1); k.loft([[V(X + x, .010 + y, z) for x, y in rrect(.202 - 2 * o, .312 - 2 * o, .020, 5)] for z, o in ((.096, .004), (.099, 0), (.108, 0), (.114, .005), (.115, .014))], 'green', (True, True), 40, grain=1)
     k.loft([[V(X + x, .010 + y, z) for x, y in rrect(.140 - 2 * o, .236 - 2 * o, .012, 5)] for z, o in ((.114, 0), (.1185, .002), (.1195, .006))], 'green', (False, True), 40, grain=1); [k.bolt((X + sx * .086, .010 + sy * .141, .114), (0, 0, 1), .0070, 'steel') for sx in (-1, 1) for sy in (-1, 1)]
-    k.box((X, .066, .1206), (.112, .052, .0022), 'plate', .0008, 0); k.box((X, -.050, .1206), (.112, .080, .0022), 'warn', .0008, 0); k.rod((.246, .010, .070), (.262, .010, .070), .021, 'steel', 18); k.rod((.240, .010, .070), (.250, .010, .070), .030, 'green', 20)
-    for y, m in ((.150, 'on'), (-.130, 'off')): k.box((.292, y, .0285), (.046, .024, .003), m, .0008, 0)
+    k.box((X, .066, .1206), (.112, .052, .0022), 'plate', .0008, 1); k.box((X, -.050, .1206), (.112, .080, .0022), 'warn', .0008, 1); k.rod((.246, .010, .070), (.262, .010, .070), .021, 'steel', 18); k.rod((.240, .010, .070), (.250, .010, .070), .030, 'green', 20)
+    for y, m in ((.150, 'on'), (-.130, 'off')): k.box((.292, y, .0285), (.046, .024, .003), m, .0008, 1)
     k.tube(curve([V(-.13, .090, .038), V(-.13, .10, .040), V(-.10, .185, .044), V(-.02, .200, .044), V(.12, .195, .046), V(.150, .180, .050), V(.150, .158, .055)], 5), .0095, 'cable', 8)
     for x, y0 in ((-.08, .20), (-.025, .20), (.035, .16)): k.rod((x, .226, .020), (x, .245, .020), .014, 'brass', 12)
     with k.node('lever'), k.at(T(*k.pivot['lever'])):                                                    # it points up, which is on. Turned by about 2.6 round x it points down
@@ -160,7 +160,7 @@ def fuse():
     with k.node('fuse'), k.at(T(3, 0, 0)):                                                               # looks at you along +z; its back sits in the china
         k.box((0, 0, .011), (.0440, .126, .020), 'china', .0040, 1); k.loft([[V(x, y, z) for x, y in rrect(.030 - 2 * o, .076 - 2 * o, .007, 4)] for z, o in ((.020, 0), (.034, .001), (.040, .004), (.0415, .009))], 'china', (False, True), 40, grain=1); [k.box((0, s * .046, -.004), (.0052, .015, .016), 'copper', .0008, 1) for s in (-1, 1)]
         for s in (-1, 1): k.bolt((0, s * .050, .0210), (0, 0, 1), .0055, 'brass')
-        k.box((0, 0, .0425), (.016, .030, .0012), 'amp', .0003, 0)
+        k.box((0, 0, .0425), (.016, .030, .0012), 'amp', .0003, 1)
     with k.node('tin'), k.at(T(4, 0, 0)):                                                                 # flat, open and empty
         W, D, h_ = .112, .082, .020; k.loft([[V(x, y, z) for x, z in rrect(W, D, .010, 4)][::-1] for y in (.0, h_)], 'tinny', (True, False), 40, grain=1); k.loft([[V(x, y, z) for x, z in rrect(W - .0016, D - .0016, .009, 4)] for y in (.001, h_)], 'tinny', (True, False), 40, grain=1, flip=False)
     with k.node('lid'), k.at(T(5, 0, 0)): k.loft([[V(x, y, z) for x, z in rrect(.115 - 2 * o, .085 - 2 * o, .011, 4)][::-1] for y, o in ((.0, .0), (.0100, .0), (.0112, .0012), (.0114, .004))], 'tinny', (False, True), 40, grain=1); k.box((0, .0118, 0), (.100, .0006, .070), 'tinlid', 0, 0)

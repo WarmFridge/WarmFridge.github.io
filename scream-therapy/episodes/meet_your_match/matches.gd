@@ -51,6 +51,7 @@ var _lying := true
 var _tip_was := Vector3.INF
 var _box_was := Transform3D.IDENTITY
 var _fast := 0.0
+var _scrape := 0.0                               # the quickest it got while it was touching
 var _rest := 0.0
 var _near := 0.0
 var _help := 0.0
@@ -173,13 +174,15 @@ func _near_box(dt: float) -> void:
 ## Its head goes along the box, wherever on the box, in whatever direction. A slow one only scrapes.
 func _stroke(top: Vector3, dt: float) -> void:
 	_rest -= dt
-	if bh == null or _rest > 0.0: return
+	if bh == null: return
 	var now := box.global_transform.affine_inverse() * top; var was := _box_was.affine_inverse() * _tip_was; var d := Geometry3D.get_closest_point_to_segment(now, Vector3(-.028, 0, 0), Vector3(.028, 0, 0)).distance_to(now)
-	var v := (now - was).length() / maxf(dt, .001); _fast = lerpf(_fast, v, 1.0 - exp(-dt * 30.0))
-	if d > .052 or _fast < .16: return
-	_rest = .32
-	if _fast < .34: Snd.play("match_miss%d" % (randi() % 3), box, -8.0, "World", .5); mh.buzz(.2, .04); return
-	strike(top)
+	_fast = lerpf(_fast, (now - was).length() / maxf(dt, .001), 1.0 - exp(-dt * 30.0))
+	if _rest > 0.0: _scrape = 0.0; return
+	if d < .052 and _fast > .32: _rest = .32; _scrape = 0.0; strike(top); return
+	if d < .052 and _fast > _scrape: _scrape = _fast
+	elif _scrape > 0.0 and (d > .052 or _fast < _scrape * .5):                                            # over, and it never got up to speed
+		if _scrape > .15: Snd.play("match_miss%d" % (randi() % 3), box, -8.0, "World", .5); mh.buzz(.2, .04); _rest = .12
+		_scrape = 0.0
 func strike(at: Vector3) -> void:
 	for h in [mh, bh]: if h: h.buzz(.6, .07)
 	if brittle: _snap(at); return
@@ -214,7 +217,7 @@ func _helping(dt: float) -> void:
 	if not want or fire > 0.0: _help = 0.0; return
 	_help += dt; var seen := p.hands.filter(func(h: Hand): return h.seen and not busy.call(h)); _lone = seen.is_empty()
 	if _lone:
-		if _help > 9.0 and may: tip = p.eye() + p.cam.global_basis * Vector3(.10, 0, 0) + Vector3(0, -.24, 0) + (p.cam.global_basis * Vector3(0, 0, -.38) * Vector3(1, 0, 1)); _done_for_you()
+		if _help > 9.0 and (may or brittle): tip = p.eye() + p.cam.global_basis * Vector3(.10, 0, 0) + Vector3(0, -.24, 0) + (p.cam.global_basis * Vector3(0, 0, -.38) * Vector3(1, 0, 1)); _done_for_you()
 		return
 	if bh == null and _help > 6.0:
 		var h: Hand = seen[0]

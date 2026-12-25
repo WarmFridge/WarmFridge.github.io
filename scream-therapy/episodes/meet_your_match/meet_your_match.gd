@@ -170,7 +170,7 @@ var _closer := 0.0
 ## The end. From across the road it all looks very cosy.
 func _across() -> void:
 	p.dark(1.0); him.gone(); _be_at("street"); p.breathing = false; p.pulse = 0.0; for k in _loops: Snd.fade(_loops[k], -50.0, .5, true)
-	_loops = {"rain2": Snd.play("window_rain_loop", street.position + Vector3(0, 1.4, -.8), -4.0, "World", 1.2)}; _windows([]); await wait(.6); p.tween_dark(1.0, 0.0, 2.0); await wait(1.8)
+	_loops = {"rain2": Snd.play("window_rain_loop", street.position + Vector3(0, 1.4, -.8), -7.0, "World", 1.2)}; _windows([]); await wait(.6); p.tween_dark(1.0, 0.0, 2.0); await wait(1.8)
 	Snd.play("lamp_click", street.position + Vector3(0, 1.4, -1.2), -20.0)
 	for i in 4: _windows(range(i + 1)); await wait(.55)
 	await say("r_12", street.position + Vector3(.55, 1.45, .35), 4.0); await wait(1.0); _waves = true; him.be("wave", street.position + WAVER, 0.0); await wait(1.1); await say("r_13", street.position + Vector3(.55, 1.45, .35), 4.0); await wait(3.4)
@@ -284,7 +284,7 @@ func _process(dt: float) -> void:
 func _his_match(_dt: float) -> void:
 	if him.pose != "reach" or _at != "box" or not _his_stick.visible: _his_stick.visible = false; _his_flame.size = 0.0; return
 	if _closer > 0.0: him.position = BESIDE + (Vector3(p.eye().x, 0, p.eye().z) - BESIDE).normalized() * .10 * _closer; him.nod = .16 + .05 * _closer
-	him.fists[1] = Consent.GRASP; var at: Vector3 = him.global_transform * (Him.WRISTS.reach[1] as Vector3); him.held[1] = Him.wrist(false, at, him.global_basis * Vector3(.148, .14, .275), him.global_basis * Vector3(-.5, .8, -.1))
+	him.fists[1] = Consent.GRASP; var at: Vector3 = him.global_transform * (Him.WRISTS.reach[1] as Vector3); him.held[1] = Him.wrist(false, at, him.global_basis * Vector3(.10, .16, .30), him.global_basis * Vector3(-1, .30, .10))
 	var f := him.hands[1].frame(); var g := (f * Consent.GRASP[4] + f * Consent.GRASP[9]) * .5; var y := (f.basis.orthonormalized() * Vector3(-.75, .10, -.55) + Vector3(0, .6, 0)).normalized(); var x := y.cross(Vector3(.3, 0, 1)).normalized(); _his_stick.global_transform = Transform3D(Basis(x, y, x.cross(y)), g - y * .008)
 	_his_mat.set_shader_parameter("burned", .10 + .3 * clampf(_now - _his_from, 0.0, 9.0) / 9.0 if _his > 0.0 else .35)
 	if _his <= 0.0: _his_from = _now
@@ -296,7 +296,7 @@ func _lights(dt: float) -> void:
 	var at := LAMP + Vector3(0, .268, 0); var power := 1.55 * _lamp_on if _at == "bed" else 0.0; var tint := Color(1.0, .76, .48); var hand_at := at; var hand_power := .55 * _lamp_on if _at == "bed" else 0.0
 	var f := m.flame.bright() if m.fire > 0.0 else 0.0; var h := _his_flame.bright() if _his > 0.0 else 0.0
 	if board.blue > 0.0: var b: float = board.blue * (.55 + .45 * sin(_now * 90.0)); at = BOARD + Vector3(-.10, .05, .22); power = 5.0 * b; hand_at = at; hand_power = 1.2 * b; tint = Color(.62, .78, 1.0)
-	elif h > 0.0: at = _his_flame.global_position + Vector3(0, .03, 0); power = 1.0 * h; hand_at = at; hand_power = .22 * h; tint = Color(1.0, .60, .28)
+	elif h > 0.0: at = _his_flame.global_position + Vector3(0, .03, 0); power = 1.0 * h; hand_at = at; hand_power = .11 * h; tint = Color(1.0, .60, .28)
 	elif _bulb > .4: at = Cellar.LAMP + Vector3(0, -.05, 0); power = 1.9 * _bulb; hand_at = at; hand_power = .8 * _bulb; tint = Color(1.0, .78, .50)
 	elif f > 0.0: at = m.tip + Vector3(0, .030, 0); power = 1.25 * f; hand_at = m.tip + Vector3(0, .05, .02); hand_power = .20 * f; tint = Color(1.0, .60, .28)
 	elif m.flash > 0.0: at = m.flash_at; power = 1.5 * m.flash; hand_at = at; hand_power = .25 * m.flash; tint = Color(1.0, .78, .56)
@@ -359,11 +359,37 @@ func _coil() -> ArrayMesh:
 
 # ---------------------------------------------------------------- the other side of the road
 
-const WAVER := Vector3(0, 0, -12)
-func _street() -> void: pass
-func _windows(_on: Array) -> void: pass
-func _waving(_dt: float) -> void: pass
-func _light_across() -> void: pass
+const WAVER := Vector3(-.60, -.10, -8.16)
+const RECTS: Array[Vector4] = [Vector4(-1.42, .32, .62, 2.22), Vector4(1.49, 2.27, 2.07, 2.37), Vector4(-1.08, -.02, 3.46, 4.72), Vector4(1.42, 2.33, 3.46, 4.72)]
+var _panes: Array[ShaderMaterial] = []           # what the light comes through: the lampshade in the front room, the fanlight, the two bedrooms
+var _wet: ShaderMaterial
+var _rain: Array[ShaderMaterial] = []
+var _house := [0.0, 0.0, 0.0, 0.0]
+
+func _street() -> void:
+	var all: Node3D = load("res://art/dark_street.glb").instantiate(); _node(all, "mesh", _mat("dark_street"), street); _node(all, "room", _mat("dark_street"), street)
+	for k in ["shade", "fan", "up0", "up1"]: var q := _mat("dark_street"); _panes.append(q); _node(all, k, q, street).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var g := _mat("dark_street"); g.set_shader_parameter("through", 1.5); _node(all, "lamp", g, street).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_wet = ShaderMaterial.new(); _wet.shader = load("res://episodes/meet_your_match/wet.gdshader"); _wet.set_shader_parameter("tex_a", load("res://art/dark_street_a.png")); _wet.set_shader_parameter("rects", RECTS); _node(all, "road", _wet, street); all.free()
+	for i in 3:
+		var r := ShaderMaterial.new(); r.shader = load("res://episodes/meet_your_match/pour.gdshader"); r.set_shader_parameter("seed", i * 3.7); var q := QuadMesh.new(); q.size = Vector2(16, 7); Build.mesh(street, q, Vector3(0, 3.1, -2.6 - 1.7 * i), r); _rain.append(r)
+	var d := ShaderMaterial.new(); d.shader = load("res://episodes/meet_your_match/drops.gdshader"); var w := QuadMesh.new(); w.size = Vector2(1.80, 1.32); Build.mesh(street, w, Vector3(0, 1.49, -.835), d); _rain.append(d)
+	for q: ShaderMaterial in _rain + [_wet] as Array[ShaderMaterial]: q.set_shader_parameter("home", street.position)
+## Which of the windows over there are lit.
+func _windows(on: Array) -> void:
+	for i in 4: _house[i] = 1.0 if i in on else 0.0
+	for i in 4: _panes[i].set_shader_parameter("through", _house[i] * [1.1, .85, .62, .55][i])
+	var l := Vector4(_house[0] * 1.1, _house[1] * .9, _house[2] * .8, _house[3] * .7); _wet.set_shader_parameter("lit", l)
+	for r in _rain: r.set_shader_parameter("lit", _house[0])
+## He waves. Somebody ought to have taught him how.
+func _waving(dt: float) -> void:
+	if him.pose != "wave": return
+	_wave += dt; him.stare = true; him.wide = .55; him.tilt = .08 * sin(_wave * 1.1); var a := .34 * sin(_wave * 5.2) * smoothstep(0.0, .8, _wave); him.held[1] = him.global_transform * Him.wrist(false, Him.WRISTS.wave[1], Vector3(-sin(a) + .05, cos(a), .28), Vector3(0, .3, -1)); him.fists[1] = Hand.closed(.04, .08, .05, Him.REST_THUMB)
+var _wave := 0.0
+func _light_across() -> void:
+	var o := street.position; lamp.visible = _house[0] > 0.0; lamp.position = o + Vector3(.80, 1.72, -7.92); lamp.light_energy = 1.5 * _house[0]; lamp.light_color = Color(1.0, .74, .44)
+	near.visible = true; near.light_cull_mask = 3; near.omni_range = 11.0; near.omni_attenuation = 1.1; near.position = o + Vector3(3.35, 3.60, -5.95); near.light_energy = 2.6; near.light_color = Color(1.0, .78, .50)
+	far.visible = true; far.position = o + Vector3(.5, 2.0, .3); far.light_energy = .05; far.light_color = Color(.70, .78, 1.0); env.ambient_light_color = Color(.020, .023, .032); env.ambient_light_energy = 1.0
 
 ## Straight to a later part, for testing.
 func _jump_to() -> void:
