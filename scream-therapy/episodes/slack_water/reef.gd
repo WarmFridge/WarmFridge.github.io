@@ -43,16 +43,16 @@ func _upside_down(n: Node3D) -> void:
 func _torch(n: Node3D) -> void:
 	var beam: Material = e.get("beam"); var lens: Material = e.get("lens")
 	for c in n.get_children(): if c is MeshInstance3D and (c as MeshInstance3D).material_override not in [beam, lens]: c.queue_free()
-	var gear: Node3D = load("res://art/boat_gear.glb").instantiate(); var o := gear.get_node("torch") as MeshInstance3D; o.owner = null; gear.remove_child(o); gear.free(); o.transform = Transform3D.IDENTITY; o.material_override = Mat.baked("boat_gear"); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(o)
+	for g: GeometryInstance3D in Build.model(n, "torch", Mat.baked("torch")).find_children("*", "GeometryInstance3D", true, false): g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _deep(id: String, tint: Vector3) -> ShaderMaterial:
 	var m: ShaderMaterial = e.call("_deep_mat", id); m.set_shader_parameter("tint", tint); return m
 
 ## The wreck has two pictures: one for the stern, which you stop beside, and one for the rest of her. Down there only blue is left of the daylight, so they are painted as pale as they would look to eyes that got used to it.
 func _ship(n: Node3D, screw: Node3D) -> void:
-	for m: MeshInstance3D in n.get_child(0).find_children("*", "MeshInstance3D", true, false): m.material_override = _deep("wreck", Vector3(1.9, 3.3, 4.6))
-	for m: MeshInstance3D in screw.find_children("*", "MeshInstance3D", true, false): m.material_override = _deep("screw", Vector3(1.9, 3.3, 4.6))
-	Build.model(n, "wreck_fore", _deep("wreck_fore", Vector3(1.9, 3.3, 4.6)))
+	for m: MeshInstance3D in n.get_child(0).find_children("*", "MeshInstance3D", true, false): m.material_override = _deep("wreck", Vector3(1.9, 2.3, 2.5))
+	for m: MeshInstance3D in screw.find_children("*", "MeshInstance3D", true, false): m.material_override = _deep("screw", Vector3(1.9, 2.3, 2.5))
+	Build.model(n, "wreck_fore", _deep("wreck_fore", Vector3(1.9, 2.3, 2.5)))
 	for m: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Everything that is alive and does not go anywhere. Each lot is one mesh, and is only there while you are near enough to see it.

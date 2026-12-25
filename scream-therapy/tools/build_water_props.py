@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What there is to look at in "Slack Water", in detail: python3 tools/build_water_props.py [boat outside buoy gull shore anchor]
+"""What there is to look at in "Slack Water", in detail: python3 tools/build_water_props.py [boat outside buoy gull shore anchor torch]
 The boat keeps the lines of boat() in build_water_models.py, because ocean.gdshader and wave.gdshader cut the water out of it by the same sum: 3.7 m long, waterline at y = 0, bow at -z. Put in place by slack_water.gd and episodes/slack_water/reef.gd."""
 import os, sys
 import numpy as np
@@ -196,6 +196,36 @@ def torch_(k):
         k.lathe([(.0, -.0910), (.0265, -.0905)][::-1], 'glassy', 24, 60, None)
     with k.at(T(5., 0, 0)): k.box((0, .0208, -.030), (.0150, .0060, .0340), 'rubber', .0025, 2); k.box((0, .0245, -.026), (.0090, .0050, .0140), 'yellow', .0018, 2); k.tube([V(.0145 * np.sin(a), .0, .1120 + .0100 - .0100 * np.cos(a)) for a in np.arange(14) / 14 * 6.283], .0014, 'steel', 5, closed=True)
 
+def torch():
+    """The torch again, on its own and with everything on it: it is in your hand for a third of the episode. Same size, same axes: the light comes out at -z."""
+    k = Kit(); r = np.random.RandomState(12); W = np.arange
+    with k.at(R('x', R90)):                                                                                          # y runs from the tail (+) to the glass (-)
+        k.lathe([(.0, .1125), (.0095, .1125), (.0128, .1112), (.0150, .1085), (.0156, .1040), (.0156, .1010)], 'rubber', 32, 45)
+        k.lathe([(.0156, .1012), (.0178, .1004), (.0192, .0985), (.0192, .0895), (.0184, .0880)], 'rubber', 32, 40)
+        for a in W(26) / 26 * 6.2832: k.box((.0193 * np.cos(a), .0940, .0193 * np.sin(a)), (.0018, .0085, .0022), 'rubber', .0006, 1, R('y', -a))
+        k.lathe([(.0180, .0882), (.0180, .0868), (.0186, .0860), (.0186, .0812), (.0178, .0804), (.0178, -.0170), (.0186, -.0178), (.0186, -.0478), (.0194, -.0496)], 'yellow', 36, 40)
+        for y in np.linspace(-.0120, .0755, 15): k.lathe([(.0177, y + .0026), (.0192, y + .0020), (.0200, y + .0008), (.0200, y - .0008), (.0192, y - .0020), (.0177, y - .0026)], 'sleeve', 32, 50)
+        k.lathe([(.0194, -.0494), (.0202, -.0520), (.0228, -.0562), (.0262, -.0602), (.0286, -.0636), (.0292, -.0668), (.0292, -.0800), (.0286, -.0806), (.0286, -.0822)], 'yellow', 40, 40)
+        for a in W(12) / 12 * 6.2832 + .13: k.tube([V(np.cos(a) * q, y, np.sin(a) * q) for q, y in ((.0196, -.0516), (.0226, -.0562), (.0258, -.0600), (.0283, -.0638), (.0290, -.0672))], .0013, 'yellow', 6)
+        k.lathe([(.0284, -.0812), (.0310, -.0818), (.0318, -.0830), (.0318, -.0962), (.0312, -.0984), (.0296, -.0998), (.0280, -.0998), (.0272, -.0984), (.0268, -.0940)], 'rubber', 40, 35)
+        for a in W(20) / 20 * 6.2832: k.box((.0319 * np.cos(a), -.0894, .0319 * np.sin(a)), (.0026, .0118, .0046), 'rubber', .0010, 2, R('y', -a))
+        q = np.linspace(.0268, .0052, 12); k.lathe([(x, -.0945 + .0270 * (1 - (x / .0268) ** 2)) for x in q], 'mirror', 40, 70, None)       # the mirror, and the bulb in it
+        k.lathe([(.0056, -.0680), (.0050, -.0700), (.0036, -.0712), (.0036, -.0745)], 'brass', 18, 40); k.lathe([(.0, -.0828), (.0016, -.0824), (.0027, -.0812), (.0031, -.0795), (.0029, -.0775), (.0022, -.0755), (.0020, -.0742)][::-1], 'bulb', 18, 60)
+    for a in (-1, 1): k.box((a * .0186, 0, -.0330), (.0010, .0012, .0280), 'yellow', .0004, 2)                              # where the two halves of the mould met
+    # the switch, in its raised bed
+    k.box((0, .0190, -.0330), (.0150, .0056, .0300), 'yellow', .0024, 2); k.box((0, .0216, -.0330), (.0112, .0014, .0250), 'rubber', .0005, 2); k.box((0, .0234, -.0385), (.0092, .0040, .0120), 'red', .0015, 2)
+    [k.box((0, .0256, -.0385 + z), (.0086, .0012, .0012), 'red', .0004, 0) for z in (-.0036, -.0012, .0012, .0036)]
+    k._den = 4.; th = np.linspace(-.80, .80, 15); k.grid([[V(np.sin(a) * .01865, -np.cos(a) * .01865, z) for a in th] for z in (-.0462, -.0192)], 'label', 60, flip=True); k.parts[-1]['stay'] = True; k._den = 1.
+    k.tube([V(np.cos(a) * .0062, 0, .1150 + np.sin(a) * .0062 + .0012) for a in W(18) / 18 * 6.2832], .0011, 'steel', 6, closed=True)
+    A = W(34) / 33 * 6.2832; loop = [V(.0008 + .0170 * np.sin(a) * (1 - .25 * np.cos(a)), .0040 * np.sin(a * .5) - .0020 * np.sin(2 * a), .1235 + .0360 * (1 - np.cos(a))) for a in A]; rope(k, loop, .0017, 'cord', 7, False); k.tube([V(-.0024, 0, .1262), V(.0, .001, .1262), V(.0030, 0, .1262)], .0030, 'cordend', 8)
+    k.pivot = {}; 
+    def tag(im, d):
+        W_, H = im.size; d.rectangle((0, 0, W_, H), fill=(28, 40, 58)); d.rectangle((10, 10, W_ - 10, H - 10), outline=(214, 208, 188), width=5); d.text((W_ / 2, H * .30), 'SEA-LITE', fill=(232, 226, 204), font=letters(104), anchor='mm'); d.text((W_ / 2, H * .60), 'WATERPROOF  ·  FLOATS', fill=(214, 120, 60), font=letters(44, True, 'Sans'), anchor='mm'); d.text((W_ / 2, H * .82), '2 x C  1.5V      + ->', fill=(214, 208, 188), font=letters(38, False, 'Sans'), anchor='mm')
+    def around(m):                                                                                                   # a print bent round the underside
+        def c(g): d = dict(g.__dict__); d['q'] = np.c_[0 * g.w[:, 0], np.arctan2(g.w[:, 0], -g.w[:, 1]), g.w[:, 2] + .0327]; d['half'] = np.tile(V(0, .80, .0135), (len(g.w), 1)); return m[0](type(g)(**d))
+        return c, None
+    YEL = lambda: patchy(greasy(flat((.70, .43, .030), .36, 0, 1.2, .5), lambda w: .35 + .8 * step(.0, .05, w[:, 2]), (.12, .075, .020), .75), flat((.50, .36, .12), .62, 0, .8), lambda g: step(.60, .68, .62 * g.edge + .55 * fbm(g.w * V(160, 160, 40), 3) + .16 * step(.5, .7, fbm(g.w * 60, 3))))
+    k.bake('torch', 1024, dict(yellow=YEL(), sleeve=rubber((.036, .036, .037), .8), rubber=rubber((.030, .030, .031), .7), red=paint((.42, .040, .022), .6, (.25, .06, .04), 0., .42, metal=0.), mirror=chrome(.12), brass=brass((.44, .31, .13), (.12, .08, .04), .5, .1), bulb=flat((.62, .62, .58), .08, 0, .2, .0), steel=tin((.40, .41, .42), .35), label=around(image((640, 420, tag), .42, .75)), cord=laid((.46, .43, .33), 3, 6), cordend=flat((.30, .27, .20), .8)), 48, .0035, .05, floor=None)
 def boat():
     a, b = inner(), fittings(); ta, tb = tris_of(a), tris_of(b); hands = lambda w: .8 * np.exp(-((w[:, 2] - .15) / .28) ** 2) * step(.40, .46, w[:, 1]); part = sys.argv[2:3] or ['in', 'gear']
     BOARD = patchy(wood((.300, .215, .140), (.125, .080, .048), grey=.55, wear=.9, gloss=.80, crack=.9), flat((.055, .060, .040), .5, 0, .6), lambda g: .85 * step(.50, .68, fbm(g.w * V(9, 9, 5) + 7, 4) + .20 * step(.16, .36, np.abs(g.w[:, 0]))))
@@ -335,4 +365,4 @@ def anchor():
 
 
 if __name__ == '__main__':
-    for q in sys.argv[1:2] or ['boat', 'outside', 'buoy', 'gull', 'shore', 'anchor']: globals()[q]()
+    for q in sys.argv[1:2] or ['boat', 'outside', 'buoy', 'gull', 'shore', 'anchor', 'torch']: globals()[q]()

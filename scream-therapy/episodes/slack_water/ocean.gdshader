@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 // A calm sea you can see to the bottom of. The sea bed is worked out per pixel, bent by the surface.
 #include "water.gdshaderinc"
+#include "hull.gdshaderinc"
 uniform sampler2D sea : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float now = 0.0;
 uniform vec2 drift = vec2(0.0);          // where the boat is over the sea bed
@@ -15,8 +16,7 @@ uniform float wave_h = 0.0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float far = length(wp.xz); wp.y += swell(wp.xz + drift, now, rough) * exp(-far * 0.004); VERTEX = wp - MODEL_MATRIX[3].xyz; }
 void fragment() {
-	vec3 b = (to_boat * vec4(wp, 1.0)).xyz; float u = (1.75 - b.z) / 3.7;
-	if (u > 0.0 && u < 1.0) { float a = clamp((0.42 - u) / 0.42, 0.0, 1.0), e = clamp((u - 0.42) / 0.58, 0.0, 1.0); if (abs(b.x) < 0.70 * (1.0 - 0.28 * a * a) * (1.0 - pow(e, 2.6)) * 0.76) discard; }
+	if (in_hull((to_boat * vec4(wp, 1.0)).xyz, -0.02)) discard;
 	vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET; vec3 v = wp - eye; float dist = length(v); vec3 d = v / dist;
 	vec2 g = wp.xz + drift; float near = exp(-dist * 0.045), mid = exp(-dist * 0.010);
 	vec2 s = (texture(sea, g * 0.19 + now * vec2(0.010, 0.017)).rg - 0.5) * 0.17 * near + (texture(sea, g.yx * 0.061 - now * vec2(0.007, 0.010)).rg - 0.5) * 0.20 * mid + (texture(sea, g * 0.0085 + now * 0.0015).rg - 0.5) * 0.10 * exp(-dist * 0.004);

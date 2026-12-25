@@ -22,6 +22,12 @@ uniform vec3 lim = vec3(-9.0, 9.0, 9.0);
 uniform vec3 shoe0 = vec3(0.0, -9.0, 0.0);
 uniform vec3 shoe1 = vec3(0.0, -9.0, 0.0);
 uniform float shy = 0.13;               // how far they keep from your feet
+uniform float ramp = 0.0;               // 1: a few at first, then more and more
+uniform float loose = 1e9;              // from this moment on the ones that were always here wander off
+uniform float cover = -9.0;             // the loose width of wallpaper hides whatever is lower than this
+uniform sampler2D pit : filter_linear, repeat_disable;   // the hole behind it, blurred: they go down into it and come up out of it
+uniform vec4 pit_at = vec4(0.0, 0.0, 1.0, 1.0);          // its top left corner, as you see it, and its size
+uniform float deep = 0.0;
 uniform float wide = 0.62;              // how far a spray opens out
 uniform vec3 aim = vec3(0.4, -0.6, 0.1);
 uniform vec3 you = vec3(0.0, -9.0, 0.0);
@@ -48,14 +54,15 @@ float last(float t, vec4 r) { float tau = mod(max(t - spread * r.y, 0.0), spread
 
 float begun(float t, vec4 r) { float s = spread * r.y; return step(s + floor(max(t - s, 0.0) / spread) * spread, stop); }
 float h(float a, float k) { return fract(a * k + 0.137 * k); }
+float due(vec4 r) { return spread * mix(r.y, sqrt(r.y), ramp); }
 vec2 roam(float t, vec4 r) {
 	float w = mix(0.5, 1.3, h(r.x, 57.0)) * pace; float u = t * w + 0.85 * sin(t * w * 1.7 + r.y * 40.0) / 1.7; float a = r.x * 40.0, b = r.w * 40.0;
 	return vec2(sin(u + a) + 0.55 * sin(u * 2.3 + b), cos(u * 1.13 + b) + 0.55 * sin(u * 1.9 + a * 1.7));
 }
 vec3 patch_at(float t, vec4 r, out vec3 n) {
-	float v = mix(0.10, 0.34, r.z) * pace; float tau = max(t - r.y * spread, 0.0); vec2 e = vec2(r.x, h(r.w, 31.0)) * 2.0 - 1.0;
+	float v = mix(0.10, 0.34, r.z) * pace; float tau = max(t - due(r), 0.0); vec2 e = vec2(r.x, h(r.w, 31.0)) * 2.0 - 1.0;
 	if (round_patch) { float a = r.x * 6.2832; e = vec2(cos(a), sin(a)) * sqrt(h(r.w, 31.0)); }
-	e *= mix(crowd, 1.0, h(r.y, 63.0)); vec2 to = mid + e * size; vec2 q = to; float k = 1.0;
+	e *= mix(crowd, 1.0, h(r.y, 63.0)); vec2 to = mid + e * size * (1.0 + 1.9 * smoothstep(0.0, 7.0, t - loose - 5.0 * r.w)); vec2 q = to; float k = 1.0;
 	if (gate.z >= 0.0) { vec2 g = gate.xy + (vec2(h(r.z, 43.0), h(r.x, 77.0)) - 0.5) * gate.zw; vec2 d = to - g; float len = max(length(d), 0.01); k = clamp(tau * v / len, 0.0, 1.0); q = g + d * k + vec2(-d.y, d.x) / len * sin(k * len * 8.0 + r.w * 30.0) * 0.045 * min(k * len * 6.0, 1.0); }
 	q += roam(t, r) * mix(0.025, 0.075, h(r.z, 19.0)) * smoothstep(0.15, 1.0, k);
 	float gone = max(t - flee - 0.5 * r.w, 0.0) * mix(0.55, 1.15, h(r.x, 91.0)); if (folds && gone > 0.0) { q.y += gone; if (q.y > lim.z) q.y = lim.z + min(q.y - lim.z, 1.25 * h(r.z, 29.0)); }
@@ -66,6 +73,7 @@ vec3 patch_at(float t, vec4 r, out vec3 n) {
 		else if (q.x < lim.x) { n = ax; p = origin + ax * lim.x + ay * q.y - an * (q.x - lim.x); }
 		else if (q.y > lim.z) { n = -ay; p = origin + ax * q.x + ay * lim.z + an * (q.y - lim.z); }
 	}
+	if (deep > 0.0 && n == an) { vec2 u = (pit_at.xy - p.xy) / pit_at.zw; p -= an * deep * smoothstep(0.10, 0.85, textureLod(pit, u, 0.0).r) * step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0); }
 	if (n.y > 0.5) { vec2 s = p.xz - shoe0.xz; float l = max(length(s), 0.001); p.xz += s / l * max(shy - l, 0.0); s = p.xz - shoe1.xz; l = max(length(s), 0.001); p.xz += s / l * max(shy - l, 0.0); }
 	return p;
 }
@@ -100,7 +108,7 @@ vec3 fly_at(float t, vec4 r) { float a = r.x * 40.0, b = r.w * 40.0; float w = m
 void vertex() {
 	vec4 r = INSTANCE_CUSTOM; vec3 n = vec3(0.0, 1.0, 0.0), n2; float air = 0.0, air2; vec3 p = vec3(0.0), q = p; float show = step(h(r.z, 87.0), amount - 0.0001); float e = 0.05;
 	float t = now;
-	if (mode == 0) { p = patch_at(t, r, n); q = patch_at(t + e, r, n2); if (gate.z >= 0.0) show *= smoothstep(0.0, 0.25, t - r.y * spread); }
+	if (mode == 0) { p = patch_at(t, r, n); q = patch_at(t + e, r, n2); if (gate.z >= 0.0) show *= smoothstep(0.0, 0.25, t - due(r)); if (cover > -1.0) { float in_it = smoothstep(0.0, 0.03, min(pit_at.x - p.x, p.x - pit_at.x + pit_at.z)); show *= 1.0 - in_it * smoothstep(0.02, -0.02, p.y - cover); } }
 	else if (mode == 1) { p = shower_at(t, r, n, air); q = shower_at(t + e, r, n2, air2); show *= step(spread * r.y, t) * last(t, r) * begun(t, r); }
 	else if (mode == 2) { p = wrap_at(t, r, n); q = wrap_at(t + e, r, n2); if (gate.z >= 0.0) show *= step(r.y * spread, t); }
 	else if (mode == 5) { p = bowl_at(t, r, n); q = bowl_at(t + e, r, n2); show *= step(spread * r.y, t) * last(t, r) * begun(t, r); if (length(q - p) > 0.2) q = p + vec3(0.0, 0.001, 0.0); }

@@ -33,11 +33,16 @@ vec3 water(vec3 d, float depth) {
 }
 float clear_to(float dist) { return exp(-dist * 0.0098); }   // how much of a thing you still see through that much water
 
+// What an old torch throws on a wall: a hot middle, a ring or two from the dents in the mirror, a sharp enough edge, and a little that leaks out wide.
+float torch_spot(float a) {
+	float t = sqrt(max(2.0 - 2.0 * a, 0.0)); float ring = 0.11 * exp(-pow((t - 0.165) / 0.020, 2.0)) - 0.09 * exp(-pow((t - 0.105) / 0.022, 2.0)) + 0.14 * exp(-pow((t - 0.300) / 0.020, 2.0));
+	return smoothstep(0.390, 0.285, t) * (0.55 + 0.80 * exp(-t * t / 0.0070) + 0.35 * exp(-t * t / 0.040) + ring) + 0.075 * pow(smoothstep(1.05, 0.25, t), 2.0);
+}
 // The torch, worked out by hand because the big things here do not use the engine's lights.
 vec3 torch_on(vec3 at, vec3 n, vec3 eye, vec3 pos, vec3 dir, float power, float gloss) {
 	if (power < 0.001) return vec3(0.0);
 	vec3 l = at - pos; float r = length(l); l /= r; float a = dot(l, dir);
-	float spot = smoothstep(0.820, 0.970, a) + 0.11 * smoothstep(0.10, 0.92, a);
+	float spot = torch_spot(a);
 	float path = r + distance(at, eye); vec3 h = normalize(-l + normalize(eye - at));
-	return vec3(1.0, 0.93, 0.78) * power * spot * exp(-path * vec3(0.050, 0.020, 0.018)) / (1.15 + 0.020 * r * r) * vec3(max(dot(n, -l), 0.0) * 0.88 + 0.12) + vec3(gloss * power * spot * pow(max(dot(n, h), 0.0), 60.0) / (0.6 + 0.05 * r * r));
+	return vec3(1.0, 0.93, 0.78) * power * spot * exp(-path * vec3(0.050, 0.020, 0.018)) / (0.95 + 0.013 * r * r) * vec3(max(dot(n, -l), 0.0) * 0.92 + 0.08) + vec3(gloss * power * spot * pow(max(dot(n, h), 0.0), 60.0) / (0.6 + 0.05 * r * r));
 }

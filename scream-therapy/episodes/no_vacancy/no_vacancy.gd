@@ -90,7 +90,7 @@ func run() -> void:
 	_walls(); p.walls = _head_room.out
 	for h in p.hands: h.walls = _hand_room.out
 	for _i in 4: await get_tree().process_frame
-	for n in ["hole", "burst", "gap", "fall", "pool", "walls", "bowl", "geyser", "chest", "lampbugs"]: _amount(n, 0.0)
+	for n in ["hole", "under", "burst", "gap", "fall", "pool", "walls", "bowl", "geyser", "chest", "lampbugs"]: _amount(n, 0.0)
 	await prepare()
 	if from in ["", "ear"]: await _arrive()
 	if from in ["", "ear", "wall"]: await _wall()
@@ -115,7 +115,7 @@ func _arrive() -> void:
 	await wait(.45); Snd.play("n7", handset, -9.0, "World", .30); await _in_one_ear()
 	await say("n2b"); await wait(.5)
 	# The way in for whatever comes next: she asks you for it, and it flaps when she does.
-	_can_peel = true; _lure = true; _flap = 1.0; Snd.play("paper_tick", STRIP + Vector3(0, -.05, -.05), 3.0, "World", 1.0); await say("n3"); _flap = 1.0; Snd.play("paper_tick", STRIP + Vector3(0, -.05, -.05), 3.0, "World", 1.0, .9); await wait(.7)
+	_can_peel = true; _lure = true; _behind_it(); tween(6.0, func(v): _lumps = v, _lumps, .75); _flap = 1.0; Snd.play("paper_tick", STRIP + Vector3(0, -.05, -.05), 3.0, "World", 1.0); await say("n3"); _flap = 1.0; Snd.play("paper_tick", STRIP + Vector3(0, -.05, -.05), 3.0, "World", 1.0, .9); await wait(.7)
 	Snd.play("scuttle2", HOLE + Vector3(0, .1, .05), -4.0, "World", .9, .9); await say("n3b"); await wait(.4); await say("n4"); await wait(.3)
 	Snd.play("phone_up", handset, -8.0, "World", .5); _loop("dial", "dial_loop", handset, -16.0, .22); _call = false
 
@@ -174,18 +174,17 @@ var _flap := 0.0
 func _wall() -> void:
 	if from == "wall": _black = 0.0; _room_loops(); _phone = 2
 	_loop("inwall", "inwall_loop", HOLE + Vector3(0, 0, .05), -30.0, .9); Snd.fade(_loops["inwall"], -4.0, 5.0)
-	p.pulse = 74.0; _can_peel = true; _scuttling()
-	tween(9.0, func(v): _lumps = v, 0.0, 1.0)
+	p.pulse = 74.0; _can_peel = true; _scuttling(); _behind_it()
+	tween(9.0, func(v): _lumps = v, _lumps, 1.0)
 	await wait(2.2); Snd.play("paper_tick", HOLE, -2.0); await wait(1.0)
 	Snd.play("tube_tick", tube, -2.0, "World", 1.2); _tube = .3
 	if not await _until(func(): return _pulled, 9.0):
 		# Still not looking at it: it comes away a little further by itself, twice.
 		Snd.play("paper_rip0", STRIP, 0.0); _curl(.24); _flap = 1.0; await wait(.4); Snd.play("scuttle1", HOLE, 2.0)
 		if not await _until(func(): return _pulled, 8.0): Snd.play("paper_rip1", STRIP, 2.0); _curl(.36); _flap = 1.0; Snd.play("scuttle2", HOLE, 4.0)
-	_amount("hole", .85)
 	if not await _until(func(): return _off > .52, 14.0):
 		Snd.play("paper_rip1", STRIP, -4.0); _curl(.60); await wait(1.4)
-	p.pulse = 84.0; _send(2); _creep = .10
+	p.pulse = 84.0; _send(2); _creep = .10; _come_out()
 	_tease(); await wait(1.7); Snd.play("scuttle0", HOLE, 2.0)
 	await _until(func(): return _off > .95, 6.0)
 	await wait(1.2)
@@ -193,12 +192,12 @@ func _wall() -> void:
 func _burst() -> void:
 	if from == "burst": _black = 0.0; _room_loops(); _phone = 2; _can_peel = true; _off = .7; _end = Vector3(0, -.95, .16); _loop("inwall", "inwall_loop", HOLE + Vector3(0, 0, .05), -9.0, .9)
 	if _stuck > 0.0: _drop_phone()
-	_amount("hole", 1.0); Snd.fade(_loops["inwall"], 6.0, 2.5); p.pulse = 96.0; p.breathing = true
+	_behind_it(); Snd.fade(_loops["inwall"], 6.0, 2.5); p.pulse = 96.0; p.breathing = true
 	await wait(1.6)
 	Snd.play("tube_die", tube, 4.0, "World", 1.2); _tube_to = 0.0; Snd.stop(_loops.get("tube")); await wait(.9)
 	# From here on you only see them when the sign comes round.
 	_loop("swarm", "swarm_loop", HOLE + Vector3(0, -.3, -.15), -30.0, 1.0); Snd.fade(_loops["swarm"], 24.0, 9.0)
-	_start("burst", 0.0); _amount("burst", 1.0)
+	_come_out()
 	if not _torn: _tear()
 	_creep = .55; _door_free = true; await wait(3.0); Snd.play("scuttle1", Vector3(.8, .2, 1.3), 3.0); p.pulse = 118.0
 	if not await _until(func(): return _in_bath(), 13.0): await _carry()
@@ -615,12 +614,22 @@ func _paper(dt: float) -> void:
 	var l: Array[Vector4] = []
 	for i in 6:
 		var a := _now * (.35 + .09 * i) + i * 2.1; l.append(Vector4(.21 * sin(a + .5 * sin(_now * .7 + i)), -.55 + .42 * sin(a * .83 + i * 1.7), .030 + .012 * (i % 3), (.012 + .005 * (i % 2)) * _lumps * clampf(sin(_now * .9 + i * 1.3) * 2.0 + .6, 0.0, 1.0)))
-	peel.set_shader_parameter("lumps", l)
+	peel.set_shader_parameter("lumps", l); var b: Array[Vector4] = []
+	for i in 18:                                                                   # they run, stop, and run on
+		var w := .22 + .035 * (i % 5); var at := Vector2.ZERO; var was := Vector2.ZERO
+		for k in 2: var u := (_now + .06 * k) * w + i * 5.3; u += .92 * sin(u * 4.0) / 4.0; was = at; at = Vector2(.235 * sin(u * 1.9 + i) + .035 * sin(u * 5.1), -.56 + .47 * sin(u * 1.27 + i * 2.4) + .03 * sin(u * 6.3 + i))
+		var go := at - was; go = go.normalized() if go.length() > .00002 else Vector2(0, 1); b.append(Vector4(at.x, at.y, go.x, go.y))
+	peel.set_shader_parameter("bugs", b); var line := -9.0 if _torn else STRIP.y - _off
+	for n in ["under", "burst"]: for m: ShaderMaterial in _swarms[n]: m.set_shader_parameter("cover", line)
 var _grab := {}
 var _last_end := Vector3.ZERO
 var _drop_v := 0.0
 var _nudge := 0.0
 
+## They are behind the paper before you touch it. All you do is take it off them.
+func _behind_it() -> void: for n in ["hole", "under"]: _amount(n, 1.0)
+## And then they come out of the wall: a few, then more, and it does not stop.
+func _come_out() -> void: if _amount_of("burst") == 0.0: _start("burst", 0.0); _amount("burst", 1.0); for m: ShaderMaterial in _swarms["under"]: m.set_shader_parameter("loose", _now - m.get_meta("t0", 0.0) + .8)
 func _tear() -> void: _torn = true; _off = HIGH; _grab.clear(); Snd.play("paper_rip2", HOLE, 1.0); Snd.play("paper_fall", HOLE + Vector3(0, -.8, -.2), 0.0)
 
 # ---------------------------------------------------------------- the door, and the shower tap
@@ -688,11 +697,11 @@ var _itch := 0.0
 var _on_mesh: Array[MultiMesh] = []
 var _off_mesh: Array[MultiMesh] = []
 
-## Up from a fingertip, over the knuckles, to the wrist and back. Each keeps to its own side of the hand.
+## Up from a fingertip, over the knuckles, as far as the wrist, and back. Each keeps to its own side of the hand.
 func _bug_at(i: int, k: int) -> Transform3D:
 	var h := p.hands[i]; var s := h.shown; var f := (k * 2 + i) % 4; var f0 := 5 + f * 5; var t := _now * (.16 + .05 * ((k * 7) % 5)) + k * 1.37; t += .7 * sin(t * 2.3 + k) / 2.3; var u := .5 - .5 * cos(t); if k % 3 == 0: u = .45 * u
-	var arm := s[0] + (s[0] - s[11]).normalized() * .10; var pts := [arm, s[0], s[f0 + 1], s[f0 + 2], s[f0 + 3], s[f0 + 4]]; var x := clampf(u * 4.6, 0.0, 4.98); var j := int(x); var a: Vector3 = pts[j]; var b: Vector3 = pts[j + 1]; var at := a.lerp(b, x - j); var along := (b - a).normalized()
-	var up := -h.palm_normal(); up = (up - along * up.dot(along)).normalized(); var side := along.cross(up); var r: float = [.027, .019, .0125, .0085, .0080][j]; var ang := sin(t * .6 + k * 2.0) * (.9 if j > 1 else .6) + (.25 if k % 4 != 3 else 2.4); if j == 0 or j == 1: at += side * sin(t * .9 + k) * (.020 if j == 1 else .012)
+	var pts := [s[0], s[f0 + 1], s[f0 + 2], s[f0 + 3], s[f0 + 4]]; var x := clampf(.16 + u * 3.6, 0.0, 3.98); var j := int(x); var a: Vector3 = pts[j]; var b: Vector3 = pts[j + 1]; var at := a.lerp(b, x - j); var along := (b - a).normalized()
+	var up := -h.palm_normal(); up = (up - along * up.dot(along)).normalized(); var side := along.cross(up); var r: float = [.019, .0125, .0085, .0080][j]; var ang := sin(t * .6 + k * 2.0) * (.9 if j > 0 else .6) + (.25 if k % 4 != 3 else 2.4); if j == 0: at += side * sin(t * .9 + k) * .020
 	var n := (up * cos(ang) + side * sin(ang)).normalized(); var go := along * signf(sin(t)) + side * .5 * sin(_now * 1.9 + k); go = (go - n * go.dot(n)).normalized(); var sc := .62 + .16 * ((k * 5) % 4)
 	return Transform3D(Basis(go.cross(n), n, -go) * Basis.from_scale(Vector3.ONE * sc), at + n * r)
 
@@ -715,7 +724,7 @@ func _bug_mat(kind: String) -> ShaderMaterial:
 	if c.size() > 5: m.set_shader_parameter("ext", c[5]); m.set_shader_parameter("bands", c[6]); m.set_shader_parameter("skin_a", load("res://art/skin_%s_a.png" % kind)); m.set_shader_parameter("skin_n", load("res://art/skin_%s_s.png" % kind))
 	return m
 
-const MIDDLING := ["hole", "gap", "fall", "chest", "bowl", "geyser", "lampbugs"]      # near enough to need real legs
+const MIDDLING := ["hole", "under", "gap", "fall", "chest", "bowl", "geyser", "lampbugs"]      # near enough to need real legs
 
 ## counts: how many of each kind. set: the shader's own settings.
 func _swarm(id: String, to: Node3D, counts: Dictionary, set: Dictionary, layer := 1) -> void:
@@ -742,7 +751,7 @@ func _amount_of(id: String) -> float: return _swarms[id][0].get_meta("amount", 0
 func _start(id: String, at: float) -> void: for m: ShaderMaterial in _swarms[id]: m.set_meta("t0", _now + at)
 func _hide_kitchen() -> void:
 	kitchen.visible = false; _bath_on = true; neon.visible = false; tube.visible = false; bulb.shadow_enabled = true
-	for n in ["hole", "burst", "moths"]: _amount(n, 0.0)
+	for n in ["hole", "under", "burst", "moths"]: _amount(n, 0.0)
 
 # ================================================================ building it
 
@@ -835,14 +844,16 @@ func _make_phone() -> void:
 
 func _make_strip() -> void:
 	strip = Node3D.new(); kitchen.add_child(strip); strip.position = STRIP; strip.rotation.y = PI; peel = ShaderMaterial.new(); peel.shader = load("res://episodes/no_vacancy/peel.gdshader"); for k in ["a", "n", "r"]: peel.set_shader_parameter("tex_" + k, load("res://art/paper70_%s.png" % k))
-	peel.set_shader_parameter("high", HIGH); peel.set_shader_parameter("uv_rect", Vector4(1.0, (TALL - STRIP.y) / 1.2, WIDE / 1.2, HIGH / 1.2)); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var nx := 18; var ny := 44
+	peel.set_shader_parameter("high", HIGH); peel.set_shader_parameter("uv_rect", Vector4(1.0, (TALL - STRIP.y) / 1.2, WIDE / 1.2, HIGH / 1.2)); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var nx := 46; var ny := 84
 	for j in ny + 1: for i in nx + 1: st.set_normal(Vector3.BACK); st.set_tangent(Plane(1, 0, 0, 1)); st.set_uv(Vector2(i / float(nx), j / float(ny))); st.add_vertex(Vector3((i / float(nx) - .5) * WIDE, -HIGH * j / ny, 0))
 	for j in ny: for i in nx: for q in [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]: st.add_index((j + q[1]) * (nx + 1) + i + q[0])
 	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = peel; o.custom_aabb = AABB(Vector3(-2, -3, -2), Vector3(4, 5, 4)); strip.add_child(o)
 
 func _make_bugs() -> void:
 	_swarm("hole", kitchen, {"roach": 170, "beetle": 110, "pede": 20}, {"origin": Vector3(STRIP.x, 1.28, K[3] + .145), "ax": Vector3.LEFT, "an": Vector3.FORWARD, "size": Vector2(.25, .42), "crowd": .5, "round_patch": true})
-	_swarm("burst", kitchen, {"roach": 760, "beetle": 440, "pede": 90}, {"origin": Vector3(0, 0, K[3] - .004), "an": Vector3.FORWARD, "mid": Vector2(.02, .30), "size": Vector2(1.45, 1.80), "crowd": .30, "big": 1.12, "gate": Vector4(HOLE.x, HOLE.y, .24, .34), "folds": true, "lim": Vector3(-.95, K[1] - .004, TALL - .004), "spread": 4.5, "pace": 1.6})
+	var pit := {"pit": load("res://art/under_pit.png"), "pit_at": Vector4(STRIP.x + WIDE * .5, STRIP.y, WIDE, HIGH), "deep": .115}
+	var under := {"origin": Vector3(0, 0, K[3] - .003), "an": Vector3.FORWARD, "mid": Vector2(STRIP.x, STRIP.y - HIGH * .52), "size": Vector2(WIDE * .44, HIGH * .45), "folds": true, "lim": Vector3(-.95, K[1] - .004, TALL - .004), "pace": 1.1}; under.merge(pit); _swarm("under", kitchen, {"roach": 96, "beetle": 66, "pede": 14}, under)
+	_swarm("burst", kitchen, {"roach": 760, "beetle": 440, "pede": 90}, {"origin": Vector3(0, 0, K[3] - .004), "an": Vector3.FORWARD, "mid": Vector2(.02, .30), "size": Vector2(1.45, 1.80), "crowd": .30, "big": 1.12, "gate": Vector4(-.162, 1.24, .15, .17), "folds": true, "lim": Vector3(-.95, K[1] - .004, TALL - .004), "spread": 15.0, "ramp": 1.0, "pace": 1.6}.merged(pit))
 	_swarm("gap", bath, {"roach": 150, "beetle": 90, "pede": 18}, {"origin": Vector3(.66, .002, B[3]), "ay": Vector3.FORWARD, "an": Vector3.UP, "mid": Vector2(-.35, .60), "size": Vector2(.80, .58), "gate": Vector4(0, -.03, .62, .02), "spread": 16.0}, 4)
 	_swarm("fall", bath, {"roach": 280, "beetle": 190, "pede": 26}, {"mode": 1, "origin": HEAD, "spread": 1.0, "box": Vector4(B[0] + .06, B[1] - .06, B[2] + .06, B[3] - .05)}, 4)
 	_swarm("pool", bath, {"roach": 430, "beetle": 270, "pede": 44}, {"origin": Vector3(0, .002, B[2] + .003), "an": Vector3.BACK, "mid": Vector2(-.05, -.40), "size": Vector2(1.18, 1.05), "gate": Vector4(-.62, -.74, .5, .5), "folds": true, "lim": Vector3(B[0] + .004, B[1] - .004, TALL), "spread": 12.0, "pace": 1.25}, 4)

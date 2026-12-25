@@ -84,7 +84,7 @@ func setup(is_left: bool) -> void:
 	_skel = root.find_children("*", "Skeleton3D", true, false)[0]
 	_mesh = root.find_children("*", "MeshInstance3D", true, false)[0]
 	_mesh.material_override = _mat; _mesh.layers = 3      # layer 2: things that are allowed to shadow a small lamp
-	_mesh.custom_aabb = AABB(Vector3(-700, -700, -700), Vector3(1400, 1400, 1400))      # it is posed in world space, so never let it be culled
+	_mesh.custom_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))      # wide enough never to be culled while you can see it
 	top_level = true
 	# The left hand is the right hand in a mirror.
 	global_transform = Transform3D(Basis.from_scale(Vector3(-1 if left else 1, 1, 1)), Vector3.ZERO)
@@ -324,7 +324,9 @@ func _pose() -> void:
 	if left:
 		for i in BONES: p[i].x = -p[i].x
 	var palm := _palm(p) * _palm(PackedVector3Array(REST)).transposed()
-	_skel.set_bone_global_pose(0, Transform3D(palm, p[0]))
+	# The bones share each point of the skin out in shares that never add up to exactly one. Far from the middle of the world that showed: spikes. So the hand stands where you hold it.
+	var stand := p[0]; global_position = Vector3(-stand.x if left else stand.x, stand.y, stand.z)
+	_skel.set_bone_global_pose(0, Transform3D(palm, p[0] - stand))
 	for f in 5:
 		var first := 1 + (0 if f == 0 else 4 + (f - 1) * 5)
 		var count := 4 if f == 0 else 5
@@ -335,7 +337,7 @@ func _pose() -> void:
 				var from := r * (REST[k + 1] - REST[k]).normalized()
 				var to := (p[k + 1] - p[k]).normalized()
 				if to.length_squared() > 0.5: r = Basis(Quaternion(from, to)) * r
-			_skel.set_bone_global_pose(k, Transform3D(r.orthonormalized(), p[k]))
+			_skel.set_bone_global_pose(k, Transform3D(r.orthonormalized(), p[k] - stand))
 
 static func _palm(p: PackedVector3Array) -> Basis:
 	var z := (p[0] - (p[6] + p[21]) * 0.5).normalized()

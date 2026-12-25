@@ -37,7 +37,12 @@ def under():
     pl = step(.60, .575, e); c = mix(c, col(.52, .47, .38) * (.55 + .6 * n2)[..., None], pl); lip = np.exp(-((e - .588) / .010) ** 2); c = mix(c, col(.72, .67, .54), lip * .8); c = mix(c, col(.09, .055, .03), step(.50, .40, e) * .85); hole = step(.395, .385, e)
     dots = gaussian_filter((r.rand(H, W) < .0016 * (1 + 8 * step(1.2, .5, d))).astype(float), 1.0); c = mix(c, col(.045, .028, .015), cl(dots * 9)); glue = scratches(H, W, 200, 30, 200, 1.4, .1, 1.); c = mix(c, col(.62, .56, .42), cl(glue) * .20)
     a = 1 - hole; c = c * (.35 + .65 * cl((e - .38) / .10))[..., None]; hg = -pl * 5 - step(.50, .40, e) * 5 + n2 * 3 + lip * 3; gx = (np.roll(hg, -1, 1) - np.roll(hg, 1, 1)) * .5; gy = (np.roll(hg, -1, 0) - np.roll(hg, 1, 0)) * .5; nn = np.stack([-gx, gy, np.ones_like(gx)], -1); nn /= np.linalg.norm(nn, axis=-1, keepdims=True)
-    q = lambda n, z: Image.fromarray(np.round(cl(z) * 255).astype(np.uint8)).resize((512, 1024), Image.LANCZOS).save(os.path.join(ART, n), optimize=True); q('under_a.png', np.dstack([c, a])); q('under_n.png', nn * .5 + .5); print('under')
+    q = lambda n, z: Image.fromarray(np.round(cl(z) * 255).astype(np.uint8)).resize((512, 1024), Image.LANCZOS).save(os.path.join(ART, n), optimize=True); q('under_a.png', np.dstack([c, a])); q('under_n.png', nn * .5 + .5); print('under'); under_pit()
+
+def under_pit():
+    """Where in that hole there is room for an insect to go in."""
+    g = gaussian_filter(1 - np.asarray(Image.open(os.path.join(ART, 'under_a.png')))[..., 3] / 255., 9); g = gaussian_filter(cl((g - .35) / .5), 4)
+    Image.fromarray((g * 255).astype('uint8')).resize((64, 128), Image.LANCZOS).save(os.path.join(ART, 'under_pit.png')); print('under_pit')
 
 def lino():
     """1.2 m of kitchen lino: squares, worn through by the sink, sticky everywhere."""

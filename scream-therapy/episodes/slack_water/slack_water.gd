@@ -64,6 +64,7 @@ var torch: Node3D
 var spot: SpotLight3D
 var spill: OmniLight3D
 var beam: ShaderMaterial
+var glass: MeshInstance3D
 var lens: StandardMaterial3D
 
 var _now := 0.0
@@ -86,6 +87,7 @@ var _depths := 0.0
 var _anchor_y := 0.0
 var _roped := 0                          # 0 none, 1 falling past, 2 round your ankle
 var _power := 0.0
+var _gone := -1.0                        # seconds since they left
 var _held := 0                           # torch: 0 nowhere, 1 sinking towards you, 2 in your hand, 3 on its cord
 var _torch_at := Vector3.ZERO
 var _torch_dir := Vector3.FORWARD
@@ -225,14 +227,26 @@ func _swamped() -> void:
 ## The bottom of the boat comes down on the water. It goes through your seat, and some of it comes over the side.
 func _slam(i: int, k: float) -> void:
 	Snd.play("slam%d" % (i % 3), boat.global_transform * Vector3(0, -.1, -1.0), 2.0 + 4.0 * k, "World", 1.6, randf_range(.88, 1.08)); Snd.play("boat_creak%d" % (i % 3), boat, 3.0 + 4.0 * k, "World", 1.5, randf_range(.7, 1.0))
-	var side := 1.0 if i % 2 == 0 else -1.0; _bump_v -= 1.9 * k; _tilt_v += Vector2(1.3 if i % 3 else -.9, side * 1.9) * k; _splash = maxf(_splash, k)
+	var side := 1.0 if i % 2 == 0 else -1.0; _bump_v -= 1.9 * k; _tilt_v += Vector2(1.3 if i % 3 else -.9, side * 1.9) * k; _splash = maxf(_splash, k); _comes_over(side, k)
 	for h in p.hands: h.buzz(1.0, .16)
-	if i % 2 == 1: Snd.play("breath_sharp", null, -5.0, "Body"); tween(.45, func(v): p.glare(v, Color(.62, .80, .84)), .55 * k, 0.0)
+	if i % 2 == 1: Snd.play("breath_sharp", null, -5.0, "Body"); tween(.30, func(v): p.glare(v, Color(.62, .80, .84)), .14 * k, 0.0)
 
 const FAR := -1280.0
 var _grown := 1.0                        # how much of the wave there is yet
 var _wet := 0.0
 var _splash := 0.0
+var bilge: ShaderMaterial                # what has come in, and what is coming in
+var bilge_mesh: MeshInstance3D
+var pours: Array[ShaderMaterial] = []
+var pour_meshes: Array[MeshInstance3D] = []
+var _ages := [9.0, 9.0, 9.0]
+var _poured := 0
+var _bilge := -.20                       # how high it stands
+var _lies := Vector2.ZERO
+var _lies_v := Vector2.ZERO
+var _ran := Vector2.ZERO
+var _chop := 0.0
+var _day := 1.0
 var _broach := 0.0                       # turned sideways to it
 var _along := 0.0                        # how far up the face the boat is, 0 at its foot
 var _along_0 := -1.0
@@ -308,16 +322,19 @@ func _dragged() -> void:
 	_fall = 0.0
 
 func _dark() -> void:
-	if from in ["dark", "eye"]: _go_under(); p.dark(0.0); _roped = 2; loops.visible = true; anchor.visible = true; rope_mesh.visible = true; body.pull = .8; fizz.set_shader_parameter("amount", .02)
+	if from in ["dark", "eye", "whales", "flee"]: _go_under(); p.dark(0.0); _roped = 2; loops.visible = true; anchor.visible = true; rope_mesh.visible = true; body.pull = .8; fizz.set_shader_parameter("amount", .02)
 	var e := p.eye(); p.slide_by(Vector3(0, HANG - e.y, 0)); _anchor_y = HANG - 13.0
 	tween(3.0, func(v): body.pull = v, body.pull, .35)
 	p.pulse = 78.0; Snd.fade(_loops["under"], -8.0, 4.0)
 	for w in whales: w.visible = true
-	if from != "eye":
-		await wait(5.0)
+	if from == "flee": _held = 3; torch.visible = true; _power = 5.0; whale_eye.set_shader_parameter("lid", .22); await wait(2.0); await _they_go()
+	elif from != "eye":
+		if from == "whales": _held = 3; torch.visible = true; _power = 5.0
+		else: await wait(5.0)
 		Snd.play("bubbles2", null, -10.0, "Body")
 		# A light, a long way up.
 		_held = 1; torch.visible = true; _torch_at = p.eye() + Vector3(.16, 11.0, -.62); _power = 5.0
+		if from == "whales": _held = 3
 		var got := await _until(func(): return _held >= 2, 24.0)
 		if not got: _held = 3
 		Snd.play("switch", torch, -16.0, "World", .5, .7); p.pulse = 70.0
@@ -336,17 +353,7 @@ func _dark() -> void:
 		await _haptic_clicks()
 		Snd.play("coda2", whales[2].global_position, 9.0, "World", 9.0)
 		await wait(1.0)
-		# Every one of them goes, all at once, and not because of you.
-		Snd.play("whale_go", null, 1.0); Snd.play("bubbles0", null, -6.0, "Body"); tween(1.0, func(v): whale_eye.set_shader_parameter("lid", v), .22, .0)
-		tween(5.5, func(v): _flee = v, 0.0, 1.0, Tween.TRANS_LINEAR)
-		_shoved = 1.0; p.pulse = 108.0
-		await wait(2.6)
-		_shoved = 1.6; Snd.play("whale_go", null, 4.0, "Body", 1.0, .7)          # and the tail goes over you
-		for h in p.hands: h.buzz(.8, .8)
-		await wait(4.4)
-		for w in whales: w.visible = false
-		Snd.fade(_loops["under"], -20.0, 3.0)
-		await wait(4.0)
+		await _they_go()
 		# Two pulls on the rope.
 		_pulled(.10); await wait(2.0); _pulled(.16)
 		await wait(3.0)
@@ -410,6 +417,19 @@ func _dark() -> void:
 	await wait(.7)
 
 ## Down, in the light you have left. And then no light.
+func _they_go() -> void:
+	# Every one of them goes, all at once, and not because of you.
+	Snd.play("whale_go", null, 1.0); Snd.play("bubbles0", null, -6.0, "Body"); tween(1.0, func(v): whale_eye.set_shader_parameter("lid", v), .22, .0)
+	_gone = 0.0; tween(8.0, func(v): _flee = v, 0.0, 1.0, Tween.TRANS_LINEAR)
+	_shoved = .55; p.pulse = 108.0
+	await wait(6.4)
+	_shoved = 1.6; Snd.play("whale_go", null, 4.0, "Body", 1.0, .7)          # and the tail goes over you
+	for h in p.hands: h.buzz(.8, .8)
+	await wait(7.0)
+	for w in whales: w.visible = false
+	Snd.fade(_loops["under"], -20.0, 3.0)
+	await wait(2.0)
+
 func _inside() -> void:
 	if from == "gut": _go_under(); p.dark(0.0); var e := p.eye(); p.slide_by(Vector3(0, HANG - e.y, 0)); _held = 3; torch.visible = true; Snd.fade(_loops["under"], -60.0, .1, true)
 	for n in low.get_children(): (n as Node3D).visible = false
@@ -639,16 +659,37 @@ func _ridge(q: float) -> Vector3:
 	var a := Vector2(48, -.5); var b := Vector2(14.4, 0); var c := Vector2(lerpf(2, -9, k), hh * .55); var e := Vector2(lerpf(-1, 9, k), hh * lerpf(1.0, .84, k))
 	var at := a.bezier_interpolate(b, c, e, q); var d := a.bezier_derivative(b, c, e, q); return Vector3(at.x, at.y, atan2(d.y, -d.x))
 
+## Some of it comes in over that side, and stays.
+func _comes_over(side: float, k: float) -> void:
+	if _lift > .35: return
+	_poured = (_poured + 1) % 3; var m := pours[_poured]; m.set_shader_parameter("side", side); m.set_shader_parameter("from", randf_range(.30, .66)); m.set_shader_parameter("reach", randf_range(.17, .26)); m.set_shader_parameter("hard", k); _ages[_poured] = 0.0
+	Snd.play("gut_splash", boat.global_transform * Vector3(side * .5, .3, -.3), 1.0 + 3.0 * k, "World", 1.2, randf_range(1.05, 1.3)); create_tween().tween_property(self, "_bilge", minf(_bilge + (.045 if _bilge > -.11 else .085) * k, .17), .55).set_delay(.35); create_tween().tween_property(self, "_chop", 1.0, .3).set_delay(.3)
+func _bilge_moves(dt: float) -> void:
+	for i in 3: _ages[i] += dt; pour_meshes[i].visible = _ages[i] < 1.25; if pour_meshes[i].visible: pours[i].set_shader_parameter("age", _ages[i]); pours[i].set_shader_parameter("level", _bilge); pours[i].set_shader_parameter("day", _day)
+	if _going > 0.0: _bilge = move_toward(_bilge, -.20, dt * .45)      # and out of it again when the boat goes over
+	bilge_mesh.visible = _bilge > -.17; if not bilge_mesh.visible: return
+	var up := boat.global_basis.inverse() * Vector3.UP; var to := Vector2(-up.x, -up.z * .45) / maxf(up.y, .35); to = to.clamp(Vector2(-.26, -.14), Vector2(.26, .14))
+	for _i in 2: var q := minf(dt, .1) * .5; _lies_v += ((to - _lies) * 34.0 - _lies_v * 2.4) * q; _lies += _lies_v * q
+	_ran += _lies * dt * -1.6; _chop = maxf(_chop - dt * .55, .22); var m := bilge; m.set_shader_parameter("level", _bilge); m.set_shader_parameter("tip", _lies); m.set_shader_parameter("chop", _chop); m.set_shader_parameter("ran", _ran); m.set_shader_parameter("day", _day)
+func _make_bilge() -> void:
+	bilge = _shader("bilge"); bilge_mesh = _sheet(bilge, 44, 14, true)
+	for i in 3: var m := _shader("pour", "", false); pours.append(m); pour_meshes.append(_sheet(m, 40, 22, false))
+func _sheet(m: ShaderMaterial, nx: int, ny: int, both: bool) -> MeshInstance3D:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in nx + 1: for k in ny + 1: var v := k / float(ny); st.set_uv(Vector2(i / float(nx), v * 2.0 - 1.0 if both else v)); st.add_vertex(Vector3(i, k, 0))
+	for i in nx: for k in ny: var a := i * (ny + 1) + k; for q: int in [a, a + 1, a + ny + 1, a + 1, a + ny + 2, a + ny + 1]: st.add_index(q)
+	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = m; o.custom_aabb = AABB(Vector3(-1.5, -.5, -2.2), Vector3(3, 2.5, 4.4)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.visible = false; boat.add_child(o); return o
 func _curl() -> float: return smoothstep(-120.0, -14.0, _wz)
 
 func _on_top(dt: float) -> void:
+	_day = lerpf(1.0, .84, smoothstep(-100.0, -50.0, _wz)) if _wave_on else 1.0
 	var drift := Vector2(0, _drift); var h := _swell(drift); var ride := 0.0; var climb := 0.0
 	if _wave_on:
 		# From the horizon it comes on fast. Under you it seems to take its time.
 		_wz += dt * (lerpf(15.5, 36.0, smoothstep(-180.0, -900.0, _wz)) if _wz < -58.0 else lerpf(15.5, 7.6, smoothstep(-58.0, -36.0, _wz)))
 		var f := _face(-_wz - 1.7); ride = f.x; climb = minf(f.y, .95 + .25 * _stand)
-		wave.set_shader_parameter("wz", _wz); wave.set_shader_parameter("h", 26.0 * _grown); wave.set_shader_parameter("curl", _curl()); wave.set_shader_parameter("hull", 1.0 if ride > .05 and _over_t < .12 else 0.0); ocean.set_shader_parameter("wave_z", _wz); ocean.set_shader_parameter("wave_h", 25.0 * _grown)
-		sun.light_energy = 2.1 * (1.0 - .90 * smoothstep(-100.0, -55.0, _wz)); env.ambient_light_energy = 1.0 - .45 * smoothstep(-110.0, -45.0, _wz)
+		wave.set_shader_parameter("wz", _wz); wave.set_shader_parameter("h", 26.0 * _grown); wave.set_shader_parameter("curl", _curl()); wave.set_shader_parameter("hull", 1.0 if _wz > -90.0 and _over_t < .12 else 0.0); ocean.set_shader_parameter("wave_z", _wz); ocean.set_shader_parameter("wave_h", 25.0 * _grown)
+		sun.light_energy = 2.1 * (1.0 - .60 * smoothstep(-100.0, -50.0, _wz)); env.ambient_light_energy = 1.0 + .40 * smoothstep(-110.0, -45.0, _wz)
 	# the boat: a damped spring in roll and pitch, on the swell
 	var sx := (_swell(drift + Vector2(.6, 0)) - _swell(drift - Vector2(.6, 0))) / 1.2; var sz := (_swell(drift + Vector2(0, -1.4)) - _swell(drift + Vector2(0, 1.4))) / 2.8
 	var lean := clampf((p.eye().x - boat.position.x) * .10, -.05, .05)
@@ -665,7 +706,9 @@ func _on_top(dt: float) -> void:
 	_climb = lerpf(_climb, climb, 1.0 - exp(-dt * lerpf(5.0, 16.0, minf(_lift * 2.0, 1.0))))
 	var seat := Transform3D(Basis(Vector3.RIGHT, _climb * lerpf(lerpf(.42, .92, _stand), 1.0, minf(_lift * 1.5, 1.0)) + flip) * Basis(Vector3.UP, _broach * .75) * Basis(Vector3.RIGHT, _tilt.x * .70 * _stand) * Basis(Vector3.BACK, -_tilt.y * .70 * _stand), place); var step := seat * _seat.affine_inverse(); p.slide_by(step * p.global_position - p.global_position); p.global_basis = step.basis * p.global_basis; _seat = seat
 	_splash = maxf(_splash - dt * 1.7, 0.0)
-	if spray_mesh.visible: spray.set_shader_parameter("amount", clampf(_wet * .55 + _splash, 0.0, 1.0)); spray.set_shader_parameter("rush", Vector3(1.0, 5.0 + 6.0 * _splash, -15.0 + 9.0 * _splash)); wave.set_shader_parameter("to_boat", boat.global_transform.affine_inverse())
+	if spray_mesh.visible: spray.set_shader_parameter("amount", clampf(_wet * .55 + _splash, 0.0, 1.0)); spray.set_shader_parameter("rush", Vector3(1.0, 5.0 + 6.0 * _splash, -15.0 + 9.0 * _splash))
+	if _wave_on: wave.set_shader_parameter("to_boat", boat.global_transform.affine_inverse())
+	_bilge_moves(dt)
 	ocean.set_shader_parameter("rough", _rough); spray_mesh.global_position = Vector3.ZERO
 	sky.set_shader_parameter("gloom", _gloom); ocean.set_shader_parameter("gloom", _gloom * .8)
 	ocean.set_shader_parameter("drift", drift); ocean.set_shader_parameter("to_boat", boat.global_transform.affine_inverse() if _lift == 0.0 else Transform3D(Basis.IDENTITY, Vector3(0, 900, 0))); line_mesh.visible = _lift == 0.0
@@ -713,7 +756,7 @@ func _in_deep(dt: float) -> void:
 	if p.eye().y + move.y > -1.2: move.y = 0.0
 	p.slide_by(move); _depths += move.y
 	var y := p.eye().y; var day := exp(y * .0130) * lerpf(.015, 1.0, smoothstep(-222.0, -120.0, y))
-	sun.light_energy = 1.35 * day; env.ambient_light_color = Color(.10, .28, .34) * (day * 1.1) + Color(.0006, .0016, .0022); for h in p.hands: h.balance(Vector3.ONE.lerp(Vector3(1.62, .90, .74), minf(day * 1.4, 1.0) * (1.0 - .7 * clampf(_power / 4.0, 0.0, 1.0))))      # the same hands as in the boat
+	sun.light_energy = .80 * day; env.ambient_light_color = Color(.10, .28, .34) * (day * 1.1) + Color(.0006, .0016, .0022); for h in p.hands: h.balance(Vector3.ONE.lerp(Vector3(1.62, .90, .74), minf(day * 1.4, 1.0) * (1.0 - .7 * clampf(_power / 4.0, 0.0, 1.0))))      # the same hands as in the boat
 	for m in [snow, fizz]: m.set_shader_parameter("rush", Vector3(0, _fall, 0))
 	snow.set_shader_parameter("flow", Vector3(_now * .03, -_now * .035, _now * .02) + Vector3(0, 1.0, .35) * (1.0 - _shoved) * _flee * 1.2); fizz.set_shader_parameter("flow", Vector3(0, _now * .32, 0))
 	var afloat := Transform3D(Basis(Vector3.UP, .7) * Basis(Vector3.BACK, PI - .22 + sin(_now * .7) * .06) * Basis(Vector3.RIGHT, sin(_now * .5) * .05), Vector3(1.5, .16 + sin(_now * .9) * .05, -2.9))
@@ -729,8 +772,8 @@ func _in_deep(dt: float) -> void:
 	env.tonemap_exposure = 1.9 + 4.6 * smoothstep(-25.0, -108.0, y) * (1.0 - smoothstep(-135.0, -205.0, y))      # your eyes get used to it
 	for i in whales.size():
 		var w := whales[i]; var m := whale_mats[i]; var t: Transform3D = w.get_meta("home"); var sleep := Vector3(0, sin(_now * .22 + i * 1.9) * .30, 0)
-		var go := maxf(_flee * 5.5 - i * .16, 0.0); var up := t.basis.z.normalized(); var away := Vector3(t.origin.x * .06, 0, (-.35 if t.origin.z < 0 else .7) if i > 0 else -.02)
-		m.set_shader_parameter("swim", Vector2(.012 + .085 * minf(go * 1.5, 1.0), _now * .5 + go * 7.0)); w.global_transform = Transform3D(t.basis.rotated(Vector3.RIGHT, (-.35 * smoothstep(.0, 2.0, go) * signf(-t.origin.z)) if i > 0 else 0.0), t.origin + sleep + (up * 2.9 + away) * go * go)
+		if _gone < 0.0: m.set_shader_parameter("swim", Vector2(.010, _now * .55 + i)); w.global_transform = Transform3D(t.basis, t.origin + sleep); w.set_meta("goes", {})
+		else: _swims(i, w, m, dt)
 	if whales[0].visible: _look(whale_ball, whales[0], Vector3(1, 0, 0), .35, dt)
 	if squid.visible:
 		if _facing:
@@ -744,9 +787,21 @@ func _in_deep(dt: float) -> void:
 		var roof := -_flat_to; maw.global_transform = Transform3D(Basis(roof.cross(Vector3.UP), roof, Vector3.UP).scaled(Vector3.ONE * 1.35), _maw_at + Vector3(0, -6.8 - 23.0 * (1.0 - _rise), 0) + roof * lerpf(1.7, .80, _shut)); jaw.rotation.x = lerpf(.74, .27, _shut); cheeks.set_shader_parameter("open", jaw.rotation.x); env.tonemap_exposure = 1.9 + .8 * _rise
 		var whole := maw.global_transform; whales[0].global_transform = whole * Transform3D(Basis.from_scale(Vector3.ONE * 28.0), Vector3(0, 5.6, -7.0)); whale_mats[0].set_shader_parameter("lume", 2.5)
 	if _in_gut: _gut(dt)
-	for m in whale_mats: m.set_shader_parameter("lume", .8 + 5.0 * minf(_flee * 4.0, 1.0))
+	if _gone >= 0.0: _gone += dt
+	for i in whale_mats.size(): if not maw.visible or i > 0: whale_mats[i].set_shader_parameter("lume", .30 + 1.7 * whales[i].get_meta("goes", {}).get("push", 0.0))
 	for m in _lit: m.set_shader_parameter("torch_pos", _torch_at); m.set_shader_parameter("torch_dir", _torch_dir); m.set_shader_parameter("torch", _power)
 
+## One of them swims away: a few slow strokes, then faster, up past you first and then off into the dark, bent along the way it has come.
+func _swims(i: int, w: Node3D, m: ShaderMaterial, dt: float) -> void:
+	var g: Dictionary = w.get_meta("goes"); var size: float = (w.get_meta("home") as Transform3D).basis.x.length()
+	if g.is_empty(): var b0 := w.global_basis.orthonormalized(); g.merge({"b": b0, "at": w.global_position + b0.z * .325 * size, "t": -[.55, .0, .95, .3, 1.35, .7, 1.1][i], "v": 0.0, "k": _now * .55 + i, "s": 0.0, "turn": 0.0, "curl": Vector2.ZERO, "push": 0.0}); w.set_meta("goes", g)
+	g.t += dt; var drive := smoothstep(0.0, 4.2, g.t); g.push = drive; g.k += dt * lerpf(.55, 3.3, smoothstep(0.0, 1.6, g.t)); var stroke := 1.0 + .20 * sin(g.k * 2.0) * drive; g.v = (8.2 + i * .25) * drive * stroke; g.s += g.v * dt
+	var home: Vector3 = (w.get_meta("home") as Transform3D).origin; var flat := Vector3(home.x, 0, home.z).normalized(); var to := (Vector3(-.80, .55, -.45) if i == 0 else flat * .85 + Vector3(0, .45, 0)).normalized()
+	var b: Basis = g.b; var h := b.z; var want := Vector3.UP.slerp(to, smoothstep(26.0, 62.0, g.s) if i == 0 else smoothstep(4.0, 34.0, g.s)); var off := h.angle_to(want); g.turn = lerpf(g.turn, minf(off * .9, g.v / 24.0), 1.0 - exp(-dt * 1.4))
+	var bent := Vector2.ZERO
+	if off > .002: var c := (want - h * h.dot(want)).normalized(); b = (Basis(h.cross(c).normalized(), minf(g.turn * dt, off)) * b).orthonormalized(); var l := b.inverse() * c; bent = Vector2(l.x, l.y) * minf(g.turn / maxf(g.v, 1.0) * size, 1.1)
+	g.b = b; g.curl = (g.curl as Vector2).lerp(bent, 1.0 - exp(-dt * 1.5)); g.at += b.z * g.v * dt
+	m.set_shader_parameter("swim", Vector2(lerpf(.010, .088, smoothstep(.0, 2.4, g.t)), g.k)); m.set_shader_parameter("curl", g.curl); w.global_transform = Transform3D(b.scaled_local(Vector3.ONE * size), (g.at as Vector3) - b.z * .325 * size)
 ## An eye that follows you, a little late, and in small jumps.
 func _look(ball: MeshInstance3D, on: Node3D, out: Vector3, most: float, dt: float) -> void:
 	var to := (on.global_transform.affine_inverse() * p.eye() - ball.position).normalized(); var off := out.angle_to(to); if off > most: to = out.slerp(to, most / off)
@@ -801,7 +856,7 @@ func _torch(dt: float) -> void:
 		for h in p.hands:
 			if h.seen and h.holding() and h.palm().distance_to(_torch_at) < .15: _held = 2; _hold = h; h.buzz(.5, .06)
 	torch.global_transform = Transform3D(Basis.looking_at(_torch_dir, Vector3.UP if absf(_torch_dir.y) < .95 else Vector3.BACK), _torch_at)
-	spot.light_energy = _power * .9; spill.light_energy = _power * .035; beam.set_shader_parameter("power", _power); if _power > .0: lens.albedo_color = Color(3, 2.8, 2.4) * minf(_power / 4.0, 1.0)
+	glass.visible = _power > .0; spot.light_energy = _power * .9; spill.light_energy = _power * .035; beam.set_shader_parameter("power", _power); if _power > .0: lens.albedo_color = Color(3, 2.8, 2.4) * minf(_power / 4.0, 1.0)
 	else: lens.albedo_color = Color(.05, .05, .05)
 
 # ================================================================ the sets
@@ -840,7 +895,7 @@ func _above() -> void:
 	for i in nx:
 		for k in ns: var a := i * (ns + 1) + k; for q in [a, a + 1, a + ns + 1, a + 1, a + ns + 2, a + ns + 1]: st.add_index(q)
 	wave_mesh = MeshInstance3D.new(); wave_mesh.mesh = st.commit(); wave_mesh.material_override = wave; wave_mesh.custom_aabb = AABB(Vector3(-1000, -5, -1000), Vector3(2000, 60, 2000)); wave_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; wave_mesh.visible = false; top.add_child(wave_mesh)
-	boat = Node3D.new(); add_child(boat); _make_boat(boat); body.boat = boat
+	boat = Node3D.new(); add_child(boat); _make_boat(boat); body.boat = boat; _make_bilge()
 	radio.reparent(boat, false); radio.position = Vector3(-.12, .292, -.40); radio.rotation = Vector3(-.12, .22, 0)
 	for a in [Vector3(-13, 0, -58), Vector3(24, 0, -150), Vector3(-34, 0, -300)]: buoys.append(_make_buoy(a))
 	for i in 5: birds.append(_make_bird(i))
@@ -860,7 +915,7 @@ func _rope_mesh(m: ShaderMaterial, sides: int) -> MeshInstance3D:
 func _make_boat(to: Node3D) -> void:
 	Build.model(to, "boat", Mat.baked("boat")); Build.model(to, "boat_out", Mat.baked("boat_out")); var gear := Build.model(to, "boat_gear", Mat.baked("boat_gear"))
 	reel = gear.get_node("reel"); reel.reparent(to, false); reel.transform = Transform3D(Basis.IDENTITY, REEL)
-	(gear.get_node("torch") as Node3D).transform = Transform3D(Basis.looking_at(Vector3(.098, 0, -.196).normalized(), Vector3.UP) * Basis(Vector3.BACK, 1.9), Vector3(.255, -.010, -.27))      # you will want it later
+	gear.get_node("torch").free(); Build.model(to, "torch", Mat.baked("torch")).transform = Transform3D(Basis.looking_at(Vector3(.098, 0, -.196).normalized(), Vector3.UP) * Basis(Vector3.BACK, 1.9), Vector3(.255, -.010, -.27))      # you will want it later
 
 func _make_radio() -> Node3D:
 	var n := Node3D.new(); add_child(n); var m := Mat.baked("radio", 1.0).duplicate() as StandardMaterial3D; _radio_mat = m; m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = .35; var k := Mat.plain(Color(.032, .034, .036), .6)
@@ -908,11 +963,11 @@ func _below() -> void:
 	# the torch
 	torch = Node3D.new(); low.add_child(torch); torch.visible = false; var y := Mat.plain(Color(.75, .52, .05), .4); var k := Mat.plain(Color(.03, .03, .03), .6); lens = Mat.glow(Color(1, 1, 1), 1.0)
 	Build.tube(torch, Vector3(0, 0, .10), Vector3(0, 0, -.055), .0185, y, 16); Build.tube(torch, Vector3(0, 0, -.05), Vector3(0, 0, -.095), .029, y, 18); Build.tube(torch, Vector3(0, 0, -.088), Vector3(0, 0, -.099), .0315, k, 18); Build.tube(torch, Vector3(0, 0, .10), Vector3(0, 0, .112), .015, k, 12); Build.box(torch, Vector3(0, .020, -.01), Vector3(.012, .006, .024), k)
-	var disc := CylinderMesh.new(); disc.top_radius = .026; disc.bottom_radius = .026; disc.height = .002; Build.mesh(torch, disc, Vector3(0, 0, -.1), lens).rotation.x = PI * .5
-	spot = SpotLight3D.new(); torch.add_child(spot); spot.position.z = -.09; spot.spot_range = 5.0; spot.spot_angle = 24.0; spot.light_color = Color(1, .93, .78); spot.light_energy = 0.0; spill = Build.soft_light(torch, Vector3(0, .06, .12), Color(1, .93, .78), 0.0, .9)
-	beam = _shader("beam", "", false); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var disc := CylinderMesh.new(); disc.top_radius = .0262; disc.bottom_radius = .0262; disc.height = .001; glass = Build.mesh(torch, disc, Vector3(0, 0, -.0945), lens); glass.rotation.x = PI * .5
+	spot = SpotLight3D.new(); torch.add_child(spot); spot.position.z = -.09; spot.spot_range = 5.0; spot.spot_angle = 19.0; spot.spot_angle_attenuation = .5; spot.light_color = Color(1, .93, .78); spot.light_energy = 0.0; spill = Build.soft_light(torch, Vector3(0, .06, .12), Color(1, .93, .78), 0.0, .9)
+	beam = _shader("beam"); _lit.append(beam); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 2:
-		for j in 29: var a := j * TAU / 28.0; var r := .026 if i == 0 else 1.9; st.set_normal(Vector3(cos(a), sin(a), .26).normalized()); st.set_uv(Vector2(j / 28.0, i)); st.add_vertex(Vector3(cos(a) * r, sin(a) * r, -.1 - i * 7.0))
+		for j in 29: var a := j * TAU / 28.0; var r := .026 if i == 0 else 2.9; st.set_normal(Vector3(cos(a), sin(a), .26).normalized()); st.set_uv(Vector2(j / 28.0, i)); st.add_vertex(Vector3(cos(a) * r, sin(a) * r, -.1 - i * 7.0))
 	for j in 28: for v in [j, j + 1, j + 29, j + 1, j + 30, j + 29]: st.add_index(v)
 	var c := MeshInstance3D.new(); c.mesh = st.commit(); c.material_override = beam; torch.add_child(c)
 	radio_lamp = Build.soft_light(low, Vector3.ZERO, Color(1.0, .52, .16), 0.0, 1.6)
