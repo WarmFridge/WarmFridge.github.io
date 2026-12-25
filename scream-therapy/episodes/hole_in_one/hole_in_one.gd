@@ -116,7 +116,7 @@ func run() -> void:
 	p.walls = solid.out
 	if from != "": _jump_to()
 	await prepare()
-	var parts := {"": _room_two, "glass": _under_the_glass, "line": _the_line, "bell": _room_one, "alone": _alone, "thread": _the_long_one, "light": _the_light, "cover": _covered, "end": _how_many}
+	var parts := {"": _room_two, "glass": _under_the_glass, "line": _the_line, "bell": _room_one, "alone": _alone, "thread": _the_long_one, "light": _the_light, "cover": _covered, "call": _first_one, "end": _how_many}
 	var on := false
 	for k: String in parts:
 		on = on or k == from
@@ -230,13 +230,16 @@ func _covered() -> void:
 	move_hand(true, _hold_hand(), .8); await wait(.8); hand_held = true; tween(.9, func(v): _raised = v; pell.lean = .13 + 3.6 * v, 0.0, .085); await wait(.9)
 	wrap_mesh.visible = true; _winding = true; var t := tween(9.0, func(v): _round = v, 0.0, 7.4)
 	for i in 6: get_tree().create_timer(.6 + 1.4 * i).timeout.connect(func(): Snd.play("cloth%d" % (i % 3), own, -13.0, "World", .5); own.buzz(.10, .4))
-	_gaze = "hand"; await t.finished; _winding = false; tween(.8, func(v): _raised = v; pell.lean = .13 + 3.6 * v, .085, 0.0); await wait(.8); hand_held = false; drop(roll); roll.visible = false; Snd.play("e_tape", own, -8.0); await wait(.9); _gaze = "you"; hands_down(.7); await wait(.8)
-	# the first one comes through
+	_gaze = "hand"; await t.finished; _winding = false; tween(.4, func(v): pell.curl_r = v, .75, .35); tween(.8, func(v): _raised = v; pell.lean = .13 + 3.6 * v, .085, 0.0); await wait(.8); hand_held = false; drop(roll); roll.visible = false; Snd.play("e_tape", own, -8.0); await wait(.9); _gaze = "you"; hands_down(.7); await wait(.8)
+
+## The first one comes through while she is on the telephone.
+func _first_one() -> void:
+	if _pulled == 0 and not _th.gone: return
 	await _rise(); _look_to(phone.global_position); walk(Vector3(.40, 0, -1.72), PI, 1.6); await wait(1.8)
-	Snd.play("phone_up", phone, -4.0); hold(phone, false, Vector3(0, -.03, .012), Vector3(-.3, .8, -.5), Vector3(0, .3, -1), _at_her_ear, .8); await wait(1.2)
+	Snd.play("phone_up", phone, -4.0); _take_phone(_at_her_ear, .8); await wait(1.2)
 	for i in 3: Snd.play("e_click%d" % i, Vector3(.405, 1.42, -2.40), -10.0); await wait(.24)
 	await wait(1.0); turn(PI * .28, 1.2); _gaze = "you"; tween(8.0, func(v): _seep(0, v)); say("s31"); await wait(2.2); _scratches(true); await wait(maxf(Snd.length("s31") - 2.0, 1.0)); await wait(.5)
-	Snd.play("phone_up", phone, -8.0); _put_back_phone(); await wait(.9); _look_to(Vector3(0, TOP, -.33)); await wait(.8); _gaze = "you"; await say("s32"); await wait(.8)
+	_scr = false; tween(.4, func(v): pell.curl_l = v, .8, .35); move_hand(true, _side_hand(true), .45); await wait(.45); _look_to(_phone_home.origin); turn(PI * .95, .9); await wait(.55); Snd.play("phone_up", phone, -8.0); _put_back_phone(); await wait(1.4); _look_to(Vector3(0, TOP, -.33)); walk(pell.position, PI * .10, 1.2); await wait(1.3); _gaze = "you"; await say("s32"); await wait(.8)
 	for i in 4: tween(5.0, func(v): _seep(i + 1, v)); await wait(.55)
 	await wait(1.4)
 
@@ -265,7 +268,11 @@ func _until(done: Callable, most: float) -> void:
 func _at(n: Node3D) -> Vector3: return n.global_position
 func _look_to(v: Vector3) -> void: _gaze = "at"; _gaze_at = v
 func _stand(at: Vector3, yaw: float) -> void: pell.position = at; pell.rotation.y = yaw; pell.rest_later = true; pell._look = Vector3.ZERO; pell.lean = 0.0
-func turn(yaw: float, sec: float) -> void: var a := pell.rotation.y; tween(sec, func(k): pell.rotation.y = lerp_angle(a, yaw, k))
+func turn(yaw: float, sec: float) -> void:
+	var a := pell.rotation.y
+	tween(sec, func(k):
+		var y := lerp_angle(a, yaw, k); var o := pell.position; var d := Basis(Vector3.UP, y - pell.rotation.y); pell.rotation.y = y
+		for h in ["hand_l", "hand_r"]: var g: Transform3D = pell.get(h); pell.set(h, Transform3D(d * g.basis, o + d * (g.origin - o))))
 func walk(to: Vector3, yaw: float, sec: float) -> void:
 	var a := pell.position; var ya := pell.rotation.y
 	if not _held.values().any(func(q): return true): pell.rest_later = true
@@ -296,14 +303,16 @@ const HOLD := Vector3(.104, -.071, .029)         # between thumb and finger, see
 func _grip(left: bool, at: Vector3, fingers: Vector3, palm: Vector3) -> Transform3D:
 	var g := Person.grip(Vector3.ZERO, fingers, palm); g.origin = at - g.basis * (HOLD * Vector3(1, 1, 1 if left else -1)); return g
 ## She picks a thing up, and it goes where to() says. at, fingers and palm are in the frame of the thing. Her hand goes with it.
-func hold(n: Node3D, left: bool, at: Vector3, fingers: Vector3, palm: Vector3, to: Callable, sec: float) -> void:
-	_still(left); pell.rest_later = false; n.visible = true; _held[n] = {"left": left, "grip": _grip(left, at, fingers, palm), "at": to, "was": n.global_transform, "w": 0.0, "hand": pell.hand_l if left else pell.hand_r}
+func hold(n: Node3D, left: bool, at: Vector3, fingers: Vector3, palm: Vector3, to: Callable, sec: float, fist := false) -> void:
+	_still(left); pell.rest_later = false; n.visible = true; _held[n] = {"left": left, "grip": _grip(left, at, fingers, palm), "at": to, "was": n.global_transform, "w": 0.0, "hand": pell.hand_l if left else pell.hand_r, "fist": fist}
 	var e: Dictionary = _held[n]; tween(sec, func(v): e.w = v)
+	if fist: tween(minf(sec, .4), func(v): pell.set("curl_l" if left else "curl_r", v), .35, .62); return
 	if left: tween(minf(sec, .4), func(v): pell.fine_l = v, pell.fine_l, 1.0)
 	else: tween(minf(sec, .4), func(v): pell.fine_r = v, pell.fine_r, 1.0)
 func drop(n: Node3D) -> void:
 	if not _held.has(n): return
 	var e: Dictionary = _held[n]; _held.erase(n)
+	if e.fist: tween(.3, func(v): pell.set("curl_l" if e.left else "curl_r", v), .62, .35); return
 	if e.left: tween(.3, func(v): pell.fine_l = v, 1.0, 0.0)
 	else: tween(.3, func(v): pell.fine_r = v, 1.0, 0.0)
 func _carry() -> void:
@@ -397,22 +406,30 @@ var _seeps := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vect
 
 # ---- the telephone, and what her hands do meanwhile
 var _phone_home := Transform3D.IDENTITY
-func _at_her_ear() -> Transform3D: return pell._head.global_transform * Transform3D(Basis(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(-1, 0, 0)) * Basis(Vector3.BACK, .0) * Basis(Vector3.RIGHT, .16) , Vector3(-.092, -.045, .040))
-func _put_back_phone() -> void: hold(phone, false, Vector3(0, -.03, .012), Vector3(-.3, .8, -.5), Vector3(0, .3, -1), func(): return _phone_home, .7); await wait(.75); drop(phone); phone.global_transform = _phone_home; hands_down(.7)
+## One end on her right ear, the other in front of her mouth. Her whole hand is round it.
+const EAR := Vector3(-.092, -.004, -.006)
+var EAR_WAY := _ear_way()
+func _ear_way() -> Basis: var y := Vector3(-.16, .82, -.55).normalized(); var z := (Vector3.LEFT - y * Vector3.LEFT.dot(y)).normalized(); return Basis(y.cross(z), y, z)
+func _at_her_ear() -> Transform3D: return pell._head.global_transform * Transform3D(EAR_WAY, EAR - EAR_WAY * Vector3(0, .090, -.013))
+func _take_phone(to: Callable, sec: float) -> void:
+	hold(phone, false, Vector3.ZERO, Vector3.FORWARD, Vector3.DOWN, to, sec, true); var g := Person.grip(Vector3.ZERO, EAR_WAY.inverse() * Vector3(.10, .40, .90), EAR_WAY.inverse() * Vector3(1, 0, -.1)); g.origin = Vector3(0, -.012, .027) - g.basis * Vector3(.082, -.034, 0); _held[phone].grip = g
+func _put_back_phone() -> void: _take_phone(func(): return _phone_home, .7); await wait(.75); drop(phone); phone.global_transform = _phone_home; hands_down(.7)
 var _scr := false
 var _scr_t := 0.0
 func _scratches(on: bool) -> void:
 	_scr = on; _scr_t = 0.0
 	if on and not _held.has(phone): move_hand(true, _back_of_hers(), .6)
-	if not on: hands_down(.5)
+	if not on: hands_down(.5); var k: String = "curl_l" if _held.has(phone) else "curl_r"; tween(.4, func(v): pell.set(k, v), pell.get(k), .35)
 func _back_of_hers() -> Transform3D: var g := pell.global_transform; var y := .92 if not _low() else 1.075; return Person.grip(g * Vector3(.03, y, .30), g.basis * Vector3(-1, -.1, .15), g.basis * Vector3(0, -1, -.2))
 func _her_scratching(dt: float) -> void:
-	if not _scr: return
+	if not _scr: pell.across.L = move_toward(pell.across.L, 0.0, dt * 2.5); return
 	_scr_t += dt; var up := pell.hand_r if _held.has(phone) else pell.hand_l
 	if _scr_t < .6: return
 	var b := up.basis.orthonormalized(); var s := 1.0 if _held.has(phone) else -1.0; var on := up.origin + b * Vector3(.055 + .018 * sin(_now * 15.0), .024, 0)             # on the back of the other one
 	var g := _grip(_held.has(phone), on, b * Vector3(-.3, -.35, s), b * Vector3(-.1, -1, -.2 * s)); g.origin += g.basis * Vector3(-.014, 0, 0)
-	if _held.has(phone): pell.hand_l = pell.hand_l.interpolate_with(g, 1.0 - exp(-dt * 14.0)); pell.curl_l = .8
+	if _held.has(phone):                                    # round the front of her, to the back of it
+		var B := pell.global_basis.orthonormalized(); g = _grip(true, up.origin + b * Vector3(.060 + .020 * sin(_now * 15.0), .020, 0), B * Vector3(-.10, .50, -.85), B * Vector3(1, .0, -.15))
+	if _held.has(phone): pell.across.L = move_toward(pell.across.L, 1.0, dt * 2.5); pell.hand_l = pell.hand_l.interpolate_with(g, 1.0 - exp(-dt * 14.0)); pell.curl_l = .8
 	else: pell.hand_r = pell.hand_r.interpolate_with(g, 1.0 - exp(-dt * 14.0)); pell.curl_r = .8
 	if fmod(_scr_t, .42) < dt: Snd.play("h_scratch%d" % (randi() % 4), up.origin, -7.0, "World", .7, 1.05)
 
@@ -822,4 +839,4 @@ func _jump_to() -> void:
 	_pulled = 5; pits.have([LAST]); pits.empty(LAST); _th.on = true; _th.gone = true; thread.visible = true; _limp = 1.0; _lights(false)
 	if from == "light": return
 	pell.visible = true; _stand(SEAT, 0.0); pell.lean = .13; _lights(true); _see()
-	if from == "end": wrap_mesh.visible = true; _round = 7.4; glass.lay = _aside(); for i in 5: _seep(i, 1.0)
+	if from in ["call", "end"]: wrap_mesh.visible = true; _round = 7.4; glass.lay = _aside(); if from == "end": for i in 5: _seep(i, 1.0)

@@ -24,6 +24,7 @@ var fine_r := 0.0
 var key_l := 0.0                         # holding something thin: thumb on top, first finger curled under it
 var key_r := 0.0
 var elbow_out := 0.35
+var across := {"L": 0.0, "R": 0.0}      # 1: that arm reaches over to the other side, and its elbow comes round in front
 var rest_later := false                  # let the arms hang
 
 ## What they wear: the gown, and the two sleeves with the cloth that really folds.
@@ -150,7 +151,7 @@ func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float,
 	var v: Vector3 = w.origin - s; var l := clampf(v.length(), .12, (a + b) * .995); var dir := v.normalized()
 	var wr: Vector3 = s + dir * l; short[k] = v.length() - l
 	var hang := clampf(-dir.y, 0.0, 1.0) ** 2 if _sleeve.has(k) else 0.0      # an elbow that hangs points back, not out
-	var bend := (Vector3(sx * elbow_out * (1.0 - .80 * hang), -1.0, -.35 - .65 * hang)); bend = (bend - dir * bend.dot(dir)).normalized()
+	var bend := (Vector3(sx * elbow_out * (1.0 - .80 * hang), -1.0, -.35 - .65 * hang)) + Vector3(0, .75, 2.2) * float(across[k]); bend = (bend - dir * bend.dot(dir)).normalized()
 	var ca := (a * a + l * l - b * b) / (2 * a * l); var sa := sqrt(maxf(1 - ca * ca, 0))
 	var e: Vector3 = s + dir * a * ca + bend * a * sa
 	var rest := _frame(Vector3(sx, 0, 0), Vector3(0, 0, -1)).transposed()
