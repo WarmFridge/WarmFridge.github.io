@@ -1,50 +1,270 @@
 {
- "about": "The Eye of the Needle. Dr. Amory is kind, unhurried and cannot see much any more. Nurse Bell knows, and does not say so.",
+ "about": "The Eye of the Needle. The man in the mask is kind and unhurried and cannot see. Everybody calls him Dr. Amory. He was this morning's patient; Dr. Amory is strapped to the chair next door. Nurse Bell knows, and does not say so.",
  "speakers": {
-  "amory": {"like": "bm_lewis", "speed": 0.95, "feel": 0.4, "hold": 0.5, "room": "tile"},
-  "amory_near": {"like": "bm_lewis", "speed": 0.95, "feel": 0.35, "hold": 0.55, "room": "bed"},
-  "bell": {"like": "bf_emma", "speed": 0.92, "feel": 0.45, "hold": 0.5, "room": "tile"},
-  "bell_door": {"like": "bf_emma", "speed": 0.92, "feel": 0.4, "hold": 0.5, "room": "corridor"}
+  "amory": {
+   "like": "bm_lewis",
+   "speed": 0.95,
+   "feel": 0.4,
+   "hold": 0.5,
+   "room": "tile"
+  },
+  "amory_near": {
+   "like": "bm_lewis",
+   "speed": 0.95,
+   "feel": 0.35,
+   "hold": 0.55,
+   "room": "bed"
+  },
+  "bell": {
+   "like": "bf_emma",
+   "speed": 0.92,
+   "feel": 0.45,
+   "hold": 0.5,
+   "room": "tile"
+  },
+  "bell_door": {
+   "like": "bf_emma",
+   "speed": 0.92,
+   "feel": 0.4,
+   "hold": 0.5,
+   "room": "corridor"
+  },
+  "patient": {
+   "like": "bf_isabella",
+   "speed": 0.92,
+   "feel": 0.6,
+   "hold": 0.5,
+   "room": "tile"
+  }
  },
  "lines": {
-  "y1": ["bell", "Last one of the day, doctor. It's the same as this morning's. Just the one injection."],
-  "y2": ["amory", "Good evening, good evening. Make yourself comfortable. Up we go."],
-  "y3": ["bell", "Read me the bottom line you can manage, would you? Out loud is fine."],
-  "y4": ["amory", "Very good. E. F. P. T. O. Z. Very good indeed."],
-  "y5": ["bell", "Doctor. The lamp's gone. On the chart."],
-  "y6": ["amory", "Has it? So it has. So it has."],
-  "y7": ["bell", "Hold on to this for me. Every time you see a little light, you press it."],
-  "y8": ["bell", "Lovely. That's all of them. Forty out of forty."],
-  "y9": ["amory", "Now then. Better with one."],
-  "y10": ["amory", "Or with two?"],
-  "y11": ["amory", "And again. One."],
-  "y12": ["amory", "Or two?"],
-  "y13": ["bell", "I've laid it all out left to right, doctor. The way you like it. The long one is last."],
-  "y14": ["amory", "Thank you, Bell. You get off home. I can finish up here."],
-  "y15": ["bell", "Are you sure? I could stay. I don't mind staying."],
-  "y16": ["amory", "Thirty one years, Bell. I could do it with my eyes shut."],
-  "y17": ["bell_door", "Good night, then. Good luck."],
-  "y18": ["amory", "Chin on the rest for me. Forehead right up against the band."],
-  "y19": ["amory_near", "Some drops. They're cold. It will all go a bit soft."],
-  "y20": ["amory_near", "This keeps the lids out of the way. You'll want to blink. You can't. That's all it is."],
-  "y21": ["amory", "One. Two. Three. Four. And you're the long one."],
-  "y22": ["amory_near", "Look straight ahead. Whatever you do, don't look at it."],
-  "y23": ["amory_near", "Nearly there. That's your cheek, isn't it? I do beg your pardon."],
-  "y24": ["amory_near", "Hold still. You must hold still for me."],
-  "y25": ["amory_near", "There we are. A little push."],
-  "y26": ["amory_near", "And that's that. That's the right eye done."],
-  "y27": ["amory", "Now, what does it say? Left. It says left."],
-  "y28": ["amory_near", "Well. Not to worry. We'll do them both."],
-  "y29": ["amory_near", "There. Better? Or worse?"],
-  "y30": ["bell", "He makes the drops up out of your own blood. So we'll need a little of that first."],
-  "y31": ["bell", "Hand down flat on the arm for me. I'll strap it, so it can't jump."],
-  "y32": ["amory", "No, no. Let me, Bell. I've always had the hands for it."],
-  "y33": ["amory_near", "Sharp scratch."],
-  "y34": ["amory_near", "It's in there somewhere. They do roll about, the little devils."],
-  "y35": ["bell", "Doctor. A bit to the left. No. Your left."],
-  "y36": ["amory_near", "Once more. Don't pull, there's a good soul. It only tears."],
-  "y37": ["amory_near", "There she goes. Lovely colour."],
-  "y38": ["bell", "Just the one bag, doctor. Somebody has to stop it when it's full."],
-  "y39": ["amory", "Bell asked me to remember something. Now, what was it? No. It's gone."]
+  "y1": [
+   "bell",
+   "Last one of the day, doctor. It's the same as this morning's. Just the one injection."
+  ],
+  "y2": [
+   "amory",
+   "Good evening, good evening. Make yourself comfortable. Up we go."
+  ],
+  "y3": [
+   "bell",
+   "Read me the bottom line you can manage, would you? Out loud is fine."
+  ],
+  "y4": [
+   "amory",
+   "Very good. E. F. P. T. O. Z. Very good indeed."
+  ],
+  "y5": [
+   "bell",
+   "Doctor. The lamp's gone. On the chart."
+  ],
+  "y6": [
+   "amory",
+   "Has it? So it has. So it has."
+  ],
+  "y7": [
+   "bell",
+   "Hold on to this for me. Every time you see a little light, you press it."
+  ],
+  "y8": [
+   "bell",
+   "Lovely. That's all of them. Forty out of forty."
+  ],
+  "y9": [
+   "amory",
+   "Now then. Better with one."
+  ],
+  "y10": [
+   "amory",
+   "Or is it better with two?"
+  ],
+  "y11": [
+   "amory",
+   "And again. One."
+  ],
+  "y12": [
+   "amory",
+   "Or two?"
+  ],
+  "y13": [
+   "bell",
+   "I've laid it all out left to right, doctor. The way you like it. The long one is last."
+  ],
+  "y14": [
+   "amory",
+   "Thank you, Bell. You get off home. I can finish up here."
+  ],
+  "y15": [
+   "bell",
+   "Are you sure? I could stay. I don't mind staying."
+  ],
+  "y16": [
+   "amory",
+   "Thirty one years, Bell. I could do it with my eyes shut."
+  ],
+  "y17": [
+   "bell_door",
+   "Good night, then. Good luck."
+  ],
+  "y18": [
+   "amory",
+   "Chin on the rest for me. Forehead right up against the band."
+  ],
+  "y19": [
+   "amory_near",
+   "Some drops. They're cold. It will all go a bit soft."
+  ],
+  "y20": [
+   "amory_near",
+   "This keeps the lids out of the way. You'll want to blink. You can't. That's all it is."
+  ],
+  "y21": [
+   "amory",
+   "One. Two. Three. Four. And you're the long one."
+  ],
+  "y22": [
+   "amory_near",
+   "Look straight ahead. Whatever you do, don't look at it."
+  ],
+  "y23": [
+   "amory_near",
+   "Nearly there. That's your cheek, isn't it? I do beg your pardon."
+  ],
+  "y24": [
+   "amory_near",
+   "Hold still. You must hold still for me."
+  ],
+  "y25": [
+   "amory_near",
+   "There we are. A little push."
+  ],
+  "y26": [
+   "amory_near",
+   "And that's that. That's the right eye done."
+  ],
+  "y27": [
+   "amory",
+   "Now, what does it say? Left. It says left."
+  ],
+  "y28": [
+   "amory_near",
+   "Well. Not to worry. We'll do them both."
+  ],
+  "y29": [
+   "amory_near",
+   "There. Better? Or worse?"
+  ],
+  "y30": [
+   "bell",
+   "He makes the drops up out of your own blood. So we'll need a little of that first."
+  ],
+  "y31": [
+   "bell",
+   "Hand down flat on the arm for me. I'll strap it, so it can't jump."
+  ],
+  "y32": [
+   "amory",
+   "No, no. Let me, Bell. I've always had the hands for it."
+  ],
+  "y33": [
+   "amory_near",
+   "Sharp scratch."
+  ],
+  "y34": [
+   "amory_near",
+   "It's in there somewhere. They do roll about, the little devils."
+  ],
+  "y35": [
+   "bell",
+   "Doctor. A bit to the left. No. Your left."
+  ],
+  "y36": [
+   "amory_near",
+   "Once more. Don't pull, there's a good soul. It only tears."
+  ],
+  "y37": [
+   "amory_near",
+   "There she goes. Lovely colour."
+  ],
+  "y38": [
+   "bell",
+   "Just the one bag, doctor. Somebody has to stop it when it's full."
+  ],
+  "y39": [
+   "amory",
+   "Bell asked me to remember something. Now, what was it? No. It's gone."
+  ],
+  "y40": [
+   "bell_door",
+   "Somebody's left their coat. This morning's, I think."
+  ],
+  "y41": [
+   "amory_near",
+   "Oh dear. That one's gone right through, hasn't it?"
+  ],
+  "y42": [
+   "amory_near",
+   "Dropped it. Don't you worry. It's only the floor."
+  ],
+  "y43": [
+   "amory_near",
+   "There. Good as new."
+  ],
+  "y44": [
+   "amory_near",
+   "Ah. That's snapped."
+  ],
+  "y45": [
+   "amory_near",
+   "Keep that arm very still for me. They do travel, you know."
+  ],
+  "y46": [
+   "amory_near",
+   "Can you feel that? That little hard thing? That's it, there."
+  ],
+  "y47": [
+   "amory_near",
+   "Here it comes. Slowly, slowly. There's more of it than you'd think."
+  ],
+  "y48": [
+   "bell",
+   "Doctor, your thumb. Put your thumb on it. Your thumb!"
+  ],
+  "y49": [
+   "amory_near",
+   "Oh, that's warm. Is that you? That's you, isn't it."
+  ],
+  "y50": [
+   "amory_near",
+   "There's a little left in this one from this morning. Waste not."
+  ],
+  "y51": [
+   "amory",
+   "Don't mind the noise. That's only Doctor Amory."
+  ],
+  "y52": [
+   "amory_near",
+   "This morning it was me, where you are. I told him I could feel it. I told him all the way through. And he said, hold still."
+  ],
+  "y53": [
+   "amory_near",
+   "So when he had finished, I sat him down, and I did his. It isn't difficult. You only have to not listen."
+  ],
+  "y54": [
+   "amory_near",
+   "And then the door opened, and it was you. And Bell said, last one of the day, doctor."
+  ],
+  "y55": [
+   "amory_near",
+   "Now then. Hold still."
+  ],
+  "y56": [
+   "bell",
+   "Good morning, doctor. It's the same as yesterday's. Just the one injection."
+  ],
+  "y57": [
+   "patient",
+   "You will tell me before you do it, won't you?"
+  ]
  }
 }

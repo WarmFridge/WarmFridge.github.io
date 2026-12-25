@@ -294,6 +294,22 @@ def draw():
     clear = flat((.62, .64, .60), .18, 0, .3)
     k.bake('clinic_draw', 1024, dict(strap=(leather, lambda g: .0006 * fbm(g.w * 260, 3)), stitch=flat((.36, .30, .20), .8), chrome=plated(.35), tourniquet=rubber((.050, .085, .10), .45), steel=steel((.60, .60, .59), .10), blue=flat((.045, .16, .42), .30, 0, .3), clear=clear, rubber=rubber((.035, .034, .033), .4), tin=enamel((.60, .62, .56), .45), face=image((512, 512, face), .35, .6), red=flat((.45, .03, .02), .4)), 48, .008, .10, loose=('pointer',))
 
+def mishap():
+    """What nobody wants to need. leg_a, leg_b: tweezers, the points at the origin, joined at z .118, where each leg turns. dish: a kidney dish, origin under its middle."""
+    k = Kit(); k.pivot = {'leg_a': V(0, 0, .118), 'leg_b': V(3, 0, .118), 'dish': V(5, 0, 0)}
+    for s, nm, x0 in ((1, 'leg_a', 0), (-1, 'leg_b', 3)):
+        with k.node(nm), k.at(T(x0, 0, 0)), k.fine(2.):
+            rows = []
+            for z, w, off, th in ((0, .0007, .0002, .0006), (.004, .0009, .0004, .0008), (.016, .0016, .0016, .0010), (.034, .0034, .0036, .0011), (.055, .0046, .0052, .0011), (.080, .0048, .0050, .0011), (.102, .0044, .0026, .0011), (.114, .0040, .0008, .0011), (.121, .0036, .0004, .0011)):
+                rows.append([V(-w, s * off, z), V(w, s * off, z), V(w, s * (off + th), z), V(-w, s * (off + th), z)][::s])
+            k.loft(rows, 'steel', (True, True), 40)
+            for i in range(9): k.box((0, s * (.0062 + .0002 * np.sin(i)), .050 + i * .0036), (.0076, .0005, .0012), 'steel', .0001, 2)
+            for i in range(5): k.box((0, s * .0004, .0012 + i * .0011), (.0013, .0004, .0004), 'steel', 0, 2)
+    with k.node('dish'), k.at(T(5, 0, 0)):
+        def bean(r, y, n=44): return [V((r * (1 + .10 * np.cos(2 * a)) * np.cos(a)) * 1.55, y, r * np.sin(a) * (1 - .22 * np.sin(a)) + .020 * np.cos(a) ** 2) for a in np.arange(n) / n * tau]
+        k.loft([bean(.034, .0012), bean(.044, .0022), bean(.051, .012), bean(.057, .034), bean(.0615, .0362), bean(.0615, .0352), bean(.0560, .0320), bean(.0500, .011), bean(.043, .0006), bean(.034, .0)][::-1], 'steel', (True, True), 40)
+    k.bake('clinic_mishap', 512, dict(steel=steel((.60, .60, .59), .22)), 48, .010, .10, loose=('leg_a', 'leg_b', 'dish'))
+
 def bag(im, d):
     """The label on the bag of blood, and the printing on the plastic."""
     W, H = im.size; d.rectangle((0, 0, W, H), fill=(214, 208, 190)); d.rectangle((0, 0, W, 78), fill=(150, 28, 22)); d.text((W / 2, 40), 'BLOOD', fill=(232, 226, 208), font=letters(52), anchor='mm')

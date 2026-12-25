@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The real sounds of "The Eye of the Needle": a wall clock, rain on a roof light, steel laid down on steel, a chair that goes up.
-Usage: python3 tools/build_clinic_real.py [room chair steel eye]"""
+Usage: python3 tools/build_clinic_real.py [room chair steel eye blood mishaps]"""
 import sys
 import numpy as np
 from real import *
@@ -16,6 +16,19 @@ def room():
 def blood():
     x = zeros(1.5); add(x, cut(405662, .60, .30, .92, a=.004), 0, .9); add(x, cut(405662, 1.22, .24, .95, a=.003), .42, 1.); add(x, cut(405664, .16, .32, .9, a=.003), .86, .8); save('e_tape', x)
     for i, (a, by) in enumerate(((.0, .80), (.25, .72), (.5, .86))): y = cut(371830, .1, 12., by); pk = events(y)[i * 2]; x = zeros(.6); add(x, y[max(pk - 200, 0):pk + 14000], 0, 1.); save(f'e_drip{i}', lp(x, 5200))
+
+def mishaps():
+    x = zeros(.5); add(x, cut(322415, .0, .45, .95, a=.001), 0, 1.); save('e_snap', hp(x, 900))
+    y = cut(344664, .0, 4., .9); pk = events(y); x = zeros(2.0)
+    for i in range(4): k = pk[i % len(pk)]; add(x, y[max(k - 1500, 0):k + 9000], i * .5, 1. - .1 * (i % 2))
+    save('e_spurt_loop', lp(hp(x, 300), 6500))
+    for i, (id_, a, d) in enumerate(((411034, .0, .6), (402402, .0, .5), (411034, .05, .4))): z = cut(id_, a, 3., .9); k = events(z)[0]; x = zeros(.5); add(x, z[max(k - 900, 0):k + 16000], 0, 1.); save(f'e_splat{i}', lp(x, 5200 - 900 * i))
+    for i, id_ in enumerate((418520, 418515)): z = cut(id_, .0, 3., .9); k = int(np.argmax(np.abs(z))); x = zeros(.35); add(x, z[max(k - 300, 0):k + 9000], 0, 1.); save(f'e_pick{i}', hp(x, 1500))
+    z = cut(395824, .0, 5., .9); k = events(z); x = zeros(.9); add(x, z[max(k[-1] - 300, 0):k[-1] + 9000], 0, 1.); add(x, z[max(k[-2] - 300, 0):k[-2] + 7000], .16, .35); add(x, z[max(k[-1] - 300, 0):k[-1] + 5000], .25, .15); save('e_pin', hp(x, 2600))
+    x = zeros(4.0); y = cut(413645, .5, 5., .9)
+    for i, k in enumerate(events(y)[:6]): add(x, y[max(k - 2500, 0):k + 11000], i * .60, .8)
+    save('e_draw', lp(x, 3200))
+    for i in range(2): save(f'e_wipe{i}', lp(cut(405662, .60 + .62 * i, .34, .9, a=.02), 3000))
 
 def events(y):
     """Where the loud moments are."""
@@ -47,5 +60,5 @@ def eye():
     x = zeros(3.4); add(x, lp(cut(137028, .03, .9, .42, a=.2, d=.8), 800), 0, 1.); add(x, lp(cut(137028, .2, .7, .34, a=.3, d=.8), 600), 1.1, .9); save('e_fill', x)
 
 if __name__ == '__main__':
-    for q in sys.argv[1:] or ['room', 'chair', 'steel', 'eye']: globals()[q]()
+    for q in sys.argv[1:] or ['room', 'chair', 'steel', 'eye', 'blood', 'mishaps']: globals()[q]()
     credits()
