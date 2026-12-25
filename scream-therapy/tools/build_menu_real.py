@@ -67,7 +67,7 @@ def strings():
 
 def through(x, top, rt=.5, mix=.25): return wet(np.concatenate([x[-int(1.2 * SR):], x]), rt, mix)[int(1.2 * SR):int(1.2 * SR) + len(x)] if top is None else lp(wet(np.concatenate([x[-int(1.2 * SR):], x]), rt, mix)[int(1.2 * SR):int(1.2 * SR) + len(x)], top)
 def windows():
-    s = 17; x = .9 * ring(cut(256519, .1, 15.6, .86), s, .7)                                    # behind the bricks: somebody breathing slowly, and three dull knocks
+    s = 17; x = zeros(s); [at_loop(x, breathe(k, a, d, to, top), at, g) for q, by in ((.6, 1.), (5.0, .92), (9.3, 1.04), (13.4, .96)) for k, a, d, to, top, at, g in ((202271, 3.06, .60, 1.7 * by, .62, q, .75), (430675, 2.08, .74, 1.9 * by, .22, q + 1.8 * by, .9))]                                    # behind the bricks: somebody breathing slowly, and three dull knocks
     x = lp(x, 1500); [at_loop(x, lp(cut(k, a, .6, by, a=.001, d=.2), 700), at, g) for k, a, by, at, g in ((233795, .0, .8, 5.1, .9), (233795, .0, .76, 5.75, .8), (233795, .0, .8, 6.4, .9), (233795, .0, .7, 14.2, .7))]
     [at_loop(x, lp(cut(390858, a, .5, .7, tidy=True, a=.05, d=.2), 1700), at, .42) for a, at in ((.45, 9.6), (.8, 10.4), (1.2, 10.9), (.5, 12.1))]; put_out('w_brick_loop', through(x, 2600, .6, .25))
     s = 19; x = ring(cut(364694, .2, 21.), s, 1.8); [at_loop(x, lp(cut(31107, a, 2.6, .9, a=.3, d=1.2), 1500), at, .16) for a, at in ((3.2, 3.5), (6.1, 11.8))]; at_loop(x, lp(cut(128093, 6., 4.6, .8, a=1., d=1.6), 700), 13.2, .20); put_out('w_sea_loop', x)

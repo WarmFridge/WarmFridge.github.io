@@ -51,6 +51,15 @@ def at_loop(x, c, sec, g=1.):
 def tame(x, top=.96):
     """Hold the peaks down without squashing the rest."""
     n = int(.004 * SR); e = np.abs(x); e = np.max(np.lib.stride_tricks.sliding_window_view(np.pad(e, (n, n)), 2 * n + 1)[:len(x)], 1) if len(x) < 30 * SR else e; g = np.minimum(1, top / (e + 1e-9)); k = np.hanning(2 * n + 1); k /= k.sum(); return np.clip(x * np.convolve(np.pad(g, n, 'edge'), k, 'valid'), -top, top)
+def breathe(k, at, sec, to, top=.4, keep=.35):
+    """A real breath, made slower without making it lower. Air is all hiss, so its colour can be drawn out in time; the narrow peaks in it are ironed out, because those are what makes a breath wheeze.
+    top is how far into it the breath is at its fullest."""
+    from scipy.ndimage import gaussian_filter1d as soft, map_coordinates
+    x = cut(k, at, sec, tidy=True, a=.03, d=.08, lo=150); N = 2048; H = 256; w = np.hanning(N); f = np.fft.rfftfreq(N, 1 / SR); y = np.pad(x, (N // 2, N)); M = np.abs(np.stack([np.fft.rfft(y[i:i + N] * w) for i in range(0, len(x), H)]))
+    g = np.geomspace(100, 18000, 500); G = soft(np.log(np.stack([np.interp(g, f, m) for m in M]) + 1e-5), 13, axis=1); G = soft(G, 1.2, axis=0); n = int(to * SR / H); r = np.linspace(0, len(G) - 1, n); L = np.stack([np.interp(f, g, np.exp(q)) for q in map_coordinates(G, np.meshgrid(r, np.arange(500), indexing='ij'), order=1)]); L[:, f < 100] = 0
+    z = np.zeros(n * H + N)
+    for i in range(n): z[i * H:i * H + N] += np.fft.irfft(L[i] * np.exp(2j * np.pi * R.rand(len(f)))) * w
+    z = z[N // 2:N // 2 + n * H]; u = np.linspace(0, 1, len(z)); e = np.where(u < top, np.sin(np.pi / 2 * u / top), np.cos(np.pi / 2 * (u - top) / (1 - top))) ** .8; have = np.sqrt(np.convolve(z ** 2, np.hanning(int(.12 * SR)) / (.06 * SR), 'same')) + 1e-6; z = z * e * (have.max() / (have + .15 * have.max())) ** (1 - keep); return z / loud(z) * .25
 def zeros(s): return np.zeros(int(s * SR))
 def low(f0, d, s=.4): t = T(s); return np.sin(2 * np.pi * f0 * t) * env(len(t), .003, d)
 def claws(n, by=1., gap=(.09, .14)):

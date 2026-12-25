@@ -166,7 +166,7 @@ func _strike() -> void:
 	_tired = false
 	# one gull, a long way off, coming straight for you
 	var g := crows[1]; g.gull(true); var c := p.eye(); g.come(c + Vector3(-.6, 5.0, -34.0), func(): return Transform3D(Basis.IDENTITY, p.eye() + Vector3(.02, -.04, -.10)), 3.3)
-	await wait(2.5); Snd.play("gull_hit", p.cam, 3.0, "World", .16); await wait(.78); g.go(Vector3(.25, .55, .9)); _blow(1.0, .55); _hat_off(); p.pulse = 118.0; Snd.play("breath_in0", null, -2.0, "Body")
+	await wait(2.5); Snd.play("gull_hit", p.cam, 3.0, "World", .16); await wait(.78); g.go(Vector3(.25, .55, .9)); _blow(1.0, .55); _hat_off(); p.pulse = 118.0; Snd.play("breath_sharp", null, -2.0, "Body")
 	await wait(1.15); g.gull(false)
 	# they get up, and those that are far off begin to come in
 	Snd.fade(_loops["still"], -40.0, .4, true); Snd.play("lift", null, 2.0); _stare = 0.0; flock.scare(1.0, 99.0, 3.2); for cc in crows: cc.go()
@@ -314,7 +314,7 @@ func _the_eye() -> void:
 	b.peck(); await wait(.07); var it := _an_eye(farmer.iris); farmer.pluck(1); hut.bleed(farmer.eye_at(1)); Snd.play("eye0", b, 7.0, "World", .8); farmer.jolt(1.0); b.carry = it; _string = [farmer.eye_at(1), it]; p.pulse = 104.0; b.watch = 1.0; await wait(.35); _string.clear(); Snd.play("squelch_eye", b, 3.0, "World", .8); await wait(1.7)
 	# wherever you go
 	Snd.play("off0", b, 3.0, "World", 1.0); b.claws_out = .35; b.hover(b.global_position + Vector3(0, .2, .1), Vector3(.03, -.10, -.56), 99.0); b.gentle = true; await wait(3.4)
-	b.carry = null; _toss(it, _in_front()); p.pulse = 118.0; Snd.play("breath_in0", null, -2.0, "Body"); await wait(.35); b.caw("caw1", 2.0); await wait(.7); b.go((HUT + Vector3(0, 1.62, -1.2) - b.global_position).normalized() + Vector3(0, .12 + .35 * float(b.global_position.z > p.eye().z), 0)); b.claws_out = .9; await wait(5.0)
+	b.carry = null; _toss(it, _in_front()); p.pulse = 118.0; Snd.play("breath_sharp", null, -2.0, "Body"); await wait(.35); b.caw("caw1", 2.0); await wait(.7); b.go((HUT + Vector3(0, 1.62, -1.2) - b.global_position).normalized() + Vector3(0, .12 + .35 * float(b.global_position.z > p.eye().z), 0)); b.claws_out = .9; await wait(5.0)
 
 ## The light goes. They come down in the dark, and you can hear every one of them do it.
 func _round() -> void:

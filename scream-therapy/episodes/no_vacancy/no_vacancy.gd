@@ -273,7 +273,7 @@ func _buzz(a: float, s: float) -> void: for h in p.hands: h.buzz(a, s)
 
 ## You did not walk, or could not. You are carried: a blink, and running feet.
 func _carry() -> void:
-	Snd.play("breath_in1", null, -2.0, "Body"); tween(.35, func(v): _black = v, 0.0, 1.0); await wait(.45)
+	Snd.play("breath_sharp", null, -2.0, "Body"); tween(.35, func(v): _black = v, 0.0, 1.0); await wait(.45)
 	for i in 3: Snd.play("knock%d" % (i + 1), p.eye() + Vector3(.1 - .2 * (i % 2), -1.5, -.1), -4.0, "World", 1.0, .62); await wait(.27)
 	p.place(Vector3(.30, _tall, -.50), Vector3.FORWARD, Vector3.UP); tween(.4, func(v): _black = v, 1.0, 0.0); await wait(.2)
 

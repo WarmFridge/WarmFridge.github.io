@@ -191,7 +191,7 @@ func _falls() -> void:
 	while _lean < .215: await wait(.02)
 	# The floor is too steep to stand on.
 	Snd.play("feet_go", null, 2.0, "Body"); _let_go_all(); _drop_you()
-	await wait(1.4); Snd.play("breath_in1", null, -4.0, "Body"); Snd.play("strap_creak1", hook, 6.0)
+	await wait(1.4); Snd.play("breath_sharp", null, -4.0, "Body"); Snd.play("strap_creak1", hook, 6.0)
 	_loop("rush", "rush_loop", -44.0, .1); var on := true
 	while on:
 		await get_tree().process_frame; var fast := _cv.length(); (_loops["rush"] as Snd.Voice).gain = lerpf(12.0, 47.0, clampf(fast / 62.0, 0.0, 1.0)); on = _c.y > 7.0 and _lean < 1.62
@@ -218,7 +218,7 @@ func _loop(key: String, id: String, vol: float, sec: float) -> void: var v := Sn
 func _stop_hoist() -> void: Snd.fade(_loops.get("hoist"), -40.0, .25, true); Snd.play("hoist_stop", cage, 4.0, "World", 1.2)
 func _buzz(a: float, s: float) -> void: for h in p.hands: h.buzz(a, s)
 func _jolt(a: float) -> void: _shake = a; _buzz(a, .15); Snd.play("mast_ping%d" % (randi() % 3), _on_mast(2.0), 1.0, "World", 1.6)
-func _hurt() -> void: _shake = 1.0; Snd.play("breath_in0", null, -4.0, "Body")
+func _hurt() -> void: _shake = 1.0; Snd.play("breath_sharp", null, -4.0, "Body")
 func _on_mast(up: float) -> Vector3: return mast.global_transform * Vector3(-.4, _h + up, .2)
 func _groan(i: int, vol: float) -> void: Snd.play("mast_creak%d" % i, _on_mast(randf_range(-7.0, 5.0)), vol, "World", 2.6, randf_range(.88, 1.08))
 func _ground(v: Vector3) -> Vector3: return _foot + v

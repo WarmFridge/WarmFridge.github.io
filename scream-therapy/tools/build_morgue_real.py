@@ -12,8 +12,14 @@ def slab(i, by=1.): k, a, s = SLAB[i % 4]; return cut(k, a, s, by, tidy=True, a=
 def shoe(i): return cut(170505, [2.51, .17, 4.47, 1.71, 2.89][i % 5], .30, .95, a=.002)
 def scrape(at, s, by=1.): return cut(81193, at, s, by, tidy=True, lo=900, a=.02, d=.05)
 
+def breath():
+    """Your own. Slow and soft while nothing is wrong, short and through the mouth when something is, and one sharp one when you are startled."""
+    for i, (a, d, to) in enumerate(((1.55, .37, 1.15), (3.06, .60, 1.30), (4.72, .44, 1.20), (8.42, .48, 1.25))): save(f'breath_in{i}', lp(breathe(202271, a, d, to, .62), 5200, 1))
+    for i, (k, a, d, to) in enumerate(((430675, .08, .62, 1.10), (430675, 2.08, .74, 1.25), (430675, 3.90, .68, 1.15), (398944, .28, 1.15, 1.30))): save(f'breath_out{i}', lp(breathe(k, a, d, to, .20), 4600, 1))
+    for i, (a, da, b, db) in enumerate(((1.55, .37, 2.18, .78), (3.06, .60, 3.88, .74), (4.72, .44, 5.22, .74))): save(f'breath_fast_in{i}', breathe(202271, a, da, da, .55)); save(f'breath_fast_out{i}', breathe(202271, b, db, db, .16))
+    save('breath_sharp', cut(409815, .07, .36, .94, a=.02, d=.08, tidy=True, lo=170))
 def body():
-    for i, by in enumerate((1.1, 1.24)): save(f'breath_in{i}', cut(394732, .34, 1.55, by, a=.08, d=.2)); save(f'breath_out{i}', cut(398944, .20, 1.5, [.92, 1.04][i], a=.05, d=.3))
+    breath()
     for i, (a, s) in enumerate(((.06, .9), (.10, 1.9), (7.08, .55))): x = zeros(s); k, b = [(381656, 18.36), (97171, 4.05), (381656, 6.36)][i]; add(x, cut(k, b, s, 1., a=.05, d=.2, tidy=True), 0, 1.); add(x, cut(431655, a, s, 1., a=.05, d=.2, lo=500), 0, .3); save(f'cloth{i}', x)
     x = zeros(1.); add(x, cut(431655, 1.2, 1., 1., lo=500, a=.1, d=.3), 0, .7); add(x, cut(280205, 4.05, .8, .9, lo=700, a=.1, d=.3), .1, .8); save('skin_slide', x)
 

@@ -23,6 +23,8 @@ var _crown := Vector3.UP
 var _out := 0.0
 var _beat := 0.0
 var _next_breath := 0.0
+var _hard := false
+var _which := 0
 var _in := true
 var _breath_t := 0.0
 var _breath_len := 1.0
@@ -176,12 +178,14 @@ func _body(dt: float) -> void:
 	if _next_breath <= 0.0:
 		_in = not _in
 		var fast := clampf((pulse - 62.0) / 50.0, 0.0, 1.0)
-		var id := ("breath_in" if _in else "breath_out") + str(randi() % 2)
-		var p := lerpf(0.86, 1.22, fast) * randf_range(0.97, 1.03)
-		Snd.play(id, null, lerpf(-17.0, -8.0, fast), "Body", 1.0, p)
+		# Slow and soft, or short and through the mouth. The recordings are different ones: speeding one up is what makes a breath whistle.
+		var hard := fast > .62 or (_hard and fast > .48); if _in: _hard = hard
+		_which = (_which + 1 + randi() % (2 if _hard else 3)) % (3 if _hard else 4); var id := "breath_%s%s%d" % ["fast_" if _hard else "", "in" if _in else "out", _which]
+		var p := (lerpf(.94, 1.06, clampf((fast - .5) * 2.0, 0.0, 1.0)) if _hard else lerpf(.90, 1.10, clampf(fast * 1.6, 0.0, 1.0))) * randf_range(.97, 1.03)
+		Snd.play(id, null, (lerpf(-14.0, -10.0, fast) if _hard else lerpf(-18.0, -13.0, fast)) + randf_range(-1.0, 1.0), "Body", 1.0, p)
 		_breath_len = Snd.length(id) / p
 		_breath_t = 0.0
-		_next_breath = _breath_len + (lerpf(0.25, 0.02, fast) if _in else lerpf(1.3, 0.12, fast))
+		_next_breath = _breath_len + ((lerpf(.12, .04, fast) if _in else lerpf(.42, .20, fast)) if _hard else (lerpf(.22, .06, fast) if _in else lerpf(1.4, .5, fast))) * randf_range(.85, 1.2)
 
 func _flat(_dt: float) -> void:
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): flat_look -= Input.get_last_mouse_velocity() * 0.00004

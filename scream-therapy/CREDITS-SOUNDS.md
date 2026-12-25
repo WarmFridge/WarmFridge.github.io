@@ -104,6 +104,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Freezer hum.wav](https://freesound.org/s/200978/) | NHumphrey |
 | [rayjensen - thunder-crack 41k 16bit mono.wav](https://freesound.org/s/200990/) | rayjensen |
 | [Bees.wav](https://freesound.org/s/201613/) | peachmaster |
+| [breathing](https://freesound.org/s/202271/) | dragdark |
 | [Male breathing](https://freesound.org/s/202606/) | zogmachine |
 | [Candle flicker/ blown out x4](https://freesound.org/s/204531/) | peridactyloptrix |
 | [Matches.WAV](https://freesound.org/s/205096/) | jadend2 |
@@ -143,7 +144,6 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [scuttling across wood floor w/reverb](https://freesound.org/s/253638/) | wolfey1923 |
 | [Harbor Ambience 2](https://freesound.org/s/254130/) | cliftonmcarlson |
 | [Knocking on metal door](https://freesound.org/s/254981/) | dauser |
-| [Mask Breathing Sound](https://freesound.org/s/256519/) | Kodack |
 | [Howling Wind](https://freesound.org/s/256862/) | Kodack |
 | [small metal object fall](https://freesound.org/s/259553/) | nicktermer |
 | [Gym Lights Powering Up](https://freesound.org/s/262510/) | OBXJohn |
@@ -293,6 +293,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [truck or cart pass heavy rattle metal wood stuff Gaza 2016.wav](https://freesound.org/s/406883/) | kyles |
 | [truck or throaty car auto real big slow rev pass by from offmic Gaza 2016.wav](https://freesound.org/s/406889/) | kyles |
 | [Wind_Arctic_Storm_Breeze-013.wav](https://freesound.org/s/407024/) | erothebest |
+| [87. Respiración pesada.wav](https://freesound.org/s/409815/) | las98 |
 | [Fire.000924_0418.wav](https://freesound.org/s/410404/) | AlexanderChe |
 | [WIND CROSSING REEDS - 2](https://freesound.org/s/411846/) | SamuelGremaud |
 | [Banging on a door.MP3](https://freesound.org/s/412857/) | SoundsForHim |
@@ -319,6 +320,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Rain knocking on the window sill - downpour .wav](https://freesound.org/s/427549/) | crazyadamos |
 | [Spring Loaded Metal Door Creak Open Close 02](https://freesound.org/s/429130/) | leonelmail |
 | [Pasos Tierra.wav](https://freesound.org/s/429802/) | Camilo_Vargas13 |
+| [46. Exhalaciones.wav](https://freesound.org/s/430675/) | juanj105 |
 | [Short Increasing Rumble](https://freesound.org/s/431390/) | epicdude959 |
 | [ACRYLIC NAILS TAPPING-St.R.wav](https://freesound.org/s/431535/) | AnnaFalzzzz |
 | [Pressing mic into bedsheets, crackling sponge rumble](https://freesound.org/s/431655/) | scenes |
