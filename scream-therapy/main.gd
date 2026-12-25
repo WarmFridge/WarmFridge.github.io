@@ -6,9 +6,9 @@ const READY := "Squeeze both triggers to start."
 const EPISODES := [
 	{"name": "Claustrophobia", "skin": "pale", "about": "Dead to the World. About five minutes, lying down.", "script": "res://episodes/cold_storage/cold_storage.gd", "window": "brick", "sound": "w_brick_loop",
 		"lying": true, "first": LIE, "how": "If you can't, sit back and look straight ahead."},
-	{"name": "Thalassophobia", "skin": "tan", "about": "Out of Your Depth. About six minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "w_sea_loop",
+	{"name": "Thalassophobia", "skin": "tan", "about": "Out of Your Depth. About seven minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "w_sea_loop",
 		"lying": false, "first": "Sit down.", "how": "Somewhere you can lean and reach out to both sides."},
-	{"name": "Acrophobia", "skin": "dark", "about": "The Bigger They Are... About six minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "w_height_loop",
+	{"name": "Acrophobia", "skin": "dark", "about": "The Bigger They Are... About seven minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "w_height_loop",
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With clear space all around you, and something soft to sit on nearby."},
 	{"name": "Entomophobia", "skin": "brown", "about": "No Vacancy. About four minutes, standing up and walking.", "script": "res://episodes/no_vacancy/no_vacancy.gd", "window": "neon", "sound": "w_neon_loop",
 		"lying": false, "stand": true, "first": "You will be walking.", "how": "Clear two metres by two. Stand at the back of it, facing in."},
