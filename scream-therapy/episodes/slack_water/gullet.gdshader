@@ -36,7 +36,7 @@ void vertex() {
 }
 void fragment() {
 	vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET; vec3 v = wp - eye; float dist = length(v); vec3 d = v / dist; vec3 n = normalize(nw), t = normalize(tw), b = cross(n, t);
-	vec3 a = texture(tex_a, q).rgb; vec3 m = texture(tex_n, q).xyz * 2.0 - 1.0; a *= 0.75 + 0.5 * texture(tex_a, q.yx * 0.31).r * 1.6; m += 0.6 * (texture(tex_n, q * 3.1 + 0.3).xyz * 2.0 - 1.0); n = normalize(n * max(m.z, 0.3) + t * m.x + b * m.y); a *= fold;
+	vec3 a = texture(tex_a, q).rgb; vec3 m = vec3(texture(tex_n, q).xy * 2.0 - 1.0, 0.0); m.z = sqrt(max(1.0 - dot(m.xy, m.xy), 0.0)); a *= 0.75 + 0.5 * texture(tex_a, q.yx * 0.31).r * 1.6; vec2 m2 = texture(tex_n, q * 3.1 + 0.3).xy * 2.0 - 1.0; m += 0.6 * vec3(m2, sqrt(max(1.0 - dot(m2, m2), 0.0))); n = normalize(n * max(m.z, 0.3) + t * m.x + b * m.y); a *= fold;
 	vec3 c = a * torch_on(wp, n, eye, torch_pos, torch_dir, torch, 0.0); float r2 = dot(wp - torch_pos, wp - torch_pos);
 	c += a * vec3(1.0, 0.42, 0.32) * torch * 0.10 / (1.0 + 0.45 * r2);                       // what comes back off all the other walls
 	vec3 l = normalize(torch_pos - wp); float in_beam = smoothstep(0.80, 0.97, dot(-l, torch_dir)) + 0.06; float sp = pow(max(dot(n, normalize(l - d)), 0.0), 90.0); c += vec3(1.0, 0.90, 0.80) * sp * torch * in_beam * 0.45 / (0.7 + 0.35 * r2);

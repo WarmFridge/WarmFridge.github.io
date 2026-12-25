@@ -47,8 +47,14 @@ var _blink := 2.0
 var _dart := Vector3.ZERO
 var _next_dart := 0.0
 
+## The gown: its colour, and that of the gloves, or of the hands if there are none.
+static func wear(cloth: Color, hands: Color, gloves := true) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://core/gown.gdshader"); m.set_shader_parameter("weave", load("res://art/weave.png"))
+	for k in [["cloth", "a"], ["bumps", "n"], ["orm", "r"]]: m.set_shader_parameter(k[0], load("res://art/gown_%s.png" % k[1]))
+	m.set_shader_parameter("tint", cloth); m.set_shader_parameter("skin", hands); m.set_shader_parameter("gloves", float(gloves)); return m
+
 func setup(head_id: String, skin: Color, iris: Color, glasses := false) -> void:
-	var body := Build.model(self, "gown", Mat.baked("gown", .4))
+	var body := Build.model(self, "gown", wear(Color.WHITE, Color.WHITE))
 	_s = body.find_children("*", "Skeleton3D", true, false)[0]
 	var mi: MeshInstance3D = body.find_children("*", "MeshInstance3D", true, false)[0]
 	mi.custom_aabb = AABB(Vector3(-1.2, -0.2, -1.2), Vector3(2.4, 2.4, 2.4)); gown = mi

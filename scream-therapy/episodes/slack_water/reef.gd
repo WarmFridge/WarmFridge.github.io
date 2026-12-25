@@ -10,12 +10,7 @@ var _shore: ShaderMaterial
 var _life := {}                          # top, mid, deep: from which depth to which you can see them
 
 func dress(on: Episode) -> Node3D:
-	e = on; _coast(e.get("top")); _upside_down(e.get("capsized")); _torch(e.get("torch")); _ship(e.get("wreck"), e.get("screw")); _hook(e.get("anchor")); _grow(e.get("low")); return self
-
-## The script turns and drops the node; this only changes what hangs from it.
-func _hook(anchor: Node3D) -> void:
-	for c in anchor.get_children(): c.queue_free()
-	Build.model(anchor, "sea_anchor", e.call("_deep_mat", "sea_anchor"))
+	e = on; _coast(e.get("top")); _upside_down(e.get("capsized")); _torch(e.get("torch")); _ship(e.get("wreck"), e.get("screw")); _grow(e.get("low")); return self
 
 func _process(_dt: float) -> void:
 	_shore.set_shader_parameter("gloom", e.get("_gloom"))
@@ -33,7 +28,6 @@ func _coast(to: Node3D) -> void:
 
 ## The boat above you when you are under it: the same one you sat in.
 func _upside_down(n: Node3D) -> void:
-	for c in n.get_children(): c.queue_free()
 	for id: String in ["boat", "boat_out", "boat_gear"]:
 		var o := Build.model(n, id, e.call("_deep_mat", id))
 		for q in ["loose", "torch", "reel"]: if o.has_node(q): o.get_node(q).queue_free()      # that is all on its way down
@@ -62,14 +56,9 @@ func _grow(n: Node3D) -> void:
 		if id != "net": m.set_shader_parameter("tex_a", load("res://art/reef_a.png"))
 		var o := Build.model(n, "reef_" + id, m); _life[id] = o
 		for g: GeometryInstance3D in o.find_children("*", "GeometryInstance3D", true, false): g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.extra_cull_margin = 1.0
-	for m: MeshInstance3D in n.get_node("trench").find_children("*", "MeshInstance3D", true, false): _wall(m.material_override)
-	for m: MeshInstance3D in n.get_node("trench_far").find_children("*", "MeshInstance3D", true, false): _wall(m.material_override)
 	var r := RandomNumberGenerator.new(); r.seed = 8; var swim: ShaderMaterial = e.call("_shader", "swim"); swim.set_shader_parameter("middle", Vector3(-6.0, -15.5, 10.5)); var shoal := _many(n, "pollack", swim, 64, r); _life["shoal"] = shoal
 	var js := _many(n, "jelly", e.call("_shader", "jelly"), 15, r); _life["jelly"] = js
 	for i in 15: var a := r.randf_range(-2.4, 2.4) - PI * .5; var far := r.randf_range(2.6, 6.5); js.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3(r.randf_range(-1, 1), 0, r.randf_range(-1, 1)).normalized(), r.randf_range(.1, .6)).scaled(Vector3.ONE * r.randf_range(.8, 2.1)), Vector3(cos(a) * far, -30.0 - i * 5.0 + r.randf_range(-2, 2), sin(a) * far)))
-
-func _wall(m: ShaderMaterial) -> void:
-	m.set_shader_parameter("tex_a", load("res://art/seawall_a.png")); m.set_shader_parameter("tex_n", load("res://art/seawall_n.png")); m.set_shader_parameter("tint", Vector3(2, 2, 2))
 
 func _many(to: Node3D, id: String, m: ShaderMaterial, count: int, r: RandomNumberGenerator) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = (load("res://art/%s.glb" % id).instantiate().get_child(0) as MeshInstance3D).mesh; mm.instance_count = count

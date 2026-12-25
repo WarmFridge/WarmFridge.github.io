@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The sound of the room with the windows: an old record playing somewhere else in the house, strings under it, and something real behind every window.
-Usage: python3 tools/build_menu_real.py [record strings windows shut house spills desk]"""
-import sys
+Usage: python3 tools/build_menu_real.py [record strings windows shut house spills needles desk]"""
+import sys, os, json
 import numpy as np
 from scipy.signal import fftconvolve
 from real import *
@@ -116,6 +116,26 @@ def spills():
     grit = hp(lp(cut(426815, .2, 4., 1.6, a=.3, d=1.), 7000), 1800); add(x, grit, .8, .35); add(x, grit[::-1], 2.6, .3); put_out('spill_brick', wet(x, .8, .2))
     x = zeros(1.6); add(x, lp(cut(400997, .02, .9, .8), 500), 0, 1.2); add(x, cut(421478, .055, .5, .8, a=.0008), 0, .6); add(x, cut(379407, .01, .25, .7), .02, .5); put_out('m_thud', wet(x, 1.1, .3))
 
+def needles():
+    """The syringes. What hits what, when and how hard comes out of the fall itself (tools/needle_fall.json, written by fall_menu_needles.gd)."""
+    d = 4.9; x = zeros(d); SMALL = ((406443, .04, .18), (406441, .02, .20), (406437, .10, .18), (406436, .02, .18), (406445, .04, .22), (406438, .02, .22), (406433, .04, .18), (406432, .04, .14), (406431, .04, .18), (406427, .02, .20), (406428, .02, .16), (406429, .04, .20)); BOARD = (137080, 137081, 137082, 137084, 137085); DISH = ((155903, .22, .2), (155903, 2.22, .3), (155903, .88, .42))
+    def steel(by): k, a, l = pick(SMALL); return hp(cut(k, a, l, by, a=.0008, d=.08), 500)
+    for t, j, what, who in (h[:4] for h in json.load(open(os.path.join(HERE, 'needle_fall.json')))['hits']):
+        g = min((j / .05) ** .60, 1.6)
+        if t > d - .5 or what == 'stuck': continue
+        if who == 'dish': add(x, cut(155903, 3.36, .76, .78 if j > .2 else rnd(.9, 1.05), a=.001), t, .9 * g) if j > .02 else None; add(x, lp(cut(BOARD[1], 0, .18, .6, a=.0008), 900), t, .8 * g)
+        elif what == 'dish': add(x, cut(*pick(DISH), rnd(1., 1.2), a=.001, d=.1), t, .7 * g); add(x, steel(rnd(1.3, 1.8)), t, .4 * g)
+        elif what == 'needle': add(x, steel(rnd(1.35, 2.1)), t, .55 * g)
+        else: add(x, hp(cut(pick(BOARD), 0, .18, rnd(1.2, 1.7), a=.0006, d=.06), 160), t, (.75 if what == 'floor' else .45) * g); add(x, steel(rnd(1.2, 1.9)), t, .36 * g)
+    add(x, cut(405761, .10, 2.10, .92, a=.004, d=.5), .73, .55)                                                       # the dish spins itself to rest
+    bed = cut(377982, 1.20, 2.2, 1.25, a=.10, d=.6); add(x, hp(bed, 400), .36, .28)                                   # and the rest of them, sliding
+    for a, l, by, at, g in ((1.16, .36, .55, .02, .40), (.02, .26, .60, .30, .22), (2.62, .26, .42, 2.86, .20), (1.16, .36, .40, 3.22, .22)): add(x, hp(cut(412430, a, l, by, a=.02, d=.08), 300), at, g)
+    add(x, cut(345102, .78, .9, .9, a=.01, d=.3), .0, .50); add(x, lp(cut(367328, 2.96, 1.0, 1., a=.05, d=.4), 2600), .0, .40); add(x, lp(cut(367328, 5.18, 1.0, .95, a=.05, d=.4), 2200), 2.3, .25)
+    put_out('spill_needles', wet(x, .7, .14), 90)
+    for i in range(3): y = zeros(.9); add(y, cut(BOARD[i], 0, .18, [1.0, 1.15, .92][i], a=.0005), 0, 1.); add(y, hp(cut(259559, [1.06, 1.84, .20][i], .12, 1.1, a=.0008), 900), 0, .35); add(y, hp(cut(82801, .92, .36, [2.3, 2.6, 2.1][i], a=.001, d=.12), 300), .004, .30); add(y, steel(1.4), .002, .25); put_out(f'stick{i}', wet(y, .4, .12), 90)
+    y = zeros(2.6); add(y, cut(BOARD[2], 0, .18, .72, a=.0005), 0, 1.); add(y, lp(cut(400997, .02, .5, .9), 500), 0, .5); add(y, hp(cut(259559, 1.06, .12, .8, a=.0008), 700), 0, .4)
+    hum = cut(82801, .92, .36, 1.35, a=.001, d=.10); [add(y, hum, .004 + .085 * k, .42 * .62 ** k) for k in range(8)]; add(y, steel(1.1), .002, .3); put_out('stick_last', wet(y, 1.5, .30), 70)
+
 def desk():
     """The consent form: a pen on paper, the board it lies on, and the catches of the windows when you have signed."""
     x = ring(np.concatenate([cut(392153, 7.4, 2.7, tidy=True, a=.02, d=.02), cut(392153, 9.2, 2.2, .94, tidy=True, a=.02, d=.02)]), 3.4, .4); put_out('pen_loop', x, 150)
@@ -129,5 +149,5 @@ def desk():
         x = zeros(1.1); add(x, cut(k, a, d, by, tidy=True, a=.002, d=.1), 0, .9); add(x, cut(421030, [5.0, 7.94, 3.42][i], .3, .8, tidy=True, a=.002, d=.15), [.36, .30, .34][i], .8); put_out(f'latch{i}', x, 90)
 
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'desk'): globals()[f]()
+    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'desk'): globals()[f]()
     credits()

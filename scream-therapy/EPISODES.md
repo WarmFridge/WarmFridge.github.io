@@ -7,7 +7,7 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 | 1 | Claustrophobia | **Dead to the World.** Taken for dead, tagged, and put away. | No |
 | 2 | Heights | **The Bigger They Are...** Three hundred metres up a radio mast to change two red lamps. Standing. See below. | No |
 | 3 | Spiders | **Hanging by a Thread.** Night feeding at an insect house. One tank is open. | Yes |
-| 4 | Needles | **The Eye of the Needle.** An eye clinic. Your chin is on the rest, your eyelids are clipped open, and the surgeon's hand is not steady. | Undecided |
+| 4 | Needles | **The Eye of the Needle.** An eye clinic, the last appointment of the day. A blood draw that goes wrong in every way it can, and then the eye. See below. | No |
 | 5 | Clowns | **No Laughing Matter.** A child's birthday. The booked clown rings to say he is running late. | No |
 | 6 | Bugs | **No Vacancy.** The last room in a dirty motel: first the kitchen, then the bathroom. You walk around for this one. See below. | Later |
 | 7 | Snakes | **Don't Let It Rattle You.** You wake up in a tent. Something heavy is in the sleeping bag with you, and you must not move. | Undecided |
@@ -21,9 +21,11 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 
 **12, being watched.** You are watching television in your living room. Small things are not where you left them. By the end you understand that someone has been living in the house the whole time.
 
-Finished so far: numbers 1, 2, 6, 8 and 10. Next are 4, 9 and 11, once the notes from the first playthrough have been dealt with.
+Finished so far: numbers 1, 2, 4, 6, 8 and 10. Next are 9 and 11.
 
 **2, heights.** The lift takes you up, you change the first lamp, and the lift dies. The man on the radio is always about to have it fixed. The second lamp is at the very tip, so you hang the bulb on your hip and climb the bars, one hand after the other: any bar you can reach will do, you cannot fall while you climb, and letting go only leaves you hanging on your strap. Halfway you move your hook from the lift to the mast, and then the lift goes down without you. The mast sways the whole time and the rain gets harsh. The stays go one by one, and the whole mast goes.
+
+**4, needles.** You are strapped down by the hand, and somebody very polite cannot find the vein. He goes through it, drops the needle, wipes it, snaps it off and has to fetch the rest out. Then your chin goes on the rest and the lids are clipped. Small things have been wrong from the start: a photograph, a coat, a buzzer next door. The man in the mask is not the doctor. Everything in order, and what gives it away, is in `episodes/eye_of_the_needle/STORY.md`. Do not read it before you have played it.
 
 **6, bugs.** The telephone rings. While you listen, something goes into the ear with the telephone at it, through your head, and flies off out of the other. The caller mentions the wallpaper, and there is a loose corner. Behind it is where they live. In the bathroom the tap and the shower cough before the water comes, and it is not only water. They come up the toilet too. Last is the washbasin: the small ones scatter up the walls to get away from what is coming up the drain.
 
@@ -41,4 +43,4 @@ Finished so far: numbers 1, 2, 6, 8 and 10. Next are 4, 9 and 11, once the notes
 
 None of the studies found ranks the triggers. Read: Cleveland Clinic and Wikipedia on astraphobia; summaries only of the Storm Fear Questionnaire study, the study of uncertainty and storm fear (shareok.org/handle/11244/335615) and the severe weather phobia surveys.
 
-**The menu** is a round room with a window for each fear. The first time, all of them are latched, and there is a clipboard with a pen: it says what you are about to do and who should not, and nothing opens until you have signed your name with your own hand. Then something copies your signature underneath, as a witness. You see something true through each one, never what is going to happen. The ones that are not ready are shuttered. When you open one, a little of it comes in: cold air and dust from the bricked-up one, sea water and two fish, a gust of rain, cockroaches, feathers and two crows. Then the light goes.
+**The menu** is a round room with a window for each fear. The first time, all of them are latched, and there is a clipboard with a pen: it says what you are about to do and who should not, and nothing opens until you have signed your name with your own hand. Then something copies your signature underneath, as a witness. You see something true through each one, never what is going to happen. The ones that are not ready are shuttered. When you open one, a little of it comes in: cold air and dust from the bricked-up one, sea water and two fish, a gust of rain, cockroaches, feathers and two crows, a steel dish and all the needles that were in it. Then the light goes.

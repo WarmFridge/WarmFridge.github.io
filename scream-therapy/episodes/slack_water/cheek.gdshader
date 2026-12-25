@@ -27,7 +27,7 @@ void vertex() {
 	UV = k.x == 0.0 ? vec2(k.y * 6.0, k.z * 2.5) : vec2(k.z * 3.0, k.y * 2.4);
 }
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET; vec3 v = wp - eye; float dist = length(v); vec3 d = v / dist; vec3 n = normalize(nw), t = normalize(tw); if (dot(n, d) > 0.0) n = -n; vec3 b = cross(n, t); vec3 m = texture(tex_n, UV).xyz * 2.0 - 1.0; n = normalize(n * max(m.z, 0.3) + t * m.x + b * m.y);
+	vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET; vec3 v = wp - eye; float dist = length(v); vec3 d = v / dist; vec3 n = normalize(nw), t = normalize(tw); if (dot(n, d) > 0.0) n = -n; vec3 b = cross(n, t); vec3 m = vec3(texture(tex_n, UV).xy * 2.0 - 1.0, 0.0); m.z = sqrt(max(1.0 - dot(m.xy, m.xy), 0.0)); n = normalize(n * max(m.z, 0.3) + t * m.x + b * m.y);
 	vec3 a = mix(texture(tex_a, UV).rgb, vec3(0.50, 0.36, 0.31), 0.35) * dim; vec3 c = a * torch_on(wp, n, eye, torch_pos, torch_dir, torch, 0.0) + a * vec3(1.0, 0.55, 0.45) * torch * 0.05 / (1.0 + 0.10 * dot(wp - torch_pos, wp - torch_pos)); vec3 l = normalize(torch_pos - wp); c += vec3(1.0, 0.92, 0.85) * pow(max(dot(n, normalize(l - d)), 0.0), 60.0) * torch * 0.05 * dim * (0.1 + smoothstep(0.75, 0.97, dot(-l, torch_dir)));
 	c += vec3(0.020, 0.170, 0.230) * dim * 0.35 * pow(1.0 - abs(dot(normalize(nw), d)), 2.0);
 	ALBEDO = mix(water(d, -eye.y), c, clear_to(dist));

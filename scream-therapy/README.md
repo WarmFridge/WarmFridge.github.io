@@ -8,7 +8,8 @@ You start in a room full of windows, one for each fear. They stay latched until 
 - **Out of Your Depth** (thalassophobia, about seven minutes, sitting down). A rowing boat on a clear day.
 - **The Bigger They Are...** (heights, about seven minutes, standing up). A quick job for the radio people: two red bulbs need changing.
 - **No Vacancy** (entomophobia, about four minutes, standing up and walking). The last room in a cheap motel. You need about two metres by two of clear floor.
-- **Birds of a Feather...** (ornithophobia, about eight minutes, standing up). A farmer needs somebody to be a scarecrow for an afternoon.
+- **Birds of a Feather...** (ornithophobia, about nine minutes, standing up). A farmer needs somebody to be a scarecrow for an afternoon.
+- **The Eye of the Needle** (trypanophobia, about nine minutes, sitting down). The last appointment of the day. Just the one injection. Needles and blood, close up.
 
 ## Install
 
@@ -39,7 +40,7 @@ To look at the menu or an episode without a headset:
     godot --path . --xr-mode off -- --episode=0 --from=tag
     godot --path . --xr-mode off -- --episode=1 --from=wave --shots=/some/folder --at=5,12
 
-The folders under `episodes/` keep their working names. Sections of `cold_storage` (episode 0): `ride`, `table`, `tag`, `slide`, `ajar`, `dark`. Of `slack_water` (episode 1): `line`, `deep`, `wave`, `climb`, `under`, `drag`, `dark`, `eye`, `gut`. Of `warning_light` (episode 2): `bottom`, `ride`, `top`, `bars`, `climb`, `tip`, `snap`, `falls`. Of `no_vacancy` (episode 3): `ear`, `wall`, `burst`, `bath`, `tap`, `pour`, `drain`, `climb`, `leap`. Of `birds_of_a_feather` (episode 4): `job`, `alone`, `strike`, `hut`, `in`, `her`, `calm`, `eye`, `round`, `left`. After adding textures, run `python3 tools/set_imports.py` once Godot has seen them, and `python3 tools/build_needs.py /path/to/godot` so that the new files are fetched ahead.
+The folders under `episodes/` keep their working names. Sections of `cold_storage` (episode 0): `ride`, `table`, `tag`, `slide`, `ajar`, `dark`. Of `slack_water` (episode 1): `line`, `deep`, `wave`, `climb`, `under`, `drag`, `dark`, `eye`, `gut`. Of `warning_light` (episode 2): `bottom`, `ride`, `top`, `bars`, `climb`, `tip`, `snap`, `falls`. Of `no_vacancy` (episode 3): `ear`, `wall`, `burst`, `bath`, `tap`, `pour`, `drain`, `climb`, `leap`. Of `birds_of_a_feather` (episode 4): `job`, `alone`, `strike`, `hut`, `in`, `her`, `calm`, `eye`, `round`, `left`. Of `eye_of_the_needle` (episode 5): `lights`, `draw`, `snap`, `burst`, `lens`, `rest`, `clip`, `needle`, `which`, `better`. After adding textures, run `python3 tools/set_imports.py` once Godot has seen them, and `python3 tools/build_needs.py /path/to/godot` so that the new files are fetched ahead.
 
 Checks that need no screen (add `--headless`): `--again --rub` keeps running your hands and head into the walls of the menu and says how far in they ever got, `--episode=2 --play --cover=170` covers your eyes at that second and says whether it ended in the menu, and `--episode=2 --play --spikes=3` prints every frame that took longer than 3 ms.
 

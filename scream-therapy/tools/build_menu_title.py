@@ -79,9 +79,9 @@ def word():
     ink = ink[M:-M]; H -= 2 * M; body = ink * (1 - .80 * ink_gaps((H, W), px / 1000., 21)); red = mix(np.array([.68, .085, .075]), np.array([.50, .045, .045]), cl(.5 + .5 * rough((H, W), 120, r)))
     Image.fromarray((np.dstack([red, body]) * 255 + .5).astype(np.uint8), 'RGBA').save(os.path.join(ART, 'title_word_a.png'))
 
-NAMES = [('Claustrophobia', 'Dead to the World', 'About 5 minutes, lying down'), ('Thalassophobia', 'Out of Your Depth', 'About 6 minutes, sitting down'), ('Acrophobia', 'The Bigger They Are...', 'About 6 minutes, standing up'),
-         ('Entomophobia', 'No Vacancy', 'About 4 minutes, walking around'), ('Ornithophobia', 'Birds of a Feather...', 'About 8 minutes, standing up')] + [(n, '', 'Not open yet') for n in
-         ('Trypanophobia', 'Trypophobia', 'Nyctophobia', 'Coulrophobia', 'Ophidiophobia', 'Arachnophobia', 'Scopophobia')]
+NAMES = [('Claustrophobia', 'Dead to the World', 'About 5 minutes, lying down'), ('Thalassophobia', 'Out of Your Depth', 'About 7 minutes, sitting down'), ('Acrophobia', 'The Bigger They Are...', 'About 7 minutes, standing up'),
+         ('Entomophobia', 'No Vacancy', 'About 4 minutes, walking around'), ('Ornithophobia', 'Birds of a Feather...', 'About 9 minutes, standing up'), ('Trypanophobia', 'The Eye of the Needle', 'About 9 minutes, sitting down')] + [(n, '', 'Not open yet') for n in
+         ('Trypophobia', 'Nyctophobia', 'Coulrophobia', 'Ophidiophobia', 'Arachnophobia', 'Scopophobia')]
 def names():
     """Twelve boards in two columns, 1.12 m by .28 m each. Red: the name. Green: the small print. Blue: how worn the paint is."""
     w, h = 1024, 256; out = np.zeros((h * 6, w * 2, 3)); px = w / 1.12
@@ -118,7 +118,7 @@ def form():
     def say(on, text, size, base, left=None, font=TYPED, tr=0.):
         a, b = line(font, text, int(size * px), 1., tr); q = (W - a.shape[1]) // 2 if left is None else int(left * W); y0 = int(base * H) - b; m = np.zeros((H + 400, W)); w = min(a.shape[1], W - q); m[200 + y0:200 + y0 + a.shape[0], q:q + w] = a[:, :w]; np.maximum(on, m[200:200 + H], out=on)
     say(ink, 'SCREAM THERAPY', .0080, .085, font=BOLD, tr=.08); say(ink, 'Session record', .0040, .125)
-    hand = os.path.join(ART, 'reenie_beanie.ttf'); rule = lambda b, a, z: ink.__setitem__((slice(int(b * H), int(b * H) + 3), slice(int(a * W), int(z * W))), .75)
+    hand = os.path.join(FONTS, 'reenie_beanie.ttf'); rule = lambda b, a, z: ink.__setitem__((slice(int(b * H), int(b * H) + 3), slice(int(a * W), int(z * W))), .75)
     for k, (q, a) in enumerate((('Name', 'you'), ('Afraid of', ''), ('Since', 'always'), ('Time started', '3.07'), ('Time stopped', ''), ('Covered eyes?', 'yes'), ('Finished?', 'no'), ('Came back?', 'they all do'))):
         b = .215 + .072 * k; say(ink, q, .0038, b, .09); rule(b + .006, .40, .91)
         if a: say(pen, a, .0068, b, .44 + .03 * (k % 3), hand)
@@ -138,8 +138,8 @@ def consent():
     rule = lambda b, a, z, d=3: ink.__setitem__((slice(int(b * H), int(b * H) + d), slice(int(a * W), int(z * W))), .8)
     say(ink, 'SCREAM THERAPY', .0098, .118, font=BOLD, tr=.07); say(ink, 'Consent form', .0050, .153); rule(.172, .065, .935)
     b = .206
-    for part in (('This is meant to frighten you.',), ('You will be shut in, dropped, drowned,', 'crawled on and pecked at. Expect sudden', 'scares, blood, death, loud noises, the', 'dark, and flashing lights.'), ('Do not go in if you have epilepsy or a', 'weak heart, or if you are pregnant. This', 'is not for children.'),
-                 ('Make room around you. If you feel sick,', 'take a break.'), ('To stop at any time, cover your eyes with', 'both hands, or hold B or Y.')):
+    for part in (('This is meant to frighten you.',), ('You will be shut in, dropped, drowned,', 'crawled on, pecked at and injected.', 'Expect scares, needles, blood, death,', 'loud noises, the dark, flashing lights.'), ('Do not go in if you have epilepsy or a', 'weak heart, or if you are pregnant. This', 'is not for children.'),
+                 ('Make room around you. If you feel sick or', 'faint, sit down and take a break.'), ('To stop at any time, cover your eyes with', 'both hands, or hold B or Y.')):
         for t in part: say(ink, t, .0060, b, .070); b += .0335
         b += .0135
     rule(.684, .065, .935); say(red, 'Pick up the pen and sign your name.', .0060, .727, .070)

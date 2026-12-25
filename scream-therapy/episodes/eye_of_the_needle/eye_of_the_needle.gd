@@ -213,7 +213,7 @@ func _draw() -> void:
 	_poke("deep", .009, .35, Tween.TRANS_QUAD); await wait(.2); _hurt(1.0); await wait(.9); say("y34", doctor)
 	for q in [["yaw", .34, .9], ["deep", .014, .6], ["yaw", -.36, 1.0], ["deep", .004, .5], ["pitch", .16, .5], ["yaw", -.42, .8]]: _poke(q[0], q[1], q[2]); await wait(q[2] * .55); _hurt(.45); await wait(q[2] * .45 + .12)
 	p.pulse = 94.0; say("y35", nurse); await wait(1.5); _poke("yaw", .40, .7); await wait(.7); _hurt(.5); await wait(.8); _poke("yaw", -.30, .9); await wait(.7)
-	_poke("pitch", .60, .30); _poke("deep", .019, .22, Tween.TRANS_QUAD); await wait(.15); _hurt(1.0); Snd.play("tok0", strap, -8.0, "World", 1.0, 1.3); tween(9.0, func(v): _lump = v, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_OUT); await wait(1.0); await say("y41", doctor)
+	_poke("pitch", .60, .30); _poke("deep", .019, .22, Tween.TRANS_QUAD); await wait(.15); _hurt(1.0); Snd.play("e_prick", strap, -5.0, "World", 1.0, 1.35); tween(9.0, func(v): _lump = v, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_OUT); await wait(1.0); await say("y41", doctor)
 	_poke("deep", -.024, .40); _poke("pitch", .34, .6); await wait(.3); Snd.play("e_prick", strap, -8.0); _bleed(0, .46, 12.0); _bruise(.5, 8.0); await wait(.9)
 	# He lets go of it. He has to look for it with his hands.
 	drop(wings); _loose = true; var from_ := wings.global_transform; var down := side.call(Vector3(-.34, .010, -.44)) as Vector3
@@ -261,7 +261,7 @@ func _burst() -> void:
 	if from == "burst": _halfway(); _grime(.38); _lump = 1.0; _bleed(0, .66, .1); _bleed(1, .92, .1); _bruise(.85, .1); _holes = Vector4(1, 1, 1, 0); _prick.set_shader_parameter("snap", .0205); doctor.lean = .44
 	var s := _at_arm; var feel := s < 0.0; var stick := not feel
 	await wait(.5); _prick.set_shader_parameter("snap", 0.0); _grime(.38); _stick = {"v": 2, "deep": -.040, "yaw": .16, "pitch": .30, "slide": 0.0}; wings.visible = true; _lined(false); wings.global_position = doctor.hand_l.origin if stick else doctor.hand_r.origin; _hold_wings(true, 1.1); await say("y36", doctor); nurse.look = _on_arm(Vector3(0, .02, -.06))
-	_poke("deep", -.004, .8); await wait(1.0); _poke("deep", .016, .22, Tween.TRANS_QUAD); await wait(.14); _hurt(1.0); Snd.play("tok0", strap, -6.0, "World", 1.0, 1.4); await wait(.45)
+	_poke("deep", -.004, .8); await wait(1.0); _poke("deep", .016, .22, Tween.TRANS_QUAD); await wait(.14); _hurt(1.0); Snd.play("e_prick", strap, -3.0, "World", 1.0, 1.25); await wait(.45)
 	_spurt(true); _bleed(2, 1.0, 8.0); _bleed(0, 1.0, 16.0); _bruise(1.0, 20.0); p.pulse = 126.0; tween(2.6, _bloody, 0.0, 1.0, Tween.TRANS_LINEAR); tween(3.0, func(v): lamp.light_color = Color(1.0, .93, .82).lerp(Color(1.0, .82, .72), v)); await wait(.5); tween(.6, func(v): tears.set_shader_parameter("flecks", v), 0.0, 1.0); nurse.look = _face_of(doctor); await wait(1.0)
 	say("y49", doctor); await wait(2.3); say("y48", nurse); await wait(1.3)
 	move_hand(doctor, feel, Person.grip(wings.global_transform * Vector3(0, 0, .050) + Vector3(-.10 * -s, .060, -.105), Vector3(.62 * -s, -.38, .62), Vector3(0, -1, -.2)), .7); await wait(.6); jet.set_shader_parameter("weak", 1.0); await wait(1.5)
@@ -326,7 +326,7 @@ func _drops_and_clip() -> void:
 	Snd.play("e_clip", p.cam, 2.0, "Body"); clip[1].visible = true; for h in p.hands: h.buzz(.4, .06)
 	await wait(.7); tween(1.3, func(v): p.lids(v), 0.0, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT); _forced = true; move_hand(doctor, true, _at_side(doctor, true), 1.6); await wait(3.0)
 	for i in 2:                                                                                   # you try
-		p.tween_lids(1.0, .80, .10); await wait(.11); Snd.play("tok%d" % i, p.cam, -14.0, "Body", 1.0, 1.7); p.tween_lids(.80, 1.0, .16); await wait(.5 + i * .5)
+		p.tween_lids(1.0, .80, .10); await wait(.11); Snd.play("e_clip", p.cam, -17.0, "Body", 1.0, 1.4 + .12 * i); p.tween_lids(.80, 1.0, .16); await wait(.5 + i * .5)
 
 func _needle() -> void:
 	if from == "needle": _close_up(); clip[1].visible = true; _wet(1.0, .3); _wet(-1.0, .3)
@@ -337,7 +337,7 @@ func _needle() -> void:
 		move_hand(doctor, true, Person.grip(q * Vector3(x + .06, TRAY + .075, -.06), Vector3(-.35, -.45, .8), Vector3(-.2, -1, -.3)), .42); await wait(.44); Snd.play("e_steel%d" % (i % 5), q * Vector3(x, TRAY, 0), -9.0 if i < 4 else -4.0); await wait([.42, .40, .50, .62, .9][i])
 	hold(syringe, doctor, true, Vector3(0, 0, .122), Vector3(0, -.12, -1), Vector3(.75, -.6, 0), _aim, 1.7); _tip = Vector3(.15, .02, -.27); Snd.play("e_steel2", syringe, -4.0); await wait(1.7); _tip = Vector3(.10, .045, -.24); await say("y50", doctor); await wait(.3)
 	# The cap comes off, a flick with a fingernail, a bead on the point.
-	move_hand(doctor, false, Person.grip(_eye(1.0) + _face.basis * Vector3(.02, -.03, -.36), Vector3(.7, .1, .6), Vector3(.5, -.6, -.5)), .9); await wait(1.0); Snd.play("e_flick", syringe, 0.0); _bead(); await wait(1.2); cap.visible = false; Snd.play("tok0", syringe, -8.0, "World", 1.0, 1.5); move_hand(doctor, false, _at_side(doctor, false), 1.1)
+	move_hand(doctor, false, Person.grip(_eye(1.0) + _face.basis * Vector3(.02, -.03, -.36), Vector3(.7, .1, .6), Vector3(.5, -.6, -.5)), .9); await wait(1.0); Snd.play("e_flick", syringe, 0.0); _bead(); await wait(1.2); cap.visible = false; Snd.play("e_cap", syringe, -4.0); move_hand(doctor, false, _at_side(doctor, false), 1.1)
 	doctor.look = _eye(1.0) + Vector3(-.05, .03, .3); await say("y22", doctor); p.pulse = 104.0; p.breathing = true
 	# One: past the corner of your eye, and into your cheek.
 	_go(Vector3(.055, -.012, -.105), 5.5); tween(5.0, func(v): _shake = v, 1.0, 1.9); await wait(5.7); _go(Vector3(.016, -.044, -.030), 2.2); await wait(2.15)
@@ -454,7 +454,7 @@ func _flip(to: int, change: Callable) -> void:
 	fill.light_color = Color(.70, .86, .62) if to == 1 else Color(.78, .88, .95); await wait(.10); p.tween_dark(1.0, 0.0, .10); await wait(.2)
 
 func _lay_out(n: int) -> void: syringe.visible = n == 2; cap.visible = n == 2; cloth.visible = n == 0
-func _coat(on: bool) -> void: nurse_mat.albedo_color = Color(.12, .13, .19) if on else Color(.80, .90, 1.0); nurse.dye(nurse_mat.albedo_color)
+func _coat(on: bool) -> void: var c := Color(.12, .13, .19) if on else Color(.80, .90, 1.0); nurse_mat.set_shader_parameter("tint", c); nurse_mat.set_shader_parameter("skin", c); nurse.dye(c)
 func _door(v: float) -> void: for d in door: d.rotation.y = v
 func _bead() -> void: tween(.5, func(v): bead.scale = Vector3.ONE * maxf(v, .01), 0.0, 1.0); bead.visible = true
 var _only := -1
@@ -662,7 +662,7 @@ func _carry() -> void:
 
 var tape: MeshInstance3D
 var puddle: MeshInstance3D
-var nurse_mat: StandardMaterial3D
+var nurse_mat: ShaderMaterial
 var cloth: MeshInstance3D
 var bead: MeshInstance3D
 
@@ -842,11 +842,8 @@ func _draped() -> Mesh:
 func _people() -> void:
 	doctor = Person.new(); add_child(doctor); doctor.setup("head_c", Color(.60, .45, .38), Color(.24, .32, .36)); nurse = Person.new(); add_child(nurse); nurse.setup("head_d", Color(.36, .23, .165), Color(.10, .055, .028))
 	for e in doctor._eyes: ((e as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("cloud", .85)
-	for q in [[doctor, Color(.74, .72, .62)], [nurse, Color(.66, .76, .84)]]:
-		var m := Mat.baked("gown", .4).duplicate() as StandardMaterial3D; m.albedo_color = q[1]; (q[0] as Person).dye(q[1])
-		for b: MeshInstance3D in q[0]._s.find_children("*", "MeshInstance3D", true, false) + ([] if not q[0]._s.get_parent() is MeshInstance3D else [q[0]._s.get_parent()]): b.material_override = m
-		if q[0] == nurse: nurse_mat = m
-	doctors = beyond.bare(Color(.74, .72, .62), Color(.74, .72, .62)); doctors.set_shader_parameter("gloves", 1.0); doctor.gown.material_override = doctors
+	var his := Color(.74, .72, .62); var hers := Color(.66, .76, .84)
+	doctors = Person.wear(his, his); doctor.gown.material_override = doctors; doctor.dye(his); nurse_mat = Person.wear(hers, hers); nurse.gown.material_override = nurse_mat; nurse.dye(hers)
 	for m: ShaderMaterial in [doctors, doctor._skin, doctor._sleeve.L, doctor._sleeve.R]: m.set_shader_parameter("spat_map", load("res://art/spat.png"))
 	var ap: Node3D = load("res://art/apron.glb").instantiate(); apron = ShaderMaterial.new(); apron.shader = load("res://episodes/eye_of_the_needle/apron.gdshader"); for k in [["skin", "a"], ["bumps", "n"], ["orm", "r"]]: apron.set_shader_parameter(k[0], load("res://art/apron_%s.png" % k[1]))
 	apron.set_shader_parameter("spat_map", load("res://art/spat.png"))

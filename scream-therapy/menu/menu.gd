@@ -20,7 +20,7 @@ const TALL := 2.78
 const SIGN := 2.215                      # the middle of the name above each window
 const TOP := 2.42                        # the picture of the title hangs from here
 const ORDER: Array[int] = [11, 0, 10, 1, 9, 2, 8, 3, 7, 4, 6, 5]     # window number to wall, nearest the title first
-const LATER: Array[String] = ["w_needles_loop", "w_holes_loop", "w_dark_loop", "w_clowns_loop", "w_snakes_loop", "w_spiders_loop", "w_watched_loop"]
+const LATER: Array[String] = ["w_holes_loop", "w_dark_loop", "w_clowns_loop", "w_snakes_loop", "w_spiders_loop", "w_watched_loop"]
 
 var p: Player
 var episodes: Array = []
@@ -36,6 +36,7 @@ var _tell: Array[Callable] = []          # called each frame with (how awake 0..
 var _glass: Array[ShaderMaterial] = []   # what is behind each window
 var _signs: Array[ShaderMaterial] = []
 var _spills := {}
+var surgeon: Surgeon                     # behind the curtain of the window with the needles
 var _looking := -1
 var _held := false
 var _grab_y := 0.0
@@ -118,7 +119,7 @@ func _build() -> void:
 	var paper := Mat.baked("paper", 1.0)
 	var still := Node3D.new(); add_child(still)
 	# floor boards and a roof that comes to a point
-	Build.panel(still, Vector3.ZERO, Vector2(5.4, 5.4), Vector3.UP, Vector3.FORWARD, wood, Rect2(0, 0, 4.5, 4.5))
+	for i in 4: Build.panel(self, Vector3([-1.35, 1.35][i % 2], 0, [-1.35, 1.35][i / 2]), Vector2(2.7, 2.7), Vector3.UP, Vector3.FORWARD, wood, Rect2(2.25 * (i % 2), 2.25 * (i / 2), 2.25, 2.25))          # in four pieces: no more than eight lights can fall on one
 	var under := trim.duplicate() as StandardMaterial3D; under.cull_mode = BaseMaterial3D.CULL_DISABLED; under.albedo_color = Color(.50, .46, .43); var tip := Vector3(0, 3.75, 0)
 	for w in SIDES + 1:
 		var a := HALF + (w + .5) * STEP if w < SIDES else 0.0; var half := STEP * .5 if w < SIDES else HALF; var n := Node3D.new(); add_child(n); _walls.append(n); _out.append(Vector3(sin(a), 0, -cos(a))); _far.append(R if w < SIDES else FRONT)
@@ -303,6 +304,13 @@ func _window(i: int) -> void:
 				if k > .6: seen["was"] = true
 				elif k < .04 and seen["was"]: seen["was"] = false; seen["many"] = minf(seen["many"] * 1.7 + .04, .97); m.set_shader_parameter("many", seen["many"])
 				l5.light_energy = _up * (.7 + .7 * k); m.set_shader_parameter("awake", k))
+
+		"needle":
+			var m := ShaderMaterial.new(); m.shader = load("res://menu/needle_window.gdshader"); m.set_shader_parameter("cloth", load("res://art/sheet_a.png")); m.set_shader_parameter("shade", load("res://art/needle_shadow.png"))
+			Build.panel(n, Vector3(0, SILL + H * .5, -.135), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m); surgeon = Surgeon.new(); n.add_child(surgeon); surgeon.setup(m, Vector3(-(W + .02) * .5, SILL + H * .5 + (H + .02) * .5, -.135))
+			_glass.append(m); var l6 := Build.soft_light(n, Vector3(0, SILL + .72, .30), Color(.74, 1.0, .86), .5, 3.2); var g6 := glow(n, Vector3(.14, SILL + .84, .02), 2.0, Color(.46, .74, .58), .10)
+			_tell.append(func(k: float, t: float):
+				surgeon.tell(k, t); var on: float = m.get_shader_parameter("lamp") if m.get_shader_parameter("lamp") != null else 1.0; l6.light_energy = _up * (.95 + .75 * k) * on * (1.0 + 1.5 * surgeon.flood) * (1.0 + .015 * sin(t * 50.0)); g6.visible = _up > .5 and on > .5)
 
 func _shuttered(i: int, pale: Material, trim: Material) -> void:
 	var n := _walls[ORDER[i]]; var r := RandomNumberGenerator.new(); r.seed = 40 + i; var s := Node3D.new(); n.add_child(s)

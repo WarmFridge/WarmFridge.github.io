@@ -12,8 +12,10 @@ const EPISODES := [
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With clear space all around you, and something soft to sit on nearby."},
 	{"name": "Entomophobia", "skin": "brown", "about": "No Vacancy. About four minutes, standing up and walking.", "script": "res://episodes/no_vacancy/no_vacancy.gd", "window": "neon", "sound": "w_neon_loop",
 		"lying": false, "stand": true, "first": "You will be walking.", "how": "Clear two metres by two. Stand at the back of it, facing in."},
-	{"name": "Ornithophobia", "skin": "pale", "about": "Birds of a Feather... About eight minutes, standing up.", "script": "res://episodes/birds_of_a_feather/birds_of_a_feather.gd", "window": "feather", "sound": "w_birds_loop",
+	{"name": "Ornithophobia", "skin": "pale", "about": "Birds of a Feather... About nine minutes, standing up.", "script": "res://episodes/birds_of_a_feather/birds_of_a_feather.gd", "window": "feather", "sound": "w_birds_loop",
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With room to hold both arms straight out."},
+	{"name": "Trypanophobia", "skin": "", "about": "The Eye of the Needle. About nine minutes, sitting down.", "script": "res://episodes/eye_of_the_needle/eye_of_the_needle.gd", "window": "needle", "sound": "w_needles_loop",
+		"lying": false, "first": "Sit down.", "how": "Upright, with room to lean forward a little."},
 ]
 
 var p: Player

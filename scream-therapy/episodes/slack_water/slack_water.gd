@@ -963,12 +963,12 @@ func _specks(m: ShaderMaterial, count: int, to: Node3D = low) -> MultiMeshInstan
 func _below() -> void:
 	low = Node3D.new(); add_child(low); under = _shader("below"); _dome(low, under, 700.0)
 	snow = _shader("specks"); snow.set_shader_parameter("size", .0065); snow.set_shader_parameter("box", 5.6); _lit.append(snow); _specks(snow, 1500); fizz = _shader("specks"); fizz.set_shader_parameter("size", .030); fizz.set_shader_parameter("box", 3.4); fizz.set_shader_parameter("bubble", 1.0); _lit.append(fizz); _specks(fizz, 420)
-	var rock := _deep_mat("rock", 7.0); rock.set_shader_parameter("sandy", 1.0); rock.set_shader_parameter("tint", Vector3(2.0, 2.0, 2.0)); Build.model(low, "trench", rock); var far := _deep_mat("rock", 23.0); far.set_shader_parameter("tint", Vector3(2.0, 2.0, 2.0)); Build.model(low, "trench_far", far)
-	capsized = Node3D.new(); low.add_child(capsized); Build.model(capsized, "boat_hull", _deep_mat("hull")); Build.model(capsized, "boat_wood", _deep_mat("planks"))
-	var steel := _deep_mat("rust", 4.0); steel.set_shader_parameter("cull_dark", 1.0); steel.set_shader_parameter("tint", Vector3(1.5, 3.4, 5.0)); wreck = Node3D.new(); low.add_child(wreck); Build.model(wreck, "wreck", steel); var bronze := _deep_mat("rust", 2.0); bronze.set_shader_parameter("tint", Vector3(3.0, 7.0, 8.0)); screw = Build.model(wreck, "screw", bronze); screw.position = Vector3(0, 1.95, -.30)
+	var rock := _deep_mat("seawall", 7.0); rock.set_shader_parameter("sandy", 1.0); rock.set_shader_parameter("tint", Vector3(2.0, 2.0, 2.0)); Build.model(low, "trench", rock); var far := _deep_mat("seawall", 23.0); far.set_shader_parameter("tint", Vector3(2.0, 2.0, 2.0)); Build.model(low, "trench_far", far)
+	capsized = Node3D.new(); low.add_child(capsized)          # reef.gd hangs the boat into it
+	wreck = Node3D.new(); low.add_child(wreck); Build.model(wreck, "wreck", _deep_mat("wreck")); screw = Build.model(wreck, "screw", _deep_mat("screw")); screw.position = Vector3(0, 1.95, -.30)
 	var z := Vector3(-.98, .05, .20).normalized(); var x := Vector3(-.06, 1, -.17).normalized().cross(z).normalized(); var wb := Basis(x, z.cross(x), z); wreck.transform = Transform3D(wb, Vector3(2.5, SCREW + 1.9, -4.7) - wb * Vector3(0, 1.95, -.3))
 	_wreck_at = wreck.position
-	anchor = Build.model(low, "anchor", _deep_mat("rust")); anchor.visible = false; rope = _shader("rope", "rope", false); rope.set_shader_parameter("radius", .0075); rope.set_shader_parameter("metres", 14.0); rope.set_shader_parameter("wet", 1.0); rope_mesh = _rope_mesh(rope, 9); rope_mesh.visible = false
+	anchor = Build.model(low, "sea_anchor", _deep_mat("sea_anchor")); anchor.visible = false; rope = _shader("rope", "rope", false); rope.set_shader_parameter("radius", .0075); rope.set_shader_parameter("metres", 14.0); rope.set_shader_parameter("wet", 1.0); rope_mesh = _rope_mesh(rope, 9); rope_mesh.visible = false
 	loops = Node3D.new(); low.add_child(loops); loops.visible = false; var rp := Mat.baked("rope", 1.0).duplicate() as StandardMaterial3D; rp.uv1_scale = Vector3(14, 1, 1)
 	for k in 3: var t := TorusMesh.new(); t.inner_radius = .056; t.outer_radius = .072; t.rings = 24; t.ring_segments = 8; Build.mesh(loops, t, Vector3(0, -.012 + .013 * k, .004), rp).rotation = Vector3(.10 * sin(k * 2.2), 0, .12 * cos(k * 1.4))
 	# the ones that sleep standing up. Forty-six metres, give or take

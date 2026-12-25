@@ -491,6 +491,27 @@ def mark(name, **what):
     from sculpt import OUT
     f = os.path.join(OUT, name + '.glb'); b = open(f, 'rb').read(); L = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + L]); j.setdefault('extras', {}).update(what); d = json.dumps(j, separators=(',', ':')).encode(); d += b' ' * (-len(d) % 4); rest = b[20 + L:]; open(f, 'wb').write(b[:8] + struct.pack('<I', 20 + len(d) + len(rest)) + struct.pack('<I', len(d)) + b[16:20] + d + rest)
 
+def gown_cloth(to=None):
+    """Paints the cloth of the finished gown again, where it lies: washed cotton with the folds it was pressed in, drawn into creases under the arms and over the belly. The weave itself is too fine for the picture: core/gown.gdshader lays it on. Gloves and shapes stay as they are."""
+    from sculpt import OUT, raster, dilate, save_png, chunked; from PIL import Image; Image.MAX_IMAGE_PIXELS = None
+    pic = lambda k: np.asarray(Image.open(os.path.join(OUT, f'gown_{k}.png')).convert('RGB')).astype(np.float32) / 255
+    (v, n, tg, uv, idx, w, t), j = raw(os.path.join(OUT, 'gown.glb')); first = j.get('extras', {}).get('collar', len(v)); t = t[(t < first).all(1)]; A, R, Nm = pic('a'), pic('r'), pic('n'); size = len(A); tri, bar = raster(uv, t, size); m = tri >= 0; cloth = m & (A[..., 2] > A[..., 0] + .01); m = cloth
+    ti, b = t[tri[m]], bar[m][..., None]; P = (v[ti] * b).sum(1); N = (n[ti] * b).sum(1); N /= length(N)[:, None]; T = (tg[ti] * b).sum(1); W = np.sign(T[:, 3:]); T = T[:, :3]; T -= N * (T * N).sum(-1, keepdims=True); T /= np.maximum(length(T)[:, None], 1e-9); B = np.cross(N, T) * W; ao = R[m][:, 0]
+    st = lambda a, c, z: clamp((z - a) / (c - a), 0, 1) ** 2 * (3 - 2 * clamp((z - a) / (c - a), 0, 1))
+    def pressed(p):                                                 # it lay folded in a cupboard: once down the middle, and across every 23 cm
+        y = p[..., 1]; far = np.abs((y - .80) / .23 - np.round((y - .80) / .23)) * .23 + .0012 * (noise(p * 14) - .5) * 4; return np.exp(-(far / .0016) ** 2) * .55 + np.exp(-((p[..., 0] + .0016 * (noise(p * 11 + 3) - .5) * 4) / .0017) ** 2)
+    def crease(p):                                                  # long, thin, and only here and there. Under the arms they run down to the belly, further down they hang
+        x = np.abs(p[..., 0]); y = p[..., 1]; up = st(1.02, 1.30, y); a = .75 * up; u = (x - .19) * np.cos(a) + (y - 1.36) * np.sin(a); l = -(x - .19) * np.sin(a) + (y - 1.36) * np.cos(a); q = np.stack([u * 30 + 1.2 * noise(p * 11), l * 4.5, p[..., 2] * 20 + 9 * np.sign(p[..., 0])], -1)
+        r = np.exp(-((noise(q) - .5) / .095) ** 2); q2 = np.stack([p[..., 0] * 9 + 3, y * 52 + 2.2 * noise(p * 9 + 2), p[..., 2] * 9], -1); belly = np.exp(-((y - 1.055) / .050) ** 2) + .5 * np.exp(-((y - 1.40) / .035) ** 2)
+        return r * st(.46, .62, noise(p * 5.5 + 4)) * (.45 + .75 * np.exp(-(length(np.stack([x - .185, y - 1.35], -1)) / .13) ** 2)) + .8 * np.exp(-((noise(q2) - .5) / .11) ** 2) * belly
+    seam = lambda p: np.exp(-(np.abs(np.abs(p[..., 0]) - .185) / .0022) ** 2) * (p[..., 1] > 1.30)
+    deep = lambda p: -(.0011 * pressed(p) + .0046 * crease(p) + .0010 * (fbm(p * V(7, 5, 7), 2) - .5) * 4 - .0010 * seam(p))          # outwards is less
+    e = 7e-4; g = lambda q: gown_sdf(q) + deep(q); G = np.stack([chunked(lambda q: g(q + e * np.eye(3)[a]) - g(q - e * np.eye(3)[a]), P) for a in range(3)], -1); G /= np.maximum(length(G)[:, None], 1e-9); bad = (G * N).sum(-1) < .35; G[bad] = N[bad]
+    old = chunked(lambda q: fbm(q * 19, 4), P); big = chunked(lambda q: fbm(q * 6 + 5, 3), P); c = np.tile([.150, .310, .318], (len(P), 1)) * (.93 + .16 * old)[:, None]; c = mix(c, [.215, .360, .360], clamp(chunked(pressed, P), 0, 1) * .35); c = mix(c, [.130, .265, .272], clamp(chunked(crease, P), 0, 1) * .30); c = mix(c, [.120, .190, .180], clamp((big - .54) * 5, 0, .35)); c *= (1 - .30 * seam(P))[:, None]
+    out = os.path.dirname(os.path.join(to, '')) if to else OUT
+    def put(im, vals, name): im = im.copy(); im[m] = vals; save_png(os.path.join(out, f'gown_{name}.png'), dilate(im * (tri >= 0)[..., None], tri >= 0))
+    put(A, c * (.36 + .64 * ao)[:, None], 'a'); put(Nm, np.stack([(G * T).sum(-1), (G * B).sum(-1), (G * N).sum(-1)], -1) * .5 + .5, 'n'); print('gown cloth: %.0f%% of the picture' % (100 * m.mean()))
+
 # An apron for a man who expects to be splashed: the front of the gown, a little further out, with the same bones. Its outline is in the picture.
 def apron(picture=True):
     from sculpt import OUT, write_glb, save_png

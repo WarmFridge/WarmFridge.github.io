@@ -294,7 +294,7 @@ def photo(im, d):
     W, H = im.size; d.rectangle((0, 0, W, H), fill=(216, 208, 184)); d.rectangle((12, 12, W - 12, H - 48), fill=(120, 128, 110)); d.rectangle((12, 104, W - 12, H - 48), fill=(96, 88, 56)); d.rectangle((26, 74, 150, 132), fill=(150, 120, 84)); [d.rectangle((34 + i * 38, 88, 56 + i * 38, 128), fill=(70, 48, 34)) for i in range(3)]; d.rectangle((22, 66, 156, 76), fill=(84, 40, 30)); d.ellipse((84, 96, 98, 112), fill=(196, 156, 120)); d.rectangle((82, 110, 100, 146), fill=(130, 44, 40))
 def note(im, d):
     from PIL import ImageFont
-    W, H = im.size; d.rectangle((0, 0, W, H), fill=(206, 198, 160)); [d.line((0, y, W, y), fill=(150, 160, 160)) for y in range(30, H, 22)]; f = ImageFont.truetype(os.path.join(HERE, '..', 'art', 'reenie_beanie.ttf'), 40)
+    W, H = im.size; d.rectangle((0, 0, W, H), fill=(206, 198, 160)); [d.line((0, y, W, y), fill=(150, 160, 160)) for y in range(30, H, 22)]; f = ImageFont.truetype(os.path.join(HERE, 'fonts', 'reenie_beanie.ttf'), 40)
     for i, t in enumerate(('it is not', 'the pipes', '     - r. 11')): d.text((18, 22 + i * 46), t, fill=(34, 40, 70), font=f)
 def phonebook(im, d): W, H = im.size; d.rectangle((0, 0, W, H), fill=(196, 158, 40)); d.text((W / 2, 60), 'TELEPHONE', fill=(40, 34, 28), font=letters(28), anchor='mm'); d.text((W / 2, 94), 'DIRECTORY', fill=(40, 34, 28), font=letters(28), anchor='mm'); d.ellipse((60, 130, 150, 220), outline=(40, 34, 28), width=6)
 def tuning(im, d): W, H = im.size; d.rectangle((0, 0, W, H), fill=(206, 190, 140)); [d.line((8 + i * 8, 20, 8 + i * 8, 32 if i % 2 else 40), fill=(40, 30, 24), width=2) for i in range(10)]; d.line((56, 6, 56, 54), fill=(190, 40, 24), width=3)

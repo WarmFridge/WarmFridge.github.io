@@ -18,6 +18,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Rough Wind.wav](https://freesound.org/s/76404/) | dsp9000 |
 | [metallicscratching.wav](https://freesound.org/s/81193/) | payattention |
 | [Wind-sea 03-091007.wav](https://freesound.org/s/82270/) | ra_gun |
+| [snapping ruler vibration.aif](https://freesound.org/s/82801/) | payattention |
 | [0005_Crystal Lamp with Swing Front.wav](https://freesound.org/s/84526/) | Andreas.Mustola |
 | [bobbiepeaches02.wav](https://freesound.org/s/85408/) | ReadeOnly |
 | [wood_pigeon2_takes_flight_24_96.wav](https://freesound.org/s/94932/) | higginsdj |
@@ -169,6 +170,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Knocking on metal door](https://freesound.org/s/254981/) | dauser |
 | [Howling Wind](https://freesound.org/s/256862/) | Kodack |
 | [small metal object fall](https://freesound.org/s/259553/) | nicktermer |
+| [knife stabs.wav](https://freesound.org/s/259559/) | nicktermer |
 | [Gym Lights Powering Up](https://freesound.org/s/262510/) | OBXJohn |
 | [Ice Crack 1](https://freesound.org/s/262635/) | j_p_higgins |
 | [Crows.wav](https://freesound.org/s/264449/) | PhilllChabbb |
@@ -238,6 +240,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Metal_plate_falling_noise_.flac](https://freesound.org/s/365569/) | KadriKadri |
 | [Eat_Slime_01.wav](https://freesound.org/s/365844/) | niittymaa |
 | [Flashlight clicking.wav](https://freesound.org/s/366897/) | Marissrar |
+| [160170_wind blowing curtain_OWI.WAV](https://freesound.org/s/367328/) | CarloVan19 |
 | [VSH-10-fist-thump-metal pipe-short.wav](https://freesound.org/s/369081/) | newagesoup |
 | [VSH-13-fist-thump-metal pipe-short.wav](https://freesound.org/s/369110/) | newagesoup |
 | [VSH-11-fist-thump-metal pipe-short.wav](https://freesound.org/s/369112/) | newagesoup |
@@ -261,6 +264,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Gong (gong_scrape_1.wav)](https://freesound.org/s/375550/) | Samulis |
 | [Gong (gong_scrape_3.wav)](https://freesound.org/s/375552/) | Samulis |
 | [Crashing Waves into Rocks 1](https://freesound.org/s/376799/) | amholma |
+| [Searching for the cutlery.WAV](https://freesound.org/s/377982/) | 13GPanska_Gorbusinova_Anna |
 | [destruction of bubble foil.wav](https://freesound.org/s/378284/) | 13GPanska_Langerova_Lucie |
 | [destruction of nutshell.wav](https://freesound.org/s/378288/) | 13GPanska_Langerova_Lucie |
 | [tearing canvas.wav](https://freesound.org/s/378297/) | 13GPanska_Langerova_Lucie |
@@ -345,6 +349,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [found teippi 3.wav](https://freesound.org/s/405662/) | apinasaundi |
 | [found teippi 1.wav](https://freesound.org/s/405664/) | apinasaundi |
 | [found matress hit.wav](https://freesound.org/s/405705/) | apinasaundi |
+| [metal bowl - spinning - upside down 04.wav](https://freesound.org/s/405761/) | Anthousai |
 | [Waterfall (Whangarei Falls, New Zealand).mp3](https://freesound.org/s/406065/) | laughatlantic |
 | [Loud Female Scream.wav](https://freesound.org/s/406088/) | Yin_Yang_Jake007 |
 | [Hissing Sound.wav](https://freesound.org/s/406089/) | Yin_Yang_Jake007 |
@@ -361,6 +366,15 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Cutlery-004.wav](https://freesound.org/s/406427/) | kretopi |
 | [Cutlery-003.wav](https://freesound.org/s/406428/) | kretopi |
 | [Cutlery-002.wav](https://freesound.org/s/406429/) | kretopi |
+| [Cutlery-008.wav](https://freesound.org/s/406431/) | kretopi |
+| [Cutlery-007.wav](https://freesound.org/s/406432/) | kretopi |
+| [Cutlery-006.wav](https://freesound.org/s/406433/) | kretopi |
+| [Cutlery-009.wav](https://freesound.org/s/406436/) | kretopi |
+| [Cutlery-012.wav](https://freesound.org/s/406437/) | kretopi |
+| [Cutlery-019.wav](https://freesound.org/s/406438/) | kretopi |
+| [Cutlery-013.wav](https://freesound.org/s/406441/) | kretopi |
+| [Cutlery-015.wav](https://freesound.org/s/406443/) | kretopi |
+| [Cutlery-021.wav](https://freesound.org/s/406445/) | kretopi |
 | [Blowing Out Candle_bigger breath.wav](https://freesound.org/s/406645/) | tlcolbe |
 | [Blowing Out Candle_more airy.wav](https://freesound.org/s/406648/) | tlcolbe |
 | [WaterVariations-004.wav](https://freesound.org/s/406757/) | kretopi |
@@ -373,6 +387,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [PipeBurst.wav](https://freesound.org/s/411691/) | deoking |
 | [Water Bubbles and Gurgles](https://freesound.org/s/411761/) | Jamsponge |
 | [WIND CROSSING REEDS - 2](https://freesound.org/s/411846/) | SamuelGremaud |
+| [Small Knife Slide](https://freesound.org/s/412430/) | 1histori |
 | [Banging on a door.MP3](https://freesound.org/s/412857/) | SoundsForHim |
 | [Door Slam](https://freesound.org/s/413274/) | Timmeh515 |
 | [Mixed Pickle.wav](https://freesound.org/s/413645/) | S_Beuting |

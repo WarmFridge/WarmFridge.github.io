@@ -58,7 +58,8 @@ void fragment() {
 		vec3 ux = normalize(cross(vec3(0, 1, 0.01), n)); n = normalize(n + (ux * t.x - cross(n, ux) * t.y) * bump * exp(-dist * 0.03));
 		if (sandy > 0.5) { float f = smoothstep(0.55, 0.80, nw.y) * smoothstep(-30.0, -23.0, wp.y); a = mix(a, vec3(0.34, 0.30, 0.22) * (0.8 + 0.4 * texture(sea, wp.xz * 0.05).b), f); shade = mix(shade, 1.0, f); }
 		if (cull_dark > 0.5 && UV.y > 0.8) { a *= 0.03; shade = 1.0; }
-	} else { a = texture(tex_a, UV).rgb; vec3 t = texture(tex_n, UV).xyz * 2.0 - 1.0; t.xy *= bump; n = normalize(normalize(tw) * t.x + normalize(bw) * t.y + n * max(t.z, 0.2));
+	} else {                                                                       // a packed normal map keeps only x and y: z has to be worked out
+		a = texture(tex_a, UV).rgb; vec3 t = vec3(texture(tex_n, UV).xy * 2.0 - 1.0, 0.0); t.z = sqrt(max(1.0 - dot(t.xy, t.xy), 0.0)); t.xy *= bump; n = normalize(normalize(tw) * t.x + normalize(bw) * t.y + n * max(t.z, 0.2));
 		if (fine > 0.0) {                                                              // two flat projections are enough for something this round
 			float k = smoothstep(0.35, 0.65, abs(normalize(on).x) / (abs(normalize(on).x) + abs(normalize(on).y) + 1e-4)); vec2 px = op.yz * fine, py = op.xz * fine; float near = exp(-dist * 0.030);
 			a *= mix(vec3(1.0), mix(texture(tex_c, py).rgb, texture(tex_c, px).rgb, k) * 2.5, 0.35 + 0.65 * near); vec3 g = texture(tex_d, px).xyz * 2.0 - 1.0, h = texture(tex_d, py).xyz * 2.0 - 1.0; n = normalize(n + (axes * vec3(h.x * (1.0 - k), g.x * k, -mix(h.y, g.y, k))) * 0.85 * near); wet = near * (0.55 + 0.9 * mix(texture(tex_c, py).g, texture(tex_c, px).g, k));

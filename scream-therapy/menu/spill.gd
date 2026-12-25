@@ -3,7 +3,7 @@ extends Node3D
 ## What comes in when you open a window. A taste of the thing, and no more than that. Everything is in the window's own measure: x along the sill, y up from the floor, z into the room.
 
 const DROP := preload("res://menu/blow.gdshader")
-const LASTS := {"sea": 4.7, "neon": 4.7, "height": 4.5, "feather": 4.6, "brick": 5.2}
+const LASTS := {"sea": 4.7, "neon": 4.7, "height": 4.5, "feather": 4.6, "brick": 5.2, "needle": 4.9}
 
 var room: WindowRoom
 var kind := ""
@@ -22,11 +22,12 @@ func setup(of: WindowRoom, what: String) -> void:
 		"height": _gust()
 		"feather": _birds()
 		"brick": _cold()
+		"needle": _needles()
 	visible = false; set_process(false)
 
 func go() -> void:
 	age = 0.0; visible = true; set_process(true)
-	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick"}[kind], global_transform * Vector3(0, sill + .3, .1), -1.0, "World", 1.7)
+	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles"}[kind], global_transform * Vector3(0, sill + .3, .1), -1.0, "World", 1.7)
 	for h in room.p.hands: h.buzz(.5, .25)
 
 func _process(dt: float) -> void:
@@ -170,6 +171,30 @@ func _crow(k: int) -> void:
 		if t < from: return
 		var u := t - from; var at: Vector3 = where.call(u); var d: Vector3 = (where.call(u + .03) as Vector3) - at; var hug := 1.0 - smoothstep(.05, .22, u); m.set_shader_parameter("glide", 0.0); if d.length() < .0001: return
 		var B := Basis.looking_at(d.normalized(), Vector3.UP); B = B * Basis(Vector3.BACK, .55 * way * smoothstep(.3, .8, u)); o.transform = Transform3D(B.scaled(Vector3.ONE * (1.10 - .45 * hug)), at))
+
+# ---------------------------------------------------------------- the needles
+
+## A dish and a heap of syringes really did fall over a sill like this one (tools/fall_menu_needles.gd). This plays it back: two texels for each of them in every picture, where it was and how it was turned, and with the first the second in which it stuck in the floor.
+func _needles() -> void:
+	var film: Image = load("res://art/needle_fall.res"); var many := film.get_width() / 2; var got: Node = load("res://art/menu_needles.glb").instantiate(); var mat := Mat.baked("menu_needles").duplicate() as StandardMaterial3D; mat.metallic = .40; mat.metallic_specular = .8; mat.albedo_color = Color(1.05, 1.05, 1.02); var steel: Mesh = (got.find_child("needle", true, false) as MeshInstance3D).mesh; var bowl: Mesh = (got.find_child("dish", true, false) as MeshInstance3D).mesh; got.free()
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = steel; mm.instance_count = many - 2; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = mat; o.custom_aabb = AABB(Vector3(-3, -.2, -1), Vector3(6, 4, 6)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)
+	var dish := Build.mesh(self, bowl, Vector3(0, -9, 0), mat); var last := Build.mesh(self, steel, Vector3(0, -9, 0), mat); Build.tube(last, Vector3(0, 0, .0895), Vector3(0, 0, .1515), .0063, Mat.plain(Color(.17, .006, .006), .12), 10); for q in [dish, last]: q.extra_cull_margin = .3
+	var spot := ShaderMaterial.new(); spot.shader = load("res://menu/blot.gdshader"); var pq := PlaneMesh.new(); pq.size = Vector2(.17, .17); var blot := Build.mesh(self, pq, Vector3(0, -9, 0), spot); blot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var rows := film.get_height(); var heard := {}
+	_move.append(func(t: float, _dt: float):
+		if t < .05: room.surgeon.leave()
+		var f := clampf(t * 60.0, 0.0, rows - 1.001); var a := int(f)
+		for i in many:
+			var p0 := film.get_pixel(i * 2, a); var p1 := film.get_pixel(i * 2, a + 1); var q0 := film.get_pixel(i * 2 + 1, a); var q1 := film.get_pixel(i * 2 + 1, a + 1); var w := f - a if p0.g > -1.0 else 1.0
+			var B := Basis(Quaternion(q0.r, q0.g, q0.b, q0.a).normalized().slerp(Quaternion(q1.r, q1.g, q1.b, q1.a).normalized(), w)); var at := Vector3(p0.r, p0.g, p0.b).lerp(Vector3(p1.r, p1.g, p1.b), w); var u: float = t - p0.a
+			if p0.a > 0.0 and u > 0.0:               # it is still humming
+				B = Basis(B.x.normalized(), .15 * exp(-u * 4.2) * sin(u * 82.0)) * B
+				if not heard.has(i): heard[i] = true; Snd.play("stick%d" % (i % 3) if i < many - 1 else "stick_last", global_transform * at, -7.0 if i < many - 1 else 1.0, "World", 1.2, _r.randf_range(.9, 1.15) if i < many - 1 else 1.0)
+			if i == 0: dish.transform = Transform3D(B, at)
+			elif i < many - 1: mm.set_instance_transform(i - 1, Transform3D(B, at))
+			else:
+				last.transform = Transform3D(B, at)
+				if u > 0.0 and p0.a > 0.0: blot.position = Vector3(at.x, .004, at.z); spot.set_shader_parameter("grown", .85 * (1.0 - exp(-u * 1.6)))
+		room.dim(1.0 - .62 * smoothstep(4.05, 4.5, t)))
 
 # ---------------------------------------------------------------- the cold, and the walls
 

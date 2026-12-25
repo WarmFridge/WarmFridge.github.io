@@ -54,7 +54,9 @@ const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], 
 static func fingers(kind: String) -> PackedVector3Array: return SHAPE[kind] if SHAPE.has(kind) else round_a(STICKS[kind][0], STICKS[kind][1], STICKS[kind][2])
 
 ## So that it does not jump into your hand but settles there. Call taken() once, and then this on every frame.
-static func taken(n: Node3D, h: Hand, kind: String) -> void: h.clasp = fingers(kind); n.set_meta("off", (h.carry() * hold(kind, h.left)).affine_inverse() * n.global_transform.orthonormalized())
+static func taken(n: Node3D, h: Hand, kind: String) -> void:
+	h.clasp = fingers(kind); var to := h.carry() * hold(kind, h.left)
+	n.set_meta("off", Transform3D.IDENTITY if is_zero_approx(to.basis.determinant()) else to.affine_inverse() * n.global_transform.orthonormalized())          # a hand that has not been seen yet has no place
 static func settle(n: Node3D, to: Transform3D, dt: float) -> void: var o: Transform3D = n.get_meta("off", Transform3D.IDENTITY); o = o.interpolate_with(Transform3D.IDENTITY, 1.0 - exp(-dt * 13.0)); n.set_meta("off", o); n.global_transform = to * o
 
 static func sample(kind: String, at: Node3D) -> Node3D:
