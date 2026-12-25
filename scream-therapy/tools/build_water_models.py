@@ -80,11 +80,19 @@ def rock(p, big=1.):
     d = 9.0 * (fbm(p * V(.022, .012, .022) + 3, 3) - .45) * 2 + 3.2 * (fbm(p * V(.085, .050, .085) + 7, 3) - .45) * 2
     y = p[..., 1] + 5 * (fbm(p * .05 + 5, 2) - .4) * 2; led = (y / 11.0) % 1.0; d = d + 2.6 * (1 - step(.0, .75, led)) * step(.0, .05, led) * (.4 + 1.2 * noise(p * .06 + 9))
     return d + 1.15 * (fbm(p * .30 + 1, 3) - .45) * 2 * big
+def shade(v, t, far=(1.6, 13.), rays=40):
+    """How open each corner of a mesh is: to what is right beside it, and to what is all round it."""
+    from embreex import rtcore_scene; from embreex.mesh_construction import TriangleMesh
+    f32 = lambda a: np.ascontiguousarray(a, np.float32); sc = rtcore_scene.EmbreeScene(); TriangleMesh(sc, v[t].astype(np.float32)); fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); n = np.zeros_like(v); [np.add.at(n, t[:, k], fn) for k in range(3)]; n /= np.maximum(length(n)[:, None], 1e-12); r = np.random.RandomState(4); o = np.zeros((2, len(v)))
+    for _ in range(rays):
+        d = r.normal(size=v.shape); d /= length(d)[:, None]; d += n * 1.02; d /= np.maximum(length(d), 1e-6)[:, None]; h = np.asarray(sc.run(f32(v + n * .06), f32(d), dists=np.full(len(v), far[1], np.float32), query='DISTANCE'))
+        for k in (0, 1): o[k] += np.minimum(h, far[k]) / far[k] / rays
+    return clamp(1.35 * (.55 + .45 * o[0]) * (.10 + .90 * o[1] ** 1.3), .10, 1.1)
 def trench():
     """The near wall: a notch bitten out of the edge of the shelf, with you hanging in the mouth of it. x along the edge, y up, -z out over the trench."""
     s = np.linspace(-1, 1, 171); x = np.sign(s) * (np.abs(s) * 34 + np.abs(s) ** 3.4 * 300)
     top = np.linspace(0, 1, 26) ** 1.7; up = -20 - .5 * (1 - top) * 0
-    ys = np.concatenate([np.full(25, 0.), -np.cumsum(np.concatenate([np.full(118, 1.25), np.linspace(1.3, 9, 52)]))]); shelf = np.concatenate([(1 - np.linspace(0, 1, 26)[:-1]) ** 1.6 * 120, np.zeros(170)])
+    down = np.concatenate([np.full(76, 1.25), np.full(4, .5), np.full(30, .1), np.full(6, .5), np.full(29, 1.25), np.linspace(1.3, 9, 46)]); ys = np.concatenate([np.full(25, 0.), -np.cumsum(down)]); shelf = np.concatenate([(1 - np.linspace(0, 1, 26)[:-1]) ** 1.6 * 120, np.zeros(len(down))])      # closest together where the ledge is
     X, Y = np.meshgrid(x, ys, indexing='ij'); H = np.broadcast_to(shelf, X.shape).copy()
     wall = 3.5 + 15.5 * np.exp(-(X / 27) ** 2) - 4 * np.exp(-((np.abs(X) - 46) / 16) ** 2)                       # behind you, and coming round on both sides
     wall = wall + 70 * step(-172, -215, Y) ** 1.3                                                              # deep down it falls away from under itself
@@ -94,12 +102,11 @@ def trench():
     # a ledge on the right, a hundred metres down, for the wreck to lie on
     on = step(4, 16, X) * step(98, 80, X);
     yr = YY + 119; prof = step(1.0, -1.0, yr) * step(-34, -4, yr); Z = Z - on * prof * (19 + 2.5 * (fbm(P * .12 + 8, 3) - .45) * 2)
-    # shade: how far each spot sits below its surroundings
-    zz = Z - H; sh = clamp(.62 - (gaussian_filter(zz, 2.2) - zz) * -.34, .12, 1.15); sh2 = clamp(.75 + (gaussian_filter(zz, 7) - zz) * .10, .45, 1.1)
-    nx, ny = X.shape; v = np.stack([X, YY, Z], -1).reshape(-1, 3); uv = np.stack([(sh * sh2).reshape(-1), np.zeros(nx * ny)], -1); i = np.arange(nx * ny).reshape(nx, ny)
+    rough = lambda P: .75 * np.maximum(fbm(P * V(.55, .2, .55) + 6, 3) - .46, 0) * 2 + .30 * (fbm(P * 1.6 + 2, 2) - .5) + .18 * (fbm(P * 3.7 + 8, 2) - .5)
+    P = np.stack([X, YY, Z], -1); YY = YY + on * step(1.4, .6, np.abs(yr + .1)) * rough(P) * 1.3; Z = Z - .55 * (fbm(P * .9 + 4, 3) - .5) * edge; YY = YY + (1 - edge) * step(14, 0, H) * .8 * (fbm(P * .5 + 1, 3) - .5)                                            # stones and dirt on the ledge, and a rougher edge
+    nx, ny = X.shape; v = np.stack([X, YY, Z], -1).reshape(-1, 3); i = np.arange(nx * ny).reshape(nx, ny)
     a, b, c, e = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel(); t = np.concatenate([np.stack([a, b, e], -1), np.stack([b, c, e], -1)])
-    fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); t = t if fn[:, 2].mean() < 0 else t[:, ::-1]
-    save_poly('trench', v, t, uv)
+    fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); t = t if fn[:, 2].mean() < 0 else t[:, ::-1]; save_poly('trench', v, t, np.stack([shade(v, t), np.zeros(len(v))], -1))
     # the far side, a hundred and seventy metres off
     x = np.linspace(-420, 420, 90); y = np.concatenate([[0.], -np.cumsum(np.linspace(4, 14, 40))]); X, Y = np.meshgrid(x, y, indexing='ij'); P = np.stack([X, Y, np.full_like(X, 400.)], -1)
     Z = -175 + rock(P, .3) * 1.9 + 26 * (fbm(P * V(.008, .004, 1) + 2, 3) - .45) * 2 - 60 * step(0, 1, (Y + 0) * 0); Z[:, 0] = -320; nx, ny = X.shape
@@ -184,74 +191,5 @@ def torso():
         hole = step(.066, .050, length(p[:, [0, 2]] - V(0, .035))) * (p[:, 1] > -.32); c = np.where(wear[:, None], c, wool); c = mix(c, [.012, .012, .014], hole); return c * (.35 + .65 * ao)[:, None], np.where(wear, r, .95)
     bake('torso', [(0, torso_sdf, v, t, n)], 1024, paint, lambda p, k: (noise(p * 500) - .5) * .0006, ao_scale=2, detail=2.5)
 
-def wreck():
-    """A 64 m coaster. Stern at z = 0, bow at z = -64, keel at y = 0. kind: 0 plate, .5 deck and gear, 1 holes and black glass."""
-    VV, TT, UU = [], [], []
-    def quad(a, b, c, d, k=0., sh=1.):
-        o = len(VV); VV.extend([a, b, c, d]); UU.extend([(sh, k)] * 4); TT.extend([(o, o + 1, o + 2), (o, o + 2, o + 3)])
-    def box(c, s, k=.5, ry=0., rx=0., rz=0.):
-        c = np.asarray(c, float); s = np.asarray(s, float) / 2
-        def R(p):
-            x, y, z = p; x, y = x * np.cos(rz) - y * np.sin(rz), x * np.sin(rz) + y * np.cos(rz); y, z = y * np.cos(rx) - z * np.sin(rx), y * np.sin(rx) + z * np.cos(rx); x, z = x * np.cos(ry) + z * np.sin(ry), -x * np.sin(ry) + z * np.cos(ry); return tuple(c + (x, y, z))
-        for ax in range(3):
-            for sg in (-1, 1):
-                u, w = (ax + 1) % 3, (ax + 2) % 3; q = []
-                for (i, j) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                    p = [0, 0, 0]; p[ax] = sg * s[ax]; p[u] = i * s[u] * sg; p[w] = j * s[w]; q.append(R(p))
-                quad(*q, k=k)
-    def tube(a, b, r, r2=None, n=8, k=.5):
-        a, b = V(*a), V(*b); d = (b - a) / np.linalg.norm(b - a); u = np.cross(d, V(0, 1, 0) if abs(d[1]) < .9 else V(1, 0, 0)); u /= np.linalg.norm(u); w = np.cross(d, u); r2 = r if r2 is None else r2
-        c = [u * np.cos(i / n * 2 * np.pi) + w * np.sin(i / n * 2 * np.pi) for i in range(n)]
-        for i in range(n): j = (i + 1) % n; quad(a + c[i] * r, a + c[j] * r, b + c[j] * r2, b + c[i] * r2, k=k)
-    # hull: stations from the stern forward
-    zs = np.linspace(0, -64, 41); hw = lambda z: 5.2 * (1 - np.clip((-z - 46) / 18, 0, 1) ** 2.2) * (.62 + .38 * step(0, 10, -z)); sheer = lambda z: 7.4 + 2.6 * np.clip((-z - 42) / 22, 0, 1) ** 2 + .9 * np.clip((10 + z) / 10, 0, 1) ** 2
-    M = 15; ring = []
-    for z in zs:
-        w, h = hw(z), sheer(z); fine = step(0, 16, -z) * (1 - np.clip((-z - 48) / 16, 0, 1) ** 1.3); keel = 3.3 * (1 - step(0, 9, -z)); row = []
-        for j in range(M):
-            a = j / (M - 1); yy = keel + (h - keel) * a ** (1.05 + .5 * fine); full = 1 - (1 - np.clip(a * (1.25 + 3.4 * fine), 0, 1)) ** (2 + 2 * fine); row.append((w * full, yy, z - (3.2 * np.clip((-z - 56) / 8, 0, 1) * a) + 1.7 * np.clip(1 + z / 6, 0, 1) * a ** 2))
-        ring.append(row)
-    ring = np.array(ring); hole = lambda i, j: (i in (17, 18) and 3 <= j <= 6) or (i == 19 and 4 <= j <= 5) or (i == 16 and j == 4)
-    for i in range(len(zs) - 1):
-        for j in range(M - 1):
-            a, b, c, d = ring[i, j], ring[i + 1, j], ring[i + 1, j + 1], ring[i, j + 1]
-            for sx in (1, -1):
-                if sx == 1 and hole(i, j): continue
-                m = lambda p: (p[0] * sx, p[1], p[2]); dent = .0; q = [m(a), m(b), m(c), m(d)]; quad(*(q if sx > 0 else q[::-1]), k=0.)
-    for j in range(M - 1): a, d = ring[0, j], ring[0, j + 1]; quad((-a[0], a[1], a[2]), (a[0], a[1], a[2]), (d[0], d[1], d[2]), (-d[0], d[1], d[2]), k=0.)
-    for i in range(len(zs) - 1):
-        a, b = ring[i, -1], ring[i + 1, -1]; y = 1.0; quad((-a[0], a[1] - y, a[2]), (a[0], a[1] - y, a[2]), (b[0], b[1] - y, b[2]), (-b[0], b[1] - y, b[2]), k=.5)
-        for sx in (1, -1): box(((a[0] + b[0]) / 2 * sx, (a[1] + b[1]) / 2 + .02, (a[2] + b[2]) / 2), (.22, .16, abs(a[2] - b[2]) + .25), ry=np.arctan2((a[0] - b[0]) * sx, a[2] - b[2]))
-    # bridge aft, funnel, hatches, masts and what is left of the rails
-    box((0, 9.0, -10.5), (8.6, 3.0, 9.0)); box((0, 11.6, -11.5), (7.2, 2.4, 6.0)); box((0, 13.9, -12.4), (6.4, 2.3, 3.8)); box((0, 15.15, -12.4), (7.4, .16, 4.8))
-    for x in np.linspace(-2.6, 2.6, 6): box((x, 14.1, -14.31), (.72, .85, .06), 1.)
-    for z in (-11.2, -13.4):
-        for sx in (1, -1): box((3.21 * sx, 14.1, z), (.06, .85, .9), 1.)
-    for z in np.linspace(-7.5, -13.5, 5):
-        for sx in (1, -1): box((4.31 * sx, 9.3, z), (.06, .55, .55), 1.)
-    for x in (-2.4, 0, 2.4): box((x, 9.3, -5.98), (.7, .7 if x else 1.9, .06), 1.)
-    tube((0, 12.0, -7.6), (0, 17.6, -6.8), 1.05, .95, 14); tube((0, 17.61, -6.8), (0, 17.62, -6.8), .85, .01, 14, 1.)
-    for z in (-24, -38): box((0, 7.3, z), (5.6, 1.5, 9.5)); box((0, 8.1, z), (5.2, .1, 9.0), 1.)
-    tube((0, 7, -31), (1.6, 22, -31.6), .28, .14); tube((.6, 12, -31.2), (4.8, 9.3, -22), .13, .09); tube((.5, 11.5, -31.2), (-6.2, 3.5, -38.5), .13, .09); tube((0, 9, -53), (-.9, 19, -52.6), .2, .1)
-    for i in range(0, 40, 2):
-        a = ring[i, -1]
-        for sx in (1, -1):
-            if (i * 7 + sx) % 5: tube((a[0] * sx, a[1], a[2]), (a[0] * sx * (1 + .04 * ((i * 3) % 4 - 1)), a[1] + 1.05, a[2]), .035, n=5)
-            if (i * 5 + sx) % 7 > 1 and i < 38: b = ring[i + 2, -1]; tube((a[0] * sx, a[1] + 1.05, a[2]), (b[0] * sx, b[1] + 1.0, b[2]), .028, n=5)
-    # stern gear: rudder, shaft, and the screw
-    box((0, 2.35, 1.35), (.34, 4.6, 2.3), 0.); tube((0, 4.6, .55), (0, 7, .55), .28); tube((0, 1.95, -4.5), (0, 1.95, -.55), .42, .34, 12); tube((0, 1.95, -.55), (0, 1.95, .02), .48, .22, 14)
-    save_poly('wreck', VV, TT, UU, flat=False); VV.clear(); TT.clear(); UU.clear()                      # the blades are on their own, because they turn
-    for b in range(4):
-        a0 = b * np.pi / 2 + .5; pr = []
-        for i in range(9):
-            s = i / 8; r = .40 + 1.62 * s; w = .30 + .78 * np.sin(np.pi * min(s * .92 + .10, 1)) ** .8 * (1 if s < .93 else .7); tw = 1.05 - .62 * s; row = []
-            for j in range(5):
-                u = (j / 4 - .5) * w; an = a0 + (u * np.cos(tw) + .20 * s ** 2) / r; row.append(V(np.cos(an) * r, np.sin(an) * r, u * np.sin(tw) - .06 * s))
-            pr.append(row)
-        for i in range(8):
-            for j in range(4):
-                q = [pr[i][j], pr[i + 1][j], pr[i + 1][j + 1], pr[i][j + 1]]; quad(*q, k=.5); quad(*[p + V(0, 0, .05) for p in q[::-1]], k=.5)
-    save_poly('screw', VV, TT, UU, flat=False)
-
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['thigh', 'shin', 'torso', 'boat', 'anchor', 'arm', 'trench', 'wreck']: globals()[k]()
+    for k in sys.argv[1:] or ['thigh', 'shin', 'torso', 'boat', 'anchor', 'arm', 'trench']: globals()[k]()                       # the wreck is in build_reef.py

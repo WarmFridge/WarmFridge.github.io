@@ -101,20 +101,6 @@ def china(tone=(.70, .68, .60), age=1., craze=.6):
         p = _o(g); w = g.w; a = fbm(w * 8, 5); C = tone * (.90 + .16 * a)[:, None]; C = mix(C, C * V(.86, .70, .44), age * step(.30, .85, a) * .75); run = step(.55, .80, fbm(w * V(46, 3., 46) + 5, 3)) * step(.45, .1, np.abs(g.n[:, 1])); C = mix(C, (.34, .175, .065), run * age * .72)
         C = mix(C, (.26, .17, .10), cr(g) * .65); sp = step(.70, .77, fbm(w * 58 + 1, 3)); C = mix(C, (.20, .115, .045), sp * age * .7); C, r = _grime(g, C, .13 + .35 * step(.5, .85, a) * age + .3 * run, 1.15 * age, (.075, .050, .028)); return C, clamp(r, .06, 1), np.zeros(len(p))
     return c, lambda g: -.00025 * cr(g) + .0006 * fbm(_o(g) * 13, 2)
-def greasy(m, where, tint=(.13, .085, .040), k=.8):
-    """The same stuff with a dirty patch on it: where(w) says how dirty each place is."""
-    def c(g): C, r, z = m[0](g); d = clamp(where(g.w) * (.45 + 1.1 * fbm(g.w * 22, 4)), 0, 1) * k; return mix(C, tint, d), clamp(r * (1 - .35 * d), .05, 1), z * (1 - d)
-    return c, m[1]
-def gloss(tone=(.555, .515, .385), chip=.5, under=(.30, .20, .12), first=(.42, .41, .32)):
-    """Many coats of gloss paint: brush lines, yellow where hands and smoke have been, runs, a net of cracks, and chips down to the first coat and the wood."""
-    tone = np.asarray(tone, float); W_ = wood(under, tuple(np.asarray(under) * .42), grey=.15, crack=.5)
-    def m(g): p = _o(g); a = fbm(p * V(17, 17, 9), 5); return a * .62 + .55 * g.edge * chip * 1.5 + .16 * (fbm(p * 70, 3) - .5) + .13 * (chip - .5) + .12 * step(.62, .8, fbm(g.w * 3.1 + 5, 3))
-    def net(g): p = _o(g); q = p * V(60, 60, 36) + 1.3 * fbm(p * 40, 2)[:, None]; return step(.034, .008, np.abs(noise(q) - .5)) * step(.56, .74, fbm(g.w * 5 + 2, 4))
-    def c(g):
-        p = _o(g); b = fbm(p * V(330, 330, 9), 2); a = fbm(g.w * 4.5, 5); C = tone * (.84 + .20 * b + .16 * (fbm(p * 5, 3) - .3))[:, None]; C = mix(C, C * V(.80, .62, .36), step(.38, .80, a) * .85); run = step(.60, .82, fbm(g.w * V(38, 1.6, 38) + 3, 3)) * step(.35, .1, np.abs(g.n[:, 1])); C = mix(C, C * V(.52, .37, .22), run * .75); C = mix(C, C * .30, net(g) * .8)
-        k = m(g); w1, w2 = step(.545, .560, k), step(.590, .605, k); C = mix(C, np.asarray(first) * (.75 + .4 * b)[:, None], w1); D, r2, _ = W_[0](g); C = mix(C, D * .8, w2); C = mix(C, C * .45, step(.520, .545, k) * (1 - w1) * .7); C, r = _grime(g, C, .30 + .30 * step(.4, .8, a) + .12 * (b - .5) + .30 * w1, 1.35); return C, clamp(r, .1, 1), np.zeros(len(p))
-    def h(g): k = m(g); return .00018 * fbm(_o(g) * V(330, 330, 9), 2) + .0012 * fbm(_o(g) * 9, 2) - .0008 * step(.545, .560, k) - .0007 * step(.590, .605, k) - .0004 * net(g)
-    return c, h
 def plated(age=.6, tone=(1., .97, .90)):
     """Chrome in a room with nothing to mirror: the ceiling, the dark line of the walls and the floor are painted on by the way each spot faces."""
     M = chrome(age)
