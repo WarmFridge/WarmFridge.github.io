@@ -102,9 +102,9 @@ func run() -> void:
 	await _warm(); await prepare()
 	if from in ["", "line"]: await _calm()
 	if from in ["", "line", "deep"]: await _deep()
-	if from in ["", "line", "deep", "wave"]: await _swamped()
-	if from in ["", "line", "deep", "wave", "under"]: await _under()
-	if from in ["", "line", "deep", "wave", "under", "drag"]: await _dragged()
+	if from in ["", "line", "deep", "wave", "climb"]: await _swamped()
+	if from in ["", "line", "deep", "wave", "climb", "under"]: await _under()
+	if from in ["", "line", "deep", "wave", "climb", "under", "drag"]: await _dragged()
 	if from != "gut": await _dark()
 	await _inside()
 	await _after()
@@ -185,37 +185,80 @@ func _deep() -> void:
 	_shape_on = 0.0
 
 func _swamped() -> void:
-	if from == "wave": p.dark(0.0); _drift = 0.0; _mode = 3; _out = 400.0; var s := Snd.play("sea_loop", null, -4.0); _loops["sea"] = s; _gulls()
-	_wz = -640.0; _wave_on = true; wave_mesh.visible = true
-	var far := Snd.play("wave_far_loop", null, -2.0); far.gain = -40.0; Snd.fade(far, -14.0, 14.0)
-	tween(20.0, func(v): _rough = v, _rough, 3.4); _scatter = 1.0; Snd.play("gull2", birds[0], 9.0, "World", 5.0); Snd.play("gull1", birds[2], 8.0, "World", 5.0)
-	await wait(2.6)
-	await say("w10")
-	Snd.fade(_loops["sea"], -30.0, 6.0)
-	while _wz < -330.0: await wait(.05)
+	if from in ["wave", "climb"]: p.dark(0.0); _drift = 0.0; _mode = 3; _out = 400.0; var s := Snd.play("sea_loop", null, -4.0); _loops["sea"] = s; _gulls()
+	# It starts as nothing at all: a line on the horizon that was not there before, and then will not go away.
+	_grown = 0.0; _wz = FAR; _wave_on = true; wave_mesh.visible = true; tween(34.0 if from != "climb" else .1, func(v): _grown = v, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN)
+	var far := Snd.play("wave_far_loop", null, -2.0); far.gain = -46.0; Snd.fade(far, -15.0, 34.0)
+	tween(40.0, func(v): _rough = v, _rough, 3.6); _scatter = 1.0; Snd.play("gull2", birds[0], 9.0, "World", 5.0); Snd.play("gull1", birds[2], 8.0, "World", 5.0)
+	if from == "climb": _wz = -118.0
+	else: await wait(3.0); await say("w10")
+	Snd.fade(_loops["sea"], -30.0, 24.0)
+	while _wz < -335.0: await wait(.05)
 	p.pulse = 84.0
-	await say("w11")
-	while _wz < -185.0: await wait(.05)
-	await say("w12")
-	Snd.fade(far, -4.0, 5.0)
-	var near := Snd.play("wave_near_loop", null, 0.0); near.gain = -40.0; Snd.fade(near, -10.0, 5.0)
-	tween(4.0, func(v): _gloom = v)
+	if from != "climb": await say("w11")
+	while _wz < -190.0: await wait(.05)
+	# The water under you begins to run towards it.
+	tween(13.0, func(v): _drift = v, _drift, _drift - 26.0, Tween.TRANS_QUAD, Tween.EASE_IN)
+	say("w12"); Snd.fade(far, -4.0, 5.0)
+	var near := Snd.play("wave_near_loop", null, 0.0); near.gain = -40.0; Snd.fade(near, -10.0, 6.0)
+	tween(5.0, func(v): _gloom = v)
+	while _wz < -158.0: await wait(.05)
 	say("w13")
 	p.pulse = 112.0
-	while _wz < -62.0: await wait(.03)
-	Snd.fade(near, 3.0, 2.6); Snd.fade(far, 4.0, 2.0); Snd.play("boat_creak2", boat, 4.0); p.pulse = 132.0
-	# It lifts you, stands the boat on its end, and leans over the top of you.
-	spray_mesh.visible = true; tween(3.0, func(v): spray.set_shader_parameter("amount", v)); tween(3.4, func(v): _stand = v)
-	var knock := 0.0
-	while _wz < -6.0:
-		var k := smoothstep(-50.0, -6.0, _wz)
-		for h in p.hands: h.buzz(.15 + .7 * k, .05)
-		if _now > knock: knock = _now + .55 - .3 * k; Snd.play("boat_creak%d" % (randi() % 3), boat, 2.0 + 5.0 * k, "World", 1.5, randf_range(.7, 1.1)); _shove(Vector2(randf_range(-.4, .4), randf_range(-.8, .8)) * k)
+	while _wz < -54.0:
+		await wait(.05); var k := smoothstep(-130.0, -54.0, _wz)
+		for h in p.hands: h.buzz(.05 + .22 * k, .06)
+	# It takes hold of you.
+	Snd.fade(near, 3.0, 2.0); Snd.fade(far, 4.0, 2.0); p.pulse = 134.0; spray_mesh.visible = true; tween(3.0, func(v): _wet = v); tween(2.2, func(v): _stand = v); tween(4.6, func(v): _broach = v, 0.0, .62, Tween.TRANS_QUAD, Tween.EASE_IN)
+	var n := 0; var next := _now + .25
+	while _wz < -19.0:
+		var k := smoothstep(-50.0, -19.0, _wz)
+		for h in p.hands: h.buzz(.25 + .55 * k, .05)
+		if _now > next: _slam(n, .55 + .45 * k); n += 1; next = _now + [.62, .85, .50, .72, .44, .66][n % 6]
 		await wait(.02)
-	Snd.play("wave_crash", null, 4.0, "Body"); Snd.play("wave_slam", null, 4.0, "Body"); Snd.fade(near, -50.0, .8, true); Snd.fade(far, -50.0, 1.5, true); Snd.fade(_loops["sea"], -60.0, .4, true)
+	# It will not let you climb it. It takes the boat up the wall of itself, faster and faster, until the wall leans back over you.
+	Snd.play("hull_crack", boat, 5.0, "World", 1.5); var t := 0.0; next = _now + .1
+	while t < 1.9:
+		t += get_process_delta_time(); _lift = pow(minf(t / 1.9, 1.0), 1.55); _rattle = .5 + .5 * _lift
+		for h in p.hands: h.buzz(.6 + .4 * absf(sin(t * 19.0)), .05)
+		if _now > next: _slam(n, .8); n += 1; next = _now + [.44, .36, .52][n % 3]
+		await get_tree().process_frame
+	# The top of it, upside down. Everything lets go of you for a moment.
+	_going = 1.0; _rattle = 0.0; Snd.fade(near, -12.0, .2); Snd.fade(far, -12.0, .2); Snd.play("breath_sharp", null, 2.0, "Body"); t = 0.0
+	while _over < 1.0 and t < 3.0:
+		var was := t; t += get_process_delta_time()
+		if was < .55 and t >= .55: Snd.fade(near, 6.0, .6); Snd.fade(far, 4.0, .6); Snd.play("wave_slam", null, 1.0, "Body"); Snd.play("boat_creak2", boat, 6.0, "World", 2.0, .7)
+		if t > .55:
+			for h in p.hands: h.buzz(minf(.2 + .5 * (t - .55), 1.0), .05)
+		await get_tree().process_frame
+	Snd.play("wave_crash", null, 4.0, "Body"); Snd.play("slam0", null, 5.0, "Body"); Snd.play("hull_crack", null, 2.0, "Body", 1.0, .8); Snd.fade(near, -50.0, .8, true); Snd.fade(far, -50.0, 1.5, true); Snd.fade(_loops["sea"], -60.0, .4, true)
 	for h in p.hands: h.buzz(1.0, .9)
-	tween(.10, func(v): p.glare(v, Color(.70, .86, .88)), 0.0, 1.0, Tween.TRANS_LINEAR)
-	await wait(.16)
+	tween(.08, func(v): p.glare(v, Color(.70, .86, .88)), 0.0, 1.0, Tween.TRANS_LINEAR)
+	await wait(.14)
+
+## The bottom of the boat comes down on the water. It goes through your seat, and some of it comes over the side.
+func _slam(i: int, k: float) -> void:
+	Snd.play("slam%d" % (i % 3), boat.global_transform * Vector3(0, -.1, -1.0), 2.0 + 4.0 * k, "World", 1.6, randf_range(.88, 1.08)); Snd.play("boat_creak%d" % (i % 3), boat, 3.0 + 4.0 * k, "World", 1.5, randf_range(.7, 1.0))
+	var side := 1.0 if i % 2 == 0 else -1.0; _bump_v -= 1.9 * k; _tilt_v += Vector2(1.3 if i % 3 else -.9, side * 1.9) * k; _splash = maxf(_splash, k)
+	for h in p.hands: h.buzz(1.0, .16)
+	if i % 2 == 1: Snd.play("breath_sharp", null, -5.0, "Body"); tween(.45, func(v): p.glare(v, Color(.62, .80, .84)), .55 * k, 0.0)
+
+const FAR := -1280.0
+var _grown := 1.0                        # how much of the wave there is yet
+var _wet := 0.0
+var _splash := 0.0
+var _broach := 0.0                       # turned sideways to it
+var _along := 0.0                        # how far up the face the boat is, 0 at its foot
+var _along_0 := -1.0
+var _lift := 0.0                         # 1 when it has carried you up to its lip
+var _rattle := 0.0
+var _going := 0.0
+var _over_w := 0.0
+var _over := 0.0                         # 0 on the face, 1 upside down in the sea below it
+var _over_t := 0.0
+var _over_at := Vector3.ZERO
+var _bump := 0.0                         # up and down, on a hard spring
+var _bump_v := 0.0
 
 func _under() -> void:
 	_go_under(); spray_mesh.visible = false
@@ -594,40 +637,54 @@ func _swell(at: Vector2) -> float: return .045 * sin(at.x * .32 + at.y * .21 + _
 
 ## Height and slope of the face of the wave, that far in front of its crest. Same curve as wave.gdshader.
 func _face(ahead: float) -> Vector2:
-	var hh := 26.0 * (1.0 + .045 * sin(_now * .25)); var k: float = _curl() * .976
-	var a := Vector2(48, -.5); var b := Vector2(14.4, 0); var c := Vector2(lerpf(2, -9, k), hh * .55); var e := Vector2(lerpf(-1, 9, k), hh * lerpf(1.0, .84, k))
 	if ahead > 47.0: return Vector2.ZERO
 	var lo := 0.0; var hi := .56
 	for _i in 14:
 		var m := (lo + hi) * .5
-		if a.bezier_interpolate(b, c, e, m).x > ahead: lo = m
+		if _ridge(m).x > ahead: lo = m
 		else: hi = m
-	var q := a.bezier_interpolate(b, c, e, lo); var d := a.bezier_derivative(b, c, e, lo); return Vector2(maxf(q.y, 0.0), atan2(d.y, -d.x))
+	var q := _ridge(lo); _along = lo; return Vector2(maxf(q.y, 0.0), q.z)
+
+## A point of the face, from its foot (0) to its lip (1): how far in front of the crest, how high, and how steep. Past the upright it leans over you.
+func _ridge(q: float) -> Vector3:
+	var hh := 26.0 * _grown * (1.0 + .045 * sin(_now * .25)); var k: float = _curl() * .976
+	var a := Vector2(48, -.5); var b := Vector2(14.4, 0); var c := Vector2(lerpf(2, -9, k), hh * .55); var e := Vector2(lerpf(-1, 9, k), hh * lerpf(1.0, .84, k))
+	var at := a.bezier_interpolate(b, c, e, q); var d := a.bezier_derivative(b, c, e, q); return Vector3(at.x, at.y, atan2(d.y, -d.x))
 
 func _curl() -> float: return smoothstep(-120.0, -14.0, _wz)
 
 func _on_top(dt: float) -> void:
 	var drift := Vector2(0, _drift); var h := _swell(drift); var ride := 0.0; var climb := 0.0
 	if _wave_on:
-		_wz += dt * 15.5
+		# From the horizon it comes on fast. Under you it seems to take its time.
+		_wz += dt * (lerpf(15.5, 36.0, smoothstep(-180.0, -900.0, _wz)) if _wz < -58.0 else lerpf(15.5, 7.6, smoothstep(-58.0, -36.0, _wz)))
 		var f := _face(-_wz - 1.7); ride = f.x; climb = minf(f.y, .95 + .25 * _stand)
-		wave.set_shader_parameter("wz", _wz); wave.set_shader_parameter("curl", _curl()); ocean.set_shader_parameter("wave_z", _wz); ocean.set_shader_parameter("wave_h", 25.0)
+		wave.set_shader_parameter("wz", _wz); wave.set_shader_parameter("h", 26.0 * _grown); wave.set_shader_parameter("curl", _curl()); wave.set_shader_parameter("hull", 1.0 if ride > .05 and _over_t < .12 else 0.0); ocean.set_shader_parameter("wave_z", _wz); ocean.set_shader_parameter("wave_h", 25.0 * _grown)
 		sun.light_energy = 2.1 * (1.0 - .90 * smoothstep(-100.0, -55.0, _wz)); env.ambient_light_energy = 1.0 - .45 * smoothstep(-110.0, -45.0, _wz)
 	# the boat: a damped spring in roll and pitch, on the swell
 	var sx := (_swell(drift + Vector2(.6, 0)) - _swell(drift - Vector2(.6, 0))) / 1.2; var sz := (_swell(drift + Vector2(0, -1.4)) - _swell(drift + Vector2(0, 1.4))) / 2.8
 	var lean := clampf((p.eye().x - boat.position.x) * .10, -.05, .05)
-	for _i in 4: var q := minf(dt, .2) * .25; _tilt_v += ((Vector2(sz * .9, -sx * .9 + lean) - _tilt) * 26.0 - _tilt_v * 2.6) * q; _tilt += _tilt_v * q
-	boat.transform = Transform3D(Basis(Vector3.RIGHT, _tilt.x + climb) * Basis(Vector3.BACK, -_tilt.y), Vector3(0, h + ride, 0))
+	for _i in 4: var q := minf(dt, .2) * .25; _tilt_v += ((Vector2(sz * .9, -sx * .9 + lean) - _tilt) * 26.0 - _tilt_v * 2.6) * q; _tilt += _tilt_v * q; _bump_v += (-_bump * 150.0 - _bump_v * 9.0) * q; _bump += _bump_v * q
+	var place := Vector3(0, h + ride + _bump, 0); var flip := 0.0
+	if _lift > 0.0:                                                                 # up the wall, and past the upright
+		if _along_0 < 0.0: _along_0 = _along
+		var w := _ridge(lerpf(_along_0, .93, _lift)); climb = lerpf(climb, w.z, minf(_lift * 6.0, 1.0)); place = Vector3(0, maxf(w.y, 0.0) + _bump + h * (1.0 - _lift), _wz + 1.7 + w.x) + Vector3(sin(_now * 61.0), sin(_now * 47.0), 0) * .012 * _rattle
+	if _going > 0.0:                                                                # and off it, upside down
+		if _over_t == 0.0: _over_at = place; _over_w = climb
+		_over_t += dt; place = _over_at + Vector3(.6 * _over_t, .9 * _over_t - 5.2 * _over_t * _over_t, 10.5 * _over_t); climb = _over_w; flip = .75 * _over_t + .20 * sin(_over_t * 6.0); _over = clampf((_over_at.y - place.y) / maxf(_over_at.y - 1.9, 1.0), 0.0, 1.0); _tilt_v.y += dt * 2.2
+	var yaw := Basis(Vector3.UP, _broach); boat.transform = Transform3D(Basis(Vector3.RIGHT, climb + flip) * yaw * Basis(Vector3.RIGHT, _tilt.x) * Basis(Vector3.BACK, -_tilt.y), place)
 	# You go up and down with it, and only when it matters do you tip with it.
-	_climb = lerpf(_climb, climb, 1.0 - exp(-dt * 5.0))
-	var seat := Transform3D(Basis(Vector3.RIGHT, _climb * lerpf(.42, .92, _stand)), Vector3(0, h + ride, 0)); var step := seat * _seat.affine_inverse(); p.slide_by(step * p.global_position - p.global_position); p.global_basis = step.basis * p.global_basis; _seat = seat
+	_climb = lerpf(_climb, climb, 1.0 - exp(-dt * lerpf(5.0, 16.0, minf(_lift * 2.0, 1.0))))
+	var seat := Transform3D(Basis(Vector3.RIGHT, _climb * lerpf(lerpf(.42, .92, _stand), 1.0, minf(_lift * 1.5, 1.0)) + flip) * Basis(Vector3.UP, _broach * .75) * Basis(Vector3.RIGHT, _tilt.x * .70 * _stand) * Basis(Vector3.BACK, -_tilt.y * .70 * _stand), place); var step := seat * _seat.affine_inverse(); p.slide_by(step * p.global_position - p.global_position); p.global_basis = step.basis * p.global_basis; _seat = seat
+	_splash = maxf(_splash - dt * 1.7, 0.0)
+	if spray_mesh.visible: spray.set_shader_parameter("amount", clampf(_wet * .55 + _splash, 0.0, 1.0)); spray.set_shader_parameter("rush", Vector3(1.0, 5.0 + 6.0 * _splash, -15.0 + 9.0 * _splash)); wave.set_shader_parameter("to_boat", boat.global_transform.affine_inverse())
 	ocean.set_shader_parameter("rough", _rough); spray_mesh.global_position = Vector3.ZERO
 	sky.set_shader_parameter("gloom", _gloom); ocean.set_shader_parameter("gloom", _gloom * .8)
-	ocean.set_shader_parameter("drift", drift); ocean.set_shader_parameter("to_boat", boat.global_transform.affine_inverse())
+	ocean.set_shader_parameter("drift", drift); ocean.set_shader_parameter("to_boat", boat.global_transform.affine_inverse() if _lift == 0.0 else Transform3D(Basis.IDENTITY, Vector3(0, 900, 0))); line_mesh.visible = _lift == 0.0
 	var s := Vector2(lerpf(-30, 34, _shape_at), lerpf(-9, 6, _shape_at)); ocean.set_shader_parameter("shape", Vector4(s.x, s.y, atan2(15, 64), _shape_on * smoothstep(0.0, .15, _shape_at) * smoothstep(1.0, .85, _shape_at)))
 	for i in buoys.size():
 		var b := buoys[i]; var a: Vector3 = b.get_meta("at"); b.position = Vector3(a.x, _swell(Vector2(a.x, a.z)) * 1.5, a.z - _drift); b.rotation = Vector3(sin(_now * .8 + i) * .05, i, cos(_now * .7 + i) * .06)
-		if _wave_on and b.position.z < _wz + 30.0: b.visible = false
+		if _wave_on: b.position.y += _face(b.position.z - _wz).x; b.rotation.x += minf(_face(b.position.z - _wz).y, 1.2); if b.position.z < _wz + 9.0: b.visible = false      # up it goes, and it does not come down again
 	for i in birds.size():
 		var b := birds[i]; var ph := i * 1.3; var t := _now * (.16 + .02 * i) + ph; var r := 17.0 + 4.0 * i; var at := Vector3(sin(t) * r + 4.0, 13.0 + i * 2.2 + sin(t * 2.0) * 1.5, -cos(t) * r - 16.0); var go := Vector3(cos(t), 0, sin(t))
 		if _scatter > 0.0: b.set_meta("gone", b.get_meta("gone", 0.0) + dt); var g: float = b.get_meta("gone"); at += Vector3(sin(i * 9.0) * 5.0, 1.6, 13.0) * g * minf(g, 1.0); go = go.lerp(Vector3(sin(i * 9.0) * .3, 0, 1), minf(g, 1.0)).normalized(); (b.material_override as ShaderMaterial).set_shader_parameter("hard", 1.0)

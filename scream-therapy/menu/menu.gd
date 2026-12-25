@@ -61,6 +61,7 @@ var _vel := Vector2.ZERO
 var _up := 1.0                           # how far the room has come to life
 var _shine := 1.0                        # the light over the title
 var _next_creak := 6.0
+var _form: Consent                       # nothing opens until it is signed
 var _r := RandomNumberGenerator.new()
 
 func setup(player: Player, list: Array) -> void:
@@ -70,12 +71,25 @@ func setup(player: Player, list: Array) -> void:
 	we.environment = _env; add_child(we)
 	_build()
 	for i in episodes.size(): var s := Spill.new(); _walls[ORDER[i]].add_child(s); s.setup(self, episodes[i]["window"]); _spills[i] = s
+	_form = Consent.new(); add_child(_form); _form.setup(self, p); _form.signed.connect(_unlock)
 	_day(0.0)
 	p.walls = solid
-	for h in p.hands: h.walls = solid; h.hit.connect(_knock)
+	for h: Hand in p.hands: h.walls = _solid_for.bind(h); h.hit.connect(_knock)
+
+## The room, and the stand in front of you unless the hand is busy with what lies on it.
+func _solid_for(q: Vector3, near: float, h: Hand) -> Vector3:
+	var o := solid(q, near); return o if o != Vector3.ZERO or _form.has(h) else _form.out(q, near)
+
+## Signed. One after the other, all round you, the windows come off their catches.
+func _unlock() -> void:
+	var r := range(episodes.size()); r.sort_custom(func(a, b): return _out[ORDER[a]].x < _out[ORDER[b]].x)
+	for i: int in r:
+		Snd.play("latch%d" % (_r.randi() % 3), _walls[ORDER[i]].global_transform * Vector3(0, SILL + H * .5, .02), 0.0, "World", 1.6, _r.randf_range(.92, 1.08)); var t := create_tween()
+		t.tween_method(func(k: float): _set_sash(i, k), 0.0, .016, .07); t.tween_method(func(k: float): _set_sash(i, k), .016, .0, .16)
+		await get_tree().create_timer(_r.randf_range(.24, .40)).timeout
 
 func _exit_tree() -> void:
-	p.walls = Callable()
+	_form.let_go(); p.walls = Callable()
 	for h in p.hands: h.walls = Callable()
 
 ## The first time there is only the title, under a lamp that takes a moment to catch. After that the room is simply there.
@@ -198,6 +212,7 @@ func _sway(dt: float) -> void:
 	_ang = _ang.limit_length(.75); _hang.rotation = Vector3(-_ang.y, 0, _ang.x)
 var _next_clink := 0.0
 func dim(v: float) -> void: _dim = v
+func shine(v: float) -> void: _shine = v
 ## All the walls come in by this many metres.
 func creep(by: float) -> void:
 	_creep = by
@@ -324,8 +339,10 @@ func _process(dt: float) -> void:
 	_next_creak -= dt
 	if _next_creak < 0.0 and not opened:                 # an old house, and not an empty one
 		_next_creak = _r.randf_range(8.0, 21.0); var a := atan2(-p.cam.global_basis.z.x, p.cam.global_basis.z.z) + PI + _r.randf_range(-1.3, 1.3); Snd.play("m_creak%d" % (_r.randi() % 6), Vector3(sin(a) * 3.0, [.1, 3.2][_r.randi() % 2], -cos(a) * 3.0), -8.0, "World", 2.0, _r.randf_range(.88, 1.08))
-	if opened or _t < _ready_at: return
+	if opened or _t < _ready_at or not _form._has.is_empty(): _busy_hands = not _form._has.is_empty(); return
+	if _busy_hands: _busy_hands = _pincher() != null; return             # you have only just put something down
 	_open(dt)
+var _busy_hands := false
 
 func _look_at(i: int) -> void:
 	if i == _looking: return
@@ -344,6 +361,10 @@ func _pincher() -> Hand:
 func _open(dt: float) -> void:
 	var h := _pincher(); var on := h != null or Input.is_key_pressed(KEY_SPACE)
 	if not on: _ready_at = 0.0
+	if on and not _held and _looking >= 0 and _looking < episodes.size() and _ready_at == 0.0 and not Consent.done:      # it is on its catch until you have signed
+		_ready_at = 9e9; get_tree().create_timer(.7).timeout.connect(func(): _ready_at = 0.0); Snd.play("shutter%d" % (_looking % 2), _sash[_looking], -7.0, "World", 1.3, _r.randf_range(1.1, 1.25)); _form.nudge()
+		if h: h.buzz(.3, .08)
+		return
 	if on and not _held and _looking >= episodes.size() and _ready_at == 0.0:          # it is nailed shut
 		_ready_at = 9e9; get_tree().create_timer(.7).timeout.connect(func(): _ready_at = 0.0); Snd.play("shutter%d" % (_looking % 2), _walls[ORDER[_looking]].global_transform * Vector3(0, SILL + .5, 0), -5.0, "World", 1.3, _r.randf_range(.92, 1.08))
 		if h: h.buzz(.3, .08)

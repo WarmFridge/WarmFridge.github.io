@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The sound of the room with the windows: an old record playing somewhere else in the house, strings under it, and something real behind every window.
-Usage: python3 tools/build_menu_real.py [record strings windows shut house spills]"""
+Usage: python3 tools/build_menu_real.py [record strings windows shut house spills desk]"""
 import sys
 import numpy as np
 from scipy.signal import fftconvolve
@@ -116,6 +116,18 @@ def spills():
     grit = hp(lp(cut(426815, .2, 4., 1.6, a=.3, d=1.), 7000), 1800); add(x, grit, .8, .35); add(x, grit[::-1], 2.6, .3); put_out('spill_brick', wet(x, .8, .2))
     x = zeros(1.6); add(x, lp(cut(400997, .02, .9, .8), 500), 0, 1.2); add(x, cut(421478, .055, .5, .8, a=.0008), 0, .6); add(x, cut(379407, .01, .25, .7), .02, .5); put_out('m_thud', wet(x, 1.1, .3))
 
+def desk():
+    """The consent form: a pen on paper, the board it lies on, and the catches of the windows when you have signed."""
+    x = ring(np.concatenate([cut(392153, 7.4, 2.7, tidy=True, a=.02, d=.02), cut(392153, 9.2, 2.2, .94, tidy=True, a=.02, d=.02)]), 3.4, .4); put_out('pen_loop', x, 150)
+    x = zeros(2.0); [add(x, cut(392153, a, d, by, tidy=True, a=.012, d=.03), at, g) for a, d, by, at, g in ((4.5, .45, 1., .10, .9), (7.44, .75, 1.05, .58, 1.), (2.70, .08, 1., 1.38, .8), (8.9, .38, .95, 1.50, 1.))]; put_out('pen_sign', x, 150)
+    x = zeros(.5); add(x, cut(119848, 1.68, .16, .9, a=.001), .02, .6); add(x, cut(366897, 12.12, .1, .8, a=.001), .09, .25); put_out('pen_up', x, 120)
+    x = zeros(.6); [add(x, cut(119848, a, .15, by, a=.0008), at, g) for a, by, at, g in ((3.10, .8, .01, 1.), (5.94, .85, .10, .5), (6.64, .9, .16, .25))]; put_out('pen_down', x, 120)
+    x = zeros(1.1); [add(x, cut(119848, [1.68, 3.10, 5.94, 6.64, 5.26][k % 5], .12, .82 + .03 * k, a=.0008), at, g) for k, (at, g) in enumerate(((.02, .7), (.13, .6), (.23, .55), (.34, .6), (.47, .5), (.62, .4), (.80, .3)))]; put_out('pen_roll', x, 120)
+    x = zeros(.8); add(x, cut(364106, .05, .55, 1.25, a=.02, d=.2), 0, .5); add(x, cut(386203, 0, .12, .8, a=.001), .06, .35); add(x, hp(cut(392153, 9.4, .4, .7, tidy=True, a=.03, d=.1), 700), .14, .3); put_out('board_up', x, 100)
+    x = zeros(.7); add(x, cut(316956, .02, .5, .62, a=.001, d=.2), 0, 1.); add(x, cut(386203, 0, .12, .9, a=.001), .012, .28); add(x, cut(364106, 3.92, .2, 1.1, a=.002), .03, .5); put_out('board_down', x, 90)
+    for i, (k, a, d, by) in enumerate(((235661, 1.46, .5, .72), (181160, 4.10, .55, .78), (235661, .48, .45, .68))):                       # an iron catch that has not moved for a while, and the sash settling under it
+        x = zeros(1.1); add(x, cut(k, a, d, by, tidy=True, a=.002, d=.1), 0, .9); add(x, cut(421030, [5.0, 7.94, 3.42][i], .3, .8, tidy=True, a=.002, d=.15), [.36, .30, .34][i], .8); put_out(f'latch{i}', x, 90)
+
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills'): globals()[f]()
+    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'desk'): globals()[f]()
     credits()

@@ -8,6 +8,8 @@ uniform float wz = -800.0;
 uniform float h = 26.0;
 uniform float curl = 0.0;
 uniform float foot = 48.0;               // how far the face reaches out in front of the crest
+uniform mat4 to_boat;
+uniform float hull = 0.0;                // 1 while the boat is on the face of it: no water inside the boat
 varying vec3 wp;
 varying vec3 nn;
 varying float s;
@@ -21,11 +23,12 @@ vec2 profile(float q, float H, float k) {
 }
 void vertex() {
 	float x = sign(UV.x) * (abs(UV.x) * 120.0 + pow(abs(UV.x), 3.0) * 780.0); s = UV.y;
-	float H = h * (1.0 - 0.30 * smoothstep(60.0, 700.0, abs(x + 40.0)) + 0.045 * sin(x * 0.045 + now * 0.25) + 0.03 * sin(x * 0.11)); float k = curl * (0.85 + 0.15 * sin(x * 0.08 + 1.0));
+	float H = h * (1.0 - smoothstep(560.0, 900.0, abs(x))) * (1.0 - 0.30 * smoothstep(60.0, 700.0, abs(x + 40.0)) + 0.045 * sin(x * 0.045 + now * 0.25) + 0.03 * sin(x * 0.11)); float k = curl * (0.85 + 0.15 * sin(x * 0.08 + 1.0));
 	vec2 a = profile(s, H, k), e = profile(min(s + 0.004, 1.0), H, k), b = profile(max(s - 0.004, 0.0), H, k); vec2 t = e - b;
 	nn = normalize(vec3(0.02 * cos(x * 0.045 + now * 0.25), -t.x, t.y)); wp = vec3(x, a.y, wz + a.x + 3.0 * sin(x * 0.021 + 0.6)); VERTEX = wp;
 }
 void fragment() {
+	if (hull > 0.5) { vec3 b = (to_boat * vec4(wp, 1.0)).xyz; float u = (1.75 - b.z) / 3.7; if (u > 0.0 && u < 1.0 && b.y > -0.6 && b.y < 1.6) { float p = clamp((0.42 - u) / 0.42, 0.0, 1.0), q = clamp((u - 0.42) / 0.58, 0.0, 1.0); if (abs(b.x) < 0.70 * (1.0 - 0.28 * p * p) * (1.0 - pow(q, 2.6)) * 0.80) discard; } }
 	vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET; vec3 v = wp - eye; float dist = length(v); vec3 d = v / dist; vec3 n = normalize(nn);
 	float up = clamp(s / 0.62, 0.0, 1.0); vec2 g = vec2(wp.x, up * 34.0 - now * 5.0);
 	vec4 a = texture(sea, g * vec2(0.040, 0.022)), b = texture(sea, g * vec2(0.13, 0.050) + 0.3); float close = exp(-dist * 0.012);
@@ -37,6 +40,7 @@ void fragment() {
 	c = mix(FOOT, c, smoothstep(0.0, 0.28, up));
 	float veins = smoothstep(0.050, 0.0, abs(a.a - 0.5 + (b.b - 0.5) * 0.10)) * smoothstep(0.15, 0.75, up) + smoothstep(0.035, 0.0, abs(b.a - 0.52)) * 0.6 * smoothstep(0.35, 0.9, up);
 	float top = smoothstep(0.535, 0.62, s + (b.b - 0.5) * 0.10 + (a.b - 0.5) * 0.06) * smoothstep(0.86, 0.70, s);
+	top *= smoothstep(1100.0, 260.0, dist);                                           // a long way off it is only a dark line
 	float foam = clamp(veins * 0.42 * (0.4 + 0.6 * close) + top * (0.65 + 0.5 * b.b), 0.0, 1.0); c = mix(c, vec3(0.50, 0.60, 0.62), foam);
-	ALBEDO = mix(c, vec3(0.40, 0.56, 0.66), 1.0 - exp(-max(dist - 40.0, 0.0) * 0.0011));
+	ALBEDO = mix(c, vec3(0.42, 0.58, 0.69), 1.0 - exp(-max(dist - 40.0, 0.0) * 0.00125));
 }

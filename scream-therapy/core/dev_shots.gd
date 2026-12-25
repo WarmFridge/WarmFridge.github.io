@@ -55,7 +55,8 @@ func setup(player: Player, a: Dictionary) -> void:
 	process_priority = -10
 	spikes = float(a.get("spikes", "0")) * 1000.0      # --spikes=ms  prints every frame that took longer than this (use it without a screen, or drawing is all you measure)
 	_skip = float(a.get("skipto", "0"))     # run fast up to this second
-	hold = float(a.get("hold", ".6")); opening = int(a.get("open", "-1")); rub = a.has("rub"); cover = float(a.get("cover", "-1"))
+	hold = float(a.get("hold", ".6")); opening = int(a.get("open", "-1")); if opening >= 0 or a.has("signed"): Consent.done = true
+	rub = a.has("rub"); cover = float(a.get("cover", "-1"))
 	if cover >= 0.0: p.wants_out.connect(func(): print("OUT %.2f after %.2f s, episode %s" % [_t, _t - cover, "running" if get_parent().episode else "none"]))
 	if a.has("press"):                      # taps the space bar at these seconds
 		for t in a["press"].split(","): get_tree().create_timer(float(t)).timeout.connect(_tap)
@@ -86,7 +87,8 @@ func _process(dt: float) -> void:
 	for k in 2:
 		var path: Array = reach if k == 1 else reach_left; if path.is_empty(): continue
 		var w := _along(path); var h := p.hands[k]; var b := Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK).rotated(Vector3.RIGHT, .25); var to := Vector3(w[1], w[2], w[3]); if k == 0: b = b * Basis.from_scale(Vector3(-1, 1, 1))
-		if h.seen and h.pinned == null: _off[k] += (to - h.grip()).limit_length(.05) * .5
+		var form: Consent = get_parent().room._form if get_parent().room else null; var pen: bool = form != null and form._has.get(h, "") == "pen"      # with a pen in it, the path is the path of the point
+		if h.seen and (h.pinned == null or pen): _off[k] += (to - (form._point if pen else h.grip())).limit_length(.05) * .5
 		h.set_meta("pose", Transform3D(b, to + _off[k])); h.set_meta("hold", w[4] > .5); h.set_meta("curl", lerpf(.25, .95, minf(w[4], 1.0)))
 		if w[4] > 1.5: h.set_meta("hold", false); h.remove_meta("pose")      # 2: closed, and out of the cameras' sight
 	if rub: _rub(dt)

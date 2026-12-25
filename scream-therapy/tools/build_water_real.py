@@ -26,6 +26,10 @@ def wave():
     s = 10; save('wave_near_loop', ring(cut(82270, 6., 14.), s, 3.) + .8 * ring(cut(418366, 0, 11.4, .9), s, 1.5) + .3 * ring(lp(cut(82270, 2., 12., .6), 300), s, 2.))
     d = 6.5; x = zeros(d); add(x, cut(376799, 18.75, 2.6, .9, a=.3, lo=90), .12, 1.5); add(x, cut(376799, 5.0, 2.4, .8, a=.2, lo=90), .25, 1.2); add(x, cut(320330, 2.27, 2.7, .8, a=.01), .42, 2.2); add(x, cut(320330, 6.33, 2.7, .7, a=.01), .55, 1.8); add(x, cut(376799, .3, 2.9, .75, a=.2, lo=90), 1.0, .9); add(x, bubbles(.2, 4., .8), 1.6, .5)
     t = np.arange(len(x)) / SR; under = lp(x, 520); w = cl((t - .7) / 1.2); x = x * (1 - w) + under * w * 1.4; add(x, low(38, .5, 1.5), .42, 1.1); add(x, cut(*THUD[0], .4, .7, a=.001), .46, .5); [add(x, cut(*WOOD[k % 3], .15, .6), .5 + .3 * k, .7) for k in range(3)]; save('wave_crash', np.tanh(x * np.minimum(1, np.exp(-(t - 1.6) / 2.)) * .9))      # and the top end goes as the water closes over your ears
+    # the flat bottom of a small boat coming down on hard water, and what that does to the planks
+    for i, (k, at, d, by) in enumerate(((417992, .08, 1.5, .62), (417752, .22, 1.4, .70), (417992, .9, 1.4, .55))):
+        x = zeros(1.9); add(x, cut(*THUD[i], .45, [.8, .7, .9][i], a=.001), 0, 1.5); add(x, cut(420223, .02, .5, .7, a=.002, d=.2), 0, .8); add(x, cut(k, at, d, by, a=.01, d=.5), .03, 1.1); add(x, cut(*WOOD[i], .2, .7, a=.0008), .004, .8); add(x, cut(400653, [.34, 5.70, 9.28][i], .3, .7, tidy=True, a=.002), .05, .5); [add(x, cut(398038, .02, .4, rnd(.8, 1.2)), a, rnd(.2, .5)) for a in (.35, .6, .95)]; save(f'slam{i}', np.tanh(x * 1.1))
+    x = zeros(1.7); add(x, cut(183453, 1.0, .28, .7, a=.001), .0, 1.3); add(x, cut(109359, 1.04, .34, .65, a=.001), .16, 1.2); add(x, cut(354104, 2.28, .3, .7, a=.002), .42, .9); add(x, cut(183451, .48, .7, .75, a=.004), .5, .9); add(x, cut(144890, 1.0, .22, .7, a=.001), .95, .7); add(x, rope(0), .3, .3); save('hull_crack', x)
 
 def under():
     s = 14; save('under_loop', lp(ring(cut(82270, 2., 12., .6), s, 3.), 170) + .25 * lp(ring(cut(190916, .9, 10.5, .62), s, 2.), 600))
