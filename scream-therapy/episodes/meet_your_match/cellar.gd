@@ -27,12 +27,40 @@ func setup(mats: Callable) -> void:
 				var at: Vector3 = c[i][0]; var l: Vector2 = c[i][1]; var uv := Vector2(at.dot(u.abs()), at.z if flat else -at.y); st.set_normal(n); st.set_uv(uv / float(w[1])); st.set_uv2((Vector2(w[8], w[9]) + l) / span); st.add_vertex(at)
 		st.generate_tangents(); var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = mats.call(STUFF[k], "dark_dim", {"brick": Vector3(.95, .92, .86), "boards": Vector3(.80, .78, .76), "paper": Vector3(.92, .90, .86), "flags": Vector3.ONE}[k]); add_child(m)
 	var all: Node3D = load("res://art/dark_cellar.glb").instantiate(); var mat: Material = mats.call("dark_cellar", "", Vector3.ONE)
-	for k in ["mesh", "chair", "bulb"]:
+	for k in ["mesh", "chair", "bulb", "jars", "paint"]:
 		var n: MeshInstance3D = all.find_child(k, true, false); n.get_parent().remove_child(n); n.owner = null; add_child(n); n.material_override = mat
 		if k == "chair": chair = n
+		if k == "jars": _jars = n
+		if k == "paint": _paint = n
 		if k == "bulb": n.transform = Transform3D(Basis.IDENTITY, LAMP); bulb_mat = StandardMaterial3D.new(); bulb_mat.albedo_color = Color(.55, .53, .47); bulb_mat.roughness = .2; bulb_mat.emission_enabled = true; bulb_mat.emission = Color(1.0, .78, .48); bulb_mat.emission_energy_multiplier = 0.0; n.material_override = bulb_mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	all.free(); all = load("res://art/dark_wreck.glb").instantiate(); mat = mats.call("dark_wreck", "", Vector3.ONE)
+	for k in ["smash", "wreck", "tin"]: var n: MeshInstance3D = all.find_child(k, true, false); n.get_parent().remove_child(n); n.owner = null; add_child(n); n.material_override = mat; n.visible = false; _lies[k] = n
 	all.free(); all = load("res://art/dark_room.glb").instantiate(); door = all.find_child("door", true, false); door.get_parent().remove_child(door); door.owner = null; add_child(door); (door as MeshInstance3D).material_override = mats.call("dark_room", "", Vector3.ONE); all.free()
 	door.transform = Transform3D(Basis(Vector3.UP, -PI * .5), Vector3(4.722, UP, .236)); put_chair(Vector3(-1.62, 0, -1.60), .4)
+
+# ---- what gets knocked over
+var _jars: MeshInstance3D
+var _paint: MeshInstance3D
+var _lies := {}
+const ROLL_FROM := Vector3(-.98, .057, -.74)
+const ROLL_TO := Vector3(-.36, .057, -.02)
+var _rolled := -1.0                      # how far the tin still has to go, -1 when it is not there
+var _rolls: Snd.Voice
+var _slows := false
+func jars_fall() -> void: _jars.visible = false; _lies.smash.visible = true
+func shelf_falls() -> void: _paint.visible = false; _lies.wreck.visible = true; _lies.tin.visible = false
+## Somebody has set a tin rolling. You hear it in the dark, and when there is a light it comes out of it, slower and slower, up to your foot.
+func tin_goes() -> void: _rolled = 1.0; _slows = false; _lies.tin.visible = true; _rolls = Snd.play("tin_roll_loop", _lies.tin, 0.0, "World", 1.0); _tin()
+func tin_comes() -> void:
+	if _rolled < 0.0: tin_goes()
+	_slows = true
+func _tin() -> void:
+	var way := ROLL_TO - ROLL_FROM; var gone := way.length() * (1.0 - _rolled); var ax := way.normalized().cross(Vector3.UP); _lies.tin.transform = Transform3D(Basis(ax, -gone / .056) * Basis(Vector3.UP, atan2(ax.x, ax.z)), ROLL_FROM.lerp(ROLL_TO, 1.0 - _rolled))
+func _process(dt: float) -> void:
+	if _rolled < 0.0: return
+	_rolled -= dt * (.02 if not _slows else (.085 + .62 * _rolled) * smoothstep(0.0, .06, _rolled + .02)); _tin()
+	if _rolls: _rolls.gain = -14.0 * (1.0 - clampf(_rolled * 1.6 + .1, 0.0, 1.0)); _rolls.player.pitch_scale = .72 + .45 * _rolled
+	if _rolled <= .012: _rolled = -1.0; Snd.fade(_rolls, -50.0, .12, true); _rolls = null; Snd.play("tin_stops", _lies.tin, -8.0, "World", .8, 1.2)
 func put_chair(at: Vector3, yaw: float) -> void: chair.transform = Transform3D(Basis(Vector3.UP, yaw), at)
 func _v(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 ## Where a foot goes on step i, counted from the bottom.

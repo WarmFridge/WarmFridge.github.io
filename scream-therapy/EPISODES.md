@@ -14,7 +14,7 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 | 8 | Birds | **Birds of a Feather...** Standing in for a scarecrow, arms out, in a field at dusk. Then a stone hut with two windows. See below. | No |
 | 9 | Trypophobia | **Hole in One.** The skin clinic, the room next to the eye clinic. A magnifier, tweezers, and your own hand. See below. | No |
 | 10 | Thalassophobia | **Out of Your Depth.** A rowing boat, a flat blue sea, and a friend on the radio. See below. | No |
-| 11 | Nyctophobia | **Meet Your Match.** A power cut, seven matches, and somebody who only moves while they are out. | Undecided |
+| 11 | Nyctophobia | **Meet Your Match.** The power is out and the breaker is in the basement. Seven matches, and somebody who only moves while they are out. See below. | No |
 | 13 | Storms | **It Never Rains...** A thunderstorm, a flood and a hurricane, one growing out of the other. After 4, 9 and 11. See below. | Undecided |
 | 14 | Dolls | Asked for, no story picked yet. Several ideas go to the player to choose from first. After 13. | Undecided |
 | 12 | Being watched | **Make Yourself at Home.** See below. Last on purpose. | Yes |
@@ -35,6 +35,8 @@ Finished so far: numbers 1, 2, 4, 6, 8, 9 and 10. Next is 11.
 
 **8, birds.** Strongly inspired by Hitchcock's *The Birds*: no music, no reason given, ordinary birds that simply gather. More of them each time you look away, and the quiet is worse than the noise. At one point it seems to be over, and you are allowed to believe it. Every bird you see has flown there: none of them simply appears. The farmer who hired you shuts herself in the hut with you, and does not get out of it.
 
+**11, the dark.** What people fear about the dark is what they cannot see in it, so the episode is built on hearing. A friendly neighbour on the telephone, a breaker box with a bad fuse, a box of damp matches. Somebody is in the house from the first minute, and he only moves while your match is out: a match stops him in the middle of a step. You hear him the whole way through: at first something in the yard, a board, a drawer downstairs. Then furniture overhead, jars that come down next to you, shuffling all round you, and in the end a whole set of shelves. What broke in the dark is lying there in the light. He is very helpful. Everything in order in [its story](episodes/meet_your_match/STORY.md).
+
 **13, storms.** What sets this fear off, from what is written about it, and what it means for the episode:
 
 - It starts before the storm. People dread the forecast, watch weather reports and check the sky over and over. So the first minutes are a clear evening and a forecast that keeps getting worse, and you can go and check it.
@@ -45,4 +47,4 @@ Finished so far: numbers 1, 2, 4, 6, 8, 9 and 10. Next is 11.
 
 None of the studies found ranks the triggers. Read: Cleveland Clinic and Wikipedia on astraphobia; summaries only of the Storm Fear Questionnaire study, the study of uncertainty and storm fear (shareok.org/handle/11244/335615) and the severe weather phobia surveys.
 
-**The menu** is a round room with a window for each fear. The first time, all of them are latched, and there is a clipboard with a pen: it says what you are about to do and who should not, and nothing opens until you have signed your name with your own hand. Then something copies your signature underneath, as a witness. You see something true through each one, never what is going to happen. The ones that are not ready are shuttered. When you open one, a little of it comes in: cold air and dust from the bricked-up one, sea water and two fish, a gust of rain, cockroaches, feathers and two crows, a steel dish and all the needles that were in it. Then the light goes.
+**The menu** is a round room with a window for each fear. The first time, all of them are latched, and there is a clipboard with a pen: it says what you are about to do and who should not, and nothing opens until you have signed your name with your own hand. Then something copies your signature underneath, as a witness. You see something true through each one, never what is going to happen. The ones that are not ready are shuttered. When you open one, a little of it comes in: cold air and dust from the bricked-up one, sea water and two fish, a gust of rain, cockroaches, feathers and two crows, a steel dish and all the needles that were in it, seven lit matches, one after the other. Then the light goes.

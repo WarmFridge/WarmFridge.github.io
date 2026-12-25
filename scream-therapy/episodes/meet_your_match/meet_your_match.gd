@@ -17,6 +17,7 @@ const LAMP := Vector3(.925, TOP, -.115)
 const PHONE := Vector3(.735, TOP, .055)
 const CLOCK := Vector3(-.36, .9215, -3.07)
 const HOOK := Vector3(-1.102, .036, -2.712)
+const YARD := Vector3(-7.5, -2.4, -3.5)
 const DOWN := Vector3(1.9, -2.2, -5.2)
 const HOLD_UP := Vector3(4.34, Cellar.UP + 1.50, -.14)       # the top of the stairs
 const STAND := Vector3(0, 1.50, 0)               # at the breaker box
@@ -37,6 +38,7 @@ var street: Node3D
 var board: Board
 var him: Him
 var m: Matches
+var stir := Stir.new()                           # whoever is about
 var solid := Solid.new()
 var deep: Solid
 var lamp: OmniLight3D                            # the only one with shadows
@@ -73,9 +75,10 @@ func run() -> void:
 	await prepare()
 	var parts := {"": _evening, "call": _ruth, "stairs": _to_the_stairs, "box": _at_the_box, "home": _somebody_answers, "legs": _on_the_stairs, "fuse": _he_brings_one, "chair": _in_the_chair, "again": _ruth_again, "corner": _round_the_corner, "let": _let_me, "end": _across}
 	var on := false
+	const NOISE := {"": .0, "call": .12, "stairs": .28, "box": .38, "home": .50, "legs": .58, "fuse": .64, "chair": .70, "again": .80, "corner": .88, "let": 1.0, "end": 1.0}
 	for k: String in parts:
 		if k == from: on = true
-		if on: await (parts[k] as Callable).call()
+		if on: stir.level = NOISE[k]; await (parts[k] as Callable).call()
 		if not is_inside_tree(): return
 	finished.emit()
 
@@ -83,39 +86,43 @@ func run() -> void:
 
 ## 1. Your own bedroom. Then the house runs down.
 func _evening() -> void:
-	p.dark(1.0); p.tween_dark(1.0, 0.0, 2.5); await wait(6.0)
+	p.dark(1.0); p.tween_dark(1.0, 0.0, 2.5); await wait(3.4); Snd.play("far_pot", YARD, 2.0, "World", 1.4); await wait(3.4)                    # that was in the yard, and it could be the wind
 	await _flicker([.35, 1.0]); await wait(3.0); await _flicker([.5, 1.0, .25, .9]); await wait(1.6)
-	Snd.play("big_switch", DOWN, 6.0, "World", 1.6); _lamp_on = 0.0; Snd.play("lamp_click", LAMP, -12.0); _loops.clock.gain = -3.0; _loops.rain.gain = -3.0; p.pulse = 70.0
-	await wait(2.6); await _strike(); await _until(func(): return m.fire <= 0.0, 4.5)
+	Snd.play("big_switch", DOWN, 6.0, "World", 1.6); _lamp_on = 0.0; Snd.play("lamp_click", LAMP, -12.0); _loops.clock.gain = -3.0; _loops.rain.gain = -3.0; p.pulse = 70.0; stir.where = "downstairs"
+	await wait(1.9); stir.now("far_shuf1", DOWN, 3.0); await wait(1.7); await _strike(); await _until(func(): return m.fire <= 0.0, 4.5)
 
 ## Ruth, from across the road.
 func _ruth() -> void:
 	_ringing = true; _ring(); await _answered(15.0)
-	await say("r_1", handset); await wait(.6); await say("r_2", handset); await wait(1.2); await say("r_3", handset); await wait(.4); await say("r_31", handset); await wait(.5); await say("r_32", handset); await wait(.6); await say("r_4", handset); await wait(.5); _hang_up()
-	await _burnt_out(); await wait(.6); Snd.play("robe1", HOOK + Vector3(0, 1.2, .15), -3.0); p.pulse = 78.0; await wait(1.4)
+	await say("r_1", handset); await wait(.6); await say("r_2", handset); await wait(1.2); await say("r_3", handset); await wait(.4); await say("r_31", handset); await wait(.5); await say("r_32", handset); await wait(.3); stir.now("far_pane", DOWN + Vector3(-1, 0, 0), 7.0); await wait(1.3); await say("r_4", handset); await wait(.5); _hang_up()
+	await _burnt_out(); stir.where = ""; await wait(.8); stir.now("far_drawer", DOWN, 6.0); await wait(2.3); stir.now("board1", Vector3(1.0, .0, -3.9), -3.0); await wait(1.5); stir.now("shuf1", Vector3(-.2, .05, -2.9), -4.0); await wait(1.2); stir.now("robe1", HOOK + Vector3(0, 1.2, .15), 0.0); p.pulse = 80.0; await wait(1.9)
 
 ## 2. The top of the basement stairs.
 func _to_the_stairs() -> void:
 	p.tween_dark(0.0, 1.0, .5); for i in 3: Snd.play("sock%d" % i, EYE + Vector3(.2 * (i % 2), -1.2, -.2), 1.0); await wait(.62)
 	_be_at("stairs"); await wait(.2); Snd.play("bedroom_knob", HOLD_UP + Vector3(-.2, -.45, -.1), 2.0); await wait(.9); Snd.play("bedroom_door", HOLD_UP + Vector3(-.2, -.2, -.1), 0.0); await wait(3.0); Snd.play("sock1", HOLD_UP + Vector3(0, -1.4, 0), 0.0); await wait(.7); Snd.play("bedroom_shut", HOLD_UP + Vector3(.35, -.4, 0), -2.0)
-	p.tween_dark(1.0, 0.0, .8); _loops.under = Snd.play("tin_loop", Vector3(-2.2, 1.6, -2.6), -26.0, "World", 1.2); await wait(1.2); await _strike(); await _until(func(): return m.fire <= 0.0, 6.0)
+	p.tween_dark(1.0, 0.0, .8); _loops.under = Snd.play("tin_loop", Vector3(-2.2, 1.6, -2.6), -26.0, "World", 1.2); await wait(.8); stir.now("far_thing", Vector3(.6, .3, 1.2), 7.0); await wait(2.2); stir.where = "room"; await _strike(); await _until(func(): return m.fire <= 0.0, 6.0)
 	if m.fire > 0.0:                                                                                     # a draught comes up from below
 		Snd.play("h_wind1", Vector3(2.6, 1.4, -.1), 0.0, "World", 1.5); tween(.7, func(v): m.draught = Vector3(4.2, .4, 0) * v, 0.0, 1.0); await wait(1.0)
 		if m.fire > 0.0: m.snuff()
 		m.draught = Vector3.ZERO
-	await wait(.9)
+	stir.where = ""; await wait(.8); stir.now("shuf3", Vector3(1.9, .6, .6), 2.0); await wait(1.3)
 
 ## 3. Eleven steps down. You stop. Then there is one more.
 func _at_the_box() -> void:
 	p.pulse = 84.0
-	for i in 9: Snd.play("tread%d" % (i % 8), p.eye() + Vector3(-.15, -1.45, .1 * (i % 2)), -1.0, "World", 1.0, .92); await wait(.66); if i == 3: p.tween_dark(0.0, 1.0, .5)
+	for i in 9:
+		Snd.play("tread%d" % (i % 8), p.eye() + Vector3(-.15, -1.45, .1 * (i % 2)), -1.0, "World", 1.0, .92); await wait(.66)
+		if i == 3: p.tween_dark(0.0, 1.0, .5)
+		if i == 6: stir.now("board2", HOLD_UP + Vector3(.3, -1.4, 0), 6.0)                                 # and the landing, after you have left it
 	_be_at("box"); Snd.play("sock2", Vector3(0, .05, 0), 0.0); await wait(.6); Snd.play("sock3", Vector3(0, .05, 0), 0.0); p.tween_dark(1.0, 0.0, .8); await wait(1.5); Snd.play("tread5", Cellar.step_at(9), 3.0, "World", 1.5); p.pulse = 92.0
-	await wait(2.0); m.life = 19.0; await _strike(); await _burnt_out()
+	await wait(1.7); stir.now("shuf0", Cellar.step_at(9) + Vector3(.5, 0, 0), 6.0); await wait(1.5); stir.where = "above"; m.life = 19.0; await _strike(); await _burnt_out(); stir.where = ""
 
 ## In the dark: the telephone down here rings, and somebody upstairs picks it up as well.
 func _somebody_answers() -> void:
-	await wait(.7); _ringing = true; _ring(); await _answered(12.0); Snd.play("extension", handset, 2.0); await wait(.8); await say("r_5", handset); Snd.play("man_in", handset, 0.0); await wait(1.4)
-	await say("h_1", handset, 5.0); await wait(.4); await say("r_6", handset); await say("r_7", handset); Snd.play("extension", handset, -2.0); await wait(.8); Snd.play("man_line", handset, 3.0); await wait(3.4); Snd.play("extension", handset, 3.0); await wait(.4); _hang_up(); p.pulse = 104.0; await wait(1.0)
+	await wait(.6); stir.now("far_shuf1", Vector3(2.4, 2.6, 1.2), 5.0); await wait(1.2); _ringing = true; _ring(); await _answered(12.0); Snd.play("extension", handset, 2.0); await wait(.8); await say("r_5", handset); Snd.play("man_in", handset, 0.0); await wait(1.4)
+	await say("h_1", handset, 5.0); await wait(.4); await say("r_6", handset); await say("r_7", handset); Snd.play("extension", handset, -2.0); await wait(.8); Snd.play("man_line", handset, 3.0); await wait(3.4); Snd.play("extension", handset, 3.0); await wait(.4); _hang_up(); p.pulse = 104.0; await wait(.8)
+	stir.now("far_drag", Vector3(-1.6, 2.6, .9), 9.0); await wait(3.0); await _halted(); stir.now("far_plate", Vector3(-1.0, 2.6, .6), 10.0); await wait(1.9)                              # something heavy, and then something that was in the way
 	for i in 4: await _halted(); Snd.play("board%d" % (i % 3), Vector3(-1.0, 2.5, .6).lerp(Vector3(4.6, 2.5, .8), i / 3.0), 3.0, "World", 1.4); await wait(.95)
 	Snd.play("bedroom_knob", cellar.door.global_position + Vector3(0, 1, -.4), 5.0); await wait(.8); Snd.play("bedroom_door", cellar.door.global_position + Vector3(0, 1, -.4), 5.0, "World", 1.0, 1.15); tween(2.6, func(v): cellar.door.rotation.y = -PI * .5 + v, 0.0, 1.35); await wait(1.7)
 	await say("h_2", Vector3(4.4, 3.8, -.1), 9.0); await wait(1.0); await say("h_3", Vector3(4.2, 3.7, -.1), 9.0); await wait(1.2)
@@ -123,47 +130,54 @@ func _somebody_answers() -> void:
 ## 4. Between the ceiling and the stairs.
 func _on_the_stairs() -> void:
 	him.be("stand", Cellar.step_at(10), -PI * .5); him.stare = true
-	for i in range(9, 4, -1): await _tread(i, 1.05)
-	await wait(.6); await _strike(); _breathes(null, 2.0); await _burnt_out()
+	for i in range(9, 4, -1):
+		if i == 7: stir.now("bricks0", Cellar.step_at(i) + Vector3(0, 1.0, -.4), 5.0)
+		await _tread(i, 1.05)
+	await wait(.6); stir.where = "him"; await _strike(); stir.where = ""; _breathes(null, 2.0); await _burnt_out()
 
 ## In the dark: he comes down the rest of them, and right up to you.
 func _he_brings_one() -> void:
 	await wait(.5)
 	for i in range(4, 0, -1): await _tread(i, .95)
-	him.position.y = 0.0; await steps(Vector3(.62, 0, .34), 3, .8, 2.0); him.face_you(); him.tilt = .12; p.pulse = 116.0; await wait(.7)
+	him.position.y = 0.0; await steps(Vector3(1.20, 0, .10), 1, .8, 3.0); await _halted(); cellar.jars_fall(); Snd.play("jars_fall", Vector3(1.12, .5, -.30), 4.0, "World", 1.0); p.pulse = 124.0; for h in p.hands: h.buzz(.4, .06)
+	await wait(3.0); await _halted(); stir.now("on_glass0", Vector3(1.1, .02, 0), 5.0); await wait(1.0); await _halted(); stir.now("on_glass1", Vector3(.95, .02, .15), 5.0); await wait(.5)                   # in his socks
+	await steps(Vector3(.62, 0, .34), 2, .8, 2.0); him.face_you(); him.tilt = .12; p.pulse = 116.0; await wait(.7)
 	await say("h_4", him.head, 5.0); board.he_pulls(); await wait(1.0); board.offer(); await wait(.9); Snd.play("robe0", him, 1.0); him.rotation.y = PI
-	await steps(Vector3(-.62, 0, .30), 3, .75, 2.0); await steps(Vector3(-1.05, 0, -1.10), 3, .8, 2.0); await _halted(); Snd.play("chair_drawn", Vector3(-1.62, .2, -1.5), 6.0, "World", 1.2); cellar.put_chair(Vector3(SEAT.x, 0, SEAT.z), AWAY); await wait(2.4); him.be("sit", SEAT, AWAY); him.nod = .10; Snd.play("chair_sat", SEAT, 4.0, "World", 1.2); await wait(1.3)
+	await steps(Vector3(-.62, 0, .30), 3, .75, 2.0); await steps(Vector3(-1.05, 0, -1.10), 3, .8, 2.0); await _halted(); Snd.play("chair_drawn", Vector3(-1.62, .2, -1.5), 6.0, "World", 1.2); cellar.put_chair(Vector3(SEAT.x, 0, SEAT.z), AWAY); await wait(2.4); him.be("sit", SEAT, AWAY); him.nod = .10; Snd.play("chair_sat", SEAT, 4.0, "World", 1.2); await wait(1.0); cellar.tin_goes(); await wait(.5)
 
 ## 5. There is a new fuse on the bench, and somebody on the chair.
-func _in_the_chair() -> void: await _strike(); await _burnt_out(); p.pulse = 108.0
+func _in_the_chair() -> void: await _strike(); cellar.tin_comes(); await _burnt_out(); p.pulse = 108.0
 
 ## In the dark: Ruth again. Somebody does not want you to say anything.
 func _ruth_again() -> void:
-	await wait(.6); Snd.play("chair_sat", SEAT, 5.0, "World", 1.2, 1.1); him.gone(); await wait(.9); _ringing = true; _ring(); await _answered(12.0)
-	await say("r_8", handset); await wait(.4); await say("r_9", handset); await wait(1.3); await say("r_10", handset); await wait(1.5); Snd.play("shush", p.cam.global_transform * Vector3(-.13 * _side, .0, .03), 5.0, "World", .35); p.pulse = 124.0; await wait(1.3); Snd.play("r_11", handset, 3.0); await wait(.9)
+	await wait(.6); Snd.play("chair_sat", SEAT, 5.0, "World", 1.2, 1.1); him.gone(); await wait(.8); stir.now("scurry0", Vector3(-1.2, .05, .5), 4.0); await wait(1.2); _ringing = true; _ring(); await _answered(12.0)
+	stir.now("shuf2", Vector3(-1.3, .05, 1.0), 5.0); await say("r_8", handset); stir.now("drags0", Vector3(.2, .05, 1.7), 6.0); await wait(.6); await say("r_9", handset); stir.now("shuf4", Vector3(.9, .05, 1.0), 6.0); await wait(1.5)
+	await say("r_10", handset); stir.now("small1", Vector3(-.05, .95, -.32), 5.0); await wait(1.0); stir.now("shuf3", Vector3(-.40 * _side, .05, .45), 6.0); await wait(1.2); Snd.play("shush", p.cam.global_transform * Vector3(-.13 * _side, .0, .03), 5.0, "World", .35); p.pulse = 124.0; await wait(1.3); Snd.play("r_11", handset, 3.0); await wait(.9)
 	Snd.play("cord_pulled", handset, 5.0, "World", .4); _hang_up(); for h in p.hands: h.buzz(.5, .08)
-	await wait(1.4); board.he_fits()
+	await wait(1.0); stir.now("pipe2", Vector3(.4, 1.93, -.30), 6.0); await wait(1.6); await _halted(); board.he_fits(); await wait(.4)
 	for i in 3: Snd.play("sock%d" % i, Vector3(-.35 - .1 * i, .05, .1 - .55 * i), 2.0, "World", 1.0); await wait(.7)
-	_he_looks_round(); await wait(1.0)
+	await _halted(); stir.now("bricks1", Vector3(-.32, 1.3, -.66), 6.0); _he_looks_round(); await wait(1.5); stir.where = "him"
 
 ## 6. He looks round the corner of the wall, an arm's length away.
 func _round_the_corner() -> void:
-	await _strike(); _breathes(null, 3.0); await _burnt_out(); await wait(1.0)
+	await _strike(); stir.where = ""; _breathes(null, 3.0); await _burnt_out(); await wait(1.0)
 	if not _blown:                                                                                       # he does it for you, and for as long as it holds you hear how close he is
 		him.held.clear(); him.be("reach", Vector3(.62, 0, -.12), PI); him.rotation.y = PI + .35; him.stare = true; him.tilt = .14; board.he_pushes(); await wait(.2); await _it_blows()
-	await wait(1.6)
+	await wait(1.1); him.gone(); stir.now("scurry1", Vector3(-.9, .05, .5), 8.0); await wait(1.5); stir.now("drags1", Vector3(.6, .3, 1.9), 9.0); await wait(1.2)
+	cellar.shelf_falls(); Snd.play("shelf_falls", Vector3(.4, .4, .95), 4.0, "World", 1.1); p.pulse = 140.0; await wait(.62); for h in p.hands: h.buzz(.9, .35)
+	await wait(3.6); stir.now("scurry0", Vector3(1.0, .05, .5), 7.0); await wait(2.0)
 
 ## 7. The last one. And then one more.
 func _let_me() -> void:
-	p.pulse = 132.0; m.may = false; him.held.clear(); him.be("stand", Vector3(1.0, 0, .5), 0.0); him.face_you(); him.stare = true; him.tilt = .10; await wait(.8); m.brittle = true; m.want = true; await _until(func(): return m.broke, 24.0)
-	m.want = false; m.may = false; await wait(1.7); await steps(BESIDE, 2, .8, 2.0); him.be("reach", BESIDE, 0.0); him.face_you(); him.stare = true; him.wide = .60; him.nod = .16; Snd.play("robe1", him.head, 0.0); await wait(1.0)
+	p.pulse = 132.0; m.may = false; him.held.clear(); him.be("stand", Vector3(1.04, 0, .08), 0.0); him.face_you(); him.stare = true; him.tilt = .10; stir.where = "room"; await wait(.8); m.brittle = true; m.want = true; await _until(func(): return m.broke, 24.0)
+	stir.where = ""; m.want = false; m.may = false; await wait(2.2); await steps(BESIDE, 2, .8, 2.0); him.be("reach", BESIDE, 0.0); him.face_you(); him.stare = true; him.wide = .60; him.nod = .16; Snd.play("robe1", him.head, 0.0); await wait(1.0)
 	Snd.play("box_few", _his_hand(), 4.0, "World", .5); await wait(1.0); await say("h_5", him.head, 5.0); await wait(.3)
 	Snd.play("match_light3", _his_hand(), 5.0, "World", .6); _his_stick.visible = true; _his_flame.flare(); _his = 1.0; var l := Snd.play("match_loop", _his_flame, -6.0, "World", .5); p.pulse = 140.0; await wait(4.4)
 	tween(1.6, func(v): _closer = v, 0.0, 1.0); await wait(1.9); Snd.play("blow", him.head, 4.0, "World", .5); await wait(.28); _his = 0.0; _his_flame.goes_out(); Snd.stop(l); _his_mat.set_shader_parameter("ember", .7); tween(.8, func(v): _his_mat.set_shader_parameter("ember", v), .7, 0.0)
 	await wait(1.4); await say("h_6", p.cam.global_transform * Vector3(.05, 0, -.10), 5.0); await wait(.5); Snd.play("robe0", him, 2.0); him.gone(); m.visible = false; await wait(2.2)
 	# and there it is: light, nobody, and the door at the top of the stairs
 	board.he_pushes(true); await wait(.35); Snd.play("light_on", Cellar.LAMP, 2.0); for v in [.5, .0, .25, .0, .8, .3, 1.0]: _bulb = v; await wait(.07)
-	p.pulse = 96.0; await wait(3.6); cellar.door.rotation.y = -PI * .5; Snd.play("bedroom_shut", Vector3(4.7, 3.4, -.1), 10.0, "World", 1.6); await wait(1.3); Snd.play("key_turns", Vector3(4.7, 3.3, -.1), 9.0, "World", 1.6); p.pulse = 120.0; await wait(1.5)
+	p.pulse = 96.0; await wait(5.8); cellar.door.rotation.y = -PI * .5; Snd.play("bedroom_shut", Vector3(4.7, 3.4, -.1), 10.0, "World", 1.6); await wait(1.3); Snd.play("key_turns", Vector3(4.7, 3.3, -.1), 9.0, "World", 1.6); p.pulse = 120.0; await wait(1.5)
 	Snd.play("lamp_click", Vector3(4.6, 3.6, -.1), 6.0, "World", 1.6); _bulb = 0.0; await wait(1.6); p.breathing = false; p.tween_dark(0.0, 1.0, .8); p.pulse = 0.0; await wait(1.4)
 var _closer := 0.0
 
@@ -174,7 +188,7 @@ func _across() -> void:
 	Snd.play("lamp_click", street.position + Vector3(0, 1.4, -1.2), -20.0)
 	for i in 4: _windows(range(i + 1)); await wait(.55)
 	await say("r_12", street.position + Vector3(.55, 1.45, .35), 4.0); await wait(1.0); _waves = true; him.be("wave", street.position + WAVER, 0.0); await wait(1.1); await say("r_13", street.position + Vector3(.55, 1.45, .35), 4.0); await wait(3.4)
-	p.tween_dark(0.0, 1.0, 1.8); Snd.stop_all(2.0); await wait(2.2)
+	p.tween_dark(0.0, 1.0, 1.8); await wait(1.5); Snd.play("far_plate", street.position + Vector3(-.6, 0, -8.2), 14.0, "World", 1.2); await wait(1.6); Snd.stop_all(1.2); await wait(1.4)
 var _waves := false
 
 # ---------------------------------------------------------------- where you are
@@ -319,6 +333,7 @@ func _build() -> void:
 	m.spat.connect(func(): _halt = .9); board.up.connect(_it_blows)
 	him = Him.new(); add_child(him); him.setup(p, func(id): return _mat(id)); _his_flame = Flame.new(); add_child(_his_flame); _his_flame.setup(1.0)
 	_his_mat = m.stick_mat.duplicate(); _his_stick = MeshInstance3D.new(); add_child(_his_stick); _his_stick.mesh = m.stick.mesh; _his_stick.material_override = _his_mat; _his_stick.layers = 2; _his_stick.visible = false
+	add_child(stir); stir.him = him; stir.room = AABB(Vector3(-2.2, .06, -.4), Vector3(3.9, 1.0, 2.2)); stir.lit = func() -> bool: return m.fire > 0.0 or _halt > 0.0 or _lamp_on > .3 or _bulb > .25 or _his > 0.0 or _at == "street"
 	_loops = {"rain": Snd.play("window_rain_loop", Vector3(-1.8, 1.4, -1.4), -8.0, "World", 1.0), "clock": Snd.play("clock_loop", CLOCK, -12.0, "World", 1.0)}
 
 func _mat(id: String, shade := "", tint := Vector3.ONE) -> ShaderMaterial:
@@ -399,8 +414,9 @@ func _jump_to() -> void:
 	m.life = 19.0; _be_at("box"); cellar.door.rotation.y = -PI * .5 + 1.35
 	if from in ["home", "legs", "fuse"]: return
 	board.he_pulls(); board.offer(); cellar.put_chair(Vector3(SEAT.x, 0, SEAT.z), AWAY)
-	if from == "chair": him.be("sit", SEAT, AWAY); him.nod = .10; return
+	cellar.jars_fall()
+	if from == "chair": him.be("sit", SEAT, AWAY); him.nod = .10; cellar.tin_goes(); return
 	if from == "again": return
 	board.he_fits()
 	if from == "corner": _he_looks_round(); return
-	_blown = true; board.burnt = true
+	cellar.shelf_falls(); _blown = true; board.burnt = true

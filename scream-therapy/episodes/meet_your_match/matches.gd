@@ -71,12 +71,12 @@ func setup(who: Player, mat: Material) -> void:
 		if k == "full": full = m
 		if k == "few": few = m
 	all.free(); few.visible = false; box.global_transform = _on_lap(HOME)
-	stick_mat = ShaderMaterial.new(); stick_mat.shader = load("res://episodes/meet_your_match/stick.gdshader"); stick = MeshInstance3D.new(); stick.mesh = _wood(); stick.material_override = stick_mat; stick.layers = 2; add_child(stick); stick.visible = false; stick.extra_cull_margin = .05
+	stick_mat = ShaderMaterial.new(); stick_mat.shader = load("res://episodes/meet_your_match/stick.gdshader"); stick = MeshInstance3D.new(); stick.mesh = wood(); stick.material_override = stick_mat; stick.layers = 2; add_child(stick); stick.visible = false; stick.extra_cull_margin = .05
 	flame = Flame.new(); add_child(flame); flame.setup(1.0)
 	sparks_mat = ShaderMaterial.new(); sparks_mat.shader = load("res://episodes/meet_your_match/sparks.gdshader"); var q := QuadMesh.new(); q.size = Vector2(.13, .13); sparks = Build.mesh(self, q, Vector3.ZERO, sparks_mat); sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sparks.visible = false; sparks.extra_cull_margin = .2
 
 ## A splint 2 mm square with a drop on the end.
-func _wood() -> ArrayMesh:
+static func wood() -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var rings := []
 	for i in 17: rings.append([lerpf(0.0, LONG - .0040, i / 16.0), .0011, .0])
 	for q in [[LONG - .0044, .0013], [LONG - .0034, .0018], [LONG - .0020, .0020], [LONG - .0007, .0016], [LONG, .0006]]: rings.append([q[0], q[1], 1.0])

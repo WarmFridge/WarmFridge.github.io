@@ -77,9 +77,9 @@ def cellar():
     # ---- a shelf at the end of it, with what people keep
     for yy in (1.40,): k.box((1.06, yy, FACE + .095), (.62, .024, .190), 'old', .003, 0); [k.tube([V(x, yy - .012, FACE + .16), V(x, yy - .13, FACE + .006), V(x, yy - .012, FACE + .006)], .006, 'iron', 6) for x in (.80, 1.32)]
     for x, r_, h, m in ((.82, .034, .115, 'jam'), (.90, .031, .100, 'jam2'), (.98, .036, .130, 'jam'), (1.27, .036, .125, 'jam2')):
-        with k.at(T(x, 1.412, FACE + .085 + .02 * rs.rand())): k.lathe([(.0, h + .008), (r_ * .82, h + .006), (r_ * .84, h - .010), (r_ * .80, h - .012)], 'tin_c', 18); k.lathe([(r_ * .78, h - .012), (r_, h - .030), (r_, .008), (r_ * .92, .0), (.0, .0)], m, 18, 50)
+        with k.node('jars' if x > .95 else 'mesh'), k.at(T(x, 1.412, FACE + .085 + .02 * rs.rand())): k.lathe([(.0, h + .008), (r_ * .82, h + .006), (r_ * .84, h - .010), (r_ * .80, h - .012)], 'tin_c', 18); k.lathe([(r_ * .78, h - .012), (r_, h - .030), (r_, .008), (r_ * .92, .0), (.0, .0)], m, 18, 50)
     with k.at(T(1.14, 1.412, FACE + .10)): canister(k, .060, .15, 'tin_a')
-    with k.at(T(1.05, 1.412, FACE + .08)): k.lathe([(.0, .20), (.010, .20), (.011, .16), (.026, .125), (.027, .004), (.024, .0), (.0, .0)], 'jam', 16)
+    with k.node('jars'), k.at(T(1.05, 1.412, FACE + .08)): k.lathe([(.0, .20), (.010, .20), (.011, .16), (.026, .125), (.027, .004), (.024, .0), (.0, .0)], 'jam', 16)
     # ---- behind the wall: the boiler, the coal, and a small iron door in the brickwork
     with k.at(T(-2.42, 0, -2.90)):
         k.lathe([(.0, 1.42), (.10, 1.415), (.24, 1.36), (.315, 1.27), (.330, 1.18), (.332, 1.165), (.322, 1.15), (.322, .30), (.336, .285), (.336, .255), (.322, .24), (.322, .10), (.36, .08), (.36, .0), (.0, .0)], 'boiler', 30, 40)
@@ -98,7 +98,7 @@ def cellar():
             k.box((0, .30, 0), (.50, .58, .44), 'ply', .003, 1); [k.box((sx * .245, .30, sz * .215), (.028, .60, .028), 'crate', .003, 1) for sx in (-1, 1) for sz in (-1, 1)]; [k.box((0, y_, sz * .222), (.50, .030, .006), 'tin_c', .001, 0) for y_ in (.02, .585) for sz in (-1, 1)]; [k.box((sx * .252, y_, 0), (.006, .030, .44), 'tin_c', .001, 2) for y_ in (.02, .585) for sx in (-1, 1)]
     chest(-2.55, 1.85, .1); chest(-1.98, 1.95, -.12)
     with k.at(T(-2.50, .60, 1.84) @ R('y', .3)): k.box((0, .13, 0), (.42, .26, .30), 'case', .012, 0); k.box((0, .13, .152), (.06, .03, .006), 'brass', .002, 0); [k.box((s * .15, .13, 0), (.024, .264, .306), 'strap', .001, 1) for s in (-1, 1)]
-    with k.at(T(.60, 0, 2.05)):                                                                        # shelves with paint
+    with k.node('paint'), k.at(T(.60, 0, 2.05)):                                                       # shelves with paint
         for x in (-.62, .62): [k.box((x, .85, z), (.040, 1.70, .040), 'old', .004, 1) for z in (-.16, .16)]
         for y_ in (.16, .62, 1.10, 1.56): k.box((0, y_, 0), (1.28, .026, .36), 'old', .003, 0)
         for j, y_ in enumerate((.173, .633, 1.113, 1.573)):
@@ -132,6 +132,48 @@ def cellar():
     see = [(x, y_, z) for x in (-.25, .2) for y_ in (1.15, 1.45, 1.68) for z in (-.15, .15)] + [(HEAD + .5, UP + yy, -.14) for yy in (1.2, 1.6)] + [(-.8, 1.5, -.3), (.9, 1.5, .3)]
     k.bake('dark_cellar', 2048, mats, 44, .016, eyes=see, away=.35, walls=shell(), loose=('chair', 'bulb'))
 def brass_(t): return iron(t, .10)
+
+def wreck():
+    """What is lying about afterwards: the jars off the shelf over the bench, the shelves with the paint, and one tin that rolls."""
+    k = Kit(); rs = np.random.RandomState(31); y = BENCH[4]
+    def shard(at, r, m, tip=.35):
+        n = rs.randint(3, 6); a = np.sort(rs.rand(n)) * tau; c = [V(np.cos(q) * r * rs.uniform(.5, 1.2), 0, np.sin(q) * r * rs.uniform(.5, 1.2)) for q in a]
+        with k.at(T(*at) @ R('y', rs.rand() * tau) @ R('x', rs.uniform(-tip, tip)) @ R('z', rs.uniform(-tip, tip))): k.loft([[q + V(0, dy, 0) for q in c][::-1] for dy in (0., .0028)], m, (True, True), 50, grain=0)
+    def spill(c, r, m, n=22, seed=0, long=1.):
+        P = [[V(c[0] + np.cos(a) * r * t * long * (1 + .55 * (fbm(V(np.cos(a) * 1.7, np.sin(a) * 1.7, seed)[None], 3)[0] - .4)), c[1] + .0045 * np.sqrt(max(1 - t ** 4, 0)) + .0004, c[2] + np.sin(a) * r * t * (1 + .55 * (fbm(V(np.cos(a) * 1.7, np.sin(a) * 1.7, seed)[None], 3)[0] - .4))) for a in np.arange(n + 1) / n * tau] for t in (0., .4, .75, .93, 1.)]
+        k.grid(P, m, 40); k.grid([[q + V(0, .0006, 0) for q in r_] for r_ in P], m, 40, flip=True)
+    def lid(at, r): 
+        with k.at(T(*at) @ R('y', rs.rand() * 6) @ R('x', rs.uniform(-.2, .2))): k.lathe([(.0, .012), (r * .96, .011), (r, .006), (r, .0), (r * .97, .0), (r * .94, .009), (.0, .010)], 'tin_c', 18)
+    with k.node('smash'):                                                                              # some of it on the bench, most of it on the floor at the end of it
+        spill((.965, y, -.330), .085, 'jam', seed=2, long=1.15); k.loft([[V(.93 + x * w, yy, -.2385 + .003 * z) for x, z in ((-1, 0), (-.5, 1), (.5, 1), (1, 0))] for yy, w in ((y - .004, .024), (y - .05, .013), (y - .13, .008), (y - .19, .010), (y - .205, .004))], 'jam', (True, True), 40, grain=0)
+        for i in range(17): a, q = rs.rand() * tau, rs.rand() ** .6 * .13; shard((min(.965 + np.cos(a) * q, 1.085), y + .004 + rs.rand() * .004, np.clip(-.335 + np.sin(a) * q * .7, -.42, -.250)), rs.uniform(.007, .020), 'glass')
+        lid((.845, y + .001, -.275), .031)
+        spill((1.16, .001, -.16), .150, 'jam', seed=5, long=.9); spill((1.34, .001, -.33), .105, 'jam2', seed=8)
+        for i in range(58): a, q = rs.rand() * tau, rs.rand() ** .7 * .46; shard((1.17 + np.cos(a) * q, .004 + rs.rand() * .005, -.16 + np.sin(a) * q * .8), rs.uniform(.006, .026) * (1.15 - q), 'glass')
+        for c in ((1.10, .004, -.10), (1.31, .004, -.30)):                                                # the bottoms stay in one piece
+            with k.at(T(*c) @ R('y', rs.rand() * 6) @ R('x', .25)):
+                P = [[V(np.cos(a) * r_, h * (1 if j < 3 else .35 + .65 * abs(np.sin(a * 2.5 + c[0] * 9))), np.sin(a) * r_) for a in np.arange(23) / 22 * tau] for j, (r_, h) in enumerate(((.0, .003), (.032, .003), (.036, .010), (.036, .052)))]; k.grid(P, 'glass', 40); k.grid([[q * V(.95, 1, .95) + V(0, .0015, 0) for q in r_] for r_ in P], 'glass', 40, flip=True)
+        lid((1.02, .002, -.02), .034); lid((1.44, .002, -.08), .034)
+    def tins(at, n, s=1.):
+        for i in range(n):
+            x, z = at(i); r_ = rs.uniform(.045, .080) * s; h = r_ * rs.uniform(1.9, 2.4); m = ('tin_a', 'tin_b', 'tin_c')[rs.randint(3)]
+            with k.at(T(x, r_ if rs.rand() < .72 else 0, z) @ R('y', rs.rand() * tau) @ (R('x', np.pi / 2) if rs.rand() < .72 else R('y', 0))): canister(k, r_, h, m)
+    with k.node('wreck'):                                                                              # flat on its face, a step from your heels
+        with k.at(T(.60, .16, 2.10) @ R('y', .05) @ R('x', -1.50) @ T(0, 0, .02)):
+            for x in (-.62, .62): [k.box((x, .85, z), (.040, 1.70, .040), 'old', .004, 1) for z in (-.16, .16)]
+            for y_, t in ((.16, .0), (.62, .10), (1.10, -.05), (1.56, .16)):
+                with k.at(T(0, y_, 0) @ R('z', t)): k.box((0, 0, 0), (1.24, .026, .36), 'old', .003, 0)
+        spots = [(-.62, .52), (-.36, .70), (-.86, .30), (-.30, .33), (-1.12, .62), (-.52, 1.05), (.10, .36), (.42, .33), (1.34, .50), (1.52, .84), (1.40, 1.25), (-.95, 1.05), (-.20, 1.30), (-1.35, .15), (-.72, -.12), (-1.25, -.40), (.25, .90), (.62, 1.25), (.90, .80), (.30, 1.62), (1.0, 1.60), (-.46, -.38)]
+        for i, (x, z) in enumerate(spots):
+            r_ = rs.uniform(.048, .078); h = r_ * rs.uniform(1.9, 2.4); m = ('tin_a', 'tin_b', 'tin_c')[rs.randint(3)]; up = i in (3, 9, 13)
+            with k.at(T(x, 0 if up else r_ + .001, z) @ R('y', rs.rand() * tau) @ (R('y', 0) if up else R('x', np.pi / 2) @ T(0, -h / 2, 0))): canister(k, r_, h, m)
+        for c, r_, m, s_ in (((-.44, .001, .16), .20, 'wet', 3), ((-.70, .001, .28), .13, 'wet', 4), ((1.30, .001, .66), .16, 'wet2', 6), ((-1.02, .001, .82), .15, 'wet2', 9)): spill(c, r_, m, 30, s_, 1.35)
+        for x, z, a in ((-.05, .52, .4), (-.98, .48, 1.9)):
+            with k.at(T(x, .010, z) @ R('y', a)): k.box((0, 0, 0), (.36, .018, .060), 'crate', .003, 0)
+    k.pivot['tin'] = V(8, 0, 0)
+    with k.node('tin'), k.at(T(8, 0, 0) @ R('x', np.pi / 2) @ T(0, -.062, 0)): canister(k, .056, .124, 'tin_b')
+    mats = dict(old=old(), crate=old((.300, .230, .150), .5), steel=iron((.20, .20, .20), .12), tin_a=paint((.17, .22, .15), .6, (.27, .27, .26), .8, .42), tin_b=paint((.36, .13, .09), .55, (.27, .27, .26), .8, .42), tin_c=tin((.31, .31, .30), .55), jam=flat((.095, .022, .020), .07, .25, .9), jam2=flat((.13, .105, .040), .07, .25, .9), glass=flat((.52, .60, .56), .04, .1, 0), wet=flat((.135, .012, .010), .06, .35, 0), wet2=flat((.27, .255, .205), .08, .25, 0))
+    k.bake('dark_wreck', 1024, mats, 40, .010, eyes=[(x, y_, z) for x in (-.25, .2) for y_ in (1.3, 1.68) for z in (-.1, .15)] + [(1.0, 1.5, .4)], away=.35, walls=shell(), loose=('tin',))
 
 # ---------------------------------------------------------------- the breaker box, on its own because you stand with your nose in it. The origin is the middle of the board, on the wall
 SLOTS = (-.235, -.165, -.095, -.025); SLOT_Y = -.005
@@ -200,4 +242,4 @@ def shade():
     json.dump(dict(span=span, walls=[[w[0], w[1], *[list(map(float, q)) for q in w[2:5]], w[5], w[6], list(map(float, w[7])), *at[i]] for i, w in enumerate(W)]), open(os.path.join(HERE, '..', 'episodes', 'meet_your_match', 'cellar.json'), 'w')); print('dim', span, im[got].min(), im[got].mean())
 
 if __name__ == '__main__':
-    for k_ in sys.argv[1:] or ['cellar', 'fuse', 'shade']: globals()[k_]()
+    for k_ in sys.argv[1:] or ['cellar', 'wreck', 'fuse', 'shade']: globals()[k_]()

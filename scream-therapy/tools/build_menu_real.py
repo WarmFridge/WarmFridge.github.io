@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The sound of the room with the windows: an old record playing somewhere else in the house, strings under it, and something real behind every window.
-Usage: python3 tools/build_menu_real.py [record strings windows shut house spills needles desk]"""
+Usage: python3 tools/build_menu_real.py [record strings windows shut house spills dark needles desk]"""
 import sys, os, json
 import numpy as np
 from scipy.signal import fftconvolve
@@ -82,8 +82,8 @@ def shut():
     s = 15; x = zeros(s); [at_loop(x, bp(cut(193059, a, d, .82, a=.12, d=.25), 900, 5200), at, .45) for a, d, at in ((.7, 2.9, 1.2), (6.9, 3.4, 7.4))]                     # needles: a drill at the end of a corridor, and steel on a tray
     [at_loop(x, cut(406270 + k % 4, 0, .16, 1.35 + .1 * k, a=.0008, d=.1), at, .5) for k, at in enumerate((5.6, 5.75, 6.3, 12.8, 13.3))]; put_out('w_needles_loop', through(x, 2600, 1.3, .5))
     s = 15; x = ring(cut(201613, 1., 15.8), s, 1.) + .35 * ring(lp(cut(345793, .2, 7.6, .7), 1500), s, 1.); put_out('w_holes_loop', through(x, 2400, .4, .2))             # holes: a hive in the wall
-    s = 16; x = zeros(s); [at_loop(x, lp(cut(352627, a, d, .62, a=.3, d=.5), 1500), at, .8) for a, d, at in ((4.4, 1.6, 1.), (4.4, 1.6, 5.2), (4.4, 1.5, 9.3))]             # the dark: a match, then whoever blew it out
-    at_loop(x, cut(237391, .0, .9, .95), 12.4, .55); [at_loop(x, cut(*q, .8, tidy=True, a=.05), at, .55) for q, at in (((248258, .07, 1.), 3.6), ((164494, .87, .75), 8.1))]; put_out('w_dark_loop', through(x, None, .7, .25))
+    s = 16; x = .30 * ring(lp(cut(256862, 2., 22.), 380), s, 2.); [at_loop(x, lp(cut(117512, .02, .09, .55 + .04 * (k % 2), a=.001, d=.06), 1500), .5 + k, .16) for k in range(16)]             # the dark: a clock, boards, and nothing else
+    [at_loop(x, cut(*q, .8, tidy=True, a=.05), at, .55) for q, at in (((248258, .07, 1.), 3.6), ((164494, .87, .75), 8.1))]; put_out('w_dark_loop', through(x, None, .7, .25))
     s = 17; x = zeros(s); at_loop(x, cut(336606, .02, 1.5, .9), .6, .35); [at_loop(x, cut(157263, .0, 1.5, 2 ** (n / 12), a=.001, d=.8), at, g) for n, at, g in ((-3, 2.6, .5), (0, 3.2, .5), (4, 3.8, .5), (0, 4.4, .45), (-3, 5.1, .5), (-4, 5.9, .5), (-4, 6.9, .4), (-3, 8.3, .4))]      # clowns: a musical box that gives up, and a laugh from the next room
     at_loop(x, lp(cut(184616, .1, 1.4, .86), 1700), 11.2, .42); put_out('w_clowns_loop', through(x, 3200, 1.1, .4))
     s = 15; x = zeros(s); [at_loop(x, cut(387215, a, d, 1.15, a=.35, d=.5), at, g) for a, d, at, g in ((0., 2.6, 1., .7), (2.4, 3.2, 6.2, .9))]; [at_loop(x, cut(406089, a, d, .8, a=.3, d=.5), at, .32) for a, d, at in ((.5, 1.7, 4.2), (2.2, 1.9, 11.2))]; at_loop(x, lp(cut(426815, .3, 3.6, .5, a=.6, d=.9), 2600), 9.2, .3); put_out('w_snakes_loop', through(x, 4200, .4, .18))
@@ -115,6 +115,11 @@ def spills():
     for k in range(5): add(x, hp(cut(390858, .3 + .1 * k, 1.1, .45, tidy=True, a=.1, d=.4), 200), .4 + .9 * k, .7)
     grit = hp(lp(cut(426815, .2, 4., 1.6, a=.3, d=1.), 7000), 1800); add(x, grit, .8, .35); add(x, grit[::-1], 2.6, .3); put_out('spill_brick', wet(x, .8, .2))
     x = zeros(1.6); add(x, lp(cut(400997, .02, .9, .8), 500), 0, 1.2); add(x, cut(421478, .055, .5, .8, a=.0008), 0, .6); add(x, cut(379407, .01, .25, .7), .02, .5); put_out('m_thud', wet(x, 1.1, .3))
+
+def dark():
+    """A gust that takes the lamp, and a door somewhere that it opens. And what a match sounds like when it lands."""
+    d = 5.3; x = zeros(d); y = hp(cut(256862, 5.6, 3.2), 120); add(x, y * np.interp(np.arange(len(y)) / SR, (0, .28, .7, 3.2), (.1, 1.4, .5, .0)), 0, 1.2); add(x, cut(113173, .4, 2., 1.1, a=.2, d=1.2), .05, .3); add(x, lp(cut(379288, .2, 3.6, .72, a=.3, d=.8), 1800), 1.0, .42); add(x, lp(cut(400997, .02, .9, .8), 420), 4.55, .8); put_out('spill_dark', wet(x, .7, .2))
+    x = zeros(.22); add(x, hp(cut(137081, 0, .16, 1.9, a=.0005, d=.05), 500), 0, 1.); put_out('m_tick', x)
 
 def needles():
     """The syringes. What hits what, when and how hard comes out of the fall itself (tools/needle_fall.json, written by fall_menu_needles.gd)."""

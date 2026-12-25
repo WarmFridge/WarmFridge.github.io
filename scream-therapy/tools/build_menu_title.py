@@ -81,8 +81,8 @@ def word():
 
 NAMES = [('Claustrophobia', 'Dead to the World', 'About 5 minutes, lying down'), ('Thalassophobia', 'Out of Your Depth', 'About 7 minutes, sitting down'), ('Acrophobia', 'The Bigger They Are...', 'About 7 minutes, standing up'),
          ('Entomophobia', 'No Vacancy', 'About 4 minutes, walking around'), ('Ornithophobia', 'Birds of a Feather...', 'About 9 minutes, standing up'), ('Trypanophobia', 'The Eye of the Needle', 'About 9 minutes, sitting down'),
-         ('Trypophobia', 'Hole in One', 'About 6 minutes, sitting down')] + [(n, '', 'Not open yet') for n in
-         ('Nyctophobia', 'Coulrophobia', 'Ophidiophobia', 'Arachnophobia', 'Scopophobia')]
+         ('Trypophobia', 'Hole in One', 'About 6 minutes, sitting down'), ('Nyctophobia', 'Meet Your Match', 'About 6 minutes, standing up')] + [(n, '', 'Not open yet') for n in
+         ('Coulrophobia', 'Ophidiophobia', 'Arachnophobia', 'Scopophobia')]
 def names():
     """Twelve boards in two columns, 1.12 m by .28 m each. Red: the name. Green: the small print. Blue: how worn the paint is."""
     w, h = 1024, 256; out = np.zeros((h * 6, w * 2, 3)); px = w / 1.12
