@@ -20,6 +20,7 @@ static func hold(kind: String, left: bool) -> Transform3D:
 		"hook": return Transform3D(Basis(Vector3(0, 0, s), Vector3(-s, 0, 0), Vector3(0, -1, 0)), BAR + Vector3(-s * .036, 0, 0))                        # by the eye, the mouth past your thumb
 		"clapper": return _lay(Basis(Vector3(0, s, 0), Vector3(-s, 0, 0), Vector3(0, 0, 1)), "clapper", Vector3(0, -.050, 0))                           # like a hammer: the boards past your thumb, and they open the way you swing
 		"torch": return _lay(Basis(Vector3(0, -s, 0), Vector3(0, 0, 1), Vector3(-s, 0, 0)), "torch", Vector3(0, 0, .032))                                 # the light past your thumb, the switch on top
+		"syringe": return _lay(Basis(Vector3(0, -s, 0), Vector3(0, 0, 1), Vector3(-s, 0, 0)), "syringe", Vector3(0, 0, .118))                             # the needle past your thumb
 		"phone": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "phone", Vector3(0, 0, -.0318))                               # the ear end by your thumb, both cups looking out of the hand
 	return Transform3D(Basis.IDENTITY, BAR)
 static func _lay(b: Basis, kind: String, at: Vector3) -> Transform3D: return Transform3D(b, middle(STICKS[kind][0], STICKS[kind][1]) - b * at)
@@ -49,7 +50,7 @@ static func round_a(high: float, wide: float, corner: float) -> PackedVector3Arr
 static func middle(high: float, wide: float) -> Vector3: return Vector3(0, -.018 - high, -.095 + wide)
 
 ## The sticks there are: [half as high, half as wide, corner].
-const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007]}
+const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007], "syringe": [.0078, .0078, .0078]}
 static func fingers(kind: String) -> PackedVector3Array: return SHAPE[kind] if SHAPE.has(kind) else round_a(STICKS[kind][0], STICKS[kind][1], STICKS[kind][2])
 
 ## So that it does not jump into your hand but settles there. Call taken() once, and then this on every frame.

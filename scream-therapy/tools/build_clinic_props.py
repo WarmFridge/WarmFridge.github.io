@@ -6,9 +6,9 @@ import numpy as np
 from hard import *
 from hard import OUT
 from build_motel_props import rrect, slab, bowl, hinge, knob, pull, china, greasy, gloss, plated, steel, load_tris
-ROOM = (-1.90, 1.90, -3.30, 1.10); TALL = 2.70; DOOR = (-1.52, -.68, 2.06); SKY = (-.45, .45, -1.75, -.95)            # the door in the front wall, the roof light
+ROOM = (-1.90, 1.90, -3.30, 1.10); TALL = 2.70; DOOR = (-1.52, -.68, 2.06); SKY = (-.45, .45, -1.75, -.95); WINDOW = (-1.10, -.20, 1.12, 1.96)            # the door in the front wall, the roof light
 SEAT = [(x, y, z) for x in (-.25, 0, .25) for y in (1.05, 1.25, 1.45) for z in (-.25, 0, .2)]
-tau = 2 * np.pi
+tau = 2 * np.pi; HAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'art/covered_by_your_grace.ttf')
 
 def quad(a, b, c, d): a, b, c, d = (np.asarray(q, float) for q in (a, b, c, d)); return [(a, b, c), (a, c, d)]
 def shell():
@@ -95,8 +95,12 @@ def room():
         k.rod((.36, 1.12, .06), (.72, 1.12, .06), .007, 'chrome', 10); [k.rod((x, 1.12, .0), (x, 1.12, .062), .008, 'chrome', 10) for x in (.37, .71)]
         k.grid([[V(x, 1.128 - abs(t_) * (.40 if t_ > 0 else .34), .06 + (.012 if t_ > 0 else -.012) + .010 * np.sin(x * 40 + t_ * 5) * min(abs(t_) * 3, 1)) for x in np.linspace(.40, .66, 16)] for t_ in np.linspace(-1, 1, 17)], 'towel', 70); k.parts[-1]['stay'] = True
     # ---- prints: the eye in section, how to wash your hands
-    for x, y, z, w_, h_, ry, m in ((r, 1.62, -.62, .46, .62, -np.pi / 2, 'section'), (l, 1.62, -1.22, .34, .46, np.pi / 2, 'colour'), (1.30, 1.50, f, .30, .42, 0, 'wash')):
+    for x, y, z, w_, h_, ry, m in ((l, 1.66, -.42, .46, .62, np.pi / 2, 'section'), (.88, 1.62, f, .33, .42, 0, 'photo'), (l, 1.62, -1.22, .34, .46, np.pi / 2, 'colour'), (1.30, 1.50, f, .30, .42, 0, 'wash')):
         with k.at(T(x, y, z) @ R('y', ry)): k.trim([(-w_ / 2, -h_ / 2), (-w_ / 2, h_ / 2), (w_ / 2, h_ / 2), (w_ / 2, -h_ / 2)], [(0, 0), (0, .012), (-.004, .017), (-.012, .016), (-.016, .008), (-.016, 0)], 'wood', True)
+    k.box((.88, 1.372, f + .003), (.17, .030, .004), 'brass', .001, 0); [k.bolt((.88 + x, 1.372, f + .005), (0, 0, 1), .0022, 'brass') for x in (-.078, .078)]
+    # ---- the window in the right wall. There is another room like this one
+    with k.at(T(r, (WINDOW[2] + WINDOW[3]) / 2, (WINDOW[0] + WINDOW[1]) / 2) @ R('y', -np.pi / 2)):
+        a, h = (WINDOW[1] - WINDOW[0]) / 2, (WINDOW[3] - WINDOW[2]) / 2; k.trim([(-a, -h), (-a, h), (a, h), (a, -h)], [(.004, .0), (.004, .016), (-.012, .024), (-.050, .024), (-.058, .018), (-.060, .0)], 'paint', True); k.box((0, -h - .072, .030), (2 * a + .16, .024, .075), 'paint', .005, 0)
     # ---- the roof light
     x0, x1_, z0_, z1_ = SKY; H = TALL
     for a, b_ in (((x0, z0_), (x1_, z0_)), ((x1_, z0_), (x1_, z1_)), ((x1_, z1_), (x0, z1_)), ((x0, z1_), (x0, z0_))):
@@ -257,7 +261,7 @@ def loupes():
 def draw():
     """strap: origin on top of the arm rest, in the middle of the wrist, which lies along z. wings: like the syringe, the point at the origin, everything else behind it along +z.
     stand: origin on the floor under the hook. pointer: turns about its origin, straight up is nothing. bag: only the clamp and the ports, the bag itself is drawn by the script."""
-    k = Kit(); k.pivot = {'wings': V(3, 0, 0), 'stand': V(5, 0, 0), 'pointer': V(5, 1.02, .034), 'ports': V(7, 0, 0)}
+    k = Kit(); k.pivot = {'wings': V(3, 0, 0), 'stand': V(5, 0, 0), 'pointer': V(5, 1.02, .034), 'ports': V(7, 0, 0), 'band': V(9, 0, 0)}
     arc = lambda q: [(-.056 - q, -.060), (-.057 - q, -.020), (-.053 - q, .006), (-.040 - q * .8, .030 + q * .4), (-.018, .0475 + q), (.0, .0500 + q), (.018, .0475 + q), (.040 + q * .8, .030 + q * .4), (.053 + q, .006), (.057 + q, -.020), (.056 + q, -.060)]
     path = curve([V(x, y, 0) for x, y in arc(0)], 4); up = lambda i: (lambda d: V(-d[1], d[0], 0) / np.linalg.norm(d[:2]))(path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)])
     k.loft([[path[i] + up(i) * h + V(0, 0, z) for z, h in ((-.020, .0004), (-.0205, .0022), (-.018, .0036), (.018, .0036), (.0205, .0022), (.020, .0004))] for i in range(len(path))], 'strap', (True, True), 50)
@@ -266,8 +270,15 @@ def draw():
         k.trim([(-.013, -.024), (-.013, .024), (.013, .024), (.013, -.024)], [(0, .002), (0, .006), (-.004, .006), (-.004, .002)], 'chrome', True) if False else None
         with k.at(R('x', -np.pi / 2)): k.trim([(-.014, -.025), (-.014, .025), (.014, .025), (.014, -.025)], [(0, .003), (0, .0075), (-.0042, .0075), (-.0042, .003)], 'chrome', True)
         k.rod((-.013, .0075, 0), (.015, .0078, 0), .0014, 'chrome', 8)
-    k.tube([V((.0325 + .004 * np.cos(q * 2)) * np.cos(q), .0245 + (.0285) * np.sin(q), -.0315 + .002 * np.sin(q)) for q in np.arange(40) / 40 * tau], .0042, 'tourniquet', 9, closed=True, up=(0, 0, 1))      # a rubber tube, tied tight
-    k.tube(curve([V(-.012, .053, -.031), V(-.020, .066, -.036), V(-.034, .062, -.046), V(-.047, .046, -.050)], 4), .0040, 'tourniquet', 8); k.tube(curve([V(-.012, .053, -.032), V(-.004, .067, -.040), V(.010, .064, -.053), V(.020, .050, -.060)], 4), .0040, 'tourniquet', 8)
+    with k.node('band'), k.at(T(9, 0, 0)):                                                                 # a strip of rubber pulled tight above the wrist, one end tucked under in a loop
+        def strip(P, ups, w): k.loft([[p + V(0, 0, -w) , p + u * .0011 + V(0, 0, -w), p + u * .0011 + V(0, 0, w), p + V(0, 0, w)] for p, u in zip(P, ups)], 'latex', (True, True), 40)
+        a = np.arange(61) / 60 * tau + np.pi / 2; P = [V(.0555 * np.cos(q) * (1 + .03 * np.sin(q * 3)), .0215 + .0405 * np.sin(q), .0010 * np.sin(q * 5)) for q in a]; strip(P, [V(np.cos(q), np.sin(q), 0) for q in a], .0105)
+        def ribbon(C, w, tw=0.):
+            C = curve(C, 6); U = []
+            for i in range(len(C)): d = C[min(i + 1, len(C) - 1)] - C[max(i - 1, 0)]; d /= np.linalg.norm(d); U.append(V(-d[1], d[0], 0) / max(np.hypot(d[0], d[1]), 1e-6))
+            strip(C, U, w)
+        ribbon([V(.012, .0625, 0), V(.002, .0700, .001), V(-.012, .0860, .003), V(-.027, .0930, .004), V(-.035, .0850, .004), V(-.028, .0735, .003), V(-.012, .0665, .001), V(.004, .0635, 0)], .0085)
+        ribbon([V(-.004, .0630, .001), V(.012, .0690, .002), V(.030, .0700, .004), V(.050, .0610, .007), V(.064, .0440, .009)], .0090)
     with k.node('wings'), k.at(T(3, 0, 0)), k.fine(2.2):
         k.rod((0, 0, .0026), (0, 0, .0215), .00048, 'steel', 10, .0001); k.tube([V(0, 0, 0), V(0, .00016, .0012), V(0, 0, .0027)], [.00004, .00030, .00048], 'steel', 10); k.rod((0, 0, .0200), (0, 0, .0400), .0021, 'blue', 14, .0006); k.rod((0, 0, .0395), (0, 0, .0480), .0014, 'clear', 10)
         for s in (-1, 1):
@@ -292,7 +303,7 @@ def draw():
             if i % 6 == 0: d.text((c + .335 * W * np.cos(a), c + .335 * W * np.sin(a)), str(i // 6 * 100), fill=(28, 24, 22), font=letters(30), anchor='mm')
         a0 = -90 + 360 * 27 / 72; d.arc((.02 * W, .02 * W, .98 * W, .98 * W), a0, 210, fill=(168, 26, 20), width=20); d.text((c, c + .15 * W), 'STOP AT 450', fill=(168, 26, 20), font=letters(28), anchor='mm'); d.text((c, c - .15 * W), 'g', fill=(28, 24, 22), font=letters(34), anchor='mm')
     clear = flat((.62, .64, .60), .18, 0, .3)
-    k.bake('clinic_draw', 1024, dict(strap=(leather, lambda g: .0006 * fbm(g.w * 260, 3)), stitch=flat((.36, .30, .20), .8), chrome=plated(.35), tourniquet=rubber((.050, .085, .10), .45), steel=steel((.60, .60, .59), .10), blue=flat((.045, .16, .42), .30, 0, .3), clear=clear, rubber=rubber((.035, .034, .033), .4), tin=enamel((.60, .62, .56), .45), face=image((512, 512, face), .35, .6), red=flat((.45, .03, .02), .4)), 48, .008, .10, loose=('pointer',))
+    k.bake('clinic_draw', 1024, dict(strap=(leather, lambda g: .0006 * fbm(g.w * 260, 3)), stitch=flat((.36, .30, .20), .8), chrome=plated(.35), latex=flat((.30, .47, .53), .42, 0, .45), steel=steel((.60, .60, .59), .10), blue=flat((.045, .16, .42), .30, 0, .3), clear=clear, rubber=rubber((.035, .034, .033), .4), tin=enamel((.60, .62, .56), .45), face=image((512, 512, face), .35, .6), red=flat((.45, .03, .02), .4)), 48, .008, .10, loose=('pointer', 'band'))
 
 def mishap():
     """What nobody wants to need. leg_a, leg_b: tweezers, the points at the origin, joined at z .118, where each leg turns. dish: a kidney dish, origin under its middle."""
@@ -309,6 +320,49 @@ def mishap():
         def bean(r, y, n=44): return [V((r * (1 + .10 * np.cos(2 * a)) * np.cos(a)) * 1.55, y, r * np.sin(a) * (1 - .22 * np.sin(a)) + .020 * np.cos(a) ** 2) for a in np.arange(n) / n * tau]
         k.loft([bean(.034, .0012), bean(.044, .0022), bean(.051, .012), bean(.057, .034), bean(.0615, .0362), bean(.0615, .0352), bean(.0560, .0320), bean(.0500, .011), bean(.043, .0006), bean(.034, .0)][::-1], 'steel', (True, True), 40)
     k.bake('clinic_mishap', 512, dict(steel=steel((.60, .60, .59), .22)), 48, .010, .10, loose=('leg_a', 'leg_b', 'dish'))
+
+def next_door():
+    """What belongs to this morning. reveal: the lining of the window in the right wall, where it stands. coat, hat: each hangs from its origin. shade: a lamp, its rim round the origin. signal: the box with the red glass that goes with your button."""
+    k = Kit(); k.pivot = {'coat': V(6, 0, 0), 'hat': V(8, 0, 0), 'shade': V(10, 0, 0), 'signal': V(12, 0, 0)}; r = ROOM[1]; z0, z1, y0, y1 = WINDOW; zc, yc = (z0 + z1) / 2, (y0 + y1) / 2
+    with k.node('reveal'):
+        for y, s in ((y0, -1), (y1, 1)): k.box((r + .045, y + s * .008, zc), (.094, .016, z1 - z0 + .03), 'paint', .002, 2)
+        for z, s in ((z0, -1), (z1, 1)): k.box((r + .045, yc, z + s * .008), (.094, y1 - y0 + .03, .016), 'paint', .002, 1)
+        for y in (y0 + .012, y1 - .012): k.box((r + .052, y, zc), (.024, .024, z1 - z0), 'paint', .004, 2)
+        for z in (z0 + .012, z1 - .012): k.box((r + .052, yc, z), (.024, y1 - y0, .024), 'paint', .004, 1)
+    with k.node('coat'), k.at(T(6, 0, 0)):
+        N = 72; rows = []; soft = lambda a, b, x: float(np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1)))
+        for t in np.r_[np.linspace(0, .12, 8), np.linspace(.15, 1, 26)]:
+            y = .030 - 1.06 * t; w = np.interp(t, (0, .035, .10, .17, .45, 1), (.055, .085, .150, .182, .196, .262)); d = np.interp(t, (0, .05, .16, .5, 1), (.050, .070, .092, .100, .120)); ring_ = []
+            for i in range(N):
+                a = i / N * tau; c, q = np.cos(a), np.sin(a); f_ = soft(.12, .75, t); u = c; fold = .017 * f_ * np.sin(u * 13 + 1.2 * np.sin(t * 4)) + .009 * f_ * np.sin(u * 27 + 2 + t * 3) + .010 * soft(.02, .3, t) * (1 - f_) * np.sin(u * 20 + t * 9); lap = .010 * (1 if .02 < u < .5 else 0)
+                front = max(q, 0) ** .7; x = w * c * (1 + .05 * f_ * np.sin(t * 17 + c * 2)); z = .006 + d * front + (fold + lap) * front * (1 if q > 0 else 0); ring_.append(V(x, y + .012 * f_ * np.sin(c * 5 + 1) - (.02 * (1 - abs(c)) if t < .04 else 0), z))
+            rows.append(ring_)
+        k.loft(rows, 'tweed', (True, True), 75); k.parts[-1]['stay'] = True
+        for s in (-1, 1):                                                                                  # the sleeves hang empty
+            P = [V(s * .135, -.085, .050), V(s * .178, -.150, .052), V(s * .205, -.270, .060), V(s * .214, -.420, .074), V(s * .222, -.560, .070), V(s * .230, -.700, .060)]; q = curve(P, 5); L = len(q); R_ = [np.interp(i / (L - 1), (0, .12, .4, .8, 1), (.040, .062, .060, .052, .056)) * (1 + .05 * np.sin(i * 1.7) * np.sin(i * .53 + s)) for i in range(L)]
+            k.tube(q, R_, 'tweed', 18, True, 80, (0, 0, 1), .62); k.parts[-1]['stay'] = True; [k.rod((s * .230 + s * .046, -.66 - .018 * i, .066), (s * .230 + s * .052, -.66 - .018 * i, .066), .0062, 'horn', 10) for i in range(3)]
+        for s in (-1, 1):                                                                                  # the collar turned over, and the lapels
+            A = [V(s * .010, .040, .020), V(s * .060, .030, .034), V(s * .088, -.012, .066), V(s * .070, -.080, .118), V(s * .034, -.200, .146), V(s * .012, -.300, .146)]; B = [V(s * .014, .000, .040), V(s * .082, -.016, .060), V(s * .128, -.060, .098), V(s * .126, -.130, .126), V(s * .078, -.220, .142), V(s * .014, -.306, .148)]
+            a, b = curve(A, 4), curve(B, 4); m_ = [(p + q) / 2 + V(0, 0, .010) for p, q in zip(a, b)]; k.grid([a, m_, b][::-s], 'tweed', 75); k.parts[-1]['stay'] = True; k.grid([[p - V(0, 0, .004) for p in u] for u in ([a, m_, b][::s])], 'tweed', 75)
+            k.box((s * .125, -.600, .118), (.130, .050, .010), 'tweed', .004, 0)
+        for y in (-.36, -.50, -.64): k.rod((.018, y, .118), (.018, y, .134), .0115, 'horn', 14)
+        k.tube(curve([V(-.02, .022, .010), V(-.012, .044, .004), V(.012, .044, .004), V(.02, .022, .010)], 4), .0022, 'horn', 6); k.box((.142, -.560, .124), (.052, .058, .0012), 'card', 0, 0, R('z', .12))
+    with k.node('hat'), k.at(T(8, 0, 0)):
+        def wob(p): a = np.arctan2(p[:, 2], p[:, 0]); q = p.copy(); q[:, 0] *= 1.13; h = clamp((p[:, 1] - .012) / .10, 0, 1); q[:, 1] -= .034 * h ** 3 * np.exp(-(p[:, 2] / .030) ** 2); q[:, 2] *= 1 - .20 * h * (p[:, 0] > .02) * np.exp(-((p[:, 1] - .085) / .04) ** 2); q[:, 1] += .016 * (np.hypot(p[:, 0], p[:, 2]) > .100) * np.cos(2 * a + np.pi) + .006 * np.sin(a * 3); return q
+        with k.at(T(0, -.090, .022) @ R('x', np.pi / 2 - .22)): k.lathe([(.0, .112), (.045, .112), (.070, .106), (.082, .088), (.087, .050), (.089, .010), (.094, .003), (.120, .002), (.141, .006), (.143, .003), (.140, -.001), (.094, -.003), (.086, .006), (.080, .060), (.0, .075)], 'felt', 48, 60, wob); k.lathe([(.0885, .036), (.0915, .034), (.0925, .008), (.0890, .006)], 'band', 48, 40, wob)
+    with k.node('shade'), k.at(T(10, 0, 0)): k.lathe([(.012, .150), (.030, .148), (.034, .110), (.060, .085), (.120, .045), (.150, .0), (.152, -.004), (.148, -.003), (.117, .040), (.058, .078), (.030, .100), (.0, .104)], 'enamel', 40, 50); k.rod((0, .14, 0), (0, 1.2, 0), .0035, 'cable', 7)
+    with k.node('signal'), k.at(T(12, 0, 0)): k.box((0, 0, .018), (.090, .130, .036), 'tinbox', .004, 1); turned(k, [(.030, .044), (.034, .042), (.036, .034), (.030, .034)], 'brass', 28); [k.bolt((x, y, .036), (0, 0, 1), .003, 'brass') for x in (-.036, .036) for y in (-.056, .056)]
+    def weave(c0, c1):
+        B = cloth(c0)
+        def c(g): C, r, z = B[0](g); p = g.q; w = step(-.3, .3, np.sin((p[:, 0] + np.abs((p[:, 2] * 55) % 2 - 1) * .008) * 1500)); return mix(C, np.asarray(c1) * (.6 + .6 * fbm(p * 30, 3))[:, None], w * .55), r, z
+        return (c, *B[1:])
+    k.bake('clinic_next', 1024, dict(paint=gloss((.60, .625, .56), .30), tweed=weave((.150, .115, .080), (.090, .085, .085)), horn=flat((.050, .030, .018), .3, 0, .5), card=flat((.70, .64, .48), .85, 0, .5), felt=cloth((.085, .075, .068), 1400.), band=cloth((.030, .026, .028), 2200., .7), enamel=enamel((.42, .47, .44), .4), cable=rubber(), tinbox=paint((.56, .55, .46), .3, rust=.5), brass=brass(shine=.4)), 40, .012, .25, loose=('reveal', 'coat', 'hat', 'shade', 'signal'))
+
+def photo():
+    """Dr. Amory, thirty one years ago or so. Taken with dev/photo.gd, printed here."""
+    from PIL import Image, ImageFilter; im = Image.open(os.environ['PHOTO']).convert('L'); w, h = im.size; im = im.crop(((w - int(h * .775)) // 2, 0, (w + int(h * .775)) // 2, h)).resize((620, 800), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.0)); a = np.asarray(im, float) / 255; y, x = np.mgrid[:800, :620]; q = np.stack([x / 90., y / 90., 0 * x], -1).reshape(-1, 3); n = fbm(q, 5).reshape(800, 620); g = np.random.RandomState(2)
+    a = np.clip((a - .04) * 1.08, 0, 1) ** .95; v = np.hypot((x - 310) / 380., (y - 380) / 480.); a = a * (1.06 - .42 * v ** 2) + g.randn(800, 620) * .022 + .05 * (n - .45); a = .07 + .86 * np.clip(a, 0, 1); c = a[..., None] * np.array([1.0, .925, .80]); c = c * (1 - .20 * np.clip((n - .55) * 5, 0, 1))[..., None]
+    m = np.maximum(np.maximum(26 - x, x - 594), np.maximum(26 - y, y - 774)) > 0; c[m] = (np.array([.80, .755, .65]) * (.8 + .4 * n[..., None]))[m]; Image.fromarray(np.round(np.clip(c, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, 'clinic_photo.png'), optimize=True)
 
 def bag(im, d):
     """The label on the bag of blood, and the printing on the plastic."""
@@ -375,6 +429,7 @@ def form(im, d):
     d.text((46, 372), 'To be treated:', fill=(50, 44, 40), font=letters(26)); d.rectangle((60, 430, 130, 500), outline=(50, 44, 40), width=4); d.rectangle((60, 540, 130, 610), outline=(50, 44, 40), width=4); d.text((160, 440), 'RIGHT eye', fill=(40, 34, 30), font=letters(40)); d.text((160, 550), 'LEFT eye', fill=(40, 34, 30), font=letters(40))
     d.line((66, 572, 90, 606), fill=(20, 30, 110), width=9); d.line((90, 606, 146, 520), fill=(20, 30, 110), width=9); d.ellipse((146, 536, 400, 616), outline=(150, 24, 20), width=6)
     for i in range(6): d.line((46, 700 + i * 42, W - 46, 700 + i * 42), fill=(160, 152, 138), width=2)
+    from PIL import ImageFont; pen = lambda z: ImageFont.truetype(HAND, z); [d.text((x, y), t, fill=(24, 32, 104), font=pen(z)) for x, y, t, z in ((214, 146, 'A. Pell', 44), (214, 238, 'cannot see', 40), (214, 286, 'needles', 40), (60, 652, '9.30 this morning', 42), (60, 694, 'given.  he moved.', 42))]
 
 if __name__ == '__main__':
     for q in sys.argv[1:] or ['room', 'chair', 'mask', 'rest', 'tools', 'loupes', 'prints', 'shade']: globals()[q]()

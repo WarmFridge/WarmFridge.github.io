@@ -85,7 +85,7 @@ func _process(dt: float) -> void:
 			var h := p.hands[i]; var s := 1.0 if i == 0 else -1.0
 			var b := Basis(Vector3(-1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, 1)).rotated(Vector3.RIGHT, -.35)
 			if h.left: b = b * Basis.from_scale(Vector3(-1, 1, 1))
-			h.set_meta("pose", Transform3D(b, p.eye() + Vector3(hand.x * s, hand.y, hand.z) + (Vector3(sin(_t * .7) * .03, 0, sin(_t * 7.0 + i * 2.0) * .055) if claw else Vector3.ZERO)))
+			h.set_meta("pose", Transform3D(p.global_basis.orthonormalized() * b, p.eye() + p.global_basis.orthonormalized() * Vector3(hand.x * s, hand.y, hand.z) + (Vector3(sin(_t * .7) * .03, 0, sin(_t * 7.0 + i * 2.0) * .055) if claw else Vector3.ZERO)))
 			h.set_meta("curl", .62 if claw else (1.15 if _t < grip else .25)); h.set_meta("hold", _t < grip)
 	if not walk.is_empty(): var w := _along(walk); p.cam.position = Vector3(w[1], w[2], w[3])
 	for k in 2:
