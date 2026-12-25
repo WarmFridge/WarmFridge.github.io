@@ -36,6 +36,15 @@ float lift(vec2 p, float vein) {
 }
 float runs(vec4 a, float second) { float to = second < 0.25 ? bled.x : (second < 0.75 ? bled.y : bled.z); return a.g * smoothstep(to + 0.012, to - 0.012, a.b) * (0.86 + 0.55 * exp(-pow((to - a.b) / 0.045, 2.0)) * step(to, 0.97)); }
 #endif
+#ifdef HOLES
+#include "res://core/holes.gdshaderinc"
+varying vec3 at_rest;                                                            // the same spot on the open hand
+varying vec3 out_rest;
+varying vec3 side_v; varying vec3 up_v; varying vec3 long_v;                     // the three directions of the open hand, as this one is bent, seen from your eyes
+#endif
+#ifdef LENS
+#include "res://core/lens.gdshaderinc"
+#endif
 uniform vec4 bones[75];                                                         // three rows for each of the 25: from the open hand to this one, measured from the wrist
 void share(float k, float w, vec4 p, vec3 n, vec3 t, inout vec3 op, inout vec3 on, inout vec3 ot) {
 	if (w <= 0.0) return;
@@ -43,14 +52,26 @@ void share(float k, float w, vec4 p, vec3 n, vec3 t, inout vec3 op, inout vec3 o
 	op += w * vec3(dot(a, p), dot(b, p), dot(c, p)); on += w * vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)); ot += w * vec3(dot(a.xyz, t), dot(b.xyz, t), dot(c.xyz, t));
 }
 void vertex() {
-	float turn = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0; vec4 p = vec4(VERTEX, 1.0); vec3 op = vec3(0.0), on = vec3(0.0), ot = vec3(0.0);
+	float turn = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0; vec4 p = vec4(VERTEX, 1.0); vec3 rest_n = NORMAL, rest_t = TANGENT, op = vec3(0.0), on = vec3(0.0), ot = vec3(0.0);
 	share(CUSTOM0.x, CUSTOM1.x, p, NORMAL, TANGENT, op, on, ot); share(CUSTOM0.y, CUSTOM1.y, p, NORMAL, TANGENT, op, on, ot); share(CUSTOM0.z, CUSTOM1.z, p, NORMAL, TANGENT, op, on, ot); share(CUSTOM0.w, CUSTOM1.w, p, NORMAL, TANGENT, op, on, ot);
 	VERTEX = op / max(CUSTOM1.x + CUSTOM1.y + CUSTOM1.z + CUSTOM1.w, 0.001); NORMAL = normalize(on); TANGENT = normalize(ot); BINORMAL = cross(NORMAL, TANGENT) * turn;
+#ifdef HOLES
+	{ at_rest = p.xyz; vec3 n0 = normalize(rest_n), t0 = normalize(rest_t - n0 * dot(rest_t, n0)), b0 = cross(n0, t0), n1 = NORMAL, t1 = normalize(TANGENT - n1 * dot(TANGENT, n1)), b1 = cross(n1, t1); out_rest = n0; mat3 m = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX);
+	side_v = m * (n1 * n0.x + t1 * t0.x + b1 * b0.x); up_v = m * (n1 * n0.y + t1 * t0.y + b1 * b0.y); long_v = m * (n1 * n0.z + t1 * t0.z + b1 * b0.z); }
+#endif
+#ifdef LENS
+	{ vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; really = (VIEW_MATRIX * vec4(w, 1.0)).xyz; vec4 g = bigger(w); below = g.w; VERTEX = transpose(mat3(MODEL_MATRIX)) * (g.xyz - MODEL_MATRIX[3].xyz); }
+#endif
 #ifdef HURT
 	hq = (wound * (MODEL_MATRIX * vec4(VERTEX, 1.0))).xyz; if (tied > 0.5) VERTEX += NORMAL * egg(hq.xz) * 0.0092 * swell * smoothstep(-0.002, 0.006, hq.y);
 #endif
 }
 void fragment() {
+#ifdef LENS
+	float off; vec3 through = crossing(VERTEX, below, EYE_OFFSET, VIEW_MATRIX, off); if (off > 1.0) discard; DEPTH = in_glass(through, PROJECTION_MATRIX, FRAGCOORD.z); LIGHT_VERTEX = really; vec3 look_v = normalize(really - through);
+#elif defined(HOLES)
+	vec3 look_v = normalize(VERTEX - EYE_OFFSET);
+#endif
 	vec3 c = texture(tex_a, UV).rgb; vec3 r = texture(tex_r, UV).rgb; vec3 t = texture(tex_t, UV).rgb;
 	float l = dot(c, vec3(0.20, 0.55, 0.25)) / 0.150; float red = smoothstep(1.9, 3.2, c.r / max(c.g, 0.004)); l = mix(l, 0.85, red);      // no old cuts either
 	vec3 skin = mix(back * (1.0 - folds * t.b), front, t.r); skin = mix(skin, nails, t.g * 0.85);
@@ -78,6 +99,22 @@ void fragment() {
 		float s = splash > 0.0 ? b0.r * smoothstep(splash + 0.012, splash - 0.012, b0.g) : 0.0; float t0 = max(runs(a0, b0.a), s) * top; g += (vec2(runs(ax, b0.a), runs(az, b0.a)) * top - vec2(runs(a0, b0.a) * top)) * 0.00075;
 		c = in_blood(c, t0); wet = max(wet, max(smoothstep(0.06, 0.30, t0), hole));
 		vec3 up = (VIEW_MATRIX * vec4(transpose(mat3(wound)) * vec3(g.x, 0.0, g.y), 0.0)).xyz / e * top; NORMAL = normalize(NORMAL - (up - NORMAL * dot(up, NORMAL)));
+	}
+#endif
+#ifdef HOLES
+	{
+		vec2 uv = (at_rest.xz - holes_on.xy) / holes_on.zw; vec4 who = texture(holes_map, uv);
+		if (UV2.y < 0.5 && at_rest.y > -0.012 && uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
+			vec3 n = normalize(out_rest), tx = normalize(vec3(1.0, 0.0, 0.0) - n * n.x), tz = cross(tx, n), look = vec3(dot(look_v, side_v), dot(look_v, up_v), dot(look_v, long_v)); look = vec3(dot(look, tx), dot(look, tz), min(dot(look, n), -0.12)); float px = length(fwidth(at_rest)) * 0.7; vec3 turn = vec3(0.0, 0.0, 1.0); float halo = 0.0;
+			for (int k = 0; k < 2; k++) {
+				int i = int((k == 0 ? who.r : who.g) * 255.0 + 0.5); if (i >= MANY) continue; vec4 pit = pits[i], in_ = pits_in[i]; if (pit.z < 0.00005) continue;
+				vec3 o = at_rest - vec3(pit.x, pit.w, pit.y); vec3 at = vec3(dot(o, tx), dot(o, tz), 0.0); if (dot(at, at) > pit.z * pit.z * 20.0) continue;
+				Hole h = hole(at, look, pit.z, in_, fract(float(i) * 0.618), px); halo = max(halo, h.halo); turn.xy -= h.tilt * (1.0 - h.on);
+				if (h.on > 0.0) { c = mix(c, h.col * h.dark, h.on); turn = mix(turn, h.n, h.on); wet = max(wet, h.wet * h.on); tight = max(tight, h.on); }
+				c = mix(c, c * vec3(1.05, 0.50, 0.44), h.halo * (1.0 - h.on) * 0.75); tight = max(tight, h.halo * 0.6);
+			}
+			turn = normalize(turn); vec3 nr = tx * turn.x + tz * turn.y + n * turn.z; NORMAL = mix(NORMAL, normalize(side_v * nr.x + up_v * nr.y + long_v * nr.z), step(0.0005, dot(turn.xy, turn.xy)));
+		}
 	}
 #endif
 	ALBEDO = c * balance; NORMAL_MAP = mix(texture(tex_n, UV).rgb, vec3(0.5, 0.5, 1.0), UV2.y); NORMAL_MAP_DEPTH = 0.38 * (1.0 - 0.75 * max(wet, tight));
