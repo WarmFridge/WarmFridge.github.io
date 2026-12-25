@@ -20,5 +20,6 @@ void fragment() {
 #ifdef LENS
 	float off; vec3 through = crossing(VERTEX, below, EYE_OFFSET, VIEW_MATRIX, off); if (off > 1.0) discard; DEPTH = in_glass(through, PROJECTION_MATRIX, FRAGCOORD.z); LIGHT_VERTEX = really;
 #endif
+	if (determinant(mat3(MODEL_MATRIX)) < 0.0) NORMAL = -NORMAL;                       // the left hand is a mirrored right one
 	ALBEDO = texture(tex_a, UV).rgb; NORMAL_MAP = texture(tex_n, UV).rgb; ROUGHNESS = 0.7; SPECULAR = 0.3;
 }

@@ -80,8 +80,9 @@ def word():
     Image.fromarray((np.dstack([red, body]) * 255 + .5).astype(np.uint8), 'RGBA').save(os.path.join(ART, 'title_word_a.png'))
 
 NAMES = [('Claustrophobia', 'Dead to the World', 'About 5 minutes, lying down'), ('Thalassophobia', 'Out of Your Depth', 'About 7 minutes, sitting down'), ('Acrophobia', 'The Bigger They Are...', 'About 7 minutes, standing up'),
-         ('Entomophobia', 'No Vacancy', 'About 4 minutes, walking around'), ('Ornithophobia', 'Birds of a Feather...', 'About 9 minutes, standing up'), ('Trypanophobia', 'The Eye of the Needle', 'About 9 minutes, sitting down')] + [(n, '', 'Not open yet') for n in
-         ('Trypophobia', 'Nyctophobia', 'Coulrophobia', 'Ophidiophobia', 'Arachnophobia', 'Scopophobia')]
+         ('Entomophobia', 'No Vacancy', 'About 4 minutes, walking around'), ('Ornithophobia', 'Birds of a Feather...', 'About 9 minutes, standing up'), ('Trypanophobia', 'The Eye of the Needle', 'About 9 minutes, sitting down'),
+         ('Trypophobia', 'Hole in One', 'About 8 minutes, sitting down')] + [(n, '', 'Not open yet') for n in
+         ('Nyctophobia', 'Coulrophobia', 'Ophidiophobia', 'Arachnophobia', 'Scopophobia')]
 def names():
     """Twelve boards in two columns, 1.12 m by .28 m each. Red: the name. Green: the small print. Blue: how worn the paint is."""
     w, h = 1024, 256; out = np.zeros((h * 6, w * 2, 3)); px = w / 1.12
@@ -138,7 +139,7 @@ def consent():
     rule = lambda b, a, z, d=3: ink.__setitem__((slice(int(b * H), int(b * H) + d), slice(int(a * W), int(z * W))), .8)
     say(ink, 'SCREAM THERAPY', .0098, .118, font=BOLD, tr=.07); say(ink, 'Consent form', .0050, .153); rule(.172, .065, .935)
     b = .206
-    for part in (('This is meant to frighten you.',), ('You will be shut in, dropped, drowned,', 'crawled on, pecked at and injected.', 'Expect scares, needles, blood, death,', 'loud noises, the dark, flashing lights.'), ('Do not go in if you have epilepsy or a', 'weak heart, or if you are pregnant. This', 'is not for children.'),
+    for part in (('This is meant to frighten you.',), ('You will be shut in, dropped, drowned,', 'crawled on, pecked at, injected and full', 'of holes. Expect needles, blood, death,', 'loud noises, the dark, flashing lights.'), ('Do not go in if you have epilepsy or a', 'weak heart, or if you are pregnant. This', 'is not for children.'),
                  ('Make room around you. If you feel sick or', 'faint, sit down and take a break.'), ('To stop at any time, cover your eyes with', 'both hands, or hold B or Y.')):
         for t in part: say(ink, t, .0060, b, .070); b += .0335
         b += .0135

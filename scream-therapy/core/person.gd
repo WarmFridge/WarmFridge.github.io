@@ -30,7 +30,7 @@ var rest_later := false                  # let the arms hang
 var gown: MeshInstance3D
 var sleeves := {}
 var _sleeve := {}
-func dye(c: Color) -> void: for k in _sleeve: _sleeve[k].set_shader_parameter("tint", c)
+func dye(c: Color, white := false) -> void: for k in _sleeve: _sleeve[k].set_shader_parameter("tint", c); _sleeve[k].set_shader_parameter("bleach", float(white))
 ## Blood on the sleeves: how much of it is spattered, and how far it has run.
 func stain(spatter: float, run: float) -> void: for k in _sleeve: _sleeve[k].set_shader_parameter("spatter", spatter); _sleeve[k].set_shader_parameter("run", run)
 

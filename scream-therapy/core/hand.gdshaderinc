@@ -78,7 +78,7 @@ void vertex() {
 }
 void fragment() {
 #ifdef WRAP
-	{ float t = turns(at_rest); if (at_rest.z < -0.1035 || at_rest.z > 0.0 || t > wound_on || (at_rest.x < -0.0315 - 0.10 * max(-0.060 - at_rest.z, 0.0) && at_rest.z > -0.066 && at_rest.z < -0.018)) discard; }
+	{ float t = turns(at_rest); if (at_rest.z < -0.0970 || at_rest.z > 0.0 || t > wound_on || (at_rest.x < -0.041 && at_rest.z < -0.060) || (at_rest.x < -0.0315 - 0.10 * max(-0.060 - at_rest.z, 0.0) && at_rest.z > -0.066 && at_rest.z < -0.018)) discard; }
 #endif
 #ifdef LENS
 	float off; vec3 through = crossing(VERTEX, below, EYE_OFFSET, VIEW_MATRIX, off); if (off > 1.0) discard; DEPTH = in_glass(through, PROJECTION_MATRIX, FRAGCOORD.z); LIGHT_VERTEX = really; vec3 look_v = normalize(really - through);
@@ -143,7 +143,7 @@ void fragment() {
 	{
 		float s = turns(at_rest), e = fract(s), over = smoothstep(0.0, 0.10, e) * smoothstep(1.0, 0.96, e); vec2 th = vec2(atan(at_rest.x - 0.004, at_rest.y + 0.010) * 0.036, at_rest.z) * 1500.0; float weave = 0.5 + 0.25 * sin(th.x * 1.6) + 0.25 * sin(th.y * 1.6), crease = near_skin.a;
 		c = vec3(0.60, 0.575, 0.505) * (0.62 + 0.30 * over + 0.16 * weave + 0.10 * crease); float seep = 0.0, dry = 0.0; if (at_rest.y > -0.004) for (int k = 0; k < 6; k++) { vec4 q = seeps[k]; if (q.w <= 0.0) continue; float d = length(at_rest.xz - q.xy) / (q.z * (0.75 + 0.5 * near_skin.b)); seep = max(seep, smoothstep(1.0, 0.62, d) * q.w); dry = max(dry, exp(-pow((d - 0.96) * 6.0, 2.0)) * q.w); }
-		c = mix(c, vec3(0.30, 0.016, 0.012), seep * 0.92); c = mix(c, vec3(0.20, 0.018, 0.012), dry * 0.55 * smoothstep(0.1, 0.5, seep)); ALBEDO = c; wet = 0.35 * seep; tight = 1.0; NORMAL = normalize(NORMAL + long_v * (smoothstep(0.16, 0.0, e) - smoothstep(0.92, 1.0, e)) * 0.35);
+		c = mix(c, vec3(0.30, 0.016, 0.012), seep * 0.92); c = mix(c, vec3(0.20, 0.018, 0.012), dry * 0.55 * smoothstep(0.1, 0.5, seep)); ALBEDO = c; wet = 0.35 * seep; tight = 1.0; vec3 o = normalize(out_rest); NORMAL = normalize(side_v * o.x + up_v * o.y + long_v * o.z + long_v * (smoothstep(0.16, 0.0, e) - smoothstep(0.92, 1.0, e)) * 0.35);
 	}
 	ROUGHNESS = 0.92;
 #endif

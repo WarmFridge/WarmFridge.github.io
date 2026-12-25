@@ -16,7 +16,7 @@ const EPISODES := [
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With room to hold both arms straight out."},
 	{"name": "Trypanophobia", "skin": "", "about": "The Eye of the Needle. About nine minutes, sitting down.", "script": "res://episodes/eye_of_the_needle/eye_of_the_needle.gd", "window": "needle", "sound": "w_needles_loop",
 		"lying": false, "first": "Sit down.", "how": "Upright, with room to lean forward a little."},
-	{"name": "Trypophobia", "skin": "tan", "about": "Hole in One. About nine minutes, sitting down.", "script": "res://episodes/hole_in_one/hole_in_one.gd", "window": "holes", "sound": "w_holes_loop",
+	{"name": "Trypophobia", "skin": "tan", "about": "Hole in One. About eight minutes, sitting down.", "script": "res://episodes/hole_in_one/hole_in_one.gd", "window": "holes", "sound": "w_holes_loop",
 		"lying": false, "first": "Sit down.", "how": "Upright, with room for both hands on a table in front of you."},
 ]
 

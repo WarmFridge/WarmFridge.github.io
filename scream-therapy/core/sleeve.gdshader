@@ -7,6 +7,7 @@ uniform vec4 angles_a = vec4(0.14, 0.61, 1.08, 1.57); uniform vec2 angles_b = ve
 uniform mat4 arm; uniform mat4 clav; uniform mat4 chest;                        // from the straight arm to the person
 uniform float bend = 1.2; uniform float twist = 0.0; uniform float side = 1.0;
 uniform vec3 tint : source_color = vec3(1.0);
+uniform float bleach = 0.0;
 uniform float puff = 0.010;
 uniform float spatter = 0.0; uniform float run = 0.0;
 varying vec2 cloth; varying float lit; varying float inside;
@@ -27,7 +28,7 @@ void vertex() {
 	cloth = vec2(UV.x * 0.055, UV.y * 0.045); lit = p.w; COLOR.rgb = COLOR.rgb;
 }
 void fragment() {
-	float w = texture(weave, UV).r, w2 = texture(weave, UV * 0.23 + 0.4).r; vec3 c = COLOR.rgb * tint * (0.80 + 0.30 * w) * (0.82 + 0.30 * w2);
+	float w = texture(weave, UV).r, w2 = texture(weave, UV * 0.23 + 0.4).r; vec3 c0 = mix(COLOR.rgb, vec3(0.46 * pow(dot(COLOR.rgb, vec3(0.2, 0.6, 0.2)) / 0.052, 0.38)), bleach); vec3 c = c0 * tint * (0.80 + 0.30 * w) * (0.82 + 0.30 * w2);
 	if (!FRONT_FACING) c *= 0.35;
 	ROUGHNESS = 0.92; SPECULAR = 0.25; float o = smoothstep(0.05, 0.95, lit);
 	if (spatter > 0.0) { float b = spat(cloth * 1.1 + 0.37, spatter, run); c = in_blood(c, b); ROUGHNESS = mix(ROUGHNESS, 0.40, smoothstep(0.1, 0.5, b)); }

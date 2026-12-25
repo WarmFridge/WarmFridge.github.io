@@ -31,6 +31,7 @@ var real: PackedVector3Array             # joints in world space, closed round w
 var read: PackedVector3Array             # the joints as they are tracked, whatever you hold: only these can tell that you let go
 var shown: PackedVector3Array            # joints after collisions
 var speed := 0.0
+var stick := .045                        # a hand on a wall stays where it is until you have moved it this far
 var solids: Array[Callable] = []         # each takes a point and returns how far to push it, Vector3.ZERO if free
 var walls: Callable                      # a whole room, at any angle: takes a point and how near it may come, returns the way out
 var tracker: XRHandTracker
@@ -246,7 +247,7 @@ func _lean(c: Vector3, dt: float) -> void:
 		var n := push.normalized()
 		if _touching == Vector3.ZERO: _anchor = c; hit.emit(c + push, speed)
 		var gap := c - _anchor; gap -= n * gap.dot(n); var far := gap.length()
-		if far > .045: var over := far - .045; _anchor += gap / far * over; _slide += over; gap = gap / far * .045
+		if far > stick: var over := far - stick; _anchor += gap / far * over; _slide += over; gap = gap / far * stick
 		_touching = n; _shift = _shift.move_toward(_out_of_walls(push - gap), maxf(3.2, speed * 1.6) * dt)       # round a corner it slides, it never jumps
 		if _slide > .05: slid.emit(c + push, _slide); _slide = 0.0
 	for i in BONES: shown[i] = real[i] + _shift
@@ -340,7 +341,7 @@ func turned() -> Basis: return _palm(shown).orthonormalized()
 
 ## Back to an ordinary pair of hands between episodes.
 func reset() -> void:
-	solids.clear(); walls = Callable(); ghost = null; clasp = PackedVector3Array(); pinned = null; raw = 0.0; alive = 1.0; hurt(false); tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
+	solids.clear(); walls = Callable(); ghost = null; clasp = PackedVector3Array(); pinned = null; raw = 0.0; stick = .045; alive = 1.0; hurt(false); tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
 	for s in [hit, slid, scraped]:
 		for c in s.get_connections(): s.disconnect(c["callable"])
 

@@ -20,7 +20,7 @@ const TALL := 2.78
 const SIGN := 2.215                      # the middle of the name above each window
 const TOP := 2.42                        # the picture of the title hangs from here
 const ORDER: Array[int] = [11, 0, 10, 1, 9, 2, 8, 3, 7, 4, 6, 5]     # window number to wall, nearest the title first
-const LATER: Array[String] = ["w_holes_loop", "w_dark_loop", "w_clowns_loop", "w_snakes_loop", "w_spiders_loop", "w_watched_loop"]
+const LATER: Array[String] = ["w_dark_loop", "w_clowns_loop", "w_snakes_loop", "w_spiders_loop", "w_watched_loop"]
 
 var p: Player
 var episodes: Array = []
@@ -36,6 +36,7 @@ var _tell: Array[Callable] = []          # called each frame with (how awake 0..
 var _glass: Array[ShaderMaterial] = []   # what is behind each window
 var _signs: Array[ShaderMaterial] = []
 var _spills := {}
+var nest: ShaderMaterial                 # what somebody has filled the seventh window with
 var surgeon: Surgeon                     # behind the curtain of the window with the needles
 var _looking := -1
 var _held := false
@@ -311,6 +312,12 @@ func _window(i: int) -> void:
 			_glass.append(m); var l6 := Build.soft_light(n, Vector3(0, SILL + .72, .30), Color(.74, 1.0, .86), .5, 3.2); var g6 := glow(n, Vector3(.14, SILL + .84, .02), 2.0, Color(.46, .74, .58), .10)
 			_tell.append(func(k: float, t: float):
 				surgeon.tell(k, t); var on: float = m.get_shader_parameter("lamp") if m.get_shader_parameter("lamp") != null else 1.0; l6.light_energy = _up * (.95 + .75 * k) * on * (1.0 + 1.5 * surgeon.flood) * (1.0 + .015 * sin(t * 50.0)); g6.visible = _up > .5 and on > .5)
+
+		"holes":
+			var m := ShaderMaterial.new(); m.shader = load("res://menu/holes_window.gdshader"); nest = m
+			Build.panel(n, Vector3(0, SILL + H * .5, -.105), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m)
+			_glass.append(m); var l7 := Build.soft_light(n, Vector3(0, SILL + .60, .30), Color(1.0, .64, .28), .5, 3.0); var g7 := glow(n, Vector3(.08, SILL + .56, .02), 1.9, Color(.86, .50, .20), .08)
+			_tell.append(func(k: float, t: float): l7.light_energy = _up * (.62 + .60 * k) * (1.0 + .05 * sin(t * .9)); m.set_shader_parameter("awake", k); g7.visible = _up > .5)
 
 func _shuttered(i: int, pale: Material, trim: Material) -> void:
 	var n := _walls[ORDER[i]]; var r := RandomNumberGenerator.new(); r.seed = 40 + i; var s := Node3D.new(); n.add_child(s)

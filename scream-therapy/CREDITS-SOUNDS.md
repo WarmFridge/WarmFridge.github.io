@@ -332,6 +332,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [door open + creak - outside to inside.wav](https://freesound.org/s/398749/) | Anthousai |
 | [chips - crunch - short.wav](https://freesound.org/s/398764/) | Anthousai |
 | [jelly beans 01.wav](https://freesound.org/s/398886/) | Anthousai |
+| [jelly beans 02.wav](https://freesound.org/s/398893/) | Anthousai |
 | [squeaky door hinge open and close](https://freesound.org/s/398919/) | bowlingballout |
 | [151920_carroll27_exhale_mono.aif](https://freesound.org/s/398944/) | carroll27 |
 | [thunder - thunder roll 02.wav](https://freesound.org/s/399326/) | Anthousai |

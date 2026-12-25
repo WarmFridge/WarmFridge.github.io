@@ -3,7 +3,7 @@ extends Node3D
 ## What comes in when you open a window. A taste of the thing, and no more than that. Everything is in the window's own measure: x along the sill, y up from the floor, z into the room.
 
 const DROP := preload("res://menu/blow.gdshader")
-const LASTS := {"sea": 4.7, "neon": 4.7, "height": 4.5, "feather": 4.6, "brick": 5.2, "needle": 4.9}
+const LASTS := {"sea": 4.7, "neon": 4.7, "height": 4.5, "feather": 4.6, "brick": 5.2, "needle": 4.9, "holes": 5.0}
 
 var room: WindowRoom
 var kind := ""
@@ -23,11 +23,12 @@ func setup(of: WindowRoom, what: String) -> void:
 		"feather": _birds()
 		"brick": _cold()
 		"needle": _needles()
+		"holes": _holes()
 	visible = false; set_process(false)
 
 func go() -> void:
 	age = 0.0; visible = true; set_process(true)
-	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles"}[kind], global_transform * Vector3(0, sill + .3, .1), 3.0 if kind == "needle" else -1.0, "World", 1.7)
+	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles", "holes": "spill_holes"}[kind], global_transform * Vector3(0, sill + .3, .1), 3.0 if kind == "needle" else -1.0, "World", 1.7)
 	for h in room.p.hands: h.buzz(.5, .25)
 
 func _process(dt: float) -> void:
@@ -195,6 +196,33 @@ func _needles() -> void:
 				last.transform = Transform3D(B, at)
 				if u > 0.0 and p0.a > 0.0: blot.position = Vector3(at.x, .004, at.z); spot.set_shader_parameter("grown", .85 * (1.0 - exp(-u * 1.6)))
 		room.dim(1.0 - .62 * smoothstep(4.05, 4.5, t)))
+
+# ---------------------------------------------------------------- the holes
+
+## The wall opens round the window, one hole after another, and the ones who live in them let themselves fall.
+func _holes() -> void:
+	var m := ShaderMaterial.new(); m.shader = load("res://menu/holes_wall.gdshader"); var half := room.SIDE * .5 - .04
+	Build.panel(self, Vector3(0, 1.43, .0035), Vector2(half * 2.0, 2.56), Vector3.BACK, Vector3.UP, m).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var got: Node = load("res://art/skin_tools.glb").instantiate(); var grub: Mesh = (got.find_child("grub", true, false) as MeshInstance3D).mesh; got.free(); const MANY := 170
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = grub; mm.instance_count = MANY; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = Mat.baked("skin_tools"); o.custom_aabb = AABB(Vector3(-3, -.2, -1), Vector3(6, 4, 6)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); var all := []
+	for i in MANY:
+		var from: Vector3; var v: Vector3; var go: float; var s := 1.0 if _r.randf() < .5 else -1.0; var k := i % 5
+		if k < 3: from = Vector3(_r.randf_range(-.34, .34), sill + _r.randf_range(.24, .52), -.09); v = Vector3(_r.randf_range(-.2, .2), _r.randf_range(-.1, .5), _r.randf_range(1.0, 1.7)); go = .15 + 2.7 * _r.randf()
+		elif k == 3: from = Vector3(_r.randf_range(-half, half), _r.randf_range(.20, .70), .0); v = Vector3(_r.randf_range(-.1, .1), .1, _r.randf_range(.25, .7)); go = 1.2 + 2.3 * _r.randf()
+		else: from = Vector3(_r.randf_range(.10, .50) * s, _r.randf_range(2.38, 2.66), .0); v = Vector3(0, 0, _r.randf_range(.45, .8)); go = 1.9 + 1.9 * _r.randf()
+		all.append({"from": from, "v": v, "go": go, "big": _r.randf_range(2.7, 4.2), "yaw": _r.randf() * TAU, "ax": Vector3(_r.randf() - .5, _r.randf() - .5, _r.randf() - .5).normalized(), "sp": _r.randf_range(6.0, 15.0), "w": _r.randf() * 9.0, "land": (v.y + sqrt(v.y * v.y + 19.6 * from.y)) / 9.8, "heard": false}); mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -9, 0)))
+	_move.append(func(t: float, _dt: float):
+		room.nest.set_shader_parameter("age", t); m.set_shader_parameter("age", t); room.dim(1.0 - .35 * smoothstep(3.6, 4.6, t))
+		for i in MANY:
+			var b: Dictionary = all[i]; var u: float = t - b.go; if u < 0.0: continue
+			var big: float = b.big; var B: Basis; var at: Vector3; var f: Vector3 = b.from
+			if u < .30: at = f + Vector3(0, 0, .004 * big * (u / .30 - .5)); B = Basis(Vector3(1, 0, 0), .3 * sin(u * 40.0))                            # it works itself loose
+			else:
+				var w := minf(u - .30, b.land); at = f + (b.v as Vector3) * w - Vector3(0, 4.9 * w * w, 0); B = Basis(b.ax, float(b.sp) * w)
+				if u - .30 >= b.land:                                      # one small bounce, and then it lies there and curls
+					var e: float = u - .30 - b.land; var hop := minf(e, .16); at += Vector3((b.v as Vector3).x, 0, (b.v as Vector3).z) * hop * .5; at.y = .0022 * big + maxf(.78 * hop - 4.9 * hop * hop, 0.0); var lie := Basis(Vector3.UP, float(b.yaw) + .5 * sin(t * 3.1 + float(b.w))) * Basis(Vector3.BACK, .5 * sin(t * 7.0 + float(b.w))); B = Basis(B.get_rotation_quaternion().slerp(lie.get_rotation_quaternion(), smoothstep(0.0, .16, e)))
+					if not b.heard: b.heard = true; if i % 6 == 0: Snd.play("h_open%d" % (i % 5), global_transform * at, -13.0, "World", 1.0, _r.randf_range(.6, .9))
+			mm.set_instance_transform(i, Transform3D(B.scaled(Vector3.ONE * big), at)))
 
 # ---------------------------------------------------------------- the cold, and the walls
 

@@ -21,9 +21,9 @@ func setup(all: Node3D, mat: Material) -> void:
 	ring = StandardMaterial3D.new(); ring.albedo_color = Color(.55, .56, .54); ring.emission_enabled = true; ring.cull_mode = BaseMaterial3D.CULL_DISABLED; ring.emission = Color(.93, .97, 1.0); ring.emission_energy_multiplier = 0.0; parts.glow.material_override = ring; parts.glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pane := ShaderMaterial.new(); pane.shader = load("res://episodes/hole_in_one/pane.gdshader"); pane.render_priority = 5; var c := CylinderMesh.new(); c.top_radius = .0752; c.bottom_radius = .0752; c.height = .0004; c.radial_segments = 48; c.rings = 0
 	var d := Build.mesh(parts.head, c, Vector3(0, 0, .0026), pane); d.basis = Basis(Vector3.RIGHT, PI * .5); d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lamp = SpotLight3D.new(); add_child(lamp); lamp.light_color = Color(.94, .975, 1.0); lamp.spot_angle = 58; lamp.spot_angle_attenuation = .8; lamp.spot_range = .75; lamp.spot_attenuation = .9; lamp.light_specular = .55; lamp.light_energy = 0.0; _light(0.0)
+	lamp = SpotLight3D.new(); add_child(lamp); lamp.light_color = Color(.94, .975, 1.0); lamp.spot_angle = 58; lamp.spot_angle_attenuation = .8; lamp.spot_range = .75; lamp.spot_attenuation = .35; lamp.light_specular = .55; lamp.light_energy = 0.0; _light(0.0)
 
-func _light(v: float) -> void: on = v; ring.emission_energy_multiplier = 2.6 * v; lamp.light_energy = 1.15 * v; lamp.visible = v > .01
+func _light(v: float) -> void: on = v; ring.emission_energy_multiplier = 2.6 * v; lamp.light_energy = .46 * v; lamp.visible = v > .01
 
 static func laid(at: Vector3, tilt: float, turn := 0.0) -> Transform3D: return Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tilt) * Basis(Vector3.RIGHT, -PI * .5), at)
 

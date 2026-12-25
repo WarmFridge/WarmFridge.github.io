@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The real sounds of "Hole in One": a box of matches, fingernails on skin, a plaster that comes off, something that lets go.
-Usage: python3 tools/build_skin_real.py [box skin pull thread cover]"""
+Usage: python3 tools/build_skin_real.py [box skin pull thread cover spill next_door]"""
 import sys
 import numpy as np
 from real import *
@@ -32,6 +32,16 @@ def modes_low(): t = T(.25); return np.sin(2 * np.pi * (62 * t + 1.2 * (1 - np.e
 def cover():
     for i, (a, d) in enumerate(((.70, .36), (2.44, .5), (3.94, .5))): save(f'h_wind{i}', lp(hp(cut(174627, (5.0, 11.2, 20.9)[i], .55, .7, a=.12, d=.25, tidy=True), 200), 3600) + 0, .5)
 
+def spill():
+    """They all let themselves fall out of the wall."""
+    d = 5.6; x = zeros(d)
+    for a, by, t, g in ((2.24, 1., .25, .5), (3.34, .9, .7, .55), (4.42, 1.05, 1.1, .7), (8.68, .85, 1.5, .8), (10.80, .95, 1.9, .9), (16.62, .8, 2.4, 1.), (2.24, .75, 2.9, .9), (4.42, .8, 3.4, .7), (8.68, .7, 3.9, .5)): add(x, lp(cut(398893, a, .5, by * .7, a=.01, d=.25), 5200), t, g * .8)
+    add(x, lp(cut(398886, 4.3, 5.0, .62, a=1., d=1.6), 4200), .2, .55)
+    for k in range(75):
+        q = rnd(0, 1) ** .8; i = R.randint(0, 5); kk, a, by = ((235499, 1.26, 1.2), (235499, .12, 1.1), (413645, 5.0, 1.4), (235499, .86, 1.25), (413645, 7.6, 1.6))[i]; y = cut(kk, a, .5, by * rnd(.7, 1.1)); e = events(y); add(x, y[max(e[0] - 300, 0):e[0] + 4600] * np.linspace(1, 0, len(y[max(e[0] - 300, 0):e[0] + 4600])), .1 + 4.4 * q, rnd(.3, .9))
+    for a, t in ((7.4, .2), (8.8, 1.6), (3.0, 3.0)): add(x, lp(cut(413645, a, 1.8, 1.2, a=.2, d=.5), 3000), t, .8)
+    x *= np.interp(T(d), (0, .6, 3.2, 4.4, d), (.5, 1., 1., .6, .0)); save('spill_holes', wet(x, .5, .14))
+
 def next_door():
     """The Eye of the Needle, through the wall: the same evening, the same voices."""
     from scipy.signal import resample_poly
@@ -43,5 +53,5 @@ def next_door():
     print('next door ends at', at); x = A.through(x, 620) + .08 * bp(x, 800, 1500); y = wet(x, 1.0, .45, 1400); y[:len(y) - len(x)] += y[len(x):]; save('h_next_loop', y[:len(x)])
 
 if __name__ == '__main__':
-    for q in sys.argv[1:] or ['box', 'skin', 'pull', 'thread', 'cover', 'next_door']: globals()[q]()
+    for q in sys.argv[1:] or ['box', 'skin', 'pull', 'thread', 'cover', 'spill', 'next_door']: globals()[q]()
     credits()
