@@ -622,6 +622,8 @@ func _process(dt: float) -> void:
 				for i in 5: tips[h * 5 + i] = p.hands[h].shown[Hand.TIPS[i]] - you.position - EYE
 	sheet.set_shader_parameter("tips", tips)
 	var head := p.eye() - you.position - EYE
+	# With your head in the wall you cannot see the lamp over the table.
+	for q: Node3D in _out_of_sight: q.visible = p.eye().z > WALL_Z - .15
 	sheet.set_shader_parameter("head", head)
 	if _bars_on > 0.0: _lights_pass(dt)
 	if _watch and p.still > .16 and (p.hands[0].seen or p.hands[1].seen): _moved = true
@@ -715,9 +717,7 @@ func _build() -> void:
 	_people(false)
 
 func _build_body() -> void:
-	var steel := Mat.baked("inside", .8)
-	Build.panel(you, Vector3(0, .905, .86), Vector2(.70, 2.30), Vector3.UP, Vector3.FORWARD, steel, Rect2(0, .6, .3, .4))
-	for s in [1.0, -1.0]: Build.box(you, Vector3(.355 * s, .905, .86), Vector3(.018, .035, 2.30), Mat.plain(Color(.30, .31, .30), .4, .8))
+	_piece(you, "morgue_drawer", "tray")
 	var pl := PlaneMesh.new(); pl.size = Vector2(1.04, 2.38); pl.center_offset = Vector3(0, 0, .81); pl.subdivide_width = 68; pl.subdivide_depth = 128
 	sheet = ShaderMaterial.new(); sheet.shader = load("res://episodes/cold_storage/sheet.gdshader")
 	sheet.set_shader_parameter("cloth", load("res://art/sheet_a.png")); sheet.set_shader_parameter("weave", load("res://art/weave.png"))
@@ -729,33 +729,13 @@ func _build_body() -> void:
 		if s > 0: foot = f
 
 func _build_room() -> void:
-	var wall := Mat.baked("wall", 1.0); var ceil_m := Mat.baked("ceiling", .35)
-	var W := Vector2(4.8, 2.4)
-	# room is 5 m x 5.4 m; the lower 2.4 m is tile and paint, a dark strip runs above it
-	Build.panel(room, Vector3(2.9, 1.2, 1.3), Vector2(5.4, 2.4), Vector3.LEFT, Vector3.UP, wall, Rect2(0, 0, 1.125, 1))
-	Build.panel(room, Vector3(-2.1, 1.2, 1.3), Vector2(5.4, 2.4), Vector3.RIGHT, Vector3.UP, wall, Rect2(.3, 0, 1.125, 1))
-	Build.panel(room, Vector3(.4, 1.2, 4.0), Vector2(5.0, 2.4), Vector3.FORWARD, Vector3.UP, wall, Rect2(.55, 0, 1.04, 1))
-	var dark := Mat.plain(Color(.10, .115, .11), .9)
-	for q in [[Vector3(2.9, 2.6, 1.3), 5.4, Vector3.LEFT], [Vector3(-2.1, 2.6, 1.3), 5.4, Vector3.RIGHT], [Vector3(.4, 2.6, 4.0), 5.0, Vector3.FORWARD], [Vector3(.4, 2.6, WALL_Z), 5.0, Vector3.BACK]]:
-		Build.panel(room, q[0], Vector2(q[1], .4), q[2], Vector3.UP, dark)
-	Build.panel(room, Vector3(.4, 2.8, 1.3), Vector2(5.0, 5.4), Vector3.DOWN, Vector3.FORWARD, ceil_m, Rect2(0, 0, 2.08, 2.25))
-	Build.panel(room, Vector3(.4, 0, 1.3), Vector2(5.0, 5.4), Vector3.UP, Vector3.FORWARD, Mat.baked("floor", 1.0), Rect2(0, 0, 2, 2))
-	# pipes and a dead strip light
-	var pipe := Mat.plain(Color(.15, .17, .16), .55, .5); var rust := Mat.plain(Color(.19, .10, .055), .85, .1)
-	Build.tube(room, Vector3(-2.1, 2.55, -.55), Vector3(2.9, 2.55, -.55), .055, pipe); Build.tube(room, Vector3(-2.1, 2.62, -.72), Vector3(2.9, 2.62, -.72), .032, rust)
-	Build.tube(room, Vector3(1.35, 2.58, -1.35), Vector3(1.35, 2.58, 4.0), .045, pipe)
-	for x in [-1.4, .5, 2.2]: Build.box(room, Vector3(x, 2.66, -.6), Vector3(.03, .28, .30), pipe)
-	Build.box(room, Vector3(-1.0, 2.75, 1.6), Vector3(.22, .08, 1.25), Mat.plain(Color(.34, .35, .33), .6)); Build.box(room, Vector3(-1.0, 2.70, 1.6), Vector3(.05, .03, 1.15), Mat.plain(Color(.30, .31, .30), .3))
-	# clock: ten past eleven
-	var c := CylinderMesh.new(); c.top_radius = .17; c.bottom_radius = .17; c.height = .04; c.radial_segments = 36
-	var ck := Build.mesh(room, c, Vector3(.45, 2.15, 3.97), Mat.plain(Color(.55, .54, .48), .5)); ck.rotation.x = -PI / 2
-	var rim := TorusMesh.new(); rim.inner_radius = .16; rim.outer_radius = .185; Build.mesh(room, rim, Vector3(.45, 2.15, 3.95), Mat.plain(Color(.07, .07, .07), .4)).rotation.x = PI / 2
-	for h in [[deg_to_rad(335.0), .085, .014], [deg_to_rad(60.0), .130, .009]]:
-		var n := Node3D.new(); room.add_child(n); n.position = Vector3(.45, 2.15, 3.945); n.rotation.z = h[0]
-		Build.box(n, Vector3(0, h[1] * .5, 0), Vector3(h[2], h[1], .003), Mat.plain(Color(.03, .03, .03), .5))
+	# 5 m by 5.4 m, 2.8 m high. What is built in is one mesh, what stands and hangs in it another; the clock says ten past eleven.
+	for side in ["wall", "ceil", "floor"]:
+		var m := Mat.baked("morgue_" + side).duplicate() as StandardMaterial3D; m.vertex_color_use_as_albedo = true; m.ao_light_affect = .7; m.metallic = 0.0
+		_piece(room, "morgue_shell", side, m)
+	var apart: Array = []
+	for id: String in ["morgue_room", "morgue_things"]: apart.append_array([_piece(room, id, "mesh"), _piece(room, id, "far")])
 	# someone else is waiting on the next table
-	var tb := Mat.plain(Color(.33, .35, .34), .35, .85)
-	Build.box(room, Vector3(-1.62, .86, 1.1), Vector3(.72, .05, 2.1), tb); Build.box(room, Vector3(-1.62, .42, 1.1), Vector3(.12, .84, .5), tb)
 	var other := ShaderMaterial.new(); other.shader = sheet.shader
 	for k in ["cloth", "weave"]: other.set_shader_parameter(k, sheet.get_shader_parameter(k))
 	other.set_shader_parameter("see_through", 0.0); other.set_shader_parameter("body", Vector3(-1.62, 1.02, .28)); other.set_shader_parameter("edge", -.29)
@@ -764,96 +744,68 @@ func _build_room() -> void:
 	Build.mesh(room, pl, Vector3.ZERO, other).custom_aabb = AABB(Vector3(-3, 0, -2), Vector3(3, 2, 5))
 	for s in [1.0, -1.0]:
 		var f := Build.model(room, "foot", Mat.baked("foot", 1.0)); f.position = Vector3(-1.62 + .10 * s, .935, 1.98); f.scale = Vector3(s, 1, 1)
-	# trolley with instruments
-	Build.box(room, Vector3(1.55, .88, .55), Vector3(.5, .02, .75), tb)
-	for i in 6: Build.box(room, Vector3(1.42 + .05 * i, .896, .5 + .02 * (i % 3)), Vector3(.012, .008, .16 + .03 * (i % 2)), Mat.plain(Color(.55, .56, .56), .22, 1.0))
-	for q in [Vector3(1.34, 0, .22), Vector3(1.76, 0, .22), Vector3(1.34, 0, .88), Vector3(1.76, 0, .88)]: Build.tube(room, q, q + Vector3(0, .88, 0), .012, tb)
 	_build_wall_of_drawers()
 	_build_lamp()
-	Build.merge(room, [fronts])
+	Build.merge(room, apart + [fronts])
 	fill = OmniLight3D.new(); fill.position = Vector3(-.6, 2.3, 2.6); fill.omni_range = 7.0; fill.light_color = Color(.36, .60, .66); fill.light_energy = .55; fill.omni_attenuation = .9; fill.light_specular = .3; add_child(fill); fill.visible = false
 	bounce = Build.soft_light(self, Vector3(0, 1.32, .55), Color(.94, .92, .80), 0.0, 1.9)
 
+## Every place in the wall has the same frame; the doors come in three kinds, so that no two neighbours have the same dents.
 func _build_wall_of_drawers() -> void:
-	var front := Mat.baked("door", 1.0); var steel := Mat.plain(Color(.40, .41, .39), .34, .9); var gap := Mat.plain(Color(.035, .04, .04), .9)
-	var font: FontFile = load("res://art/covered_by_your_grace.ttf")
 	fronts = Node3D.new(); room.add_child(fronts)
 	var n := 0
 	for row in 3:
 		for c in 6:
 			n += 1
-			var at := Vector3(-1.64 + .82 * c, 1.78 - .68 * row, WALL_Z)
-			if at.y < 2.2: _frame_strip(at, gap)
-			if n == 9: continue
-			_door_face(fronts, at, n, front, steel, font)
-	Build.panel(room, Vector3(.4, 2.28, WALL_Z), Vector2(5, .32), Vector3.BACK, Vector3.UP, gap); Build.panel(room, Vector3(.4, .05, WALL_Z), Vector2(5, .14), Vector3.BACK, Vector3.UP, gap)
-	door = Node3D.new(); add_child(door); door.position = Vector3(-.37, 1.10, WALL_Z); 
+			var at := Vector3(-1.64 + .82 * c, 1.78 - .68 * row, WALL_Z); _piece(room, "morgue_front", "frame").position = at
+			if n != 9: _piece(room, "morgue_front", "dark").position = at; _door_face(fronts, at, n)
+	door = Node3D.new(); add_child(door); door.position = Vector3(-.37, 1.10, WALL_Z)
 	var holder := Node3D.new(); door.add_child(holder); holder.position = Vector3(.37, 0, 0)
-	_door_face(holder, Vector3.ZERO, 9, front, steel, font)
-	Build.merge(fronts); Build.merge(holder)
-	Build.panel(holder, Vector3(0, 0, -.004), Vector2(.73, .60), Vector3.FORWARD, Vector3.UP, front, Rect2(1, 0, -1, 1))
+	_door_face(holder, Vector3.ZERO, 9)
+	Build.merge(fronts)
 
-func _frame_strip(at: Vector3, m: Material) -> void:
-	Build.panel(room, at + Vector3(.41, 0, -.002), Vector2(.09, .68), Vector3.BACK, Vector3.UP, m); Build.panel(room, at + Vector3(0, .34, -.002), Vector2(.82, .09), Vector3.BACK, Vector3.UP, m)
-	if at.x < -1.6: Build.panel(room, at + Vector3(-.43, 0, -.002), Vector2(.13, .68), Vector3.BACK, Vector3.UP, m)
+func _door_face(to: Node3D, at: Vector3, n: int) -> void:
+	_piece(to, "morgue_front", "door0" if n == 9 else ["door1", "door2"][(n + (n - 1) / 6) % 2]).position = at
+	var card := Mat.baked("morgue_cards"); card.roughness = .75
+	Build.panel(to, at + Vector3(-.02, .160, .0418), Vector2(.112, .074), Vector3.BACK, Vector3.UP, card, Rect2(((n - 1) % 6) / 6.0, ((n - 1) / 6) / 3.0, 1 / 6.0, 1 / 3.0))
 
-func _door_face(to: Node3D, at: Vector3, n: int, front: Material, steel: Material, font: Font) -> void:
-	Build.panel(to, at + Vector3(0, 0, .035), Vector2(.73, .60), Vector3.BACK, Vector3.UP, front, Rect2(0, 0, 1, 1) if n % 2 else Rect2(1, 0, -1, 1))
-	for s in [1.0, -1.0]:
-		Build.panel(to, at + Vector3(.365 * s, 0, .015), Vector2(.04, .60), Vector3(s, 0, 0), Vector3.UP, steel); Build.panel(to, at + Vector3(0, .30 * s, .015), Vector2(.73, .04), Vector3(0, s, 0), Vector3.FORWARD, steel)
-	Build.box(to, at + Vector3(.27, 0, .05), Vector3(.07, .15, .03), steel); Build.tube(to, at + Vector3(.27, .03, .08), at + Vector3(.14, .03, .085), .011, steel)
-	for y in [.18, -.18]: Build.box(to, at + Vector3(-.33, y, .045), Vector3(.07, .06, .025), steel)
-	Build.box(to, at + Vector3(-.02, .16, .037), Vector3(.11, .07, .004), Mat.plain(Color(.52, .50, .42), .6))
-	var l := Label3D.new(); l.text = str(n); l.font = font; l.font_size = 110; l.pixel_size = .0006; l.modulate = Color(.05, .05, .05); l.outline_size = 0; l.shaded = true
-	l.position = at + Vector3(-.02, .16, .0405); to.add_child(l)
+## One part of a set from tools/build_morgue_props.py.
+func _piece(to: Node3D, id: String, part: String, m: Material = null) -> MeshInstance3D:
+	var o: Node = load("res://art/%s.glb" % id).instantiate(); var q := MeshInstance3D.new(); q.mesh = (o.get_node(part) as MeshInstance3D).mesh; o.free()
+	if m == null: m = _paint(id)
+	q.material_override = m; to.add_child(q); return q
+
+var _out_of_sight: Array[Node3D] = []
+var _paints := {}
+func _paint(id: String) -> StandardMaterial3D:
+	if not _paints.has(id): var m := Mat.baked(id).duplicate() as StandardMaterial3D; m.metallic = .45; m.ao_light_affect = .6; _paints[id] = m       # there is nothing here for metal to mirror, so it keeps some colour of its own
+	return _paints[id]
 
 func _build_lamp() -> void:
-	var enamel := Mat.plain(Color(.34, .38, .36), .35, .2); var chrome := Mat.plain(Color(.5, .5, .48), .2, 1.0)
 	var at := Vector3(.10, 2.12, .16); var aim := Vector3(.0, 1.0, .12)
 	var head := Node3D.new(); room.add_child(head); head.look_at_from_position(at, aim, Vector3.FORWARD); head.rotate_object_local(Vector3.RIGHT, PI / 2); lens_at = head
-	var dish := CylinderMesh.new(); dish.top_radius = .17; dish.bottom_radius = .40; dish.height = .15; dish.radial_segments = 40; dish.cap_bottom = false
-	Build.mesh(head, dish, Vector3(0, .08, 0), enamel)
-	var inner := Mat.plain(Color(.60, .60, .55), .22, .8); inner.cull_mode = BaseMaterial3D.CULL_FRONT; Build.mesh(head, dish, Vector3(0, .078, 0), inner)
-	var ring := TorusMesh.new(); ring.inner_radius = .385; ring.outer_radius = .415; ring.rings = 40; Build.mesh(head, ring, Vector3.ZERO, chrome)
-	lens = Mat.glow(Color(1, .95, .84), .16)
-	for i in 7:
-		var o := Vector3.ZERO if i == 6 else Vector3(cos(i * PI / 3), 0, sin(i * PI / 3)) * .245
-		var d := CylinderMesh.new(); d.top_radius = .072; d.bottom_radius = .072; d.height = .02; d.radial_segments = 24
-		Build.mesh(head, d, o + Vector3(0, .035, 0), lens)
-		var r := TorusMesh.new(); r.inner_radius = .070; r.outer_radius = .084; Build.mesh(head, r, o + Vector3(0, .024, 0), chrome)
+	_out_of_sight.append(_piece(room, "morgue_lamp", "mesh")); lens = Mat.glow(Color(1, .95, .84), .16); lens.albedo_texture = load("res://art/morgue_lamp_a.png"); _out_of_sight.append(_piece(room, "morgue_lamp", "lens", lens))
 	halo.append(glow(room, at - Vector3(0, .05, 0), 1.9, Color(1, .92, .76), 0.0).material_override)
-	Build.tube(room, at + Vector3(0, .14, 0), Vector3(.10, 2.44, .16), .028, enamel); Build.tube(room, Vector3(.10, 2.44, .16), Vector3(.75, 2.52, .60), .026, enamel); Build.tube(room, Vector3(.75, 2.50, .60), Vector3(.75, 2.8, .60), .036, enamel)
 	for c in room.find_children("*", "MeshInstance3D", true, false):
 		if not str(c.get_path()).contains("foot"): c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for c in head.get_children(): c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lamp = SpotLight3D.new(); add_child(lamp); lamp.look_at_from_position(at, aim, Vector3.FORWARD)
 	lamp.spot_range = 4.5; lamp.spot_angle = 52; lamp.spot_angle_attenuation = 1.3; lamp.spot_attenuation = 1.1; lamp.light_color = Color(1, .925, .79); lamp.light_specular = .8
 	lamp.shadow_enabled = true; lamp.shadow_bias = .06; lamp.shadow_normal_bias = 3.2; lamp.shadow_blur = 2.2; lamp.visible = false
 
 func _build_drawer() -> void:
-	var m := Mat.baked("inside", 1.15)
-	var c := (IN_MIN + IN_MAX) * .5; var s := IN_MAX - IN_MIN
-	# Texture x runs from the head end to the feet.
-	Build.panel(drawer, Vector3(0, IN_MAX.y, c.z), Vector2(s.z, s.x), Vector3.DOWN, Vector3.RIGHT, m, Rect2(0, 0, 1, .594))
-	Build.panel(drawer, Vector3(IN_MAX.x, c.y, c.z), Vector2(s.z, s.y), Vector3.LEFT, Vector3.UP, m, Rect2(1, .594, -1, .406))
-	Build.panel(drawer, Vector3(IN_MIN.x, c.y, c.z), Vector2(s.z, s.y), Vector3.RIGHT, Vector3.UP, m, Rect2(0, .594, 1, .406))
-	Build.panel(drawer, Vector3(0, IN_MIN.y - .012, c.z), Vector2(s.z, s.x), Vector3.UP, Vector3.LEFT, m, Rect2(0, .594, 1, .406))
-	Build.panel(drawer, Vector3(0, c.y, IN_MIN.z), Vector2(s.x, s.y), Vector3.BACK, Vector3.UP, m, Rect2(.0, .60, .30, .39))
-	for x in [IN_MAX.x, IN_MIN.x]: Build.box(drawer, Vector3(x - signf(x) * .012, .93, c.z), Vector3(.024, .022, s.z), Mat.plain(Color(.24, .22, .19), .5, .7))
-	# caged bulb
-	var at := Vector3(.20, IN_MAX.y - .045, -2.58)
+	_piece(drawer, "morgue_drawer", "mesh").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Five plain plates keep the light of the room out of it.
+	var c := (IN_MIN + IN_MAX) * .5; var s := IN_MAX - IN_MIN; var iron := Mat.plain(Color.BLACK)
+	for q: Array in [[Vector3(0, s.y * .5 + .008, 0), Vector3(s.x + .03, .01, s.z)], [Vector3(0, -s.y * .5 - .022, 0), Vector3(s.x + .03, .01, s.z)], [Vector3(s.x * .5 + .008, 0, 0), Vector3(.01, s.y + .05, s.z)], [Vector3(-s.x * .5 - .008, 0, 0), Vector3(.01, s.y + .05, s.z)], [Vector3(0, 0, -s.z * .5 - .07), Vector3(s.x, s.y, .01)]]:
+		Build.box(drawer, c + q[0], q[1], iron).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	Build.merge(drawer)
+	var at := Vector3(.20, IN_MAX.y - .045, -2.58)                      # the bulb; its cage is part of the drawer
 	bulb_mat = Mat.glow(Color(1, .78, .42), .2)
 	var b := SphereMesh.new(); b.radius = .021; b.height = .050; Build.mesh(drawer, b, at, bulb_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var wire := Mat.plain(Color(.16, .13, .10), .6, .6)
-	var base := CylinderMesh.new(); base.top_radius = .045; base.bottom_radius = .040; base.height = .022; Build.mesh(drawer, base, at + Vector3(0, .036, 0), wire).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 6:
-		var a := i * PI / 3; var o := Vector3(cos(a), 0, sin(a)) * .037
-		for seg in [[at + o + Vector3(0, .028, 0), at + o * .95 + Vector3(0, -.014, 0)], [at + o * .95 + Vector3(0, -.014, 0), at + Vector3(0, -.040, 0)]]: Build.tube(drawer, seg[0], seg[1], .0018, wire, 6)
 	bulb = OmniLight3D.new(); bulb.position = at + Vector3(-.01, -.03, 0); bulb.omni_range = 2.6; bulb.omni_attenuation = 1.15; bulb.light_color = Color(1.0, .74, .44); bulb.light_energy = 0.0; bulb.light_specular = .7
 	bulb.shadow_enabled = true; bulb.shadow_caster_mask = 2; bulb.omni_shadow_mode = OmniLight3D.SHADOW_CUBE; bulb.shadow_bias = .04; bulb.shadow_normal_bias = 1.0; drawer.add_child(bulb)
 	glim = Build.soft_light(drawer, Vector3(0, .99, -3.10), Color(1.0, .76, .48), 0.0, 1.25)
 	bulb_halo = glow(drawer, at, .34, Color(1, .72, .36), 0.0).material_override
-	Build.merge(drawer)
 	marks = Scratches.new(); add_child(marks)
 	# Whoever had this drawer before you.
 	var r := RandomNumberGenerator.new(); r.seed = 9
