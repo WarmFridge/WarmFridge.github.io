@@ -37,6 +37,8 @@ func _ready() -> void:
 	_steel.room_size = 0.22; _steel.damping = 0.25; _steel.wet = 0.30; _steel.dry = 0.9; _steel.spread = 0.6; _steel.hipass = 0.08; _steel.predelay_msec = 20.0
 	_bus("Steel", "Master", [_steel])
 	_bus("Body", "Master", [])
+	var squash := AudioEffectCompressor.new(); squash.threshold = -20.0; squash.ratio = 3.5; squash.gain = 5.0; squash.attack_us = 2000.0; squash.release_ms = 130.0
+	_bus("Radio", "Master", [squash])                                    # a voice you have to be able to follow, whatever the weather does
 	var lim := AudioEffectHardLimiter.new()
 	lim.ceiling_db = -0.5
 	AudioServer.add_bus_effect(0, lim)
@@ -59,6 +61,9 @@ func _bus(bus_name: String, to: String, fx: Array) -> int:
 	AudioServer.set_bus_send(i, to)
 	for e in fx: AudioServer.add_bus_effect(i, e)
 	return i
+
+## Holds the whole outside world back a little, for a voice that has to be heard over it.
+func duck(db: float) -> void: AudioServer.set_bus_volume_db(AudioServer.get_bus_index("World"), db)
 
 ## How muffled the outside world is. 20000 is clear, 300 is through steel.
 func muffle(hz: float) -> void: _world.cutoff_hz = hz

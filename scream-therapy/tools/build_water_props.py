@@ -184,9 +184,11 @@ def fittings():
             for q in range(2):
                 with k.at(T(x, 0, 0) @ R('x', q * R90 + .3)): k.loft([[V(h, y, z) for y, z in [(y0 * L_, z0 * w_) for y0, z0 in ((1, -.5), (1, .5), (.75, 1), (-.75, 1), (-1, .5), (-1, -.5), (-.75, -1), (.75, -1))]] for h, L_, w_ in ((-.0052, .082, .0110), (-.0040, .085, .0130), (.0040, .085, .0130), (.0052, .082, .0110))], 'seat', (True, True), 40, grain=1)
         for q in range(4): a = q * R90 + .3; k.rod((-.0540, np.cos(a) * .068, np.sin(a) * .068), (.0540, np.cos(a) * .068, np.sin(a) * .068), .0062, 'seat', 9, .001)
-        k.lathe([(.0, .0425), (.058, .0425), (.0610, .0400), (.0630, .0300), (.0622, .0150), (.0638, .0), (.0624, -.0180), (.0630, -.0310), (.0605, -.0400), (.058, -.0425), (.0, -.0425)], 'line', 40, 70); k.parts[-1]['v'] = (k.parts[-1]['v'] - V(4., 0, 0)) @ R('z', R90)[:3, :3].T + V(4., 0, 0)
+        k.lathe([(.0200, .0412), (.0196, .0), (.0200, -.0412)], 'seat', 24, 50); k.parts[-1]['v'] = (k.parts[-1]['v'] - V(4., 0, 0)) @ R('z', R90)[:3, :3].T + V(4., 0, 0)      # what it is wound on: bare wood once the line is out
         k.tube([V(.054, np.cos(.3) * .068, np.sin(.3) * .068), V(.075, np.cos(.3) * .068, np.sin(.3) * .068)], .0040, 'galv', 8); k.rod((.066, np.cos(.3) * .068, np.sin(.3) * .068), (.094, np.cos(.3) * .068, np.sin(.3) * .068), .0088, 'grip', 12, .003)
-    k.pivot = {'reel': V(4., 0, 0), 'torch': V(5., 0, 0)}; return k
+    with k.node('wound'), k.at(T(6., 0, 0)):                                                                          # the line itself, which gets less
+        k.lathe([(.0, .0425), (.058, .0425), (.0610, .0400), (.0630, .0300), (.0622, .0150), (.0638, .0), (.0624, -.0180), (.0630, -.0310), (.0605, -.0400), (.058, -.0425), (.0, -.0425)], 'line', 40, 70); k.parts[-1]['v'] = (k.parts[-1]['v'] - V(6., 0, 0)) @ R('z', R90)[:3, :3].T + V(6., 0, 0)
+    k.pivot = {'reel': V(4., 0, 0), 'torch': V(5., 0, 0), 'wound': V(6., 0, 0)}; return k
 def torch_(k):
     """In its own axes: the light comes out at -z. As long and as thick as the one the script puts in your hand."""
     with k.at(T(5., 0, 0) @ R('x', R90)):                                                                             # turned about z: y up here is +z there... from the tail to the glass

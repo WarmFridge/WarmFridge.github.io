@@ -26,6 +26,9 @@ var sky: ShaderMaterial
 var birds: Array[MeshInstance3D] = []
 var buoys: Array[Node3D] = []
 var reel: Node3D
+var wound: Node3D                        # the line that is still on it
+const LINE := 130.0                      # metres of it
+var _pay := 4.2                          # how fast it runs out
 var lead: Node3D
 var radio: Node3D
 var line: ShaderMaterial
@@ -117,13 +120,13 @@ func run() -> void:
 	await _after()
 	finished.emit()
 
-func _exit_tree() -> void: p.cam.far = 60.0; p.cam.near = .02
+func _exit_tree() -> void: p.cam.far = 60.0; p.cam.near = .02; Snd.duck(0.0)
 
 ## Draws everything once behind closed eyes, so nothing stutters the first time you see it.
 # ================================================================ the script
 
 func _calm() -> void:
-	var s := Snd.play("sea_loop", null, -4.0); s.gain = -30.0; Snd.fade(s, 0.0, 4.0); _loops["sea"] = s
+	var s := Snd.play("sea_loop", null, SEA); s.gain = -30.0; Snd.fade(s, 0.0, 4.0); _loops["sea"] = s
 	await wait(.6)
 	p.tween_dark(1.0, 0.0, 3.5)
 	_gulls(); _creaks()
@@ -150,8 +153,9 @@ func _calm() -> void:
 	await wait(2.0)
 
 func _deep() -> void:
-	if from == "deep": p.dark(0.0); _drift = 14.0; tween(30.0, func(v): _drift = v, 14.0, 0.0, Tween.TRANS_LINEAR); var s := Snd.play("sea_loop", null, -4.0); _loops["sea"] = s; _gulls(); _drop(); _out = 60.0
+	if from == "deep": p.dark(0.0); _drift = 14.0; tween(30.0, func(v): _drift = v, 14.0, 0.0, Tween.TRANS_LINEAR); var s := Snd.play("sea_loop", null, SEA); _loops["sea"] = s; _gulls(); _drop(); _out = 60.0
 	while _drift > 15.5: await wait(.1)
+	_pay = clampf((LINE - _out) / (Snd.length("w7") + Snd.length("w8") + Snd.length("w9") + 7.0), 2.6, 7.5)      # so that the last of it goes over the side when he has finished
 	await say("w7")
 	await wait(3.2)
 	await say("w8")
@@ -159,7 +163,7 @@ func _deep() -> void:
 	await say("w9")
 	await wait(2.0)
 	# The reel runs out.
-	_paying = false; Snd.stop(_loops.get("line")); Snd.play("line_end", reel, 4.0); _shove(Vector2(-.02, .22)); _taut = 1.0
+	_paying = false; _out = maxf(_out, LINE); Snd.stop(_loops.get("line")); Snd.play("line_end", reel, 4.0); _shove(Vector2(-.02, .22)); _taut = 1.0
 	await wait(5.0)
 	_tug(0, .10); await wait(2.6)
 	_tug(1, .14); await wait(.55); _tug(0, .10)
@@ -168,7 +172,7 @@ func _deep() -> void:
 	await wait(1.1)
 	_mode = 3; _taut = 0.0; Snd.play("boat_creak0", boat, 0.0)                  # let go, or cut
 	await wait(3.0)
-	Snd.fade(_loops["sea"], -9.0, 5.0)
+	Snd.fade(_loops["sea"], -4.5, 5.0)
 	tween(4.0, func(v): _shape_on = v, 0.0, 1.0)
 	tween(17.0, func(v): _shape_at = v, 0.0, 1.0, Tween.TRANS_LINEAR)
 	await wait(8.6)
@@ -177,7 +181,7 @@ func _deep() -> void:
 	_shape_on = 0.0
 
 func _swamped() -> void:
-	if from in ["wave", "climb"]: p.dark(0.0); _drift = 0.0; _mode = 3; _out = 400.0; var s := Snd.play("sea_loop", null, -4.0); _loops["sea"] = s; _gulls()
+	if from in ["wave", "climb"]: p.dark(0.0); _drift = 0.0; _mode = 3; _out = 400.0; var s := Snd.play("sea_loop", null, SEA); _loops["sea"] = s; _gulls()
 	# It starts as nothing at all: a line on the horizon that was not there before, and then will not go away.
 	_grown = 0.0; _wz = FAR; _wave_on = true; wave_mesh.visible = true; tween(34.0 if from != "climb" else .1, func(v): _grown = v, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN)
 	var far := Snd.play("wave_far_loop", null, -2.0); far.gain = -46.0; Snd.fade(far, -15.0, 34.0)
@@ -522,8 +526,13 @@ var _radio_mat: StandardMaterial3D
 var _heaped: Array[ShaderMaterial] = []
 var _up := [0.0, 0.0]
 
+const SEA := -8.5                        # how loud the water is on a quiet day: under his voice, not over it
 func say(id: String) -> void:
-	Snd.play(id, radio, 3.0, "World", 1.0); await wait(Snd.length(id) + .05)
+	if top.visible and not _wave_on:         # and it steps back a little further whenever he speaks
+		Snd.play(id, radio, 3.0, "Radio", 1.0); tween(.35, _duck, _ducked, -3.0); await wait(Snd.length(id) + .05); tween(.9, _duck, _ducked, 0.0)
+	else: Snd.play(id, radio, 3.0, "World", 1.0); await wait(Snd.length(id) + .05)
+var _ducked := 0.0
+func _duck(db: float) -> void: _ducked = db; Snd.duck(db)
 
 ## Waits for something you do, but never for ever. Says whether you did it.
 func _until(f: Callable, most: float) -> bool:
@@ -738,7 +747,8 @@ func _on_top(dt: float) -> void:
 	_line(dt)
 
 func _line(dt: float) -> void:
-	var r := boat.global_transform * REEL; var home := boat.global_transform * REST
+	var less := lerpf(1.0, .328, clampf(_out / LINE, 0.0, 1.0)) if _mode >= 2 else 1.0; wound.scale = Vector3(1, less, less)      # every turn that goes over the side is a turn less on the reel
+	var r := boat.global_transform * (REEL + Vector3(.026 * sin(_out * 1.9), 0, .062 * less)); var home := boat.global_transform * REST
 	if _mode == 0:
 		lead.global_transform = boat.global_transform * Transform3D(Basis(Vector3.RIGHT, PI * .5), REST)
 		for h in p.hands:
@@ -755,7 +765,7 @@ func _line(dt: float) -> void:
 		for i in 16: var t := i / 15.0; a.append(r.lerp(q, t) + Vector3(0, -.05 * sin(t * PI), 0))
 	else:
 		lead.visible = false
-		if _paying: _out += dt * (4.2 if _out > 6.0 else 2.4); reel.rotation.x += dt * 26.0
+		if _paying: _out += dt * (_pay if _out > 6.0 else 2.4); reel.rotation.x += dt * minf(26.0 / less, 38.0)      # and the thinner it gets, the faster it spins
 		_taut = lerpf(_taut, 1.0 if _mode == 2 and not _paying else 0.0, 1.0 - exp(-dt * 3.0))
 		var w := Vector3(.84, 0, -.10); var shake := .010 * maxf(_taut - 1.0, 0.0) * sin(_now * 70.0) + (.004 * sin(_now * 40.0) if _paying else 0.0); w.y = _swell(Vector2(w.x, w.z + _drift)) - .03
 		if _mode == 3: w = Vector3(.90, w.y, .10)
@@ -929,7 +939,7 @@ func _rope_mesh(m: ShaderMaterial, sides: int) -> MeshInstance3D:
 ## Made by tools/build_water_props.py: the planks from inside, the planks from outside, and everything that lies about in it. The reel turns, so it is a node of its own.
 func _make_boat(to: Node3D) -> void:
 	Build.model(to, "boat", Mat.baked("boat")); Build.model(to, "boat_out", Mat.baked("boat_out")); var gear := Build.model(to, "boat_gear", Mat.baked("boat_gear"))
-	reel = gear.get_node("reel"); reel.reparent(to, false); reel.transform = Transform3D(Basis.IDENTITY, REEL)
+	reel = gear.get_node("reel"); reel.reparent(to, false); reel.transform = Transform3D(Basis.IDENTITY, REEL); wound = gear.get_node("wound"); wound.reparent(reel, false); wound.transform = Transform3D.IDENTITY
 	gear.get_node("torch").free(); light = Build.model(to, "torch", Mat.baked("torch")); light.transform = BENCH      # you will want it later
 
 func _make_radio() -> Node3D:

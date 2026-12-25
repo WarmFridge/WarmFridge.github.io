@@ -40,5 +40,7 @@ static func _mesh(out: Dictionary, m: Mesh) -> void: if m: for i in m.get_surfac
 static func _mat(out: Dictionary, m: Material) -> void:
 	if m == null: return
 	_add(out, m); _mat(out, m.next_pass)
-	if m is ShaderMaterial and m.shader: _add(out, m.shader); for u in m.shader.get_shader_uniform_list(): var v = m.get_shader_parameter(u["name"]); if v is Texture: _add(out, v)
-	elif m is BaseMaterial3D: for i in BaseMaterial3D.TEXTURE_MAX: _add(out, m.get_texture(i))
+	if m is ShaderMaterial and m.shader:
+		_add(out, m.shader)
+		for u in m.shader.get_shader_uniform_list(): var v = m.get_shader_parameter(u["name"]); if v is Texture: _add(out, v)
+	if m is BaseMaterial3D: for i in BaseMaterial3D.TEXTURE_MAX: _add(out, m.get_texture(i))

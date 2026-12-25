@@ -40,6 +40,23 @@ def steel():
     x = zeros(6.); add(x, cut(33835, 0, .12, .6, a=.0003), 0, 2.); add(x, clank(5, .5), 0, 1.6); add(x, cut(200990, .54, 3., 1.3, a=.002, d=1.), 0, 1.3); add(x, low(32, .3, 1.6), 0, 2.4); [add(x, cut(119482, .50, 1.5, by, tidy=True, a=.001, d=.6), .02 * k, .8) for k, by in enumerate((.5, .7, 1.))]      # the big one
     [add(x, cut(191766, .14, .8, by, a=.02), at, g) for at, by, g in ((.18, 1., 2.2), (.75, .7, 1.8), (1.4, .5, 1.2))]; add(x, cut(147589, .2, .4, .8), 1.7, .5); add(x, clank(4, .6), 2.1, .4); save('stay_go', np.tanh(wet(x, 2.8, .3, 3000) * .9)); save('stay_go_far', lp(wet(x, 3., .7, 1600), 1300))
 
+def bend(x, n, far=1., d=.35):
+    """What a long steel cable does to a knock: the high notes run along it faster than the low ones, so it comes back as a falling "peeow", again and again between its two ends."""
+    m = len(x) + int(n * SR); m2 = 1 << int(np.ceil(np.log2(m))); f = np.fft.rfftfreq(m2, 1 / SR); X = np.fft.rfft(x, m2); y = np.zeros(m2)
+    for k in range(1, 6):
+        delay = .058 * far * k * np.sqrt(4000. / np.maximum(f, 160.)); ph = -2 * np.pi * np.cumsum(delay) * (f[1] - f[0]); y += np.fft.irfft(X * np.exp(1j * ph) * np.exp(-f / 9000. * k * d) * (f > 220), m2) * .72 ** k
+    return y[:m]
+
+def snap():
+    """A stay lets go, close enough to touch: it strains, there is a crack like a rifle, the wire sings and whips past you, and its end beats against the mast."""
+    x = zeros(1.9); [add(x, creak(k, by, .7) * np.linspace(.3, 1., len(creak(k, by, .7))), at, g) for k, by, at, g in ((3, .9, 0., .8), (0, 1.3, .30, .7), (3, 1.15, .62, .9), (6, 1.5, .85, .8), (3, 1.45, 1.10, 1.1))]; [add(x, cut(33835, 0, .12, by, a=.0003), at, .9) for by, at in ((1.2, .5), (1.4, .95), (1.1, 1.22), (1.5, 1.40), (1.3, 1.52), (1.6, 1.60))]; save('wire_strain', wet(hp(x, 180), .8, .12, 6000))
+    for name, dull, far in (('wire_snap', 15000, 1.), ('wire_snap2', 9000, 1.5)):
+        x = zeros(5.4); hit = zeros(.5); add(hit, cut(33835, 0, .02, .7, a=.0002, d=.012), 0, 2.2); add(hit, cut(340636, .075, .03, .8, a=.0002, d=.02), 0, 1.4)
+        add(x, cut(67556, 2.085, .30, .9, a=.0004, d=.2), 0, 3.4); add(x, cut(33835, 0, .12, .55, a=.0003), 0, 3.2); add(x, cut(392229, .025, .26, .85, a=.0006, d=.2), .001, 2.0); add(x, cut(394099, .155, .2, .8, a=.0006, d=.1), .012, 1.6); add(x, low(46, .22, 1.2), 0, 1.6)
+        s = bend(hit, 3.2, far); add(x, s / loud(s) * .25, .02, 2.6); s = bend(hit, 2.6, far * 1.7, .8); add(x, s / loud(s) * .25, .16, 1.3)
+        [add(x, cut(191766, .14, .8, by, a=.02), at, g) for at, by, g in ((.34, 1.3, .8), (.75, 1., 1.3), (1.25, .8, .9))]                                                           # the loose end comes round
+        [add(x, clank(k, by), at, g) for k, by, at, g in ((2, .8, 1.05, 1.0), (0, .75, 1.55, .8), (4, .8, 1.86, .5), (2, .9, 2.10, .4), (0, .9, 2.35, .25))]; save(name, np.tanh(lp(wet(x, 1.8, .07, 5000), dull) * 1.5))
+
 def falls():
     x = zeros(5.); add(x, creak(5, .4, 3.8), 0, 1.); add(x, creak(4, .4, 4.), .5, 1.); add(x, creak(1, .4, 4.6), .2, .9); add(x, creak(5, .3, 3.5), 1.2, .5); [add(x, [ping(1, .8), clank(1, .7), ping(1, 1.1), clank(0, .6), ping(0, .7)][k], at, .8) for k, at in enumerate((.2, .5, 1.3, 2.2, 2.6))]; save('lurch', np.tanh(wet(x, 2.2, .35, 2400)))
     d = 21.; x = zeros(d); t = np.arange(len(x)) / SR; e = .10 + .90 * (t / d) ** 1.5; at = 0.                                  # the whole thing going over

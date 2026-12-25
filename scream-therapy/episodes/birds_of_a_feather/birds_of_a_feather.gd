@@ -650,8 +650,10 @@ func _swing(dt: float, push: float) -> void: _open_v += (push - _open * 160.0 - 
 func _clapped() -> void:
 	_claps += 1; if not _taught: flock.scare(1.0, 45.0, .5); Snd.play("off1", Vector3(-6, 1, -19), 12.0, "World", 4.0); return
 	var n := flock.scare([1.0, .55, .16, 0.0][mini(_claps - 1, 3)], 40.0) if _fury == 0.0 and _stare == 0.0 else 0
-	if n > 3: Snd.play("off%d" % clampi(n / 12, 0, 2), Vector3(3, 2, -8), 9.0, "World", 4.0); for c in crows: if c.state == Visitor.SITTING and _claps < 3: c.go()
-	elif _fury == 0.0: var was := _stare; tween(.5, func(v): _stare = v, was, 1.0); await wait(4.0); if _want > 0: tween(2.0, func(v): _stare = v, 1.0, 0.0)
+	if n > 3:
+		Snd.play("off%d" % clampi(n / 12, 0, 2), Vector3(3, 2, -8), 9.0, "World", 4.0)
+		for c in crows: if c.state == Visitor.SITTING and _claps < 3: c.go()
+	elif _fury == 0.0 and _stare == 0.0 and _claps > 2 and flock.due() > 5: var was := _stare; tween(.5, func(v): _stare = v, was, 1.0); await wait(4.0); if _want > 0: tween(2.0, func(v): _stare = v, 1.0, 0.0)
 
 ## The places on the ground that you can see from inside the hut, out through the opening.
 func _in_view() -> Array:

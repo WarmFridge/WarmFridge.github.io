@@ -138,7 +138,7 @@ func _read(origin: Transform3D) -> bool:
 		if _fit(): _told_by(1); return true
 	if controller != null and controller.get_is_active() and controller.get_has_tracking_data():
 		var g := controller.global_transform.orthonormalized()
-		var b := Basis(-g.basis.z, -g.basis.x, g.basis.y) if left else Basis(g.basis.z, g.basis.x, g.basis.y)
+		var b := Basis(g.basis.z, -g.basis.x, g.basis.y) if left else Basis(g.basis.z, g.basis.x, g.basis.y)      # a left hand is a right hand in a mirror: the thumb is at the front on both
 		var curl := 0.35 + 0.9 * controller.get_float("grip")
 		var point := 0.30 + 0.9 * controller.get_float("trigger")
 		canned(Transform3D(b, g.origin + b * Vector3(0, .015, .062)), curl, point); read = real.duplicate(); _told_by(2)

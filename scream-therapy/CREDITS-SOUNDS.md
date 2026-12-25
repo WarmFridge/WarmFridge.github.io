@@ -12,6 +12,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [''' 7.wav](https://freesound.org/s/47609/) | ReadeOnly |
 | [rain on window.wav](https://freesound.org/s/54964/) | Northern Rebel |
 | [crow1.wav](https://freesound.org/s/54973/) | davidworksonline |
+| [firecracker_gun_shots_1.flac](https://freesound.org/s/67556/) | qubodup |
 | [Ship groans in harbour.wav](https://freesound.org/s/73257/) | jakobhandersen |
 | [Gull.wav](https://freesound.org/s/73497/) | nigelcoop |
 | [Rough Wind.wav](https://freesound.org/s/76404/) | dsp9000 |
@@ -299,8 +300,10 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [METAL SFX & FOLEY, Long light Screeching metal scrapes on stone.wav](https://freesound.org/s/392055/) | Alexbuk |
 | [METAL SFX & FOLEY, light metal tap with reverb (empty canister hit with a coin).wav](https://freesound.org/s/392070/) | Alexbuk |
 | [WritingPen.wav](https://freesound.org/s/392153/) | vsipereck |
+| [Single Pistol Gunshot 3.3.wav](https://freesound.org/s/392229/) | morganpurkis |
 | [thunder2.aif](https://freesound.org/s/394070/) | sophoclesarvanitis |
 | [thunder1.aif](https://freesound.org/s/394071/) | sophoclesarvanitis |
+| [Whip Crack Swish](https://freesound.org/s/394099/) | deleted_user_6479820 |
 | [Scary old rusty gate squeaking](https://freesound.org/s/394673/) | ihitokage |
 | [inhale](https://freesound.org/s/394732/) | inseedee |
 | [Raindrops on window sill 3 (close)](https://freesound.org/s/394934/) | giddster |
