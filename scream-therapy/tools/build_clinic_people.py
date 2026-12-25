@@ -74,7 +74,7 @@ def wrap():
     bake('amory_wrap', sh, 1024, paint, fine, ao_scale=.6, detail=.8)
 # ---------------------------------------------------------------- tomorrow's patient
 def patient_sdf(p):
-    q = abx(p); s = p * V(1.045, .985, 1.005); d = face_sdf(s); d = smin(d, ellipsoid(q, (.0400, -.0560, .0520), (.0200, .0300, .0250)), .018); return smin(d, dome(p), .010)
+    q = abx(p); s = p * V(1.045, .985, 1.005); d = face_sdf(s, False); d = smin(d, ellipsoid(q, (.0400, -.0560, .0520), (.0200, .0300, .0250)), .018); return smin(d, dome(p), .010)
 def bob_sdf(p):
     q = abx(p); y, z = p[..., 1], p[..., 2]; d = smin(ellipsoid(p, (0, .046, -.020), (.0850, .0960, .1110)), ellipsoid(p, (0, -.045, -.022), (.0900, .0950, .0900)), .030); d = d - strands(p, (260, 40, 200), .0060) - .0030 * np.sin(np.arctan2(p[..., 0], z + .02) * 46 + 4 * noise(p * 24))
     edge = np.interp(y, (-.13, -.08, -.02, .03, .056, .068, .09, .14), (.020, .030, .034, .044, .058, .086, .110, .120)) + .004 * noise(p * V(200, 40, 60)); d = smax(d, z - edge, .006); return smax(d, -.098 - y - .010 * noise(p * V(300, 20, 300)), .008)

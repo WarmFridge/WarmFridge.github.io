@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""What stands and hangs in the eye clinic ("The Eye of the Needle"): python3 tools/build_clinic_props.py [room chair mask rest tools loupes draw prints shade]
+"""What stands and hangs in the eye clinic ("The Eye of the Needle"): python3 tools/build_clinic_props.py [room chair mask rest tools loupes draw clipboard prints shade]
 You sit at the origin and look along -z at the letter chart. The room is ROOM: left, right, front (with the door and the chart), back. Put in place by episodes/eye_of_the_needle/."""
 import os, sys
 import numpy as np
 from hard import *
-from hard import OUT
+from hard import OUT, _grime, _o
 from build_motel_props import rrect, slab, bowl, hinge, knob, pull, china, greasy, gloss, plated, steel, load_tris
 ROOM = (-1.90, 1.90, -3.30, 1.10); TALL = 2.70; DOOR = (-1.52, -.68, 2.06); SKY = (-.45, .45, -1.75, -.95); WINDOW = (-1.10, -.20, 1.12, 1.96)            # the door in the front wall, the roof light
 SEAT = [(x, y, z) for x in (-.25, 0, .25) for y in (1.05, 1.25, 1.45) for z in (-.25, 0, .2)]
@@ -240,10 +240,56 @@ def tools():
     with k.node('drops'), k.at(T(*G(2))), k.fine(2.6): k.lathe([(.0, .0), (.0012, .0005), (.0018, .003), (.0030, .014), (.0060, .018), (.0062, .022), (.0100, .024), (.0125, .029), (.0130, .034), (.0130, .066), (.0118, .070), (.0, .070)][::-1], 'plastic', 24, 40); k.lathe([(.0131, .064), (.01315, .060), (.01315, .040), (.0131, .036)], 'label', 28, 60)
     with k.node('button'), k.at(T(*G(3))): k.lathe([(.0, .048), (.0070, .048), (.0085, .046), (.0125, .040), (.0140, .034), (.0135, -.030), (.0145, -.044), (.0110, -.054), (.0050, -.060), (.0, -.060)], 'bake_', 24, 50); k.rod((0, -.058, 0), (0, -.080, 0), .0042, 'rubber', 10, .001, .0030)
     with k.node('press'), k.at(T(*G(3))): k.lathe([(.0, .0555), (.0035, .0552), (.0060, .0535), (.0066, .0505), (.0066, .044), (.0, .044)], 'red', 20, 60)
-    with k.node('file'), k.at(T(*G(5))), k.fine(1.5): k.box((0, 0, -.001), (.235, .318, .0016), 'manila', .0004, 1); k.box((.002, -.001, .0005), (.212, .298, .0010), 'plastic', 0, 1); k.box((0, .150, .0024), (.060, .014, .0020), 'steel', .0006, 0)
-    k.bake('clinic_tools', 2048, dict(chrome=plated(.2), bright=steel((.64, .64, .62), .08), steel=steel((.52, .52, .51), .12), rubber=rubber((.04, .04, .04), .4), drape=cloth((.12, .26, .24), 1400.), swab=cloth((.74, .74, .71), 900.), hub=flat((.70, .72, .70), .25, 0, .1), milk=flat((.66, .62, .40), .10, 0, 0.), plastic=flat((.72, .72, .68), .30, 0, .3), label=image((512, 160, label), .5, .4), bake_=flat((.045, .024, .015), .22, 0, .6), red=flat((.50, .028, .018), .20, 0, .5), manila=flat((.52, .41, .24), .8, 0, .8, .1)), 40, .004, .12, keep=('syringe', 'plunger', 'clip', 'cap', 'file'), loose=('syringe', 'plunger', 'clip', 'drops', 'button', 'press', 'cap', 'file'))
+    k.bake('clinic_tools', 2048, dict(chrome=plated(.2), bright=steel((.64, .64, .62), .08), steel=steel((.52, .52, .51), .12), rubber=rubber((.04, .04, .04), .4), drape=cloth((.12, .26, .24), 1400.), swab=cloth((.74, .74, .71), 900.), hub=flat((.70, .72, .70), .25, 0, .1), milk=flat((.66, .62, .40), .10, 0, 0.), plastic=flat((.72, .72, .68), .30, 0, .3), label=image((512, 160, label), .5, .4), bake_=flat((.045, .024, .015), .22, 0, .6), red=flat((.50, .028, .018), .20, 0, .5)), 40, .004, .12, keep=('syringe', 'plunger', 'clip', 'cap'), loose=('syringe', 'plunger', 'clip', 'drops', 'button', 'press', 'cap'))
 def knurl_at(k, at_):
     with k.at(T(*at_) @ R('x', -np.pi / 2)): knurl(k, .0024, .0030, 'chrome', 12)
+
+# ---------------------------------------------------------------- his clipboard. He reads with his nose on it, so it is the back that you look at
+def clipboard():
+    from PIL import Image, ImageDraw, ImageFont
+    k = Kit(); W, H = .2360, .3180; Z = -.0032; Y = .1470; rs = np.random.RandomState(9)
+    with k.node('file'):
+        with k.at(T(0, 0, -.0025)), k.fine(1.5): k.prism(rrect(W, H, .010, 5), .0014, 'board', .0005)                # the side that is seen
+        with k.at(T(0, 0, -.0010)), k.fine(.22): k.prism(rrect(W - .0006, H - .0006, .010, 5), .0016, 'board', .0004)
+        for i, (x, y, a) in enumerate(((.0026, -.0030, .012), (.0008, -.0012, -.006), (.0020, -.0010, .0))):
+            with k.at(T(x, y, .00005 + i * .00045) @ R('z', a)), k.fine(.16): k.box((0, 0, 0), (.2110, .2972, .00042), 'paper', 0, 1)
+        # the clip: a plate with two rivets through the board, two ears with a rod and its spring, and the jaw that turns on it
+        k.box((0, Y - .001, .0004), (.1120, .0190, .0011), 'steel', .0004, 0)
+        for s in (-1, 1): k.bolt((s * .0480, Y, .0009), (0, 0, 1), .0036, 'steel'); k.bolt((s * .0480, Y, Z + .0002), (0, 0, -1), .0040, 'steel')
+        for s in (-1, 1): k.box((s * .0365, Y, .0040), (.0011, .0100, .0075), 'steel', .0003)
+        k.rod((-.0400, Y, .0060), (.0400, Y, .0060), .0016, 'steel', 8, .0004); turns = 9; a = np.linspace(0, turns * tau, turns * 9 + 1); k.tube(np.stack([-.0170 + .0340 * a / a[-1], Y + .0033 * np.cos(a), .0060 + .0033 * np.sin(a)], 1), .00085, 'steel', 5)
+        P = curve([V(.0220, .0215, 0), V(.0165, .0168, 0), V(.0095, .0115, 0), V(.0010, .0100, 0), V(-.0080, .0082, 0), V(-.0160, .0052, 0), V(-.0215, .0022, 0), V(-.0240, .0021, 0), V(-.0262, .0036, 0)], 3); n = np.gradient(P, axis=0); n = np.stack([-n[:, 1], n[:, 0]], 1); n /= np.linalg.norm(n, axis=1)[:, None]; n *= np.sign(-n[len(n) // 2, 1]) * -1
+        far = np.linspace(0, 1, len(P)); half = np.interp(far, (0, .05, .13, .30, .42, 1), (.0190, .0235, .0262, .0290, .0520, .0545)); rings = [[V(x, Y + p[0] + q[0] * o, p[1] + q[1] * o) for x, o in ((-h, 0), (h, 0), (h, .0010), (-h, .0010))] for p, q, h in zip(P, n, half)]; k.loft(rings, 'steel', (True, True), 40)
+        # what is stuck on the back
+        with k.fine(2.6): k.box((-.0120, .0700, Z - .00020), (.1500, .0270, .00030), 'tape', 0, 0); k.box((.0300, -.0050, Z - .00015), (.1060, .0660, .00022), 'label', 0, 0)
+    pen = lambda z: ImageFont.truetype(HAND, z)
+    def tape():
+        im = Image.new('RGB', (900, 162), (176, 158, 112)); d = ImageDraw.Draw(im); [d.line((x, 0, x + rs.randint(-2, 3), 162), fill=tuple(int(q * f) for q in (176, 158, 112)), width=1) for x in range(0, 900, 5) for f in [rs.uniform(.90, 1.08)]]; d.text((450, 78), 'DR. AMORY', fill=(22, 20, 22), font=pen(148), anchor='mm', stroke_width=3, stroke_fill=(22, 20, 22)); return im
+    def label():
+        w, h = 742, 462; im = Image.new('RGB', (w, h), (186, 178, 152)); d = ImageDraw.Draw(im); d.rectangle((14, 14, w - 14, h - 14), outline=(120, 34, 28), width=6); centred(d, w, [(74, 'EYE CLINIC', 60), (136, 'Case notes', 34)]); d.line((40, 176, w - 40, 176), fill=(90, 80, 70), width=3)
+        for i, (t, v) in enumerate((('Room', '1'), ('Chair', 'one'), ('Return to', 'nurse Bell'))): d.text((44, 204 + i * 78), t, fill=(70, 62, 54), font=letters(34, False)); d.line((230, 246 + i * 78, w - 44, 246 + i * 78), fill=(140, 130, 116), width=2); d.text((262, 186 + i * 78), v, fill=(24, 32, 96), font=pen(66))
+        return im
+    def stuck(im, x0, x1, y0, y1, rough, torn=0.):                    # seen from behind, where right is left
+        A = np.asarray(im, float) / 255
+        def c(g):
+            u, v = (x1 - g.w[:, 0]) / (x1 - x0), (y1 - g.w[:, 1]) / (y1 - y0); C = np.stack([map_coordinates(A[..., i], [clamp(v, 0, 1) * (A.shape[0] - 1), clamp(u, 0, 1) * (A.shape[1] - 1)], order=1) for i in range(3)], -1); m = fbm(g.w * 34, 4); rim = np.minimum(np.minimum(u, 1 - u) * (x1 - x0), np.minimum(v, 1 - v) * (y1 - y0))
+            C = C * (.66 + .5 * m)[:, None]; C = mix(C, C * V(.52, .42, .30), step(.0055, .0, rim + .006 * (m - .4)) * .8 + .5 * step(.56, .70, fbm(g.w * 16 + 9, 4))); return C, np.full(len(u), rough), np.zeros(len(u))
+        return c, lambda g: .00010 * fbm(g.w * 300, 3)
+    cuts = [(x, y, x + l * np.cos(a), y + l * np.sin(a), d) for x, y, l, a, d in zip(rs.uniform(-.11, .11, 46), rs.uniform(-.155, .155, 46), rs.uniform(.008, .080, 46), rs.uniform(-1.3, 1.3, 46) + (rs.rand(46) < .5) * np.pi / 2, rs.uniform(.25, 1., 46))]
+    def lines(g):
+        m = np.zeros(len(g.w)); x, y = g.w[:, 0], g.w[:, 1]
+        for x0, y0, x1, y1, d in cuts: ex, ey = x1 - x0, y1 - y0; t = clamp(((x - x0) * ex + (y - y0) * ey) / (ex * ex + ey * ey), 0, 1); m = np.maximum(m, d * step(.00055, .0001, np.hypot(x - x0 - t * ex, y - y0 - t * ey)) * (1 - .6 * t))
+        return m * (g.w[:, 2] < Z + .0004)
+    MARKS = [(x, y, a, s) for x, y, a, s in ((-.0290, -.1060, .10, 1.), (-.0085, -.0985, .02, 1.), (.0130, -.1010, -.04, .9), (.0320, -.1110, -.14, .8), (-.0880, .0150, .5, .8), (-.0930, .0370, .6, .6), (.0780, -.1340, -.3, .5))]
+    def blood(g):                                                     # where his fingers have been before
+        x, y = g.w[:, 0], g.w[:, 1]; m = np.zeros(len(x)); f = fbm(g.w * 420, 3); b = fbm(g.w * 90 + 3, 3)
+        for X, Y_, a, s in MARKS:
+            u, v = (x - X) * np.cos(a) + (y - Y_) * np.sin(a), -(x - X) * np.sin(a) + (y - Y_) * np.cos(a); r = np.hypot(u / .0078, np.where(v > 0, v / .0110, v / .0420)); ridge = .5 + .5 * np.sin(np.hypot(u, (v + .008) * .8) * 6500 + 5 * b); m = np.maximum(m, s * step(1., .72, r + .5 * (b - .5)) * np.where(v > -.006, .55 + .45 * ridge, step(.34, .62, noise(np.stack([u * 1500, v * 60, 0 * u + X * 90], -1)) + .25 * (1 + v / .042))) * (.6 + .8 * f))
+        return clamp(m, 0, 1) * (g.w[:, 2] < Z + .0006)
+    def board(g):
+        p = _o(g); a = fbm(p * 13, 4); f = noise(p * 900); C = np.array([.142, .078, .043]) * (.66 + .50 * a + .30 * (f - .5))[:, None]; w = step(.30, .85, g.edge * 1.15 + .45 * (fbm(p * 45, 3) - .45)); C = mix(C, (.30, .195, .120), w * .8); C = mix(C, (.33, .225, .145), lines(g) * .75)
+        r = np.hypot(g.w[:, 0] + .052, g.w[:, 1] + .062); ring = step(.0016, .0003, np.abs(r - .0385 - .0012 * (noise(g.w * 60) - .5) * 2)) * step(.25, .5, noise(g.w * 26 + 3)) * (g.w[:, 2] < Z + .0006); C = mix(C, (.050, .026, .016), ring * .75); C, rough = _grime(g, C, .56 + .22 * a - .10 * w, .7); b = blood(g); return mix(C, (.120, .010, .006), b), rough * (1 - b) + .30 * b, np.zeros(len(p))
+    k.bake('clinic_file', 1024, dict(board=(board, lambda g: -.00016 * lines(g) + .00006 * noise(_o(g) * 900)), steel=steel((.46, .46, .45), .35), paper=flat((.60, .57, .49), .85, 0, .5), tape=stuck(tape(), -.0870, .0630, .0565, .0835, .85), label=stuck(label(), -.0230, .0830, -.0380, .0280, .80)), 40, .004, .12, keep=('file',), loose=('file',))
 
 # ---------------------------------------------------------------- what Dr. Amory wears on the forehead and folds down: it hangs on the head itself (the origin of core/person.gd's _head), the glasses point along +z
 def loupes():
@@ -391,8 +437,16 @@ def prints():
     from PIL import Image, ImageDraw
     for name, size, f in (('section', (690, 930), section), ('colour', (512, 690), colour), ('wash', (450, 630), wash), ('dial', (512, 512), dial), ('form', (706, 992), form), ('bag', (400, 384), bag), ('chart', (512, 930), chart)):
         im = Image.new('RGB', size); f(im, ImageDraw.Draw(im)); a = np.asarray(im, float) / 255; h, w = a.shape[:2]; y, x = np.mgrid[:h, :w]; q = np.stack([x / w * 3, y / h * 4, np.full(x.shape, len(name) * 3.)], -1).reshape(-1, 3); n = fbm(q, 5).reshape(h, w)
+        if name == 'form': a = fingered(a)
         if name != 'chart': e = np.minimum(np.minimum(x, w - x), np.minimum(y, h - y)) / 60.; a = a * (.80 + .30 * n)[..., None] * (1 - .28 * np.exp(-e))[..., None] * np.array([1., .975, .92])
         Image.fromarray(np.round(np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, f'clinic_{name}.png'), optimize=True)
+def fingered(a):
+    """His thumb on the paper, twice, and what fell on it this morning."""
+    h, w = a.shape[:2]; y, x = np.mgrid[:h, :w].astype(float); K = 706 / .210; m = np.zeros((h, w)); f = lambda k, o=3, z=0.: fbm(np.stack([x / K * k, y / K * k, np.full(x.shape, z)], -1).reshape(-1, 3), o).reshape(h, w); b = f(90, 3, 3.)
+    for X, Y, A, s in ((.066, .262, .35, 1.), (.128, .279, -.12, .75)):
+        u, v = (x / K - X) * np.cos(A) - (y / K - Y) * np.sin(A), (x / K - X) * np.sin(A) + (y / K - Y) * np.cos(A); r = np.hypot(u / .0095, np.where(v < 0, v / .0130, v / .0300)); m = np.maximum(m, s * step(1., .70, r + .5 * (b - .5)) * np.where(v < .006, .45 + .55 * (.5 + .5 * np.sin(np.hypot(u, (v - .008) * .8) * 5600 + 6 * b)), step(.34, .62, noise(np.stack([u * 1400, v * 60, 0 * u + X * 90], -1).reshape(-1, 3)).reshape(h, w) + .25 - v * 8)) * (.55 + .8 * f(420)))
+    for X, Y, r in ((.147, .219, .0052), (.156, .231, .0019), (.139, .236, .0012), (.160, .213, .0010), (.105, .203, .0016)): m = np.maximum(m, step(1.06, .92, np.hypot(x / K - X, y / K - Y) / r + .10 * (b - .5)) * (.72 + .28 * step(.55, 1., np.hypot(x / K - X, y / K - Y) / r)))
+    return a * (1 - m[..., None]) + np.array([.23, .020, .012]) * m[..., None]
 def chart(im, d):
     """Read the bottom line. It is not the one Dr. Amory says."""
     W, H = im.size; d.rectangle((0, 0, W, H), fill=(255, 255, 255)); y = 60
