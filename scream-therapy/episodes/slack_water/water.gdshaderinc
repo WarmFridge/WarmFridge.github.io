@@ -11,8 +11,14 @@ vec3 sky_color(vec3 d, float disc) {
 	return c + vec3(1.0, 0.93, 0.78) * smoothstep(0.99972, 0.99990, s) * 30.0 * disc;
 }
 const vec3 FOOT = vec3(0.016, 0.050, 0.068);      // the colour of the sea where the big wave starts to lift it
-float swell(vec2 p, float t) {
-	return 0.045 * sin(p.x * 0.32 + p.y * 0.21 + t * 0.9) + 0.035 * sin(p.y * 0.46 - p.x * 0.17 + t * 1.17) + 0.012 * sin(p.x * 1.1 - p.y * 0.7 + t * 1.9);
+// k: how rough it is. The same sum is in slack_water.gd, so that the boat rides it.
+float swell(vec2 p, float t, float k) {
+	return 0.045 * sin(p.x * 0.32 + p.y * 0.21 + t * 0.9) + 0.035 * sin(p.y * 0.46 - p.x * 0.17 + t * 1.17) + 0.012 * sin(p.x * 1.1 - p.y * 0.7 + t * 1.9)
+		+ k * (0.105 * sin(p.y * 0.23 - p.x * 0.05 + t * 0.80) + 0.060 * sin(p.x * 0.19 + p.y * 0.30 + t * 1.02) + 0.034 * sin(p.x * 0.55 - p.y * 0.47 + t * 1.55));
+}
+vec2 slope(vec2 p, float t, float k) {
+	float a = k * 0.105 * cos(p.y * 0.23 - p.x * 0.05 + t * 0.80), b = k * 0.060 * cos(p.x * 0.19 + p.y * 0.30 + t * 1.02), c = k * 0.034 * cos(p.x * 0.55 - p.y * 0.47 + t * 1.55);
+	return vec2(-0.05 * a + 0.19 * b + 0.55 * c, 0.23 * a + 0.30 * b - 0.47 * c);
 }
 // Where the shelf stops, in sea bed coordinates. Must match trench() in tools/build_water_models.py.
 float lip(float x) { float a = x / 27.0, b = (abs(x) - 46.0) / 16.0; return 3.5 + 15.5 * exp(-a * a) - 4.0 * exp(-b * b); }
@@ -31,7 +37,7 @@ float clear_to(float dist) { return exp(-dist * 0.0098); }   // how much of a th
 vec3 torch_on(vec3 at, vec3 n, vec3 eye, vec3 pos, vec3 dir, float power, float gloss) {
 	if (power < 0.001) return vec3(0.0);
 	vec3 l = at - pos; float r = length(l); l /= r; float a = dot(l, dir);
-	float spot = smoothstep(0.880, 0.975, a) + 0.055 * smoothstep(0.45, 0.96, a);
+	float spot = smoothstep(0.820, 0.970, a) + 0.11 * smoothstep(0.10, 0.92, a);
 	float path = r + distance(at, eye); vec3 h = normalize(-l + normalize(eye - at));
-	return vec3(1.0, 0.93, 0.78) * power * spot * exp(-path * vec3(0.050, 0.020, 0.018)) / (1.15 + 0.040 * r * r) * vec3(max(dot(n, -l), 0.0) * 0.88 + 0.12) + vec3(gloss * power * spot * pow(max(dot(n, h), 0.0), 60.0) / (0.6 + 0.05 * r * r));
+	return vec3(1.0, 0.93, 0.78) * power * spot * exp(-path * vec3(0.050, 0.020, 0.018)) / (1.15 + 0.020 * r * r) * vec3(max(dot(n, -l), 0.0) * 0.88 + 0.12) + vec3(gloss * power * spot * pow(max(dot(n, h), 0.0), 60.0) / (0.6 + 0.05 * r * r));
 }

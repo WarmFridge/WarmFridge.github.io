@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Sculpts everything in "Slack Water": your legs, the whale, the squid, the wreck and the trench itself.
+"""Sculpts everything in "Slack Water": your legs, the squid's arms, the wreck and the trench itself.
 
-Usage: python3 tools/build_water_models.py [thigh shin torso boat anchor whale squid arm trench wreck]
+Usage: python3 tools/build_water_models.py [thigh shin torso boat anchor arm trench wreck]
 """
 import os, sys
 import numpy as np
@@ -42,63 +42,7 @@ def shin():
     v, t = mesh_region(shin_sdf, (-.10, -.50, -.23), (.10, .10, .11), .0045, 4200); t, n = orient(shin_sdf, v, t)
     bake('shin', [(0, shin_sdf, v, t, n)], 1024, lambda p, n, ao, cav, sh: cloth_paint(p, n, ao, cav, (p[:, 1] < -.281) | ((p[:, 1] < -.24) & (length(p[:, [0, 2]] - V(0, .010)) < .0635))), lambda p, k: (noise(p * 700) - .5) * .0004, ao_scale=1.2, detail=2)
 
-# ---------------------------------------------------------------- a sperm whale, 1 unit = 10 m, head towards +z
-WZ = np.array([-.80, -.72, -.62, -.48, -.30, -.10, .10, .30, .50, .68, .77, .83])
-WX = np.array([.014, .020, .031, .054, .092, .124, .136, .128, .120, .108, .088, .060]); WY = np.array([.020, .032, .050, .076, .108, .134, .146, .152, .158, .152, .132, .098]); WC = np.array([.010, .010, .010, .008, .004, .0, -.004, .0, .010, .018, .026, .034])
-def loft(p):
-    z = p[..., 2]; rx, ry, c = np.interp(z, WZ, WX), np.interp(z, WZ, WY), np.interp(z, WZ, WC); x, y = p[..., 0] / rx, (p[..., 1] - c) / ry
-    e = 2 + .7 * step(.25, .6, z); r = (np.abs(x) ** e + np.abs(y) ** e) ** (1 / e); return smax((r - 1) * np.minimum(rx, ry), np.abs(z - .01) - .815, .045)
-def whale_sdf(p):
-    q = p.copy(); q[..., 0] = np.abs(q[..., 0])
-    d = loft(p)
-    d = smax(d, -(capsule(q, (.0, -.150, .74), (.0, -.120, .30), .036, .030)), .02)                       # where the jaw closes
-    d = np.minimum(d, capsule(p, (0, -.150, .28), (0, -.146, .675), .036, .015)); d = smin(d, ellipsoid(p, (0, -.115, .20), (.085, .060, .16)), .04)
-    d = smin(d, ellipsoid(p, (0, .125, -.20), (.020, .038, .085)), .03)
-    for i in range(5): d = smin(d, ellipsoid(p, (0, .112 - .017 * i, -.31 - .062 * i), (.010, .013, .020)), .012)
-    f = rot(q, (.125, -.080, .17), 'z', -.55); f = rot(f, (.125, -.08, .17), 'y', -.5); d = smin(d, ellipsoid(f, (.185, -.080, .14), (.085, .014, .044)), .022)
-    k = rot(q, (0, .01, -.79), 'y', -.42); d = smin(d, smax(ellipsoid(k, (.105, .010, -.80), (.135, .0125, .052)), -(k[..., 2] + .845) - .0, .006), .02)
-    eye = V(.1175, -.062, .325); d = smin(d, sphere(q, eye, .0125), .012); d = smax(d, -(np.abs(length((q - eye) / V(1, .62, 1)) - .0125) - .0012), .003)
-    return d
-def whale_fine(p, _=0):
-    body = 1 - step(.18, .34, p[..., 2]); w = np.abs(noise(p * V(38, 60, 13) + 2.0 * noise(p * 10)[..., None]) - .5) * 2
-    return -.0036 * body * w - .0012 * np.abs(noise(p * V(90, 90, 40)) - .5) + .0010 * fbm(p * 30, 3)
-def whale():
-    v, t = mesh_region(whale_sdf, (-.33, -.24, -.93), (.33, .20, .87), .0085, 8200); t, n = orient(whale_sdf, v, t)
-    rs = np.random.RandomState(5); rings = [(V(s * .12, rs.uniform(-.10, .12), rs.uniform(.30, .80)), rs.uniform(.004, .017)) for s in (1, -1) for _ in range(24)]
-    def paint(p, n, ao, cav, sh):
-        c = np.tile([.170, .180, .190], (len(p), 1)) * (.70 + .75 * fbm(p * 14, 4))[:, None]
-        c = mix(c, [.30, .30, .285], step(.40, .66, fbm(p * 26 + 5, 4)) * .55); c = mix(c, [.44, .43, .40], step(.05, .0, np.abs(p[:, 0])) * step(-.10, -.13, p[:, 1]) * step(.2, .3, p[:, 2]) * .8)
-        for a, r in rings:                                                                                  # sucker scars
-            c = mix(c, [.52, .51, .47], np.exp(-((length((p - a) * V(.35, 1, 1)) - r) / .0011) ** 2) * (.15 + .6 * noise(p * 130)) * .62)
-        for i in range(26):
-            a = V(rs.choice([-1, 1]) * .1, rs.uniform(-.1, .14), rs.uniform(-.2, .8)); d = V(0, rs.randn(), rs.randn()); d /= np.linalg.norm(d); q = (p - a) * V(.4, 1, 1); s = q @ d
-            c = mix(c, [.50, .49, .46], np.exp(-(length(q - np.outer(s, d)) / .0010) ** 2) * (np.abs(s) < rs.uniform(.04, .16)) * .65)
-        c = mix(c, [.045, .045, .05], clamp((cav - .80) * 5, 0, 1) * (1 - step(.18, .34, p[:, 2])) * .62)
-        q = p.copy(); q[:, 0] = np.abs(q[:, 0]); e = length(q - V(.1235, -.062, .325)); c = mix(c, [.030, .024, .020], step(.0115, .0090, e))
-        return c * (.40 + .60 * ao)[:, None], np.where(e < .011, .08, .46 + .2 * noise(p * 40))
-    bake('whale', [(0, whale_sdf, v, t, n)], 2048, paint, whale_fine, ao_scale=3.4, detail=5)
-
-# ---------------------------------------------------------------- the other one, in metres. Eye at the origin side, arms towards +z
-SEYE = V(.255, .02, .0)
-def squid_sdf(p):
-    q = p.copy(); q[..., 0] = np.abs(q[..., 0])
-    d = ellipsoid(p, (0, 0, 0), (.275, .245, .33))
-    d = smin(d, capsule(p, (0, 0, -.30), (0, 0, -1.55), .33, .36), .10); d = smin(d, capsule(p, (0, 0, -1.55), (0, 0, -2.55), .36, .05), .12)
-    lip = np.abs(length((p - V(0, 0, 0))[..., [0, 1]]) - .345) - .020; d = smin(d, smax(lip, np.abs(p[..., 2] + .36) - .045, .03), .03)
-    f = rot(q, (0, 0, -2.2), 'y', -.55); d = smin(d, ellipsoid(f, (.34, 0, -2.15), (.42, .035, .36)), .05)
-    for i in range(4):                                                                                      # where the arms begin
-        a = (i + .5) * np.pi / 4; c, s = np.cos(a - np.pi / 2), np.sin(a - np.pi / 2); d = smin(d, capsule(q, (.115 * c, .115 * s, .20), (.165 * c, .165 * s, .62), .092, .080), .035)
-    d = smax(d, -sphere(q, SEYE, .146), .018)
-    ring = length((q - SEYE - V(.055, 0, 0)) * V(1, 1, 1)); lid = np.sqrt((length((q - SEYE)[..., [1, 2]]) - .140) ** 2 + (q[..., 0] - SEYE[0] - .040) ** 2) - .026
-    return smin(d, lid, .030)
-def squid_fine(p, _=0): return -.0035 * np.abs(noise(p * 34 + 1.6 * noise(p * 13)[..., None]) - .5) * 2 - .0016 * (noise(p * 120) - .5) + .004 * fbm(p * 12, 3)
-def squid_paint(p, n, ao, cav, sh):
-    c = np.tile([.400, .130, .100], (len(p), 1)) * (.65 + .8 * fbm(p * 5, 4))[:, None]; c = mix(c, [.62, .44, .38], step(.40, .68, fbm(p * 8 + 3, 4)) * .65)
-    dots = step(.62, .74, noise(p * 95)) * .7 + step(.66, .78, noise(p * 48 + 9)) * .5; c = mix(c, [.215, .040, .035], clamp(dots, 0, 1))
-    c = mix(c, [.70, .60, .55], clamp((cav - 1.03) * 6, 0, 1) * .35); return c * (.30 + .70 * ao)[:, None], .26 + .22 * noise(p * 22)
-def squid():
-    v, t = mesh_region(squid_sdf, (-.85, -.46, -2.75), (.85, .46, .76), .021, 9000); t, n = orient(squid_sdf, v, t)
-    bake('squid', [(0, squid_sdf, v, t, n)], 2048, squid_paint, squid_fine, ao_scale=8, detail=12)
+# ---------------------------------------------------------------- one arm of the squid. The squid and the whale are in build_whale_models.py
 def arm():
     """One arm, 2.6 m, along +z, suckers on the underside. The game bends it."""
     L, N, S = 2.6, 46, 14; V_, T_, U_ = [], [], []
@@ -310,4 +254,4 @@ def wreck():
     save_poly('screw', VV, TT, UU, flat=False)
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['thigh', 'shin', 'torso', 'boat', 'anchor', 'whale', 'squid', 'arm', 'trench', 'wreck']: globals()[k]()
+    for k in sys.argv[1:] or ['thigh', 'shin', 'torso', 'boat', 'anchor', 'arm', 'trench', 'wreck']: globals()[k]()

@@ -69,7 +69,7 @@ func _process(dt: float) -> void:
 	if spikes > 0.0:
 		var now := Time.get_ticks_usec(); if _last_us > 0 and now - _last_us > spikes: print("SPIKE %.2f %.1f ms" % [_t, (now - _last_us) / 1000.0])
 		_last_us = Time.get_ticks_usec()
-	if film.is_empty() and _i < at.size(): get_viewport().disable_3d = _t > 2.5 and _t < at[_i] - .5 * Engine.time_scale      # nothing is drawn while nobody is looking
+	if film.is_empty() and _i < at.size(): get_viewport().disable_3d = _t > (.3 if Warm.skip else 2.5) and _t < at[_i] - (.18 if Warm.skip else .5) * Engine.time_scale      # nothing is drawn while nobody is looking
 	if _skip > 0.0:
 		Engine.time_scale = 4.0; get_viewport().disable_3d = true
 		if _t > _skip - 1.0: Engine.time_scale = 1.0; _skip = 0.0; get_viewport().disable_3d = false

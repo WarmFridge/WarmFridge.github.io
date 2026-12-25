@@ -9,17 +9,19 @@ uniform mat4 to_boat;
 uniform vec4 line = vec4(0.0);           // x, z where the line goes in, how much is out, 1 if there is one
 uniform vec4 shape = vec4(0.0);          // the thing that goes under: x, z, heading, how plain it is
 uniform float gloom = 0.0;
+uniform float rough = 0.0;
 uniform float wave_z = -5000.0;
 uniform float wave_h = 0.0;
 varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float far = length(wp.xz); wp.y += swell(wp.xz + drift, now) * exp(-far * 0.004); VERTEX = wp - MODEL_MATRIX[3].xyz; }
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float far = length(wp.xz); wp.y += swell(wp.xz + drift, now, rough) * exp(-far * 0.004); VERTEX = wp - MODEL_MATRIX[3].xyz; }
 void fragment() {
 	vec3 b = (to_boat * vec4(wp, 1.0)).xyz; float u = (1.75 - b.z) / 3.7;
 	if (u > 0.0 && u < 1.0) { float a = clamp((0.42 - u) / 0.42, 0.0, 1.0), e = clamp((u - 0.42) / 0.58, 0.0, 1.0); if (abs(b.x) < 0.70 * (1.0 - 0.28 * a * a) * (1.0 - pow(e, 2.6)) * 0.76) discard; }
 	vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET; vec3 v = wp - eye; float dist = length(v); vec3 d = v / dist;
 	vec2 g = wp.xz + drift; float near = exp(-dist * 0.045), mid = exp(-dist * 0.010);
 	vec2 s = (texture(sea, g * 0.19 + now * vec2(0.010, 0.017)).rg - 0.5) * 0.17 * near + (texture(sea, g.yx * 0.061 - now * vec2(0.007, 0.010)).rg - 0.5) * 0.20 * mid + (texture(sea, g * 0.0085 + now * 0.0015).rg - 0.5) * 0.10 * exp(-dist * 0.004);
-	vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); float glassy = texture(sea, g * 0.0031).a; n = normalize(mix(n, vec3(0, 1, 0), 0.55 * smoothstep(0.4, 0.65, glassy)));
+	s = s * (1.0 + 0.28 * rough) + slope(g, now, rough) * exp(-dist * 0.010) + (texture(sea, g * 0.027 + now * vec2(0.011, 0.016)).rg - 0.5) * 0.11 * rough * exp(-dist * 0.008);
+	vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); float glassy = texture(sea, g * 0.0031).a; n = normalize(mix(n, vec3(0, 1, 0), 0.55 * smoothstep(0.4, 0.65, glassy) * max(1.0 - rough * 0.5, 0.0)));
 
 	// what the surface mirrors
 	vec3 r = reflect(d, n); r.y = abs(r.y) + 0.004; r = normalize(r); vec3 mirror = sky_color(r, 0.22);
@@ -49,5 +51,9 @@ void fragment() {
 		float m = length(vec3(o + rd.xz * k, y + line.z).xzy * vec3(1.0, 0.5, 1.0)); under = mix(under, vec3(0.05), step(m, 0.035) * step(0.0, k));
 	}
 	vec3 c = mix(mix(under, mirror, f), FOOT, seam * 0.75); c = mix(c, vec3(0.46, 0.63, 0.74), 1.0 - exp(-max(dist - 60.0, 0.0) * 0.0017));
+	if (rough > 1.0) {                                                                // white where the tops of the small ones fall over
+		vec4 q = texture(sea, g * 0.047 + now * vec2(0.013, 0.021)); float lace = texture(sea, g * vec2(0.42, 0.21) + now * 0.03).b, web = abs(texture(sea, g * vec2(0.17, 0.11) - now * 0.02).a - 0.5); float cap = smoothstep(0.63, 0.86, q.b + 0.10 * swell(g, now, rough)) * smoothstep(0.40, 0.75, lace + 0.55 * smoothstep(0.10, 0.0, web)) * smoothstep(0.42, 0.60, texture(sea, g * 0.0070 + now * 0.004).a);
+		c = mix(c, vec3(0.62, 0.72, 0.75), cap * clamp((rough - 1.0) * 0.34, 0.0, 0.85) * exp(-dist * 0.0045));
+	}
 	ALBEDO = c * mix(1.0, mix(0.62, 1.0, seam), gloom);
 }

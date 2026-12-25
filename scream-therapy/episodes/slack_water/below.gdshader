@@ -5,6 +5,7 @@ render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
 uniform sampler2D sea : repeat_enable, filter_linear_mipmap;
 uniform float now = 0.0;
 uniform float churn = 0.0;
+uniform float white = 0.0;               // white water, all round you
 varying vec3 dir;
 void vertex() { dir = VERTEX; }
 void fragment() {
@@ -23,6 +24,10 @@ void fragment() {
 			float foam = smoothstep(0.62 - 0.30 * churn, 0.80, texture(sea, p * 0.043 + 0.2).a + 0.2 * texture(sea, p * 0.31).b - 0.1) * churn; q = mix(q, vec3(0.30, 0.50, 0.55), foam * 0.8);
 			c = mix(c, q, see);
 		}
+	}
+	if (white > 0.0) {
+		vec2 s = vec2(now * 0.42, -now * 0.31); vec3 w = pow(abs(d), vec3(3.0)); w /= w.x + w.y + w.z; vec2 a = texture(sea, d.zy * 0.55 + s).ab * w.x + texture(sea, d.xz * 0.55 - s).ab * w.y + texture(sea, d.xy * 0.55 + s.yx).ab * w.z, b = texture(sea, d.zy * 2.3 - s * 1.7).ab * w.x + texture(sea, d.xz * 2.3 + s * 1.9).ab * w.y + texture(sea, d.xy * 2.3 - s.yx * 1.8).ab * w.z;
+		float f = a.x * 0.62 + b.x * 0.30 + (b.y - 0.5) * 0.35; c = mix(c, mix(vec3(0.10, 0.30, 0.34), vec3(0.62, 0.80, 0.82), smoothstep(0.30, 0.75, f)) * (0.55 + 0.45 * d.y + 0.25 * b.y), smoothstep(0.80 - 0.80 * white, 0.98 - 0.55 * white, f));
 	}
 	ALBEDO = c;
 }

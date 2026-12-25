@@ -8,6 +8,7 @@ uniform vec3 flow = vec3(0.0);           // where they have drifted to
 uniform vec3 rush = vec3(0.0);           // how fast you are going past them, for streaks
 uniform float bubble = 0.0;
 uniform float amount = 1.0;
+uniform float air = 0.0;                // spray, above the water
 uniform float now = 0.0;
 uniform vec3 torch_pos;
 uniform vec3 torch_dir = vec3(0, 0, -1);
@@ -21,7 +22,7 @@ void vertex() {
 	if (fast > 0.2) { up = normalize(rush - to * dot(rush, to) + vec3(0.0001)); lng = 1.0 + fast * 0.018 / size * 0.35; }
 	vec3 side = normalize(cross(to, up)); up = cross(side, to); vec3 wp = at + side * VERTEX.x * z + up * VERTEX.y * z * lng;
 	float a = smoothstep(box * 0.5, box * 0.30, r) * smoothstep(0.10, 0.45, r);
-	glow = (daylight(-at.y) * vec3(0.10, 0.20, 0.21) * (1.0 + 2.0 * bubble) + torch_on(at, -torch_dir, cam, torch_pos, torch_dir, torch, 0.0) * 6.0) * a / sqrt(lng) * step(at.y, 0.0);
+	glow = (daylight(-at.y) * vec3(0.10, 0.20, 0.21) * (1.0 + 2.0 * bubble) + torch_on(at, -torch_dir, cam, torch_pos, torch_dir, torch, 0.0) * 6.0) * a / sqrt(lng) * step(at.y, 1000.0 * air); if (air > 0.5) glow = vec3(0.55, 0.68, 0.72) * a / sqrt(lng);
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 }
 void fragment() {
