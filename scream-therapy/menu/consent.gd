@@ -20,6 +20,7 @@ static var ON_PAPER: Transform3D = Transform3D(Basis(Vector3(-.885, -.465, 0), V
 
 static var kept: Array[PackedVector2Array] = []      # what you wrote stays there until you leave the game
 static var done := false
+static var writer := 1                   # the hand you wrote with: 0 left, 1 right
 
 static var GRASP: PackedVector3Array = Hand.closed(.62, .82, .42, [Vector3(-.024, -.014, -.028), Vector3(-.036, -.040, -.040), Vector3(-.038, -.058, -.068), Vector3(-.036, -.066, -.094)])
 static var PINCH: PackedVector3Array = Hand.closed(.42, .62, .30, [Vector3(-.024, -.014, -.028), Vector3(-.040, -.036, -.050), Vector3(-.046, -.052, -.080), Vector3(-.046, -.060, -.106)])
@@ -180,7 +181,7 @@ func _finish() -> void:
 	await get_tree().create_timer(.5).timeout
 	for q in [[.35, .07], [1.0, .10], [.0, .0]]: room.dim(q[0]); if q[1] > 0.0: await get_tree().create_timer(q[1]).timeout
 	room.shine(0.0); Snd.play("m_lamp0", _light.global_position, -2.0, "World", 1.2)
-	for h: Hand in _has.keys(): if _has[h] == "pen": h.buzz(.5, .06); _drop(h)          # somebody takes it out of your hand
+	for h: Hand in _has.keys(): if _has[h] == "pen": writer = 0 if h.left else 1; h.buzz(.5, .06); _drop(h)          # somebody takes it out of your hand
 	await get_tree().create_timer(.75).timeout
 	var s := Snd.play("pen_sign", _board, 3.0, "World", .8); for h: Hand in _has.keys(): if _has[h] == "board": h.buzz(.12, 1.5)
 	await get_tree().create_timer(2.1).timeout

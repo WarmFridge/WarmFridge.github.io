@@ -231,9 +231,11 @@ def room():
         S_ = [[V(x * (.205 + .012 * np.sin(v * 3)), .455 + .012 * np.sin(v * np.pi) * -1 + .022 * abs(x) ** 3 + (.012 * step(.85, 1., v) if False else -.022 * step(.86, 1., v)), .20 - .42 * v if False else -.20 + .42 * v) for x in np.linspace(-1, 1, 9)] for v in np.linspace(0, 1, 10)]; k.grid(np.array(S_) - V(0, .0022, 0), 'pressed', 60, flip=True)
         with k.fine(2.6): k.grid(S_, 'press', 60)
         B_ = [[V(x * .205, .56 + .27 * v, -.215 - .045 * v - .030 * (1 - x * x)) for x in np.linspace(-1, 1, 9)] for v in np.linspace(0, 1, 7)]; k.grid(np.array(B_) - V(0, 0, .0022), 'pressed', 60)
-        with k.fine(2.6): k.grid(B_, 'press', 60, flip=True)
+        with k.fine(2.6): k.grid(B_, 'pressb', 60, flip=True)
         for s in (-1, 1):
-            k.tube(curve([V(s * .215, .012, .205), V(s * .205, .30, .195), V(s * .198, .440, .185), V(s * .198, .452, .12), V(s * .198, .450, -.10), V(s * .204, .470, -.195), V(s * .207, .60, -.222), V(s * .207, .80, -.258), V(s * .19, .845, -.268)], 5), .0105, 'chrome', 11); k.tube(curve([V(s * .198, .444, -.06), V(s * .206, .25, -.16), V(s * .215, .012, -.255)], 5), .0105, 'chrome', 11); [k.lathe([(.0, .020), (.013, .018), (.014, .002), (.0, .0)], 'rubber', 12, 40) or k.parts[-1].__setitem__('v', k.parts[-1]['v'] + V(s * .215, 0, z)) for z in (.205, -.255)]
+            k.tube(curve([V(s * .215, .012, .205), V(s * .205, .30, .195), V(s * .198, .440, .185), V(s * .198, .452, .12), V(s * .198, .450, -.10), V(s * .204, .470, -.195), V(s * .207, .60, -.222), V(s * .207, .80, -.258), V(s * .19, .845, -.268)], 5), .0105, 'chrome', 11); k.tube(curve([V(s * .198, .444, -.06), V(s * .206, .25, -.16), V(s * .215, .012, -.255)], 5), .0105, 'chrome', 11)
+            for z in (.205, -.255):
+                with k.at(T(s * .215, 0, z)): k.lathe([(.0, .020), (.013, .018), (.014, .002), (.0, .0)], 'rubber', 12, 40)
         k.tube([V(-.19, .845, -.268), V(0, .848, -.288), V(.19, .845, -.268)], .0105, 'chrome', 11); k.rod((-.205, .25, -.16), (.205, .25, -.16), .006, 'chrome', 10)
     with k.node('swivel'), k.at(T(7, 0, 0)):
         for i in range(5): a = tau * (i + .25) / 5; k.tube(curve([V(0, .115, 0), V(.12 * np.cos(a), .098, .12 * np.sin(a)), V(.27 * np.cos(a), .066, .27 * np.sin(a))], 4), .0145, 'plastic', 9, flat=.7); k.rod((.27 * np.cos(a) - .014 * np.sin(a), .028, .27 * np.sin(a) + .014 * np.cos(a)), (.27 * np.cos(a) + .014 * np.sin(a), .028, .27 * np.sin(a) - .014 * np.cos(a)), .028, 'plastic', 16, .004)
@@ -243,7 +245,7 @@ def room():
     k.bake('skin_room', 2048, dict(paint=shade_, worn=wood((.24, .17, .11), wear=1.), door=greasy(washed(gloss((.40, .47, .45), .22), (.38, .45, .43), .6), lambda w: .9 * np.exp(-(((w[:, 0] - DOOR[0] - .06) / .07) ** 2 + ((w[:, 1] - 1.05) / .22) ** 2 + ((w[:, 2] - f) / .1) ** 2))), kick=steel(scale=.8), cove=rubber((.075, .055, .050), .5), white=flat((.72, .71, .66), .45, 0, .5), chrome=plated(.30), gap=flat((.012, .010, .009), .9, 0, .2),
         cab=enamel((.60, .565, .50), .20), top=steel(scale=.5), peg=dotted(flat((.42, .37, .30), .7, 0, .5), .0254, .0031, 1, 2, False), glovebox=flat((.30, .43, .52), .7, 0, .4), latex=flat((.42, .50, .60), .5, 0, .3), jar=flat((.58, .60, .57), .10, 0, .4), soap=flat((.60, .30, .33), .22, 0, .4), foil=dotted(flat((.52, .53, .53), .30, .8, .3), .019, .0062, 1, 2, False, (.30, .31, .31), .0004), blister=flat((.62, .58, .50), .16, 0, .2), torn=flat((.050, .045, .042), .6, .2, .2), mug=china((.46, .20, .17), .4), tea=flat((.105, .050, .020), .06, 0, .1),
         phone=flat((.56, .53, .45), .34, 0, .8), key=flat((.66, .64, .57), .4, 0, .8), card=flat((.70, .68, .60), .8, 0, .4), cork=skinned((.42, .27, .155)), wood=wood((.25, .145, .075), (.10, .052, .028)), pinr=flat((.46, .040, .030), .25, 0, .2), pinb=flat((.050, .12, .32), .25, 0, .2), files=enamel((.34, .37, .345), .30), cardb=flat((.50, .37, .23), .85, 0, .6), frame=paint((.62, .60, .53), .35, rust=.4), slat=flat((.62, .59, .51), .42, 0, .9), cord=flat((.5, .47, .40), .9), clear=flat((.40, .41, .39), .12), radiator=paint((.60, .57, .50), .35, rust=.7), grid=flat((.80, .80, .77), .45, 0, .2),
-        press=dotted(enamel((.33, .40, .385), .30), .0190, .0056, 1, 2), pressed=enamel((.30, .37, .355), .35), rubber=rubber(), plastic=rubber((.028, .028, .030), .35), fabric=cloth((.13, .075, .070), 1500.), **img), 40, .012, .35, eyes=SEAT, away=.35, keep=('glass', 'chair', 'swivel', 'blind', 'louvre'), walls=shell(), loose=('door', 'chair', 'swivel', 'handset'))
+        press=dotted(enamel((.33, .40, .385), .16), .0190, .0056, 1, 2), pressb=dotted(enamel((.33, .40, .385), .16), .0190, .0056, 0, 2), pressed=enamel((.30, .37, .355), .10), rubber=rubber(), plastic=rubber((.028, .028, .030), .35), fabric=cloth((.13, .075, .070), 1500.), **img), 40, .012, .35, eyes=SEAT, away=.35, keep=('glass', 'chair', 'swivel', 'blind', 'louvre'), walls=shell(), loose=('door', 'chair', 'swivel', 'handset'))
 
 # ---------------------------------------------------------------- the table between you, the towel, and the lamp with the glass in it
 POST = V(.455, TOP, -.700); ARM = (.36, .34)
@@ -294,7 +296,7 @@ def heights():
 def maggot(k, L, R0, mat, bend=0., n=26, m=14):
     """Fat in the middle, thin where it eats: along +z from the origin."""
     rr = []
-    for i in range(n): t = i / (n - 1); q = R0 * (np.sin(np.pi * min(t * .86 + .14, 1)) ** .55 * (.62 + .38 * step(0, .35, t))) * (1 + .075 * np.cos(t * 9.0 * tau)) if i < n - 1 else 1e-5; rr.append([V(q * np.cos(a) + bend * (t - .5) ** 2 * L, q * np.sin(a) * .94, t * L) for a in np.arange(m) / m * tau])
+    for i in range(n): t = i / (n - 1); q = R0 * (np.sin(np.pi * min(t * .86 + .14, 1)) ** .55 * (.62 + .38 * step(0, .35, t))) * (1 + .075 * np.cos(t * 9.0 * tau)) if i < n - 1 else 1e-5; rr.append([V(q * np.cos(a) + bend * (t - .5) ** 2 * L * L, q * np.sin(a) * .94, t * L) for a in np.arange(m) / m * tau])
     k.loft(rr, mat, (True, False), 70)
 def grub_stuff(dry=0.):
     def c(g):
@@ -315,7 +317,7 @@ def tools():
         a, b, c_, t_ = .0280, .0180, .0072, .0005; O = [(-b, -c_), (b, -c_), (b, c_), (-b, c_)]; I = [(-b + t_, -c_ + t_), (b - t_, -c_ + t_), (b - t_, c_ - t_), (-b + t_, c_ - t_)]
         k.loft([[V(x, y, z) for z, y in O] for x in (-a, a)], 'matchcard', (False, False), 20); k.loft([[V(x, y, z) for z, y in I] for x in (-a, a)], 'greycard', (False, False), 20, flip=True)
         for x, s in ((-a, 1), (a, -1)): k.grid([[V(x, y, z) for z, y in q + q[:1]] for q in ((O, I) if s > 0 else (I, O))], 'greycard', 20)
-        k.prism([(-a, -b), (a, -b), (a, b), (-a, b)], .0003, 'label', 0, 50, 2); k.parts[-1]['v'] = k.parts[-1]['v'] @ R('x', -np.pi / 2)[:3, :3].T + V(0, c_ + .0002, 0)
+        k.box((0, c_ + .00015, 0), (2 * a - .0004, .0003, 2 * b - .0004), 'label', 0, 0); k.parts[-1]['den'] *= 2.2
         for s in (-1, 1): k.box((0, 0, s * (b + .0002)), (2 * a - .002, 2 * c_ - .002, .0004), 'strike', 0, 0)
     with k.node('drawer'), k.fine(1.6):
         a, b, c_ = .0272, .0172, .0062; [k.box((0, 0, s * (b - .0005)), (2 * a, 2 * c_, .0010), 'greycard', .0002, 0) for s in (-1, 1)]; [k.box((s * (a - .0005), 0, 0), (.0010, 2 * c_, 2 * b - .002), 'greycard', .0002, 2) for s in (-1, 1)]; k.box((0, -c_ + .0005, 0), (2 * a - .002, .0010, 2 * b - .002), 'greycard', 0, 0)
@@ -325,11 +327,11 @@ def tools():
             with k.at(T(x, y, z) @ R('y', a) @ T(0, 0, -L / 2)): maggot(k, L, L * .17, 'dried', b_, 20, 10)
     with k.node('bits_b'), k.fine(3.):
         g = np.random.RandomState(6)
-        for x, z in ((-.013, .002), (.001, -.004), (.011, .005)): fuzz(k, (x, .0022, z), .0040, 5, 'lint', .00016, int(abs(x) * 1e4) + 3)
+        for x, z in ((-.013, .002), (.001, -.004), (.011, .005)): fuzz(k, (x, .0022, z), .0040, 7, 'lint', .00010, int(abs(x) * 1e4) + 3)
         for _ in range(26): x, z = g.uniform(-.021, .021), g.uniform(-.012, .012); k.box((x, .0022 + g.uniform(0, .0010), z), (g.uniform(.0006, .0026), .00015, g.uniform(.0005, .0019)), 'flake', 0, m=R('y', g.uniform(0, 3)) @ R('x', g.uniform(-.6, .6)))
     with k.node('pen'), k.at(T(1, 0, 0)), k.fine(1.5):
-        turned(k, [(.0, .0), (.0010, .0002), (.0019, .0022), (.0021, .0060)], 'violet', 12, 60); turned(k, [(.0021, .0060), (.0032, .0070), (.0036, .0130), (.0050, .0170), (.0052, .0180), (.0052, .0290), (.0060, .0298)], 'white', 18, 40); turned(k, [(.0060, .0298), (.0060, .1240)], 'barrel', 20, 40); turned(k, [(.0060, .1240), (.0062, .1250), (.0062, .1340), (.0052, .1365), (.0, .1370)], 'violet', 18, 40)
-    with k.node('cap'), k.at(T(1, 0, 0)), k.fine(1.5): turned(k, [(.0, -.0125), (.0040, -.0122), (.0056, -.0100), (.0064, .0290), (.0061, .0296)], 'violet', 20, 40); k.box((0, .0078, .004), (.0030, .0016, .030), 'violet', .0006, 2); k.box((0, .0068, -.009), (.0030, .0030, .004), 'violet', .0006, 2)
+        turned(k, [(.0, .0), (.0010, .0002), (.0019, .0022), (.0021, .0060)][::-1], 'violet', 12, 60); turned(k, [(.0021, .0060), (.0032, .0070), (.0036, .0130), (.0050, .0170), (.0052, .0180), (.0052, .0290), (.0060, .0298)][::-1], 'white', 18, 40); turned(k, [(.0060, .0298), (.0060, .1240)][::-1], 'barrel', 20, 40); turned(k, [(.0060, .1240), (.0062, .1250), (.0062, .1340), (.0052, .1365), (.0, .1370)][::-1], 'violet', 18, 40)
+    with k.node('cap'), k.at(T(1, 0, 0)), k.fine(1.5): turned(k, [(.0, -.0125), (.0040, -.0122), (.0056, -.0100), (.0064, .0290), (.0061, .0296)][::-1], 'violet', 20, 40); k.box((0, .0078, .004), (.0030, .0016, .030), 'violet', .0006, 2); k.box((0, .0068, -.009), (.0030, .0030, .004), 'violet', .0006, 2)
     for n, s in (('tw_l', -1), ('tw_r', 1)):                                                         # closed, tip against tip; each turns about its end
         with k.node(n), k.at(T(2, 0, 0)), k.fine(1.8):
             Z = (0, .0010, .006, .018, .040, .066, .092, .110, .118); X = (.0001, .0002, .0007, .0022, .0050, .0064, .0048, .0014, .0004); H = (.00035, .0007, .0013, .0026, .0046, .0052, .0050, .0044, .0040); D = (.0007, .0009, .0011, .0012, .0011, .0011, .0011, .0012, .0012)
@@ -342,7 +344,7 @@ def tools():
         k.loft([[V(x, y, z) for x, y, z in [(w, .0258 * np.cos(b_), .0258 * np.sin(b_)) for b_ in np.arange(32) / 32 * tau]] for w in (-.0250, .0250)], 'gauze', (False, False), 60)
         for s in (-1, 1): k.grid([[V(s * (.0250 + (.0007 if j % 2 else 0)), (.0030 + .0228 * j / 16) * np.cos(b_), (.0030 + .0228 * j / 16) * np.sin(b_)) for j in range(17)] for b_ in np.arange(33) / 32 * tau], 'gauze', 60, flip=s > 0)
         k.loft([[V(w, .0260 * np.cos(b_) + (.0004 if i else -.0004), .0260 * np.sin(b_)) for w in (-.025, .025)] for i, b_ in ((0, .2), (1, .2))] if False else [[V(-.025, .0262, -.004), V(.025, .0262, -.004), V(.025, .0266, -.004), V(-.025, .0266, -.004)], [V(-.025, .0250, .010), V(.025, .0250, .010), V(.025, .0256, .010), V(-.025, .0256, .010)]], 'gauze', (True, True), 40)
-    with k.node('biro'), k.at(T(5, 0, 0)), k.fine(1.5): turned(k, [(.0, .0), (.0005, .0004), (.0009, .0040), (.0018, .0100)], 'brass', 10, 50); turned(k, [(.0018, .0100), (.0034, .0180), (.0041, .0300), (.0041, .1240)], 'black', 14, 40); turned(k, [(.0041, .1240), (.0044, .1250), (.0044, .1290), (.0024, .1310), (.0, .1312)], 'black', 14, 40); k.box((0, .0060, .110), (.0032, .0012, .036), 'chrome', .0004, 2)
+    with k.node('biro'), k.at(T(5, 0, 0)), k.fine(1.5): turned(k, [(.0, .0), (.0005, .0004), (.0009, .0040), (.0018, .0100)][::-1], 'brass', 10, 50); turned(k, [(.0018, .0100), (.0034, .0180), (.0041, .0300), (.0041, .1240)][::-1], 'black', 14, 40); turned(k, [(.0041, .1240), (.0044, .1250), (.0044, .1290), (.0024, .1310), (.0, .1312)][::-1], 'black', 14, 40); k.box((0, .0060, .110), (.0032, .0012, .036), 'chrome', .0004, 2)
     # ---- the plaster on the back of your hand
     J, H_ = heights(); cx, cz, L, w_ = .0036, -.0572, .036, .0098
     def on(u, v, up): x = cx + L * u * np.cos(.16) + w_ * v * np.sin(.16); z = cz - L * u * np.sin(.16) + w_ * v * np.cos(.16); return V(x, float(H_(x, z)[0]) + up, z)
@@ -351,9 +353,9 @@ def tools():
         top = [[on(u, v * end(u), .00075 + .0012 * step(.36, .27, abs(u)) * step(1., .72, abs(v)) - .0006 * abs(v) ** 9) for v in np.linspace(-1, 1, 9)] for u in U]; k.grid(top, 'strip', 70, flip=True)
     with k.node('pad'), k.at(T(6, 0, 0)), k.fine(3.): k.grid([[on(u * .30, v * .70, .0002) for v in np.linspace(-1, 1, 7)] for u in np.linspace(-1, 1, 9)], 'padstuff', 70, flip=True)
     with k.node('grub'), k.at(T(7, 0, 0)), k.fine(6.): maggot(k, .0125, .0019, 'grub', 0., 40, 16)
-    with k.node('fluff'), k.at(T(8, 0, 0)), k.fine(3.): fuzz(k, (0, .0002, .0030), .0034, 7, 'lint', .00016, 11); [k.box((x, y, z), (.0024, .00016, .0019), 'flake', 0, m=R('y', a) @ R('z', a * .7)) for x, y, z, a in ((.0006, .0008, .0012, .4), (-.0009, .0004, .0030, 1.9), (.0004, .0002, .0046, 2.6))]
+    with k.node('fluff'), k.at(T(8, 0, 0)), k.fine(3.): fuzz(k, (0, .0002, .0030), .0034, 12, 'lint', .00009, 11); [k.box((x, y, z), (.0024, .00016, .0019), 'flake', 0, m=R('y', a) @ R('z', a * .7)) for x, y, z, a in ((.0006, .0008, .0012, .4), (-.0009, .0004, .0030, 1.9), (.0004, .0002, .0046, 2.6))]
     with k.node('folder'), k.at(T(9, 0, 0)): k.box((0, .0006, 0), (.225, .0011, .305), 'manila', .0003, 2); k.box((.0, .0017, -.002), (.220, .0010, .300), 'manila', .0003, 2, m=R('y', .012)); k.box((-.072, .0008, -.156), (.066, .0010, .016), 'manila', .0003, 0)
-    k.bake('skin_tools', 1024, dict(label=image(im, .55, .5), matchcard=flat((.36, .080, .055), .6, 0, .4), greycard=flat((.44, .42, .36), .9, 0, .4), strike=flat((.10, .060, .050), .95, 0, .5), cotton=flat((.80, .79, .73), .97, 0, .3, bump=.0008), dried=grub_stuff(.55), lint=flat((.30, .32, .40), .97, 0, .1), flake=flat((.62, .50, .38), .85, 0, .1), violet=flat((.150, .060, .300), .28, 0, .2), white=flat((.72, .71, .66), .4, 0, .4), barrel=flat((.70, .69, .64), .32, 0, .5), steel=plated(.15), chrome=plated(.2), brass=brass(), black=flat((.022, .022, .026), .3, 0, .3), gauze=cloth((.78, .77, .70), 2600.), strip=dotted(flat((.66, .45, .325), .62, 0, .5), .0030, .00045, 1, 2, False, (.30, .19, .13), .0002), padstuff=bled(J), grub=grub_stuff(), manila=flat((.56, .43, .27), .85, 0, .5)), 40, .003, loose=(), eyes=None)
+    k.bake('skin_tools', 2048, dict(label=image(im.rotate(90, expand=True), .55, .5), matchcard=flat((.36, .080, .055), .6, 0, .4), greycard=flat((.44, .42, .36), .9, 0, .4), strike=flat((.10, .060, .050), .95, 0, .5), cotton=flat((.80, .79, .73), .97, 0, .3, bump=.0008), dried=grub_stuff(.55), lint=flat((.30, .32, .40), .97, 0, .1), flake=flat((.62, .50, .38), .85, 0, .1), violet=flat((.150, .060, .300), .28, 0, .2), white=flat((.72, .71, .66), .4, 0, .4), barrel=flat((.70, .69, .64), .32, 0, .5), steel=steel((.60, .60, .58), .12), chrome=plated(.2), brass=brass(), black=flat((.022, .022, .026), .3, 0, .3), gauze=cloth((.78, .77, .70), 2600.), strip=dotted(flat((.66, .45, .325), .62, 0, .5), .0030, .00045, 1, 2, False, (.30, .19, .13), .0002), padstuff=bled(J), grub=grub_stuff(), manila=flat((.56, .43, .27), .85, 0, .5)), 40, .003, loose=(), eyes=None)
 def bled(J):
     """The underside of the plaster: gauze, with a little of each of the five on it."""
     def c(g):
@@ -394,7 +396,7 @@ def layers(W, H):
     centred(d, W, [(46, 'THE SKIN', 46), (90, 'and what it lets in', 20), (H - 34, 'PLATE 4', 20)]); return im
 def form(im, d):
     W, H = im.size; d.rectangle((0, 0, W, H), fill=(224, 219, 204)); centred(d, W, [(52, 'SKIN CLINIC', 40), (92, 'Dr. J. Pell', 24)]); d.line((40, 120, W - 40, 120), fill=(60, 50, 44), width=3); y = 160
-    for t, v in (('Complaint', 'holes. L or R hand'), ('How many', '5 (says patient)'), ('Since', 'the spring'), ('Lives with', 'nobody'), ('Itching', 'all the time. worse at night'), ('Brings with them', 'matchbox')): d.text((44, y), t, fill=(70, 60, 54), font=letters(20)); d.line((230, y + 26, W - 44, y + 26), fill=(150, 142, 130), width=1); d.text((236, y - 8), v, fill=(26, 38, 92), font=_pen(34)); y += 56
+    for t, v in (('Complaint', 'holes. back of the hand'), ('How many', '5 (says patient)'), ('Since', 'the spring'), ('Lives with', 'nobody'), ('Itching', 'all the time. worse at night'), ('Brings with them', 'matchbox')): d.text((44, y), t, fill=(70, 60, 54), font=letters(20)); d.line((230, y + 26, W - 44, y + 26), fill=(150, 142, 130), width=1); d.text((236, y - 8), v, fill=(26, 38, 92), font=_pen(34)); y += 56
     d.text((44, y + 10), 'What I see', fill=(70, 60, 54), font=letters(20)); [d.line((44, y + 60 + 44 * i, W - 44, y + 60 + 44 * i), fill=(150, 142, 130), width=1) for i in range(6)]
 def _pen(n): from PIL import ImageFont; return ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'art/covered_by_your_grace.ttf'), n)
 def prints():

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The faces at the eye clinic that are not behind a mask. Usage: python3 tools/build_clinic_people.py [amory wrap patient]
-amory: the man in the photograph on the wall, and in the chair next door. wrap: what is round his eyes now. patient: whoever comes tomorrow.
+"""The faces at the eye clinic that are not behind a mask. Usage: python3 tools/build_clinic_people.py [amory wrap patient pell]
+amory: the man in the photograph on the wall, and in the chair next door. wrap: what is round his eyes now. patient: whoever comes tomorrow. pell: Dr. Pell of the skin clinic.
 Colour sheets: amory_head_a is him today; amory_clean_a is him in the photograph, and is only used to take it."""
 import sys
 import numpy as np
@@ -87,5 +87,51 @@ def patient():
         k = s == 1; c[k], r[k] = teeth(P[k], cav[k], ao[k]); k = s == 2; c[k] = hairs(P[k], [.115, .062, .038], 1.2) * (.22 + .78 * ao[k])[:, None]; r[k] = .46; return c, r, np.zeros(len(p))
     bake('patient_head', sh, 1024, paint, fine, ao_scale=.8, detail=.9)
 
+# ---------------------------------------------------------------- Dr. Pell, next door: sixty-six, a grey bun, a mask that has been washed a lot. Her eyes and lids are the game's, as with the surgeons
+def pell_sdf(p):
+    import build_morgue_models as M
+    s = p * V(1.045, 1.0, 1.0); q = abx(p); d = M.head_sdf(s, 1.0, 11.0); y, z = p[..., 1], p[..., 2]; e = V(*M.EYE)
+    d = smin(d, ellipsoid(q, (.0440, -.0150, .0660), (.0170, .0100, .0140)), .016); d = smax(d, -ellipsoid(q, (.0560, -.0420, .0560), (.0130, .0230, .0140)), .018)              # good bones, and less and less over them
+    for k in (.95, .45, -.05, -.50, -.95): d = d + .0011 * bump(line(q, (.0500, e[1] - .002 + .003 * k, .0610), (.0690, e[1] + .0140 * k, .0430)), .0010)
+    for r, a in ((.0208, .0016), (.0252, .0013)): d = d + a * bump(np.abs(length((q - e) / V(1.12, 1, 1)) - r), .0013) * step(e[1] + .001, e[1] - .006, y) * (z > .055)
+    for i, h in enumerate((.0425, .0490, .0555, .0615)): d = d + (.0007, .0009, .0007, .0004)[i] * bump(y - h - .0016 * np.cos(p[..., 0] * 60 + i * .7) + .0005 * np.sin(p[..., 0] * 170 + i), .0013) * step(.044, .026, q[..., 0]) * (z > .04)
+    d = d + .0015 * bump(line(q, (.0048, .0230, .0960), (.0062, .0370, .0910)), .0013)
+    for i, h in enumerate((-.126, -.141, -.156)): d = d + .0014 * bump(y - h - .16 * (q[..., 0] - .02) * (1 if i % 2 else -.7) - .003 * np.sin(p[..., 0] * 70 + i), .0017) * step(-.01, .03, z)
+    d = smin(d, ear(q), .003); d = smax(d, -ellipsoid(q, (.0905, .0040, -.0120), (.0075, .0190, .0105)), .002); return smin(d, capsule(q, (.0850, -.0100, -.0225), (.0862, .0130, -.0100), .0022, .0018), .0025)
+BUN = V(0, .0560, -.1290); HEAD = V(0, .0400, -.0190)
+def combed(p):
+    """Round which way a hair runs, and how far along: every one of them starts at the edge of her face and ends in the knot."""
+    w = (BUN - HEAD) / length(BUN - HEAD); up = V(0, 1, 0) - w * w[1]; up /= length(up); r = p - HEAD; u, v, z = r[..., 0], r @ up, r @ w; return np.arctan2(u, v), np.arctan2(np.hypot(u, v), z)
+def hair(p, k, l): a, t = combed(p); return noise(np.stack([np.sin(a) * k, np.cos(a) * k, t * l], -1))
+def bun_sdf(p):
+    """Drawn back off the forehead and over the ears, and wound up behind."""
+    q = abx(p); y, z = p[..., 1], p[..., 2]; d = ellipsoid(p, (0, .0450, -.0190), (.0800, .0900, .1020)); a, t = combed(p); d = d - (hair(p, 9, 1.2) - .5) * .0042 - (hair(p, 26, 2.) - .5) * .0026
+    line_ = np.interp(y, (-.040, -.010, .015, .040, .062, .080, .10), (-.034, -.018, .012, .030, .054, .070, .086)) + .0030 * (noise(p * V(300, 300, 30)) - .5); d = smax(d, z - line_, .0045); d = smax(d, -.052 + .45 * np.maximum(z + .06, 0) - y, .010); d = smax(d, -ear(q * V(1.02, 1, 1)) + .0010, .003)
+    r = p - BUN; a = np.arctan2(r[..., 1], r[..., 0]); rad = np.hypot(r[..., 0], r[..., 1]); coil = np.sin(a + rad * 420) * .0022 + np.sin(a * 3 + rad * 900 + 4 * noise(p * 50)) * .0008; b = ellipsoid(p, tuple(BUN), (.0310, .0300, .0210)) - coil - strands(p, (380, 380, 120), .0018)
+    band = np.hypot(np.hypot(r[..., 0], r[..., 1]) - .0215, r[..., 2] - .0140) - .0032; pins = np.minimum(capsule(p, BUN + V(-.040, .012, .004), BUN + V(.038, -.010, .002), .0012), capsule(p, BUN + V(-.030, -.026, .004), BUN + V(.030, .026, .002), .0012)); return np.minimum(np.minimum(smin(d, b, .004), band), pins)
+def pell_mask(p):
+    import build_morgue_models as M
+    return M.mask_sdf(p * V(1.03, 1.0, 1.0) + V(0, .0015, 0))
+def pell():
+    import build_morgue_models as M
+    sh = []; e = V(*M.EYE)
+    for k, f, lo, hi, st, n, hide in ((0, pell_sdf, (-.092, -.19, -.13), (.092, .110, .125), .0017, 8000, (bun_sdf, .008)), (1, pell_mask, (-.092, -.13, -.03), (.092, .030, .135), .0018, 3600, (pell_sdf, .006)), (2, bun_sdf, (-.104, -.075, -.165), (.104, .150, .100), .0019, 5200, (pell_sdf, .006))):
+        v, t = mesh_region(f, lo, hi, st, n); v, t = unburied(v, t, *hide); t, nn = orient(f, v, t); sh.append((k, f, v, t, nn))
+    def fine(p, k):
+        if k == 0: return M.head_fine(p, 0) + skin_fine(p) * .6
+        if k == 1: return M.head_fine(p, 1)
+        r = p - BUN; a = np.arctan2(r[..., 1], r[..., 0]); rad = np.hypot(r[..., 0], r[..., 1]); w = step(.040, .030, length(p - BUN))
+        return ((hair(p, 75, 2.5) - .5 + .7 * (hair(p, 170, 5.) - .5)) * (1 - w) + (np.sin(a + rad * 3000 + 3 * noise(p * 60)) * .22 + .8 * (noise(np.stack([a * 3, rad * 1500, p[..., 2] * 900], -1)) - .5)) * w) * .0010
+    def paint(p, n, ao, cav, s):
+        c = np.zeros((len(p), 3)); r = np.full(len(p), .9); k = s == 0; q = p[k]; a, m, ins = skin_paint(q, n[k], pell_sdf, 17.0); u = abx(q); a = mix(a, a.mean(1, keepdims=True) * V(1.10, .95, .86), np.full(len(q), .55)); a = mix(a, [.86, .70, .61], np.full(len(q), .22))
+        near = lambda x, t: np.exp(-(length(u - V(*x)) / t) ** 2); a = mix(a, [.72, .37, .33], near((.0480, -.0160, .0640), .016) * .40); a = mix(a, [.47, .30, .31], np.exp(-((length((u - e) / V(1.12, 1, 1)) - .0200) / .0050) ** 2) * step(e[1], e[1] - .008, q[:, 1]) * .55); a = mix(a, [.50, .26, .25], np.clip(1 - np.abs(length(u - e) - .0150) / .0060, 0, 1) * .45)
+        a = mix(a, [.42, .27, .18], clamp((noise(q * 190 + 6) - .80) * 9, 0, 1) * .55); hb = M.brows(q); st = np.maximum(np.sin((q[:, 1] - .45 * u[:, 0]) * 5200 + 7 * noise(q * 420)), 0); a = mix(a, [.37, .33, .30], clamp(hb * 1.5 - .25, 0, 1) * (.35 + .45 * st)); root = step(.004, -.006, bun_sdf(q) - .004 * noise(q * V(700, 200, 400))); a = mix(a, [.40, .38, .36], root * .6)
+        c[k] = a * (.30 + .70 * ao[k])[:, None]; r[k] = .54 + .12 * (fbm(q * 140, 3) - .45) - .14 * m - .3 * ins
+        k = s == 1; q = p[k]; m = np.tile([.700, .650, .560], (len(q), 1)) * (.88 + .22 * fbm(q * V(60, 260, 60), 3))[:, None]; m = mix(m, [.47, .39, .30], step(.55, .75, fbm(q * 40 + 3, 3)) * .35); m = mix(m, [.50, .40, .33], np.exp(-(length(q - V(0, -.060, .108)) / .022) ** 2) * .40); c[k] = m * (.36 + .64 * ao[k])[:, None]; r[k] = .94
+        k = s == 2; q = p[k]; w = step(.040, .030, length(q - BUN)); ra = np.hypot(q[:, 0] - BUN[0], q[:, 1] - BUN[1]); wound = noise(np.stack([np.arctan2(q[:, 1] - BUN[1], q[:, 0]) * 3, ra * 1500, q[:, 2] * 900], -1)); one = hair(q, 75, 2.5) * (1 - w) + wound * w; lock = hair(q, 22, 1.5) * (1 - w) + noise(np.stack([ra * 420, ra * 0, q[:, 2] * 200], -1)) * w; h = np.tile([.560, .545, .520], (len(q), 1)) * (.55 + .75 * one)[:, None]; h = mix(h, [.255, .240, .230], step(.50, .72, lock) * .55); h = mix(h, [.80, .785, .75], step(.66, .80, hair(q + .3, 48, 1.8)) * (1 - w) * .5)
+        rr = q - BUN; band = np.abs(np.hypot(np.hypot(rr[:, 0], rr[:, 1]) - .0215, rr[:, 2] - .0140) - .0032) < .0009; pin = np.minimum(capsule(q, BUN + V(-.040, .012, .004), BUN + V(.038, -.010, .002), .0012), capsule(q, BUN + V(-.030, -.026, .004), BUN + V(.030, .026, .002), .0012)) < .0007
+        h = h * (.24 + .76 * ao[k])[:, None] * clamp(.35 + .75 * cav[k], .3, 1.15)[:, None]; h = np.where(band[:, None], V(.075, .030, .028), np.where(pin[:, None], V(.060, .052, .048), h)); c[k] = h; r[k] = np.where(pin, .3, .58); return c, r
+    bake('pell_head', sh, 2048, paint, fine, ao_scale=.8, detail=.85)
+
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['amory', 'wrap', 'patient']: globals()[k]()
+    for k in sys.argv[1:] or ['amory', 'wrap', 'patient', 'pell']: globals()[k]()

@@ -45,6 +45,13 @@ varying vec3 side_v; varying vec3 up_v; varying vec3 long_v;                    
 #ifdef LENS
 #include "res://core/lens.gdshaderinc"
 #endif
+#ifdef WRAP
+// A bandage: the same hand once more, a little thicker, and only as far as it has been wound (needs HOLES).
+uniform float wound_on = 0.0;                                                    // how many times it has gone round
+uniform vec4 seeps[6];                                                           // what comes through: x, z, how wide, how strong
+varying float layer;
+float turns(vec3 q) { return (q.z + 0.104) / 0.0165 + atan(q.x - 0.004, q.y + 0.010) / 6.2832 * 1.0; }
+#endif
 uniform vec4 bones[75];                                                         // three rows for each of the 25: from the open hand to this one, measured from the wrist
 void share(float k, float w, vec4 p, vec3 n, vec3 t, inout vec3 op, inout vec3 on, inout vec3 ot) {
 	if (w <= 0.0) return;
@@ -54,6 +61,9 @@ void share(float k, float w, vec4 p, vec3 n, vec3 t, inout vec3 op, inout vec3 o
 void vertex() {
 	float turn = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0; vec4 p = vec4(VERTEX, 1.0); vec3 rest_n = NORMAL, rest_t = TANGENT, op = vec3(0.0), on = vec3(0.0), ot = vec3(0.0);
 	share(CUSTOM0.x, CUSTOM1.x, p, NORMAL, TANGENT, op, on, ot); share(CUSTOM0.y, CUSTOM1.y, p, NORMAL, TANGENT, op, on, ot); share(CUSTOM0.z, CUSTOM1.z, p, NORMAL, TANGENT, op, on, ot); share(CUSTOM0.w, CUSTOM1.w, p, NORMAL, TANGENT, op, on, ot);
+#ifdef WRAP
+	p.xyz += NORMAL * 0.0021; op = vec3(0.0); share(CUSTOM0.x, CUSTOM1.x, p, vec3(0.0), vec3(0.0), op, on, ot); share(CUSTOM0.y, CUSTOM1.y, p, vec3(0.0), vec3(0.0), op, on, ot); share(CUSTOM0.z, CUSTOM1.z, p, vec3(0.0), vec3(0.0), op, on, ot); share(CUSTOM0.w, CUSTOM1.w, p, vec3(0.0), vec3(0.0), op, on, ot);
+#endif
 	VERTEX = op / max(CUSTOM1.x + CUSTOM1.y + CUSTOM1.z + CUSTOM1.w, 0.001); NORMAL = normalize(on); TANGENT = normalize(ot); BINORMAL = cross(NORMAL, TANGENT) * turn;
 #ifdef HOLES
 	{ at_rest = p.xyz; vec3 n0 = normalize(rest_n), t0 = normalize(rest_t - n0 * dot(rest_t, n0)), b0 = cross(n0, t0), n1 = NORMAL, t1 = normalize(TANGENT - n1 * dot(TANGENT, n1)), b1 = cross(n1, t1); out_rest = n0; mat3 m = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX);
@@ -67,6 +77,9 @@ void vertex() {
 #endif
 }
 void fragment() {
+#ifdef WRAP
+	{ float t = turns(at_rest); if (at_rest.z < -0.1035 || at_rest.z > 0.0 || t > wound_on || (at_rest.x < -0.0315 - 0.10 * max(-0.060 - at_rest.z, 0.0) && at_rest.z > -0.066 && at_rest.z < -0.018)) discard; }
+#endif
 #ifdef LENS
 	float off; vec3 through = crossing(VERTEX, below, EYE_OFFSET, VIEW_MATRIX, off); if (off > 1.0) discard; DEPTH = in_glass(through, PROJECTION_MATRIX, FRAGCOORD.z); LIGHT_VERTEX = really; vec3 look_v = normalize(really - through);
 #elif defined(HOLES)
@@ -126,5 +139,16 @@ void fragment() {
 #ifdef HOLES
 	NORMAL_MAP.xy += (near_skin.rg - 0.5) * 0.75 * (1.0 - UV2.y);
 #endif
-	AO = mix(r.r, 1.0, UV2.y); AO_LIGHT_AFFECT = 0.35; ROUGHNESS = mix(mix(mix(r.g, 0.34, t.g * 0.6), 0.40, tight * 0.7), 0.13, wet); SPECULAR = 0.4;
+#ifdef WRAP
+	{
+		float s = turns(at_rest), e = fract(s), over = smoothstep(0.0, 0.10, e) * smoothstep(1.0, 0.96, e); vec2 th = vec2(atan(at_rest.x - 0.004, at_rest.y + 0.010) * 0.036, at_rest.z) * 1500.0; float weave = 0.5 + 0.25 * sin(th.x * 1.6) + 0.25 * sin(th.y * 1.6), crease = near_skin.a;
+		c = vec3(0.60, 0.575, 0.505) * (0.62 + 0.30 * over + 0.16 * weave + 0.10 * crease); float seep = 0.0, dry = 0.0; if (at_rest.y > -0.004) for (int k = 0; k < 6; k++) { vec4 q = seeps[k]; if (q.w <= 0.0) continue; float d = length(at_rest.xz - q.xy) / (q.z * (0.75 + 0.5 * near_skin.b)); seep = max(seep, smoothstep(1.0, 0.62, d) * q.w); dry = max(dry, exp(-pow((d - 0.96) * 6.0, 2.0)) * q.w); }
+		c = mix(c, vec3(0.30, 0.016, 0.012), seep * 0.92); c = mix(c, vec3(0.20, 0.018, 0.012), dry * 0.55 * smoothstep(0.1, 0.5, seep)); ALBEDO = c; wet = 0.35 * seep; tight = 1.0; NORMAL = normalize(NORMAL + long_v * (smoothstep(0.16, 0.0, e) - smoothstep(0.92, 1.0, e)) * 0.35);
+	}
+	ROUGHNESS = 0.92;
+#endif
+	AO = mix(r.r, 1.0, UV2.y); AO_LIGHT_AFFECT = 0.35; SPECULAR = 0.4;
+#ifndef WRAP
+	ROUGHNESS = mix(mix(mix(r.g, 0.34, t.g * 0.6), 0.40, tight * 0.7), 0.13, wet);
+#endif
 }

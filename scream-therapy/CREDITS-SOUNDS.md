@@ -19,6 +19,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [metallicscratching.wav](https://freesound.org/s/81193/) | payattention |
 | [Wind-sea 03-091007.wav](https://freesound.org/s/82270/) | ra_gun |
 | [snapping ruler vibration.aif](https://freesound.org/s/82801/) | payattention |
+| [stick snap.wav](https://freesound.org/s/82802/) | payattention |
 | [0005_Crystal Lamp with Swing Front.wav](https://freesound.org/s/84526/) | Andreas.Mustola |
 | [bobbiepeaches02.wav](https://freesound.org/s/85408/) | ReadeOnly |
 | [wood_pigeon2_takes_flight_24_96.wav](https://freesound.org/s/94932/) | higginsdj |
@@ -99,6 +100,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [pen-signature.wav](https://freesound.org/s/173081/) | deameon1427 |
 | [024.wav](https://freesound.org/s/173600/) | gevaroy |
 | [021.wav](https://freesound.org/s/173601/) | gevaroy |
+| [Ripping Clothes](https://freesound.org/s/174627/) | altfuture |
 | [Ice Crack 8.wav](https://freesound.org/s/177214/) | ecfike |
 | [opening_door_using_keys.wav](https://freesound.org/s/181160/) | l4red0 |
 | [flag pole.wav](https://freesound.org/s/181895/) | supuhmagikarp |
@@ -132,6 +134,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [20131203_Closing Locker _ZoomH2nXY.wav](https://freesound.org/s/209656/) | Soundscape_Leuphana |
 | [PageRustle](https://freesound.org/s/211246/) | Tomoyo Ichijouji |
 | [Cell door 4.aiff](https://freesound.org/s/214232/) | kd_jack |
+| [CardboardBoxes_05.wav](https://freesound.org/s/215476/) | JoeNovice |
 | [Wet Shoe Squeek](https://freesound.org/s/218537/) | Caboosey1186 |
 | [classy radio station.wav](https://freesound.org/s/221599/) | aarongbuk |
 | [Footstep Drag Indoors .wav](https://freesound.org/s/221650/) | abbahoot |
@@ -145,6 +148,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [waterdrop.wav](https://freesound.org/s/234528/) | are16ocean |
 | [seeds (cristal jar)4.wav](https://freesound.org/s/235278/) | Godowan |
 | [seeds (cristal jar)5.wav](https://freesound.org/s/235279/) | Godowan |
+| [masking tape_stick to fingers.wav](https://freesound.org/s/235499/) | ekfink |
 | [Metal Cabinet Closed](https://freesound.org/s/235615/) | vmgraw |
 | [Unlocking Door.mp3](https://freesound.org/s/235661/) | Coonick |
 | [Match Strike 02.wav](https://freesound.org/s/237391/) | squareal |
@@ -196,6 +200,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Opatija Choppy Waves.WAV](https://freesound.org/s/323781/) | freesoundjon01 |
 | [conversation.wav](https://freesound.org/s/324783/) | miguel2613 |
 | [Crackling Leaves OWI.wav](https://freesound.org/s/326457/) | miekyj |
+| [blood and guts 2.wav](https://freesound.org/s/328816/) | SAMAMM101 |
 | [Raven call.wav](https://freesound.org/s/328846/) | dauser |
 | [Ball dropping on bench.wav](https://freesound.org/s/330523/) | casemundy |
 | [2013 Dodge Charger Car Horn .wav](https://freesound.org/s/331542/) | jmpeeples |
@@ -222,6 +227,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Chink_04.wav](https://freesound.org/s/346696/) | Adam_N |
 | [Chink_03.wav](https://freesound.org/s/346697/) | Adam_N |
 | [Chink_01.wav](https://freesound.org/s/346699/) | Adam_N |
+| [Squeaky cork pull](https://freesound.org/s/347353/) | Kinoton |
 | [Clatter wood_08.wav](https://freesound.org/s/349267/) | Adam_N |
 | [Clatter wood_07.wav](https://freesound.org/s/349268/) | Adam_N |
 | [Cutting through rope](https://freesound.org/s/349847/) | simonjeffery13 |
@@ -289,6 +295,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Rattles.wav](https://freesound.org/s/387215/) | Mrthenoronha |
 | [corvo.mp3](https://freesound.org/s/387543/) | sonia98cristina |
 | [Fabric Flap.wav](https://freesound.org/s/389170/) | akennedybrewer |
+| [Knuckle Pop.wav](https://freesound.org/s/389178/) | akennedybrewer |
 | [Crows-Clean_mixdown.wav](https://freesound.org/s/389609/) | 16coreyn |
 | [Thump; close.wav](https://freesound.org/s/389665/) | TylerAM |
 | [Sink; turns on and off; close.wav](https://freesound.org/s/389669/) | TylerAM |
@@ -339,6 +346,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [GettingCloserThumps.wav](https://freesound.org/s/401198/) | eardeer |
 | [Man gasp of breath](https://freesound.org/s/401333/) | ckvoiceover |
 | [SFX_Steps_Gravel_Run.wav](https://freesound.org/s/401346/) | GiocoSound |
+| [sigh-and-scratch-oneself.wav](https://freesound.org/s/402153/) | Mickael_Leroi |
 | [splatter.wav](https://freesound.org/s/402402/) | MattLeschuck |
 | [Button Click Switch Valve Water Drips](https://freesound.org/s/402461/) | LampEight |
 | [Door Open Close Heavy Wooden Medium Creak Seal Theatre](https://freesound.org/s/402464/) | LampEight |
@@ -346,6 +354,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Birds in action.wav](https://freesound.org/s/404453/) | straget |
 | [metal clips and climbing gear handling ext rattling strap dummy victim to gurney for air lift rescue.flac](https://freesound.org/s/405043/) | kyles |
 | [Car Engine Start.wav](https://freesound.org/s/405322/) | tberger2168 |
+| [Peeling.wav](https://freesound.org/s/405586/) | JohnLaVine333 |
 | [found teippi 3.wav](https://freesound.org/s/405662/) | apinasaundi |
 | [found teippi 1.wav](https://freesound.org/s/405664/) | apinasaundi |
 | [found matress hit.wav](https://freesound.org/s/405705/) | apinasaundi |
@@ -443,6 +452,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Cars - truck idling and revving.wav](https://freesound.org/s/433866/) | jodybruchon |
 | [Retro Fridge](https://freesound.org/s/433998/) | Snake16547 |
 | [Bird, Robin Isolated](https://freesound.org/s/434024/) | JohnsonBrandEditing |
+| [Cork pop.wav](https://freesound.org/s/434143/) | mfearnley |
 | [Buzzing old fridge](https://freesound.org/s/434344/) | draftcraft |
 | [Scared Breathing 2.flac](https://freesound.org/s/434548/) | TheCurlyOne |
 
