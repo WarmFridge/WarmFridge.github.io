@@ -616,7 +616,7 @@ func _process(dt: float) -> void:
 	stool.position = Vector3(doctor.position.x, 0, doctor.position.z); stool.visible = doctor.visible and doctor.position.y < -.1; stool.rotation.y = _rolled * 3.0
 	var look := (doctor.look - doctor.head_at()); var d := doctor._head.global_basis.inverse() * look.normalized()
 	for i in 2: big[i].set_shader_parameter("look", Vector2(d.x, d.y) * .35 + Vector2(.03 * sin(_now * 1.3), .02 * sin(_now * .9)))
-	tears.set_shader_parameter("one_view", not p.xr); tears.set_shader_parameter("seen_by", float(_only))
+	tears.set_shader_parameter("one_view", not p.xr); tears.set_shader_parameter("seen_by", -1.0 if _only < 0 or _dark_eye[_only] else float(_only))
 	if _forced and p.pulse > 90.0: bounce.position = _eye(0.0) + Vector3(0, -.22, -.30)
 
 func _about(at: Vector3, a: float) -> Transform3D: return Transform3D(Basis.IDENTITY, at) * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -at)
