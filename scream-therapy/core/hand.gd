@@ -11,6 +11,7 @@ const REST: Array[Vector3] = [Vector3(0, 0, 0),
 	Vector3(.010, 0, -.033), Vector3(.016, .001, -.091), Vector3(.019, 0, -.132), Vector3(.020, -.004, -.159), Vector3(.021, -.008, -.181),
 	Vector3(.021, -.002, -.031), Vector3(.034, -.002, -.082), Vector3(.039, -.004, -.114), Vector3(.041, -.007, -.134), Vector3(.043, -.010, -.153)]
 const TIPS: Array[int] = [4, 9, 14, 19, 24]
+const BEND := 1.85                      # no finger joint goes further than this
 const SKIN := 0.0085                    # half a finger's thickness
 ## Somebody else in every episode: the back of the hand, the palm, the nails, and how much darker the knuckles are.
 const TONES := {
@@ -58,8 +59,9 @@ var pinned = null:
 		if (v == null) != (pinned == null): _jump = true
 		pinned = v
 
-var _skel: Skeleton3D
 var _mesh: MeshInstance3D
+var _bones := PackedVector4Array()      # what the shader bends the skin with, see _pose()
+var _from := 0                           # who told us where the fingers are: 1 the headset, 2 the buttons, 3 nobody
 var _shift := Vector3.ZERO
 var _anchor := Vector3.ZERO
 var _touching := Vector3.ZERO
@@ -79,10 +81,7 @@ func setup(is_left: bool) -> void:
 	_mat = ShaderMaterial.new(); _mat.shader = load("res://core/hand.gdshader")
 	for k in ["a", "n", "r", "w", "t"]: _mat.set_shader_parameter("tex_" + k, load("res://art/hand_%s.png" % k))
 	real.resize(BONES); read.resize(BONES); shown.resize(BONES); _was.resize(BONES); _glide.resize(BONES)
-	var root: Node = load("res://art/hand.glb").instantiate()
-	add_child(root)
-	_skel = root.find_children("*", "Skeleton3D", true, false)[0]
-	_mesh = root.find_children("*", "MeshInstance3D", true, false)[0]
+	_mesh = MeshInstance3D.new(); _mesh.mesh = load("res://art/hand_mesh.res"); add_child(_mesh); _bones.resize(BONES * 3)
 	_mesh.material_override = _mat; _mesh.layers = 3      # layer 2: things that are allowed to shadow a small lamp
 	_mesh.custom_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))      # wide enough never to be culled while you can see it
 	top_level = true
@@ -92,7 +91,6 @@ func setup(is_left: bool) -> void:
 
 func update(origin: Transform3D, dt: float) -> void:
 	var before := seen; seen = _read(origin)
-	if seen: for i in BONES: read[i] = real[i]
 	_squeezed()
 	visible = seen or pinned != null
 	if not seen:
@@ -115,6 +113,9 @@ func update(origin: Transform3D, dt: float) -> void:
 	if _gliding > .003:
 		_gliding *= exp(-dt * 20.0)
 		for i in BONES: shown[i] += _glide[i] * _gliding
+		for f in 5:                                           # and on the way there no finger is shorter than it is
+			for i in range(2 if f == 0 else 6 + (f - 1) * 5, 5 if f == 0 else 10 + (f - 1) * 5): _was[i] = shown[i] - shown[i - 1]
+			for i in range(2 if f == 0 else 6 + (f - 1) * 5, 5 if f == 0 else 10 + (f - 1) * 5): shown[i] = shown[i - 1] + (_was[i].normalized() if _was[i].length() > .002 else -turned().z) * REST[i].distance_to(REST[i - 1])
 	for i in BONES: _was[i] = shown[i]
 	_pose()
 
@@ -128,23 +129,43 @@ func _stay_put() -> void:
 func _read(origin: Transform3D) -> bool:
 	guessed = false
 	if has_meta("pose"):                   # set by the developer tool
-		canned(get_meta("pose"), get_meta("curl", .25), get_meta("curl", .15))
+		canned(get_meta("pose"), get_meta("curl", .25), get_meta("curl", .15)); read = real.duplicate()
 		return true
 	if tracker != null and tracker.has_tracking_data:
 		for i in BONES:                    # XRHandTracker has the palm first, then the same order as ours
-			real[i] = origin * tracker.get_hand_joint_transform(i + 1).origin
-		return real[0].distance_to(real[11]) > 0.02
+			read[i] = origin * tracker.get_hand_joint_transform(i + 1).origin
+			if not tracker.get_hand_joint_flags(i + 1) & XRHandTracker.HAND_JOINT_FLAG_POSITION_VALID: read[i] = Vector3.INF
+		if _fit(): _told_by(1); return true
 	if controller != null and controller.get_is_active() and controller.get_has_tracking_data():
 		var g := controller.global_transform.orthonormalized()
 		var b := Basis(-g.basis.z, -g.basis.x, g.basis.y) if left else Basis(g.basis.z, g.basis.x, g.basis.y)
 		var curl := 0.35 + 0.9 * controller.get_float("grip")
 		var point := 0.30 + 0.9 * controller.get_float("trigger")
-		canned(Transform3D(b, g.origin + b * Vector3(0, .015, .062)), curl, point)
+		canned(Transform3D(b, g.origin + b * Vector3(0, .015, .062)), curl, point); read = real.duplicate(); _told_by(2)
 		return true
 	if ghost != null:                      # the cameras have lost it, but the episode knows where it must be
-		canned(ghost, .28, .20); guessed = true
+		canned(ghost, .28, .20); read = real.duplicate(); guessed = true; _told_by(3)
 		return true
 	return false
+
+## When another one takes over, the fingers go there; they do not appear there.
+func _told_by(who: int) -> void: if who != _from: _from = who; _jump = true
+
+## Whatever a headset says about your fingers, they stay these fingers: it only says which way every bone points, never how long it is or that it bends backwards round.
+func _fit() -> bool:
+	for i in [0, 6, 21]: if not read[i].is_finite(): return false
+	var a := read[0].distance_to(read[6]); var b := read[6].distance_to(read[21]); if a < .05 or a > .16 or b < .025 or b > .12: return false
+	var f := frame(read); real[0] = read[0]
+	for n in 5:
+		var first := 1 if n == 0 else 5 + (n - 1) * 5; var count := 4 if n == 0 else 5; var fast := 1 if n == 0 else 2      # the bones in the palm do not move
+		for i in fast: real[first + i] = f * REST[first + i]
+		var was := (f.basis * (REST[first + fast] - REST[first + fast - 1])).normalized()
+		for i in range(fast, count):
+			var k := first + i; var l := REST[k].distance_to(REST[k - 1]); var d := read[k] - read[k - 1]; var far := d.length()
+			if not d.is_finite() or far < l * .3 or far > l * 2.5: d = was
+			d = d.normalized(); var turn := was.angle_to(d); if turn > BEND: d = was.slerp(d, BEND / turn).normalized() if turn < 3.0 else was
+			real[k] = real[k - 1] + d * l; was = d
+	return true
 
 func tone(id: String) -> void:
 	var t: Array = TONES[id]; for i in 4: _mat.set_shader_parameter(["back", "front", "nails", "folds"][i], t[i])
@@ -324,9 +345,9 @@ func _pose() -> void:
 	if left:
 		for i in BONES: p[i].x = -p[i].x
 	var palm := _palm(p) * _palm(PackedVector3Array(REST)).transposed()
-	# The bones share each point of the skin out in shares that never add up to exactly one. Far from the middle of the world that showed: spikes. So the hand stands where you hold it.
+	# Everything is measured from the wrist, so that it is as exact two hundred metres down as it is in the menu.
 	var stand := p[0]; global_position = Vector3(-stand.x if left else stand.x, stand.y, stand.z)
-	_skel.set_bone_global_pose(0, Transform3D(palm, p[0] - stand))
+	_bone(0, palm, p[0] - stand)
 	for f in 5:
 		var first := 1 + (0 if f == 0 else 4 + (f - 1) * 5)
 		var count := 4 if f == 0 else 5
@@ -337,7 +358,13 @@ func _pose() -> void:
 				var from := r * (REST[k + 1] - REST[k]).normalized()
 				var to := (p[k + 1] - p[k]).normalized()
 				if to.length_squared() > 0.5: r = Basis(Quaternion(from, to)) * r
-			_skel.set_bone_global_pose(k, Transform3D(r.orthonormalized(), p[k] - stand))
+			_bone(k, r.orthonormalized(), p[k] - stand)
+	_mat.set_shader_parameter("bones", _bones)
+
+## Turned about where it is in the open hand, and put where it is now.
+func _bone(k: int, b: Basis, at: Vector3) -> void:
+	var o := at - b * REST[k]
+	_bones[k * 3] = Vector4(b.x.x, b.y.x, b.z.x, o.x); _bones[k * 3 + 1] = Vector4(b.x.y, b.y.y, b.z.y, o.y); _bones[k * 3 + 2] = Vector4(b.x.z, b.y.z, b.z.z, o.z)
 
 static func _palm(p: PackedVector3Array) -> Basis:
 	var z := (p[0] - (p[6] + p[21]) * 0.5).normalized()
