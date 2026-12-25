@@ -189,25 +189,24 @@ def hand_glb(path):
         k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']]; return np.frombuffer(b, ty, a['count'] * k, o.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, k).copy()
     return g, [acc(i) for i in range(len(g['accessors']))]
 
-def hand_cut(at=.028):
-    """Your hand ends just behind the wrist, closed and rounded. There is no arm behind it: the game does not know where your elbow is. Run after hand()."""
+def hand_cut(at=.007):
+    """Your hand ends just behind the wrist, with a clean flat cut, closed and solid. There is no arm behind it: the game does not know where your elbow is. Run after hand()."""
     import json, struct
     path = os.path.join(OUT, 'hand.glb'); g, A = hand_glb(path); pr = g['meshes'][0]['primitives'][0]; at_ = pr['attributes']; keys = list(at_); X = {k: A[at_[k]] for k in keys}; T = A[pr['indices']].reshape(-1, 3).astype(int)
-    if X['POSITION'][:, 2].max() < .06: print('the hand is already cut'); return
+    if X["POSITION"][:, 2].max() < .06: print('the hand is already cut'); return
     z = X['POSITION'][:, 2]; T = T[(z[T] < at).any(1)]; far = z > at; X['POSITION'][far, 2] = at
-    w = np.clip((X['POSITION'][:, 2] - .008) / (at - .008), 0, 1) ** 2; c = X['POSITION'][far].mean(0); X['POSITION'][:, :2] += (c[:2] - X['POSITION'][:, :2]) * (.16 * w)[:, None]      # drawn in a little towards the end
     # the open edge: sides that belong to one triangle only. Corners that sit in the same place count as one
     key = {}; same = np.array([key.setdefault(tuple(np.round(q, 6)), len(key)) for q in X['POSITION']]); seen = {}
     for t in T:
         for i in range(3): e = (t[i], t[(i + 1) % 3]); seen.setdefault(tuple(sorted((same[e[0]], same[e[1]]))), []).append(e)
     edge = [e[0] for e in seen.values() if len(e) == 1 and X['POSITION'][e[0][0], 2] > at - .001 and X['POSITION'][e[0][1], 2] > at - .001]
-    mid = X['POSITION'][[a for a, _ in edge]].mean(0); add = {k: [] for k in keys}; tri = []; n0 = len(X['POSITION']); rings = 6; UV2 = 'TEXCOORD_1'; keys.append(UV2); X[UV2] = np.stack([np.clip((X['POSITION'][:, 2] + .012) / (at + .012), 0, 1), np.zeros(n0)], 1).astype('<f4'); add[UV2] = []                # x: 0 on the hand, rising to 1 where the wrist ends
+    mid = X['POSITION'][[a for a, _ in edge]].mean(0); add = {k: [] for k in keys}; tri = []; n0 = len(X['POSITION']); rings = 6; UV2 = 'TEXCOORD_1'; keys.append(UV2); X[UV2] = np.stack([np.clip((X['POSITION'][:, 2] + .012) / (at + .012), 0, 1), np.zeros(n0)], 1).astype('<f4'); add[UV2] = []                # y: 1 on the cut, which is plain skin
     for a, c in edge:
         for r in range(rings + 1):
-            th = r / rings * np.pi / 2
+            th = min(r / (rings - 1), 1) * np.pi / 2; b = .0032                                                        # a small round edge, and flat inside it
             for v in (a, c):
-                q = X['POSITION'][v]; out = (q - mid) * np.array([1, 1, 0]); wide = np.cos(th) ** .60; nn = out / max(np.linalg.norm(out), 1e-6) * np.cos(th) + np.array([0, 0, np.sin(th) + .1 * (r > 0)]); nn /= np.linalg.norm(nn)
-                add['POSITION'].append(mid + out * wide + np.array([0, 0, .0120 * np.sin(th)])); add['NORMAL'].append(nn); add[UV2].append((1, 0))
+                q = X['POSITION'][v]; out = (q - mid) * np.array([1, 1, 0]); L = max(np.linalg.norm(out), 1e-6); out = out / L; nn = out * np.cos(th) + np.array([0, 0, np.sin(th)])
+                add['POSITION'].append(mid + out * (0 if r == rings else L - b * (1 - np.cos(th))) + np.array([0, 0, b * np.sin(th)])); add['NORMAL'].append(nn); add[UV2].append((1, min(r / 2, 1)))
                 for k in keys:
                     if k not in ('POSITION', 'NORMAL', UV2): add[k].append(X[k][v])
         o = n0 + len(tri) // (2 * rings) * 2 * (rings + 1)

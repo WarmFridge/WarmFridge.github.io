@@ -17,8 +17,9 @@ void fragment() {
 	float l = dot(c, vec3(0.20, 0.55, 0.25)) / 0.150; float red = smoothstep(1.9, 3.2, c.r / max(c.g, 0.004)); l = mix(l, 0.85, red);      // no old cuts either
 	vec3 skin = mix(back * (1.0 - folds * t.b), front, t.r); skin = mix(skin, nails, t.g * 0.85);
 	c = mix(c, skin * mix(vec3(1.05, 0.90, 0.86), vec3(1.0), smoothstep(0.3, 1.2, l)) * pow(clamp(l, 0.10, 1.7), 0.75), alive);
+	c = mix(c, mix(mix(vec3(0.33, 0.27, 0.25), mix(back, front, 0.35), alive), c, 0.12), UV2.y);      // the flat end of the wrist is plain skin
 	float wet = 0.0;
-	if (raw > 0.0) {
+	if (raw > 0.0 && UV2.y < 0.5) {
 		vec4 w = texture(tex_w, UV);
 		float sore = smoothstep(0.98 - raw * 1.7, 1.30 - raw * 1.5, w.a + 0.12);
 		sore *= mix(0.16, 1.0, smoothstep(0.02, 0.30, w.a));                  // the back of the hand only flushes
@@ -26,7 +27,6 @@ void fragment() {
 		wet = smoothstep(1.02 - raw * 0.98, 1.14 - raw * 0.94, w.a);
 		c = mix(c, w.rgb, wet * 0.93);
 	}
-	c *= mix(1.0, 0.42, smoothstep(0.55, 1.0, UV2.x));                        // the wrist ends there, and turns into its own shadow
-	ALBEDO = c * balance; NORMAL_MAP = texture(tex_n, UV).rgb; NORMAL_MAP_DEPTH = 0.38;
-	AO = r.r; AO_LIGHT_AFFECT = 0.35; ROUGHNESS = mix(mix(r.g, 0.34, t.g * 0.6), 0.20, wet); SPECULAR = 0.5;
+	ALBEDO = c * balance; NORMAL_MAP = mix(texture(tex_n, UV).rgb, vec3(0.5, 0.5, 1.0), UV2.y); NORMAL_MAP_DEPTH = 0.38;
+	AO = mix(r.r, 1.0, UV2.y); AO_LIGHT_AFFECT = 0.35; ROUGHNESS = mix(mix(r.g, 0.34, t.g * 0.6), 0.20, wet); SPECULAR = 0.4;
 }

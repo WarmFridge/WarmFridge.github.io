@@ -18,7 +18,7 @@ const TONES := {
 	"pale": [Vector3(.50, .365, .310), Vector3(.52, .340, .295), Vector3(.56, .390, .350), .06],
 	"tan": [Vector3(.315, .190, .122), Vector3(.41, .262, .195), Vector3(.45, .310, .255), .22],
 	"brown": [Vector3(.170, .088, .052), Vector3(.33, .190, .135), Vector3(.35, .225, .180), .34],
-	"dark": [Vector3(.088, .044, .028), Vector3(.255, .138, .100), Vector3(.270, .165, .130), .42]}
+	"dark": [Vector3(.098, .046, .028), Vector3(.255, .138, .100), Vector3(.270, .165, .130), .42]}
 
 signal hit(where: Vector3, speed: float)
 signal slid(where: Vector3, amount: float)

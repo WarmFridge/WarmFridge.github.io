@@ -10,6 +10,6 @@ varying float wet;
 void vertex() { wet = max(smoothstep(0.02, -0.03, VERTEX.z - inside), smoothstep(-0.02, 0.03, VERTEX.x - beyond)); }
 void fragment() {
 	vec3 r = texture(tex_r, UV).rgb; vec3 c = texture(tex_a, UV).rgb * tint.rgb;
-	ALBEDO = c * mix(vec3(1.0), vec3(0.17, 0.165, 0.15), wet); ROUGHNESS = r.g; AO = r.r; AO_LIGHT_AFFECT = 0.4;
+	ALBEDO = c * mix(vec3(1.0), vec3(0.40, 0.385, 0.355), wet); ROUGHNESS = r.g; AO = r.r; AO_LIGHT_AFFECT = 0.4;
 	NORMAL_MAP = texture(tex_n, UV).rgb; NORMAL_MAP_DEPTH = 1.2;
 }

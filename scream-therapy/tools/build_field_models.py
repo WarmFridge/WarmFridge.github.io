@@ -73,7 +73,7 @@ def tree():
     grow(at, V(.06, 1, -.05), 2.7, .27, 0); g.save('elm')
 def sag(a, b, n, drop): t = np.linspace(0, 1, n + 1)[:, None]; return a + (b - a) * t - V(0, 1, 0) * 4 * drop * t * (1 - t)
 def lines():
-    """Telegraph poles along the lane, and a pair of wires that comes across the field past your left shoulder."""
+    """Only where birds can sit; what you see of it is made by build_field_props.py. Telegraph poles along the lane, and a pair of wires that comes across the field past your left shoulder."""
     g, W = Geo(), ([], [], [], []); r = np.random.RandomState(3); row = [V(x, 0, -27.1) for x in (-62, -35, -8, 19, 46)]; spur = [V(-8, 0, -27.1), V(-6.6, 0, 3.6), V(-5.2, 0, 34)]
     def pole(p, h, arm, yaw): g.sweep([p - V(0, .3, 0), p + V(0, h * .5, 0), p + V(.04, h, 0)], [.135, .12, .10], 8, lambda i, j, L: K(WOOD)); d = V(np.cos(yaw), 0, np.sin(yaw)); g.box(p + V(.04, h - .35, 0), (arm * 2, .10, .09), K(WOOD), -yaw); [g.sweep([p + d * k * arm * .86 + V(.04, h - .30, 0), p + d * k * arm * .86 + V(.04, h - .16, 0)], [.035, .028], 6, lambda i, j, L: K(CHROME)) for k in (-1, -.36, .36, 1)]
     for p in row: pole(p, 7.2, .95, np.pi / 2)
@@ -85,7 +85,7 @@ def lines():
     for a, b in zip(row, row[1:]):
         for i, k in enumerate((-1, -.36, .36, 1)): o = V(.04, 7.04, k * .95 * .86); wire(a + o, b + o, 14, .55, .34 if i in (0, 2) else .50, 'lane')
     for k in (-1, 1): wire(spur[0] + V(k * .5, 6.6, 0), spur[1] + V(k * .5, 6.04, 0), 18, .75, .31, 'wire'); wire(spur[1] + V(k * .5, 6.04, 0), spur[2] + V(k * .5, 6.04, 0), 18, .70, .31, 'wire')
-    g.save('poles'); v, n, u, t = (np.array(q) for q in W); write_glb('wires', v, t, n, np.tile([1., 0, 0, 1.], (len(v), 1)), u)
+    pass; v, n, u, t = (np.array(q) for q in W); write_glb('wires', v, t, n, np.tile([1., 0, 0, 1.], (len(v), 1)), u)
 def rails(g, a, b, kind, h=1.15, gap=2.2, seed=0):
     r = np.random.RandomState(seed); a, b = V(*a), V(*b); L = np.linalg.norm(b - a); n = int(L / gap); f = (b - a) / L; yaw = np.arctan2(f[0], f[2])
     for i in range(n + 1): p = a + f * L * i / n; H = h + r.uniform(-.06, .08); g.box(p + V(0, H / 2, 0), (.10, H, .11), K(WOOD), yaw + r.uniform(-.1, .1), ((1, -1),)); spot(kind, *(p + V(0, H, 0)), yaw)
@@ -94,7 +94,7 @@ def rails(g, a, b, kind, h=1.15, gap=2.2, seed=0):
         for y in (.45, .92): m = (p + q) / 2 + V(0, y + r.uniform(-.03, .03), 0); g.box(m, (.035, .10, L / n), K(WOOD), yaw)
         for t in (.3, .62): spot(kind, *(p + (q - p) * t + V(0, .985, 0)), yaw)
 def yard():
-    """The old school: its fence, the climbing frame, and the building itself."""
+    """Only where birds can sit; what you see of it is made by build_field_props.py. The old school: its fence, the climbing frame, and the building itself."""
     g = Geo(); rails(g, (-31, 0, -21.6), (-3.9, 0, -21.6), 'fence', seed=1); rails(g, (-.5, 0, -21.6), (6.6, 0, -21.6), 'fence', seed=2); rails(g, (6.6, 0, -21.6), (6.6, 0, 14), 'fence', seed=3); rails(g, (6.6, 0, -21.6), (32, 0, -21.6), 'fence', seed=4)
     for x in (-3.9, -.5): g.box((x, .75, -21.6), (.17, 1.5, .17), K(WOOD))
     c, u = V(10.4, 0, -6.6), 1.05; X = lambda i, j, k: c + V((i - 1.5) * u * (1 - .10 * j), j * .78, (k - 1.5) * u * (1 - .10 * j))              # the climbing frame, four by four by four, narrower at the top
@@ -117,9 +117,9 @@ def yard():
     g.box((x, 1.3, z + d / 2 + .02), (1.3, 2.4, .08), K(RED)); t = V(x, e + .3, z + d / 2 - 1.4); g.box(t + V(0, .7, 0), (1.5, 1.6, 1.5), K(WHITE)); [g.box(t + V(a * .62, 2.1, b * .62), (.14, 1.3, .14), K(WHITE)) for a in (-1, 1) for b in (-1, 1)]; g.sweep([t + V(0, 2.6, 0), t + V(0, 2.3, 0), t + V(0, 2.0, 0)], [.05, .22, .32], 10, lambda i, j, L: K(RUST))
     q = [t + V(a * .95, 2.75, b * .95) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; [g.tri(q[i], t + V(0, 4.3, 0), q[(i + 1) % 4], K(ROOF)) for i in range(4)]
     for i in range(30): spot('roof', x, e + .32, z - d / 2 + .1 + i * .36, 0.); spot('roof', x - w / 2 - .42, h + .20, z - d / 2 + i * .37, 0.)
-    g.save('yard', True)
+    pass
 def farm():
-    """Across the lane: the farmhouse with one lit window, and the barn."""
+    """Only where birds can sit; what you see of it is made by build_field_props.py. Across the lane: the farmhouse with one lit window, and the barn."""
     g = Geo(); r = np.random.RandomState(7)
     def house(x, z, w, d, h, rise, wall, roof, kind):
         e = h + rise; g.box((x, h / 2, z), (w, h, d), K(wall), 0, ((1, -1), (1, 1)))
@@ -129,7 +129,7 @@ def farm():
     for i, dx in enumerate((-4, -1.4, 1.4, 4)): g.box((-15 + dx, 4.1, -44.98), (1.0, 1.3, .06), K(GLASS)); g.box((-15 + dx, 1.7, -44.98), (1.0, 1.5, .06), K(LIT if i == 2 else GLASS))
     house(12, -56, 20, 11, 6.2, 4.2, DARK, RUST, 'roof'); g.box((9, 2.3, -50.4), (4.4, 4.6, .1), K(WOOD))
     for i in range(24): a = i / 24 * 6.283; x, z = -15 + 16 * np.cos(a) + r.uniform(-2, 2), -62 + 7 * np.sin(a); P = [[V(x + 2.6 * np.sin(t) * np.cos(b) * r.uniform(.8, 1.1), 4.5 - 3.4 * np.cos(t), z + 2.6 * np.sin(t) * np.sin(b)) for b in np.linspace(0, 2 * np.pi, 7)] for t in np.linspace(0, np.pi, 5)]; [row.__setitem__(-1, row[0]) for row in P]; g.grid(P, [[K(DARK)] * 7] * 5, True)
-    g.save('farm', True)
+    pass
 
 # ---------------------------------------------------------------- the hut: you stand at its origin, the shutters are in front of you
 HUT = V(-3.6, .10, 9.0); X0, X1, Z0, Z1, EAVE, RIDGE, ZR = -1.95, 1.75, -.62, 2.45, 2.08, 2.92, .915
@@ -163,8 +163,9 @@ def hut():
     face((X0, 0, Z0), (0, 0, 1), (0, 1, 0), (1, 0, 0), D, RIDGE, hearth, lid); face((X1, 0, Z0), (0, 0, 1), (0, 1, 0), (-1, 0, 0), D, RIDGE, right, lid)
     reveal((X0, 0, Z0), (1, 0, 0), (0, 1, 0), (0, 0, -1), front, T); reveal((X1, 0, Z0), (0, 0, 1), (0, 1, 0), (1, 0, 0), right, T); reveal((X0, 0, Z0), (0, 0, 1), (0, 1, 0), (-1, 0, 0), hearth, .52)
     face((X0 - .52, 0, -.34), (0, 0, 1), (0, 1, 0), (1, 0, 0), .96, .90, [])                                                                          # the back of the fireplace
-    ex = lambda q: [(a + T, b + T, c, d) for a, b, c, d in q]; o2 = lambda s: top(Z0) if s < T else top(Z1) if s > D + T else top(Z0 + s - T)
-    face((X0 - T, 0, Z0 - T), (1, 0, 0), (0, 1, 0), (0, 0, -1), W + 2 * T, EAVE, ex(front), None, .04); face((X0 - T, 0, Z1 + T), (1, 0, 0), (0, 1, 0), (0, 0, 1), W + 2 * T, EAVE, [], None, .04)
+    ex = lambda q: [(a + T, b + T, c, d) for a, b, c, d in q]; o2 = lambda s: RIDGE - abs(Z0 - T + s - ZR) * (RIDGE - EAVE) / (ZR - Z0) + .02
+    low = RIDGE - (ZR - Z0 + T) * (RIDGE - EAVE) / (ZR - Z0) + .02; cutoff = lambda q: [(a, b, c, min(d, low)) for a, b, c, d in q]                                                   # the roof comes down lower out here
+    face((X0 - T, 0, Z0 - T), (1, 0, 0), (0, 1, 0), (0, 0, -1), W + 2 * T, low, cutoff(ex(front)), None, .04); face((X0 - T, 0, Z1 + T), (1, 0, 0), (0, 1, 0), (0, 0, 1), W + 2 * T, EAVE, [], None, .04)
     face((X1 + T, 0, Z0 - T), (0, 0, 1), (0, 1, 0), (1, 0, 0), D + 2 * T, RIDGE, ex(right), o2, .04); face((X0 - T, 0, Z0 - T), (0, 0, 1), (0, 1, 0), (-1, 0, 0), D + 2 * T, RIDGE, [], o2, .04)
     cx, cz, w = X0 - .92, .14, .36                                                                                                               # the stack
     for u, n, o in (((0, 0, 1), (-1, 0, 0), (cx - w, 0, cz - w * 1.3)), ((0, 0, 1), (1, 0, 0), (cx + w, 0, cz - w * 1.3))): face(o, u, (0, 1, 0), n, w * 2.6, 3.75, [], None, .03)
@@ -187,33 +188,6 @@ def hut():
         x, z = r.uniform(X0 + .2, X1 - .2), r.uniform(Z0 + .15, Z1 - .2)
         if np.hypot(x, z) < .52 or (x < -.5 and z > 1.55) or any(np.hypot(a - x, b - z) < .27 for a, b in got): continue
         got.append((x, z)); S(x, .012, z, r.rand() * 6.28)
-# ---------------------------------------------------------------- the truck, nose towards -z, wheels on y = 0
-def truck():
-    g = Geo()
-    def hull(sec, uv, close=True):
-        """Rounded boxes strung along z: each is (z, half width, bottom, top, corner)."""
-        P = []
-        for z, w, b, t, c in sec:
-            r = []
-            for cx, cy, a0 in ((w - c, t - c, 0), (-w + c, t - c, np.pi / 2), (-w + c, b + c, np.pi), (w - c, b + c, np.pi * 1.5)): r += [V(cx + c * np.cos(a), cy + c * np.sin(a), z) for a in np.linspace(a0, a0 + np.pi / 2, 4)]
-            P.append(r + [r[0]])
-        g.grid(P, [[K(uv)] * len(P[0])] * len(P), True)
-        if close:
-            for r, s in ((P[0], 1), (P[-1], -1)): c = np.mean(r[:-1], 0); [g.tri(*([r[i], c, r[i + 1]][::s]), K(uv)) for i in range(len(r) - 1)]
-    hull([(-2.36, .56, .62, 1.05, .12), (-2.28, .66, .56, 1.14, .14), (-1.7, .70, .54, 1.20, .15), (-.98, .74, .52, 1.24, .15)], PAINT); hull([(-.98, .80, .50, 1.22, .10), (.42, .80, .50, 1.22, .10)], PAINT)
-    hull([(-.86, .72, 1.18, 1.24, .02), (-.52, .66, 1.20, 1.74, .10), (-.40, .66, 1.20, 1.80, .13), (.28, .66, 1.20, 1.80, .13), (.42, .68, 1.20, 1.72, .10)], PAINT)
-    p = [V(-.58, 1.27, -.855), V(.58, 1.27, -.855), V(.53, 1.68, -.60), V(-.53, 1.68, -.60)]; g.add([q + V(0, .010, -.018) for q in p], [(0, 2, 1), (0, 3, 2)], [K(GLASS)] * 4)
-    for s in (-1, 1):
-        q = [V(s * .725, 1.28, -.62), V(s * .725, 1.28, .22), V(s * .690, 1.68, .18), V(s * .690, 1.68, -.40)]; g.add(q, [(0, 1, 2), (0, 2, 3)] if s < 0 else [(0, 2, 1), (0, 3, 2)], [K(GLASS)] * 4)
-        for z in (-1.62, 1.36):
-            for rr, x, k in ((.36, .20, TYRE), (.20, .21, CHROME)): P = [[V(s * (.62 + a), .36 + rr * R * np.cos(t), z + rr * R * np.sin(t)) for t in np.linspace(0, 2 * np.pi, 15)] for a, R in ((0, 1), (x - .02, 1), (x, .9), (x, .01))]; g.grid(P, [[K(k)] * 15] * 4, s < 0)
-            A = np.linspace(-.2, np.pi + .2, 10); P = [[V(s * x, .36 + r * np.sin(a), z - r * np.cos(a)) for a in A] for x, r in ((.60, .47), (.84, .46), (.88, .42), (.88, .40))]; g.grid(P, [[K(PAINT)] * 10] * 4, s < 0)
-        g.box((s * .86, .52, -.28), (.16, .06, 1.9), K(DARK)); g.box((s * .80, .98, 1.40), (.05, .50, 1.98), K(PAINT)); L = V(s * .56, .92, -2.30); P = [[L + V(r * np.cos(t), r * np.sin(t), dz) for t in np.linspace(0, 2 * np.pi, 13)] for r, dz in ((.17, .20), (.165, -.06), (.145, -.08))]; g.grid(P, [[K(CHROME)] * 13] * 3, True); g.grid([[L + V(r * np.cos(t), r * np.sin(t), dz) for t in np.linspace(0, 2 * np.pi, 13)] for r, dz in ((.145, -.075), (.001, -.095))], [[K(LAMP)] * 13] * 2, True)
-        g.box((s * .74, .80, 2.40), (.10, .16, .04), K(RED)); g.sweep([V(s * .74, 1.30, -.70), V(s * .95, 1.38, -.74)], .012, 5, lambda i, j, l: K(CHROME)); g.box((s * .98, 1.42, -.74), (.04, .20, .14), K(CHROME))
-    g.box((0, .74, 1.40), (1.56, .05, 1.98), K(WOOD)); g.box((0, .98, 2.38), (1.6, .50, .05), K(PAINT)); g.box((0, .98, .46), (1.6, .50, .05), K(PAINT)); g.box((0, .46, -2.44), (1.62, .17, .09), K(CHROME)); g.box((0, .48, 2.46), (1.60, .14, .08), K(CHROME)); g.box((0, .45, 0), (1.0, .14, 4.4), K(DARK))
-    for i in range(7): g.box((0, .66 + i * .062, -2.335 - .012 * (3 - abs(3 - i))), (.78, .022, .05), K(CHROME))
-    g.box((0, .84, -2.32), (.80, .42, .03), K(DARK)); g.save('truck')
-
 # ---------------------------------------------------------------- people and things you see close to
 def crease(p, f, a): return a * (np.abs(noise(p * f) - .5) * 2 - .5)
 def sack():
@@ -270,8 +244,5 @@ def wear():
     g.grid([[V(q * np.cos(a) * .93, y + f(a, max(q - .10, 0) / .09), q * np.sin(a) * 1.05) for a in np.linspace(0, 2 * np.pi, 73)] for q, y in pr], [[(j / 72 * 3, i * .16) for j in range(73)] for i in range(len(pr))], False); g.save('hat')
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['ground', 'hedge', 'tree', 'lines', 'yard', 'farm', 'hut', 'truck', 'sack', 'robin', 'wear']: globals()[k]()
+    for k in sys.argv[1:] or ['ground', 'hedge', 'tree', 'lines', 'yard', 'farm', 'hut', 'sack', 'robin', 'wear']: globals()[k]()
     if SPOTS: keep()
-    if 'truck' in sys.argv or len(sys.argv) == 1:
-        from PIL import Image
-        Image.fromarray(np.repeat(np.repeat(np.array([PAL], np.uint8), 16, 0), 16, 1)).save(os.path.join(HERE, '..', 'art', 'field_colours.png'))
