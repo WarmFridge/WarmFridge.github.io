@@ -543,7 +543,7 @@ func _visit(c: int, arm: int, from_at: Vector3, sec := 1.7) -> void:
 	await wait(sec - .04); if crows[c].state == Visitor.SITTING or crows[c].state == Visitor.COMING: Snd.play("cuff%d" % (randi() % 3), crows[c], 4.0, "World", .6); p.hands[arm].buzz(.5, .10); a.bird = c
 
 func _on_arm(arm: int, u: float) -> Vector3:
-	var a: Dictionary = arms[arm]; var k: Vector3 = a.elbow; var at: Vector3 = k.lerp(a.hand, (u - .5) * 2.0) if u > .5 else (a.shoulder as Vector3).lerp(k, u * 2.0); return at + Vector3(0, .052, 0)
+	return Vector3((-1.0 if arm == 0 else 1.0) * lerpf(.20, .72, u), _bar + .036, .160)                # on the crosspiece, right beside your arm
 
 func _creep(arm: int, by: float) -> void:
 	var a: Dictionary = arms[arm]; var from_u: float = a.slide; for k in 2: get_tree().create_timer(.16 * k).timeout.connect(func(): Snd.play("cuff%d" % (randi() % 3), crows[0], -2.0, "World", .5); p.hands[arm].buzz(.25, .05))
@@ -725,6 +725,7 @@ func _straw() -> StandardMaterial3D: var m := Mat.plain(Color(.66, .52, .28), .8
 func _make_wear() -> void:
 	var cloth := _tex("tweed", Color(1, .97, .92), 1.0, 1.0); cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in 2: arms.append({"out": not p.xr, "known": false, "last": Vector3.INF, "blend": 1.0, "ghost": null, "slide": .6, "bird": -1, "hand": Vector3.ZERO, "elbow": Vector3.ZERO, "shoulder": Vector3.ZERO, "up": Build.model(self, "sleeve_up", cloth), "low": Build.model(self, "sleeve_low", cloth), "straw": Build.model(self, "cuff_straw", _straw())})
+	for a in arms: for k in ["up", "low", "straw"]: for m: GeometryInstance3D in [a[k]] + a[k].find_children("*", "GeometryInstance3D", true, false) if a[k] is GeometryInstance3D else a[k].find_children("*", "GeometryInstance3D", true, false): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY      # only in your shadow. What you see of yourself ends at the wrist
 	hat = Node3D.new(); p.cam.add_child(hat); hat.position = Vector3(0, .104, .040); hat.rotation.x = .05; var felt := _tex("tweed", Color(.62, .56, .50), .7, 1.0); felt.cull_mode = BaseMaterial3D.CULL_DISABLED; Build.model(hat, "hat", felt)
 	clapper = Node3D.new(); add_child(clapper); var wood := Mat.baked("planks", 1.0).duplicate() as StandardMaterial3D; wood.albedo_color = Color(1.0, .92, .80); Build.beam(clapper, Vector3(0, -.055, 0), Vector3(.028, .13, .018), wood, 1); Build.beam(clapper, Vector3(0, -.185, 0), Vector3(.078, .14, .010), wood, 3)
 	for s in [1.0, -1.0]: var b := Node3D.new(); clapper.add_child(b); b.position = Vector3(0, -.122, .012 * s); Build.beam(b, Vector3(0, -.066, 0), Vector3(.074, .13, .009), wood, 4 if s > 0 else 6); boards.append(b)

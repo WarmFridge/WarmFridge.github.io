@@ -495,7 +495,7 @@ func _in_deep(dt: float) -> void:
 	if p.eye().y + move.y > -1.2: move.y = 0.0
 	p.slide_by(move); _depths += move.y
 	var y := p.eye().y; var day := exp(y * .0130) * lerpf(.015, 1.0, smoothstep(-222.0, -120.0, y))
-	sun.light_energy = 1.35 * day; env.ambient_light_color = Color(.10, .28, .34) * (day * 1.1) + Color(.0006, .0016, .0022)
+	sun.light_energy = 1.35 * day; env.ambient_light_color = Color(.10, .28, .34) * (day * 1.1) + Color(.0006, .0016, .0022); for h in p.hands: h.balance(Vector3.ONE.lerp(Vector3(1.62, .90, .74), minf(day * 1.4, 1.0) * (1.0 - .7 * clampf(_power / 4.0, 0.0, 1.0))))      # the same hands as in the boat
 	for m in [snow, fizz]: m.set_shader_parameter("rush", Vector3(0, _fall, 0))
 	snow.set_shader_parameter("flow", Vector3(_now * .03, -_now * .035, _now * .02) + Vector3(0, 1.0, .35) * (1.0 - _shoved) * _flee * 1.2); fizz.set_shader_parameter("flow", Vector3(0, _now * .32, 0))
 	capsized.transform = Transform3D(Basis(Vector3.UP, .7) * Basis(Vector3.BACK, PI - .22 + sin(_now * .7) * .06) * Basis(Vector3.RIGHT, sin(_now * .5) * .05), Vector3(1.5, .16 + sin(_now * .9) * .05, -2.9))

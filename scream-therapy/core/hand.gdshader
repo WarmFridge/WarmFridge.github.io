@@ -4,12 +4,19 @@ uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D tex_r : filter_linear_mipmap;
 uniform sampler2D tex_w : source_color, filter_linear_mipmap_anisotropic;      // the wound, and in alpha how early each spot goes
+uniform sampler2D tex_t : filter_linear_mipmap;                                // red the palm, green the nails, blue the knuckles
 uniform float raw : hint_range(0, 1) = 0.0;
 uniform float alive : hint_range(0, 1) = 1.0;                                  // 0 is how you look in the morgue
+uniform vec3 back = vec3(0.42, 0.300, 0.243);                                  // whose hands they are, one person per episode
+uniform vec3 front = vec3(0.45, 0.300, 0.250);
+uniform vec3 nails = vec3(0.50, 0.350, 0.310);
+uniform float folds = 0.25;                                                    // how much darker the knuckles are
+uniform vec3 balance = vec3(1.0);                                              // takes the colour of the water back out, so they stay the hands you came with
 void fragment() {
-	vec3 c = texture(tex_a, UV).rgb; vec3 r = texture(tex_r, UV).rgb;
+	vec3 c = texture(tex_a, UV).rgb; vec3 r = texture(tex_r, UV).rgb; vec3 t = texture(tex_t, UV).rgb;
 	float l = dot(c, vec3(0.20, 0.55, 0.25)) / 0.150; float red = smoothstep(1.9, 3.2, c.r / max(c.g, 0.004)); l = mix(l, 0.85, red);      // no old cuts either
-	c = mix(c, vec3(0.42, 0.300, 0.243) * mix(vec3(1.05, 0.90, 0.86), vec3(1.0), smoothstep(0.3, 1.2, l)) * pow(clamp(l, 0.10, 1.7), 0.75), alive);
+	vec3 skin = mix(back * (1.0 - folds * t.b), front, t.r); skin = mix(skin, nails, t.g * 0.85);
+	c = mix(c, skin * mix(vec3(1.05, 0.90, 0.86), vec3(1.0), smoothstep(0.3, 1.2, l)) * pow(clamp(l, 0.10, 1.7), 0.75), alive);
 	float wet = 0.0;
 	if (raw > 0.0) {
 		vec4 w = texture(tex_w, UV);
@@ -19,6 +26,7 @@ void fragment() {
 		wet = smoothstep(1.02 - raw * 0.98, 1.14 - raw * 0.94, w.a);
 		c = mix(c, w.rgb, wet * 0.93);
 	}
-	ALBEDO = c; NORMAL_MAP = texture(tex_n, UV).rgb; NORMAL_MAP_DEPTH = 0.38;
-	AO = r.r; AO_LIGHT_AFFECT = 0.35; ROUGHNESS = mix(r.g, 0.20, wet); SPECULAR = 0.5;
+	c *= mix(1.0, 0.42, smoothstep(0.55, 1.0, UV2.x));                        // the wrist ends there, and turns into its own shadow
+	ALBEDO = c * balance; NORMAL_MAP = texture(tex_n, UV).rgb; NORMAL_MAP_DEPTH = 0.38;
+	AO = r.r; AO_LIGHT_AFFECT = 0.35; ROUGHNESS = mix(mix(r.g, 0.34, t.g * 0.6), 0.20, wet); SPECULAR = 0.5;
 }

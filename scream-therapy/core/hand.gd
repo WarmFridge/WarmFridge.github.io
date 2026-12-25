@@ -12,6 +12,13 @@ const REST: Array[Vector3] = [Vector3(0, 0, 0),
 	Vector3(.021, -.002, -.031), Vector3(.034, -.002, -.082), Vector3(.039, -.004, -.114), Vector3(.041, -.007, -.134), Vector3(.043, -.010, -.153)]
 const TIPS: Array[int] = [4, 9, 14, 19, 24]
 const SKIN := 0.0085                    # half a finger's thickness
+## Somebody else in every episode: the back of the hand, the palm, the nails, and how much darker the knuckles are.
+const TONES := {
+	"": [Vector3(.42, .300, .243), Vector3(.45, .300, .250), Vector3(.50, .350, .310), .10],
+	"pale": [Vector3(.50, .365, .310), Vector3(.52, .340, .295), Vector3(.56, .390, .350), .06],
+	"tan": [Vector3(.315, .190, .122), Vector3(.41, .262, .195), Vector3(.45, .310, .255), .22],
+	"brown": [Vector3(.170, .088, .052), Vector3(.33, .190, .135), Vector3(.35, .225, .180), .34],
+	"dark": [Vector3(.088, .044, .028), Vector3(.255, .138, .100), Vector3(.270, .165, .130), .42]}
 
 signal hit(where: Vector3, speed: float)
 signal slid(where: Vector3, amount: float)
@@ -54,7 +61,7 @@ var _nail: PackedVector3Array = [Vector3.INF, Vector3.INF, Vector3.INF, Vector3.
 func setup(is_left: bool) -> void:
 	left = is_left
 	_mat = ShaderMaterial.new(); _mat.shader = load("res://core/hand.gdshader")
-	for k in ["a", "n", "r", "w"]: _mat.set_shader_parameter("tex_" + k, load("res://art/hand_%s.png" % k))
+	for k in ["a", "n", "r", "w", "t"]: _mat.set_shader_parameter("tex_" + k, load("res://art/hand_%s.png" % k))
 	real.resize(BONES); shown.resize(BONES)
 	var root: Node = load("res://art/hand.glb").instantiate()
 	add_child(root)
@@ -101,6 +108,11 @@ func _read(origin: Transform3D) -> bool:
 		canned(ghost, .28, .20); guessed = true
 		return true
 	return false
+
+func tone(id: String) -> void:
+	var t: Array = TONES[id]; for i in 4: _mat.set_shader_parameter(["back", "front", "nails", "folds"][i], t[i])
+## In coloured light, such as under water: how much of each colour to give back.
+func balance(c: Vector3) -> void: _mat.set_shader_parameter("balance", c)
 
 ## Fills in a believable hand when only its position is known.
 func canned(t: Transform3D, curl: float, point: float) -> void:
@@ -236,7 +248,7 @@ func turned() -> Basis: return _palm(shown).orthonormalized()
 
 ## Back to an ordinary pair of hands between episodes.
 func reset() -> void:
-	solids.clear(); walls = Callable(); ghost = null; raw = 0.0; alive = 1.0; _mesh.material_override = _mat
+	solids.clear(); walls = Callable(); ghost = null; raw = 0.0; alive = 1.0; tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
 	for s in [hit, slid, scraped]:
 		for c in s.get_connections(): s.disconnect(c["callable"])
 

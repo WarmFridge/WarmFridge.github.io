@@ -181,6 +181,59 @@ def hand_raw():
     im = np.zeros((size, size, 4), np.float32); im[m] = np.concatenate([wet, clamp(order, 0, 1)[:, None]], 1); im = dilate(im, m)
     Image.fromarray(np.round(clamp(im, 0, 1) * 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'hand_w.png'), optimize=True); print('hand_w', m.mean())
 
+def hand_glb(path):
+    import json, struct
+    d = open(path, 'rb').read(); jl = struct.unpack('<I', d[12:16])[0]; g = json.loads(d[20:20 + jl]); b = d[28 + jl:]
+    def acc(i):
+        a = g['accessors'][i]; o = g['bufferViews'][a['bufferView']]; ty = {5126: '<f4', 5123: '<u2', 5125: '<u4', 5121: 'u1'}[a['componentType']]
+        k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']]; return np.frombuffer(b, ty, a['count'] * k, o.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, k).copy()
+    return g, [acc(i) for i in range(len(g['accessors']))]
+
+def hand_cut(at=.028):
+    """Your hand ends just behind the wrist, closed and rounded. There is no arm behind it: the game does not know where your elbow is. Run after hand()."""
+    import json, struct
+    path = os.path.join(OUT, 'hand.glb'); g, A = hand_glb(path); pr = g['meshes'][0]['primitives'][0]; at_ = pr['attributes']; keys = list(at_); X = {k: A[at_[k]] for k in keys}; T = A[pr['indices']].reshape(-1, 3).astype(int)
+    if X['POSITION'][:, 2].max() < .06: print('the hand is already cut'); return
+    z = X['POSITION'][:, 2]; T = T[(z[T] < at).any(1)]; far = z > at; X['POSITION'][far, 2] = at
+    w = np.clip((X['POSITION'][:, 2] - .008) / (at - .008), 0, 1) ** 2; c = X['POSITION'][far].mean(0); X['POSITION'][:, :2] += (c[:2] - X['POSITION'][:, :2]) * (.16 * w)[:, None]      # drawn in a little towards the end
+    # the open edge: sides that belong to one triangle only. Corners that sit in the same place count as one
+    key = {}; same = np.array([key.setdefault(tuple(np.round(q, 6)), len(key)) for q in X['POSITION']]); seen = {}
+    for t in T:
+        for i in range(3): e = (t[i], t[(i + 1) % 3]); seen.setdefault(tuple(sorted((same[e[0]], same[e[1]]))), []).append(e)
+    edge = [e[0] for e in seen.values() if len(e) == 1 and X['POSITION'][e[0][0], 2] > at - .001 and X['POSITION'][e[0][1], 2] > at - .001]
+    mid = X['POSITION'][[a for a, _ in edge]].mean(0); add = {k: [] for k in keys}; tri = []; n0 = len(X['POSITION']); rings = 6; UV2 = 'TEXCOORD_1'; keys.append(UV2); X[UV2] = np.stack([np.clip((X['POSITION'][:, 2] + .012) / (at + .012), 0, 1), np.zeros(n0)], 1).astype('<f4'); add[UV2] = []                # x: 0 on the hand, rising to 1 where the wrist ends
+    for a, c in edge:
+        for r in range(rings + 1):
+            th = r / rings * np.pi / 2
+            for v in (a, c):
+                q = X['POSITION'][v]; out = (q - mid) * np.array([1, 1, 0]); wide = np.cos(th) ** .60; nn = out / max(np.linalg.norm(out), 1e-6) * np.cos(th) + np.array([0, 0, np.sin(th) + .1 * (r > 0)]); nn /= np.linalg.norm(nn)
+                add['POSITION'].append(mid + out * wide + np.array([0, 0, .0120 * np.sin(th)])); add['NORMAL'].append(nn); add[UV2].append((1, 0))
+                for k in keys:
+                    if k not in ('POSITION', 'NORMAL', UV2): add[k].append(X[k][v])
+        o = n0 + len(tri) // (2 * rings) * 2 * (rings + 1)
+        for r in range(rings): q = o + 2 * r; tri += [(q, q + 2, q + 1), (q + 1, q + 2, q + 3)]
+    for k in keys: X[k] = np.concatenate([X[k], np.array(add[k])]).astype(X[k].dtype)
+    T = np.concatenate([T, np.array(tri)]); used = np.unique(T); to = np.full(len(X['POSITION']), -1); to[used] = np.arange(len(used)); T = to[T]
+    at_[UV2] = len(A); A.append(None); g['accessors'].append({'bufferView': g['accessors'][at_['TEXCOORD_0']]['bufferView'], 'componentType': 5126, 'count': 0, 'type': 'VEC2'})
+    for k in keys: A[at_[k]] = X[k][used]
+    a = A[at_['POSITION']]; g['accessors'][at_['POSITION']].update(min=a.min(0).tolist(), max=a.max(0).tolist()); A[pr['indices']] = T.reshape(-1, 1).astype({5123: '<u2', 5125: '<u4'}[g['accessors'][pr['indices']]['componentType']])
+    out = b''; views = []
+    for i, q in enumerate(A):
+        raw = q.tobytes(); old = g['bufferViews'][g['accessors'][i]['bufferView']]; views.append({'buffer': 0, 'byteOffset': len(out), 'byteLength': len(raw), **({'target': old['target']} if 'target' in old else {})}); g['accessors'][i].update(bufferView=i, count=len(q)); g['accessors'][i].pop('byteOffset', None); out += raw + b'\0' * (-len(raw) % 4)
+    g['bufferViews'] = views; g['buffers'] = [{'byteLength': len(out)}]; js = json.dumps(g, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
+    open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(out)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(out), b'BIN\0') + out); print('hand cut at the wrist:', len(used), 'corners', len(T), 'triangles', len(edge), 'round the edge')
+
+def hand_tone():
+    """What tells one skin from another: in red the palm, in green the nails, in blue the knuckles and creases."""
+    from PIL import Image
+    g, A = hand_glb(os.path.join(OUT, 'hand.glb')); pr = g['meshes'][0]['primitives'][0]; v, n, uv = (A[pr['attributes'][k]].astype(float) for k in ('POSITION', 'NORMAL', 'TEXCOORD_0')); t = A[pr['indices']].reshape(-1, 3).astype(int)
+    size = 512; tri, bar = raster(uv, t, size); m = tri >= 0; ti, w = t[tri[m]], bar[m][..., None]; p = (v[ti] * w).sum(1); nn = (n[ti] * w).sum(1); nn /= np.linalg.norm(nn, axis=1)[:, None]
+    palm = clamp(.52 - nn[:, 1] * 1.5 + .22 * (noise(p * 160) - .5), 0, 1); palm = palm * palm * (3 - 2 * palm) * clamp((.034 - p[:, 2]) / .03, 0, 1); nail = np.zeros(len(p)); fold = np.zeros(len(p))
+    for f in F:
+        ch, r = chain(f), R[f]; nc = off(lerp(ch[-2], ch[-1], .92), 0, r[-1] * .62, 0); nail = np.maximum(nail, clamp((1.02 - length((p - V(*nc)) / V(r[-1] * .84, .0060, .0068))) * 9, 0, 1) * (nn[:, 1] > .1))
+        for q in ch[1:-1]: fold = np.maximum(fold, np.exp(-(length(p - V(*q)) / .0105) ** 2) * clamp(nn[:, 1] * 1.6, 0, 1))
+    im = np.zeros((size, size, 3), np.float32); im[m] = np.stack([palm, nail, fold], 1); im = dilate(im, m); Image.fromarray(np.round(clamp(im, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, 'hand_t.png'), optimize=True); print('hand_t', m.mean())
+
 # ---------------------------------------------------------------- masked doctors
 # Head frame: origin between the ears, +z is the face. Colour: x occlusion, y cloth (0 skin, .5 mask, 1 cap), z brow and flush.
 EYE = (0.0315, 0.0080, 0.0745)
@@ -409,4 +462,4 @@ def foot():
     bake('foot', [(0, foot_sdf, v, t, n)], 1024, paint, lambda p, k: (noise(p * 900) - .5) * .00016, ao_scale=.7)
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['hand', 'hand_raw', 'head_a', 'head_b', 'gown', 'roach', 'foot']: globals()[k]()
+    for k in sys.argv[1:] or ['hand', 'hand_cut', 'hand_raw', 'hand_tone', 'head_a', 'head_b', 'gown', 'roach', 'foot']: globals()[k]()

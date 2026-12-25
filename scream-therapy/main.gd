@@ -4,15 +4,15 @@ extends Node3D
 const LIE := "Lie down on your back."
 const READY := "Squeeze both triggers to start."
 const EPISODES := [
-	{"name": "Claustrophobia", "about": "Dead to the World. About five minutes, lying down.", "script": "res://episodes/cold_storage/cold_storage.gd", "window": "brick", "sound": "w_brick_loop",
+	{"name": "Claustrophobia", "skin": "pale", "about": "Dead to the World. About five minutes, lying down.", "script": "res://episodes/cold_storage/cold_storage.gd", "window": "brick", "sound": "w_brick_loop",
 		"lying": true, "first": LIE, "how": "If you can't, sit back and look straight ahead."},
-	{"name": "Thalassophobia", "about": "Out of Your Depth. About six minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "w_sea_loop",
+	{"name": "Thalassophobia", "skin": "tan", "about": "Out of Your Depth. About six minutes, sitting down.", "script": "res://episodes/slack_water/slack_water.gd", "window": "sea", "sound": "w_sea_loop",
 		"lying": false, "first": "Sit down.", "how": "Somewhere you can lean and reach out to both sides."},
-	{"name": "Acrophobia", "about": "The Bigger They Are... About six minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "w_height_loop",
+	{"name": "Acrophobia", "skin": "dark", "about": "The Bigger They Are... About six minutes, standing up.", "script": "res://episodes/warning_light/warning_light.gd", "window": "height", "sound": "w_height_loop",
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With clear space all around you, and something soft to sit on nearby."},
-	{"name": "Entomophobia", "about": "No Vacancy. About four minutes, standing up and walking.", "script": "res://episodes/no_vacancy/no_vacancy.gd", "window": "neon", "sound": "w_neon_loop",
+	{"name": "Entomophobia", "skin": "brown", "about": "No Vacancy. About four minutes, standing up and walking.", "script": "res://episodes/no_vacancy/no_vacancy.gd", "window": "neon", "sound": "w_neon_loop",
 		"lying": false, "stand": true, "first": "You will be walking.", "how": "Clear two metres by two. Stand at the back of it, facing in."},
-	{"name": "Ornithophobia", "about": "Birds of a Feather... About eight minutes, standing up.", "script": "res://episodes/birds_of_a_feather/birds_of_a_feather.gd", "window": "feather", "sound": "w_birds_loop",
+	{"name": "Ornithophobia", "skin": "pale", "about": "Birds of a Feather... About eight minutes, standing up.", "script": "res://episodes/birds_of_a_feather/birds_of_a_feather.gd", "window": "feather", "sound": "w_birds_loop",
 		"lying": false, "stand": true, "first": "Stand up.", "how": "With room to hold both arms straight out."},
 ]
 
@@ -118,6 +118,7 @@ func _start(from: String) -> void:
 	if note: note.queue_free(); note = null
 	p.dark(1.0); await loading.come()
 	episode = load(EPISODES[which]["script"]).new(); episode.p = p; episode.from = from; episode.loading = loading
+	for h in p.hands: h.tone(EPISODES[which]["skin"])
 	add_child(episode)
 	episode.finished.connect(_end.bind(2.0))
 	p.rearm()
