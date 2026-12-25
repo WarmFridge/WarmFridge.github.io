@@ -4,6 +4,7 @@ Usage: python3 tools/build_field_real.py [air calls wings claws truck shelter si
 import sys
 import numpy as np
 from real import *
+THUD = ((401198, 1.98), (401198, 3.82), (401198, 9.36), (401198, 5.68))      # dull heavy knocks: this scene has its own, no other uses them
 
 # single caws with nothing behind them
 CAWS = [(418181, .68, .44), (418181, 1.40, .54), (418181, 2.22, .50), (418181, 6.20, .44), (418181, 6.98, .48), (418181, 8.44, .48), (418181, 9.30, .50), (361470, .06, .36), (54973, 0, .42), (389609, 2.54, .48), (389609, 3.26, .48), (389609, 4.06, .44), (136259, 7.64, .48), (136259, 19.72, .46), (136259, 21.60, .48), (136259, 14.28, .54), (250094, .78, .34), (250094, 3.00, .34), (250095, 2.26, .34), (250095, 3.76, .34)]
@@ -97,7 +98,7 @@ def siege():
     HIT = [406270, 406271, 406272, 406273, 406275, 406276, 406277, 406278]
     peck = lambda by=1.: cut(pick(HIT), 0, .16, by * rnd(.86, 1.25), a=.0004)
     for i in range(3):                                                                            # a body against the shutters
-        x = zeros(1.1); add(x, cut(412857, [1.0, 1.52, 2.1][i], .42, .8, a=.002), .01, 1.4); add(x, cut(332661, .0, .36, .9), .01, .9); add(x, wing(.8, None, .5), .05, .8); add(x, cut(349268, .5, .3, .8), .10, .3); save(f'thump{i}', wet(x, .35, .12, 3200))
+        x = zeros(1.1); add(x, cut(412857, [1.0, 1.52, 2.1][i], .42, .8, a=.002), .01, 1.4); add(x, cut(*THUD[0], .36, .9, a=.001), .01, .9); add(x, wing(.8, None, .5), .05, .8); add(x, cut(349268, .5, .3, .8), .10, .3); save(f'thump{i}', wet(x, .35, .12, 3200))
     for i in range(4): x = zeros(.7); q = rnd(.11, .15); [add(x, peck(.95), .01 + q * k, 1. - .15 * k) for k in range(1 + i % 3)]; save(f'peckw{i}', wet(x, .3, .10, 5000))
     s = 11; x = zeros(s)                                                                           # hundreds of beaks at the wood, in bursts
     for i in range(74):

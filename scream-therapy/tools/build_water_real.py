@@ -4,6 +4,8 @@ Usage: python3 tools/build_water_real.py [boat wave under deep]   (run after bui
 import sys
 import numpy as np
 from real import *
+THUD = ((400997, 13.52), (400997, 11.06), (400997, 6.02), (400997, 3.08))      # dull heavy knocks: this scene has its own, no other uses them
+WOOD = ((207824, .12), (133282, .08), (332668, .04))
 
 SHIP = [(6.48, 1.76), (17., 1.9), (14.32, 2.3), (9.08, 1.34)]
 def ship(i, by=1., s=None): a, d = SHIP[i % 4]; return cut(73257, a, s or d, by, tidy=True, a=.15, d=.3)
@@ -15,15 +17,15 @@ def boat():
     s = 14; save('sea_loop', ring(cut(390287, 5., 16.5), s, 2.) + .6 * ring(cut(323781, 3., 17.), s, 2.5) + .3 * ring(cut(254130, 2., 17.), s, 2.5))
     x = zeros(1.3); add(x, cut(399577, .64, .9, 1.25, tidy=True, a=.002), 0, 1.); add(x, cut(162208, .10, .12), .25, .4); add(x, cut(273868, .10, .5), .34, .3); save('plop', x)
     y = pitch(raw(274481), 4 / 3); s = 1.5; save('line_loop', np.tile(ring(np.tile(y, 2), s, .2), 2))                      # the line running out
-    x = zeros(1.4); add(x, cut(406270, 0, .15, .7, a=.0005), 0, 1.2); add(x, cut(187136, .35, .3, .9), 0, .8); add(x, cut(193058, .07, .3, .9), 0, .5); add(x, rope(2), .05, .5); add(x, cut(398038, .02, .8, .8), .10, .35); save('line_end', x)
-    for i in range(2): x = zeros(.92); add(x, cut([406271, 406272][i], 0, .15, .65, a=.0005), 0, 1.); add(x, cut(332661, .01, .3), 0, .5); add(x, rope(i), .03, .35); add(x, cut(398038, .02, .7, .75), .10, .3); save(f'tug{i}', x)
+    x = zeros(1.4); add(x, cut(*WOOD[0], .15, .7, a=.0005), 0, 1.2); add(x, cut(187136, .35, .3, .9), 0, .8); add(x, cut(193058, .07, .3, .9), 0, .5); add(x, rope(2), .05, .5); add(x, cut(398038, .02, .8, .8), .10, .35); save('line_end', x)
+    for i in range(2): x = zeros(.92); add(x, cut(*WOOD[i + 1], .15, .65, a=.0005), 0, 1.); add(x, cut(*THUD[i % 4], .3, a=.001), 0, .5); add(x, rope(i), .03, .35); add(x, cut(398038, .02, .7, .75), .10, .3); save(f'tug{i}', x)
     for i, d in enumerate((1.05, 1.45, 1.85)): x = zeros(d); add(x, cut(125956, [.35, 2.1, 4.1][i], d * .85, .85, tidy=True, a=.15, d=.3), 0); save(f'boat_creak{i}', wet(x, .25, .12))
 
 def wave():
     s = 12; save('wave_far_loop', lp(ring(cut(82270, 3., 16., .95), s, 3.), 420) + .35 * lp(ring(cut(418366, 0, 11.4, .8), s, 1.5), 900))
     s = 10; save('wave_near_loop', ring(cut(82270, 6., 14.), s, 3.) + .8 * ring(cut(418366, 0, 11.4, .9), s, 1.5) + .3 * ring(lp(cut(82270, 2., 12., .6), 300), s, 2.))
     d = 6.5; x = zeros(d); add(x, cut(376799, 18.75, 2.6, .9, a=.3, lo=90), .12, 1.5); add(x, cut(376799, 5.0, 2.4, .8, a=.2, lo=90), .25, 1.2); add(x, cut(320330, 2.27, 2.7, .8, a=.01), .42, 2.2); add(x, cut(320330, 6.33, 2.7, .7, a=.01), .55, 1.8); add(x, cut(376799, .3, 2.9, .75, a=.2, lo=90), 1.0, .9); add(x, bubbles(.2, 4., .8), 1.6, .5)
-    t = np.arange(len(x)) / SR; under = lp(x, 520); w = cl((t - .7) / 1.2); x = x * (1 - w) + under * w * 1.4; add(x, low(38, .5, 1.5), .42, 1.1); add(x, cut(332661, .01, .4, .7), .46, .5); [add(x, cut(406270 + k, 0, .15, .6), .5 + .3 * k, .7) for k in range(3)]; save('wave_crash', np.tanh(x * np.minimum(1, np.exp(-(t - 1.6) / 2.)) * .9))      # and the top end goes as the water closes over your ears
+    t = np.arange(len(x)) / SR; under = lp(x, 520); w = cl((t - .7) / 1.2); x = x * (1 - w) + under * w * 1.4; add(x, low(38, .5, 1.5), .42, 1.1); add(x, cut(*THUD[0], .4, .7, a=.001), .46, .5); [add(x, cut(*WOOD[k % 3], .15, .6), .5 + .3 * k, .7) for k in range(3)]; save('wave_crash', np.tanh(x * np.minimum(1, np.exp(-(t - 1.6) / 2.)) * .9))      # and the top end goes as the water closes over your ears
 
 def under():
     s = 14; save('under_loop', lp(ring(cut(82270, 2., 12., .6), s, 3.), 170) + .25 * lp(ring(cut(190916, .9, 10.5, .62), s, 2.), 600))
