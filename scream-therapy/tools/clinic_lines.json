@@ -1,0 +1,40 @@
+{
+ "about": "The Eye of the Needle. Dr. Amory is kind, unhurried and cannot see much any more. Nurse Bell knows, and does not say so.",
+ "speakers": {
+  "amory": {"like": "bm_lewis", "speed": 0.95, "feel": 0.4, "hold": 0.5, "room": "tile"},
+  "amory_near": {"like": "bm_lewis", "speed": 0.95, "feel": 0.35, "hold": 0.55, "room": "bed"},
+  "bell": {"like": "bf_emma", "speed": 0.92, "feel": 0.45, "hold": 0.5, "room": "tile"},
+  "bell_door": {"like": "bf_emma", "speed": 0.92, "feel": 0.4, "hold": 0.5, "room": "corridor"}
+ },
+ "lines": {
+  "c1": ["bell", "Last one of the day, doctor. It's the same as this morning's. Just the one injection."],
+  "c2": ["amory", "Good evening, good evening. Make yourself comfortable. Up we go."],
+  "c3": ["bell", "Read me the bottom line you can manage, would you? Out loud is fine."],
+  "c4": ["amory", "Very good. E. F. P. T. O. Z. Very good indeed."],
+  "c5": ["bell", "Doctor. The lamp's gone. On the chart."],
+  "c6": ["amory", "Has it? So it has. So it has."],
+  "c7": ["bell", "Hold on to this for me. Every time you see a little light, you press it."],
+  "c8": ["bell", "Lovely. That's all of them. Forty out of forty."],
+  "c9": ["amory", "Now then. Better with one."],
+  "c10": ["amory", "Or with two?"],
+  "c11": ["amory", "And again. One."],
+  "c12": ["amory", "Or two?"],
+  "c13": ["bell", "I've laid it all out left to right, doctor. The way you like it. The long one is last."],
+  "c14": ["amory", "Thank you, Bell. You get off home. I can finish up here."],
+  "c15": ["bell", "Are you sure? I could stay. I don't mind staying."],
+  "c16": ["amory", "Thirty one years, Bell. I could do it with my eyes shut."],
+  "c17": ["bell_door", "Good night, then. Good luck."],
+  "c18": ["amory", "Chin on the rest for me. Forehead right up against the band."],
+  "c19": ["amory_near", "Some drops. They're cold. It will all go a bit soft."],
+  "c20": ["amory_near", "This keeps the lids out of the way. You'll want to blink. You can't. That's all it is."],
+  "c21": ["amory", "One. Two. Three. Four. And you're the long one."],
+  "c22": ["amory_near", "Look straight ahead. Whatever you do, don't look at it."],
+  "c23": ["amory_near", "Nearly there. That's your cheek, isn't it? I do beg your pardon."],
+  "c24": ["amory_near", "Hold still. You must hold still for me."],
+  "c25": ["amory_near", "There we are. A little push."],
+  "c26": ["amory_near", "And that's that. That's the right eye done."],
+  "c27": ["amory", "Now, what does it say? Left. It says left."],
+  "c28": ["amory_near", "Well. Not to worry. We'll do them both."],
+  "c29": ["amory_near", "There. Better? Or worse?"]
+ }
+}
