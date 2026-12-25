@@ -953,7 +953,7 @@ func _make_buoy(at: Vector3) -> Node3D:
 	m.albedo_color = Color(1.7, 1.6, 1.6) * (1.0 - haze); m.albedo_color.a = 1.0; m.emission_enabled = true; m.emission = Color(.46, .63, .74).linear_to_srgb() * haze; m.emission.a = 1.0; Build.model(n, "buoy", m); return n
 
 func _make_bird(i: int) -> MeshInstance3D:
-	var m := _shader("bird"); m.set_shader_parameter("phase", i * .37); var o := MeshInstance3D.new(); o.mesh = (load("res://art/gull.glb").instantiate().get_child(0) as MeshInstance3D).mesh; o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2)); top.add_child(o); return o
+	var m := _shader("bird"); m.set_shader_parameter("phase", i * .37); var o := MeshInstance3D.new(); o.mesh = Build.mesh_in("gull"); o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2)); top.add_child(o); return o
 
 func _specks(m: ShaderMaterial, count: int, to: Node3D = low) -> MultiMeshInstance3D:
 	var q := QuadMesh.new(); q.size = Vector2(1, 1); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = count; var r := RandomNumberGenerator.new(); r.seed = count

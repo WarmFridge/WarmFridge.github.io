@@ -61,6 +61,6 @@ func _grow(n: Node3D) -> void:
 	for i in 15: var a := r.randf_range(-2.4, 2.4) - PI * .5; var far := r.randf_range(2.6, 6.5); js.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3(r.randf_range(-1, 1), 0, r.randf_range(-1, 1)).normalized(), r.randf_range(.1, .6)).scaled(Vector3.ONE * r.randf_range(.8, 2.1)), Vector3(cos(a) * far, -30.0 - i * 5.0 + r.randf_range(-2, 2), sin(a) * far)))
 
 func _many(to: Node3D, id: String, m: ShaderMaterial, count: int, r: RandomNumberGenerator) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = (load("res://art/%s.glb" % id).instantiate().get_child(0) as MeshInstance3D).mesh; mm.instance_count = count
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Build.mesh_in(id); mm.instance_count = count
 	for i in count: mm.set_instance_transform(i, Transform3D.IDENTITY); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = m; o.custom_aabb = AABB(Vector3(-20, -130, -20), Vector3(40, 130, 45)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; to.add_child(o); return o

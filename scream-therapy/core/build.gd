@@ -50,6 +50,11 @@ static func model(to: Node3D, id: String, mat: Material) -> Node3D:
 	to.add_child(n)
 	return n
 
+## Only the shape of a model that is a single part.
+static func mesh_in(id: String) -> Mesh:
+	var n: Node = load("res://art/%s.glb" % id).instantiate(); var m := (n.get_child(0) as MeshInstance3D).mesh; n.free()
+	return m
+
 ## A light for bounce and fill: no shadow, no hard highlight.
 static func soft_light(to: Node3D, at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 	var l := OmniLight3D.new(); l.position = at; l.light_color = c; l.light_energy = energy; l.omni_range = reach; l.light_specular = .15; l.omni_attenuation = 1.0

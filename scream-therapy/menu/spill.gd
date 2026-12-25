@@ -27,7 +27,7 @@ func setup(of: WindowRoom, what: String) -> void:
 
 func go() -> void:
 	age = 0.0; visible = true; set_process(true)
-	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles"}[kind], global_transform * Vector3(0, sill + .3, .1), -1.0, "World", 1.7)
+	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles"}[kind], global_transform * Vector3(0, sill + .3, .1), 3.0 if kind == "needle" else -1.0, "World", 1.7)
 	for h in room.p.hands: h.buzz(.5, .25)
 
 func _process(dt: float) -> void:
