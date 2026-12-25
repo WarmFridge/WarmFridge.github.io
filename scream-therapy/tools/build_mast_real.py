@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The real sounds of "The Bigger They Are...": gales, a lift, climbing gear, creaking steel, springs and thunder.
-Usage: python3 tools/build_mast_real.py [wind lift hands steel falls storm climb drop]   (run after build_mast_audio.py, which still makes the radio's squelch)"""
+Usage: python3 tools/build_mast_real.py [wind lift hands steel falls storm climb drop bag]   (run after build_mast_audio.py, which still makes the radio's squelch)"""
 import sys
 import numpy as np
 from real import *
@@ -81,6 +81,12 @@ def drop():
     x = zeros(5.); add(x, cut(430977, 0, 4.5, .7, a=.002, d=2.), 0, 1.); [add(x, clank(k % 6, rnd(.5, .8)), .02 + .11 * k + .03 * k * k, .7 * .85 ** k) for k in range(8)]; add(x, cut(411691, .05, 1.2, .8, a=.004, d=.4), .02, .8); add(x, low(32, .9, 1.4), 0, 2.); save('lift_lands', lp(wet(x, 3.5, .5, 1500), 1100))
     x = zeros(6.); add(x, cut(430977, 0, 4.5, .6, a=.0005, d=2.), 0, 1.4); add(x, cut(426021, 1., 1.4, .7, a=.0005, d=.6), 0, 1.); [add(x, clank(k % 6, rnd(.4, .7)), .03 + .14 * k + .04 * k * k, 1. * .85 ** k) for k in range(9)]; add(x, low(28, 1.4, 2.), 0, 2.4); save('it_lands', np.tanh(x * 1.2))      # and at the very end, you
 
+def bag():
+    """Glass bulbs knocking together in a canvas bag: short, and dulled by the cloth."""
+    hit = lambda i, by: cut(*[(346696, .135, .16), (346697, .055, .2), (346699, .015, .2)][i % 3], by, a=.0005)
+    for i, hits in enumerate((((.0, 0, .92, 1.),), ((.0, 1, 1.05, .8), (.085, 0, .97, .45)), ((.0, 2, 1.1, .7), (.06, 1, .95, .8), (.17, 2, 1.0, .3)))):
+        x = zeros(.6); [add(x, hit(k, by), at, g) for at, k, by, g in hits]; add(x, cut(402461, 14.6, .4, 1.1, a=.03), 0, .12); save(f'bulb_clink{i}', lp(x, 5200))
+
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('wind', 'lift', 'hands', 'steel', 'falls', 'storm', 'climb', 'drop'): globals()[f]()
+    for f in sys.argv[1:] or ('wind', 'lift', 'hands', 'steel', 'falls', 'storm', 'climb', 'drop', 'bag'): globals()[f]()
     credits()

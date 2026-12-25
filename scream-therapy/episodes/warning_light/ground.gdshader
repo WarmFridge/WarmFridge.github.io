@@ -34,7 +34,7 @@ void fragment() {
 	}
 	// the shadow of the mast, laid across the fields
 	float len = length(shade); vec2 sd = shade / max(len, 0.01); float u = dot(g, sd); float off = abs(dot(g, vec2(-sd.y, sd.x))); float wide = 0.85 + u * 0.0022; float px = t * 0.0011; float m = smoothstep(wide + px + 0.15, max(wide - px, 0.0), off) * min(1.0, 1.6 * wide / (px + 0.5)) * step(0.0, u) * smoothstep(len + 2.0, len - 2.0, u);
-	float crisp = exp(-u * 0.055); if (crisp > 0.03 && m > 0.0) { float bay = u * 153.0 / max(len, 1.0); float soft = 0.05 + u * 0.0045; float zig = abs(fract(bay * 0.5) * 2.0 - 1.0) * 1.8 - 0.9; float si = dot(g, vec2(-sd.y, sd.x)); float bars = max(smoothstep(0.055 + soft, 0.055, abs(off - 0.78)), max(smoothstep(0.03 + soft, 0.03, abs(si - zig)) * 0.8, smoothstep(0.05, 0.02, abs(fract(bay) - 0.5) - 0.45) * 0.0)); m = mix(m, m * bars * 1.25, crisp); }
+	float crisp = exp(-max(u, 0.0) * 0.055); if (crisp > 0.03 && m > 0.0) { float bay = u * 153.0 / max(len, 1.0); float soft = 0.05 + u * 0.0045; float zig = abs(fract(bay * 0.5) * 2.0 - 1.0) * 1.8 - 0.9; float si = dot(g, vec2(-sd.y, sd.x)); float bars = max(smoothstep(0.055 + soft, 0.055, abs(off - 0.78)), max(smoothstep(0.03 + soft, 0.03, abs(si - zig)) * 0.8, smoothstep(0.05, 0.02, abs(fract(bay) - 0.5) - 0.45) * 0.0)); m = mix(m, m * bars * 1.25, crisp); }
 	m *= 0.62 + 0.25 * crisp;
 	float patchy = mix(1.0, smoothstep(0.30, 0.62, texture(cloud, g * 0.00016 + now * 0.0004).r), 0.55 * storm + 0.25); float wet = clamp(storm * 0.30 + pour, 0.0, 1.0);
 	vec3 light = sunlight() * patchy * (1.0 - 0.72 * m) * w.b; vec3 c = a * (1.0 - 0.30 * wet) * (skylight() * mix(1.0, 0.75 + 0.35 * h, close) + light * lit * mix(1.0, clamp(dot(n, sun) / 0.288, 0.3, 1.8), close));

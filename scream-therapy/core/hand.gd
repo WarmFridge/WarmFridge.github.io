@@ -26,7 +26,8 @@ signal scraped(from: Vector3, to: Vector3, normal: Vector3)   ## one fingernail 
 
 var left := false
 var seen := false
-var real: PackedVector3Array             # tracked joints in world space
+var real: PackedVector3Array             # joints in world space, closed round what you hold
+var read: PackedVector3Array             # the joints as they are tracked, whatever you hold: only these can tell that you let go
 var shown: PackedVector3Array            # joints after collisions
 var speed := 0.0
 var solids: Array[Callable] = []         # each takes a point and returns how far to push it, Vector3.ZERO if free
@@ -65,6 +66,7 @@ var _touching := Vector3.ZERO
 var _last := Vector3.ZERO
 var _slide := 0.0
 var _pinch := false
+var _shut := false
 var _jump := false                       # the hand is about to be somewhere else: go there, do not appear there
 var _was := PackedVector3Array()
 var _glide := PackedVector3Array()
@@ -76,7 +78,7 @@ func setup(is_left: bool) -> void:
 	left = is_left
 	_mat = ShaderMaterial.new(); _mat.shader = load("res://core/hand.gdshader")
 	for k in ["a", "n", "r", "w", "t"]: _mat.set_shader_parameter("tex_" + k, load("res://art/hand_%s.png" % k))
-	real.resize(BONES); shown.resize(BONES); _was.resize(BONES); _glide.resize(BONES)
+	real.resize(BONES); read.resize(BONES); shown.resize(BONES); _was.resize(BONES); _glide.resize(BONES)
 	var root: Node = load("res://art/hand.glb").instantiate()
 	add_child(root)
 	_skel = root.find_children("*", "Skeleton3D", true, false)[0]
@@ -90,6 +92,8 @@ func setup(is_left: bool) -> void:
 
 func update(origin: Transform3D, dt: float) -> void:
 	var before := seen; seen = _read(origin)
+	if seen: for i in BONES: read[i] = real[i]
+	_squeezed()
 	visible = seen or pinned != null
 	if not seen:
 		_touching = Vector3.ZERO; _shift = Vector3.ZERO; _gliding = 0.0
@@ -112,7 +116,6 @@ func update(origin: Transform3D, dt: float) -> void:
 		_gliding *= exp(-dt * 20.0)
 		for i in BONES: shown[i] += _glide[i] * _gliding
 	for i in BONES: _was[i] = shown[i]
-	_pinch = pinching()
 	_pose()
 
 ## Blood running off the back of it, and a bruise, for a hand that is tied down.
@@ -261,21 +264,29 @@ func _scrape(push: Vector3, claw: bool) -> void:
 ## Only a real trigger, on a controller.
 func squeezing() -> bool: return controller != null and controller.get_float("trigger") > .6
 
+## Whether the fingers themselves can be asked. With a controller in the hand they cannot: the headset makes up fingers that lie round the controller,
+## and those always look closed. Then only its buttons count.
+func _bare() -> bool:
+	if tracker == null or not tracker.has_tracking_data or tracker.hand_tracking_source == XRHandTracker.HAND_TRACKING_SOURCE_CONTROLLER: return false
+	return seen and (controller == null or not controller.get_is_active())
+
+## Once for every picture: is it closed? It takes a little more to close it than to keep it closed, so it lets go when you do and not before.
+func _squeezed() -> void:
+	if _bare():
+		var c := (read[0] + read[11]) * .5; var near := .072 if _shut else .062; _pinch = read[4].distance_to(read[9]) < (.030 if _pinch else .020)
+		_shut = _pinch or (read[14].distance_to(c) < near and read[19].distance_to(c) < near); return
+	var t := controller.get_float("trigger") if controller != null else 0.0; var g := controller.get_float("grip") if controller != null else 0.0
+	_pinch = t > (.40 if _pinch else .60); _shut = maxf(t, g) > (.35 if _shut else .55)
+
 ## Thumb and first finger together, or the trigger.
-func pinching() -> bool:
-	if controller != null and controller.get_float("trigger") > .6: return true
-	return seen and tracker != null and tracker.has_tracking_data and real[4].distance_to(real[9]) < (.030 if _pinch else .020)
+func pinching() -> bool: return _pinch
 
 ## Closed round something: a pinch, a fist, or the grip button.
-func holding() -> bool:
-	if controller != null and maxf(controller.get_float("grip"), controller.get_float("trigger")) > .55: return true
-	if has_meta("hold"): return get_meta("hold")
-	if not seen or tracker == null or not tracker.has_tracking_data: return false
-	var c := palm(); return pinching() or (real[14].distance_to(c) < .062 and real[19].distance_to(c) < .062)
+func holding() -> bool: return get_meta("hold") if has_meta("hold") else _shut
 
 ## Where something you are holding would be: between finger and thumb, or in your fist.
 func grip() -> Vector3:
-	if tracker != null and tracker.has_tracking_data and not pinching(): return (shown[6] + shown[21]) * .5 + palm_normal() * .035
+	if not _pinch and tracker != null and tracker.has_tracking_data: return (shown[6] + shown[21]) * .5 + palm_normal() * .035
 	return (shown[4] + shown[9]) * .5
 
 ## The whole hand as one thing: from REST to the scene. A left hand is a right hand in a mirror, so its basis has the mirror in it.
@@ -287,9 +298,13 @@ func carry() -> Transform3D: var f := frame(); return Transform3D(f.basis * Basi
 
 ## Fingers bent by so much at the knuckle, in the middle and at the tip, and a thumb put where it belongs.
 static func closed(knuckle: float, middle: float, tip: float, thumb: Array[Vector3]) -> PackedVector3Array:
-	var o := PackedVector3Array(REST); var bend := [0.0, knuckle, middle, tip]
+	var all := [knuckle, middle, tip]; return bent([all, all, all, all], thumb)
+## The same with every finger by itself, from the first to the little one.
+static func bent(fingers: Array, thumb: Array[Vector3]) -> PackedVector3Array:
+	var o := PackedVector3Array(REST)
 	for i in 4: o[1 + i] = thumb[i]
 	for f in range(1, 5):
+		var bend: Array = [0.0] + (fingers[f - 1] as Array)
 		var first := 5 + (f - 1) * 5; var rot := Basis.IDENTITY
 		for i in range(1, 5): rot = rot * Basis(Vector3.RIGHT, -bend[i - 1]); o[first + i] = o[first + i - 1] + rot * (REST[first + i] - REST[first + i - 1])
 	return o

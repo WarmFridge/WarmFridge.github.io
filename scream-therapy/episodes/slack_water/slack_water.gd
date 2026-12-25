@@ -415,7 +415,7 @@ func _inside() -> void:
 	for n in low.get_children(): (n as Node3D).visible = false
 	for w in whales: w.visible = false
 	_roped = 0; loops.visible = false; rope_mesh.visible = false; anchor.visible = false; squid.visible = false; maw.visible = false; torch.visible = true; gut.visible = true; heap.visible = true; body.pull = 0.0; body.kick = .25; _tilted = 0.0
-	Snd.muffle(2600.0); _wander = Vector3.ZERO; _fall = 0.0; _in_gut = true; _down = 0.0; _gut(0.0)
+	Snd.muffle(2600.0); _wander = Vector3.ZERO; _fall = 0.0; _in_gut = true; _down = 0.0; _home = p.eye(); _gut(0.0)
 	var g := Snd.play("gullet_loop", null, 0.0, "Body"); g.gain = -30.0; Snd.fade(g, 0.0, .6)
 	Snd.play("gulp", null, 3.0, "Body"); p.pulse = 124.0
 	create_tween().tween_method(func(v): _down = v, 0.0, 19.35, 8.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -486,6 +486,8 @@ var _rise := 0.0
 var _shut := 0.0
 var _maw_at := Vector3.ZERO
 var _in_gut := false
+var _off := Vector3.ZERO
+var _home := Vector3.ZERO                # where your head was when it swallowed you
 var _down := 0.0                         # how far down the throat you are
 var _slosh := 0.3
 var _heave := 0.0
@@ -554,7 +556,7 @@ func _flicker(gaps: Array, then: float) -> void:
 
 ## Its arms open round you, with the mouth in the middle.
 func _face_you(far: float) -> void:
-	var g := squid.global_position - p.eye(); g = -p.cam.global_basis.z; _flat_to = Vector3(g.x, 0, g.z).normalized(); _near = far; _facing = true
+	var g := squid.global_position - p.eye(); g = -p.cam.global_basis.z; _flat_to = Vector3(g.x, 0, g.z).normalized(); _near = far; _mark(); _facing = true
 
 func _open_maw() -> void:
 	_maw_at = p.eye(); maw.visible = true; _rise = 0.0; _shut = 0.0; whales[0].visible = true
@@ -602,7 +604,7 @@ func _go_under() -> void:
 	top.visible = false; low.visible = true; _wave_on = false; line_mesh.visible = false; body.boat = null; boat.visible = false
 	env.ambient_light_energy = 1.0; env.tonemap_exposure = 1.9
 	sun.light_color = Color(.66, .94, 1.0); sun.shadow_enabled = false
-	p.place(Vector3(0, -3.0, 0), Vector3.FORWARD, Vector3.UP); radio.reparent(low); radio.visible = false
+	p.place(Vector3(0, -3.0, 0), Vector3.FORWARD, Vector3.UP); _mark(); radio.reparent(low); radio.visible = false
 	Snd.muffle(1500.0); _loops["under"] = Snd.play("under_loop", null, 0.0)
 
 func _bring_squid() -> void:
@@ -716,7 +718,7 @@ func _in_deep(dt: float) -> void:
 	snow.set_shader_parameter("flow", Vector3(_now * .03, -_now * .035, _now * .02) + Vector3(0, 1.0, .35) * (1.0 - _shoved) * _flee * 1.2); fizz.set_shader_parameter("flow", Vector3(0, _now * .32, 0))
 	var afloat := Transform3D(Basis(Vector3.UP, .7) * Basis(Vector3.BACK, PI - .22 + sin(_now * .7) * .06) * Basis(Vector3.RIGHT, sin(_now * .5) * .05), Vector3(1.5, .16 + sin(_now * .9) * .05, -2.9))
 	if _hurl < 1.0:                                     # on its way there it goes past your face
-		var turning := Basis(Vector3(.8, .3, .5).normalized(), 2.0 + _hurl * 11.0); var past := Transform3D(turning, p.eye() + Vector3(-3.4, 1.9, -2.6).lerp(Vector3(3.6, .9, -.9), minf(_hurl * 1.6, 1.0)))
+		var turning := Basis(Vector3(.8, .3, .5).normalized(), 2.0 + _hurl * 11.0); var past := Transform3D(turning, _mid() + Vector3(-3.4, 1.9, -2.6).lerp(Vector3(3.6, .9, -.9), minf(_hurl * 1.6, 1.0)))
 		capsized.transform = past.interpolate_with(afloat, smoothstep(.55, 1.0, _hurl))
 	else: capsized.transform = afloat
 	if radio.visible and not _in_gut:
@@ -732,7 +734,7 @@ func _in_deep(dt: float) -> void:
 	if whales[0].visible: _look(whale_ball, whales[0], Vector3(1, 0, 0), .35, dt)
 	if squid.visible:
 		if _facing:
-			var z := -(_flat_to + Vector3(0, -.10 + .03 * sin(_now * 1.3), 0)).normalized(); var x := Vector3.UP.cross(z).normalized(); var b := Basis(x, z.cross(x), z) * Basis(Vector3.BACK, .35 + .10 * sin(_now * .8)); squid.global_transform = Transform3D(b.scaled(Vector3.ONE * BIG), p.eye() - z * _near + Vector3(0, -.18 - 6.5 * _sink, 0))
+			var z := -(_flat_to + Vector3(0, -.10 + .03 * sin(_now * 1.3), 0)).normalized(); var x := Vector3.UP.cross(z).normalized(); var b := Basis(x, z.cross(x), z) * Basis(Vector3.BACK, .35 + .10 * sin(_now * .8)); squid.global_transform = Transform3D(b.scaled(Vector3.ONE * BIG), _mid() - z * _near + Vector3(0, -.18 - 6.5 * _sink, 0))
 		else: _look(squid_ball, squid, Vector3(1, 0, 0), .55, dt)
 		beak[0].rotation.x = -.15 - .55 * _bite; beak[1].rotation.x = .10 + .55 * _bite
 		for i in arms.size():
@@ -753,8 +755,13 @@ func _look(ball: MeshInstance3D, on: Node3D, out: Vector3, most: float, dt: floa
 ## Where the bend of the tube is. Same as axis() in gullet.gdshader.
 func _axis(y: float) -> Vector3: return Vector3(.34 * sin(y * .42), 0, .30 * sin(y * .31 + 1.0)) * smoothstep(-17.0, -13.5, y)
 
+## Where your head was when a thing took its place in front of you. It stays there when you lean, so that you can lean away from it, or look round it.
+func _mark() -> void: _off = p.eye() - p.global_position
+func _mid() -> Vector3: var d := p.eye() - p.global_position - _off; return p.eye() - d.limit_length(.55)
+## You are carried down it, but your head is your own: lean, turn or duck, and the walls stay where they are. They only take you along when you would go through them.
 func _gut(dt: float) -> void:
-	var e := p.eye(); var y := -_down + .16 * sin(_now * 2.1) * smoothstep(17.0, 12.0, _down); var roll := Basis(_flat_to.cross(Vector3.UP).normalized(), .05 * sin(_now * .6) + _tilted * .42) * Basis(_flat_to, .06 * sin(_now * .43)); var room := smoothstep(16.0, 19.0, _down)
+	var into := smoothstep(16.6, 19.0, _down); var off := p.eye() - _home; var flat := Vector2(off.x, off.z).limit_length(lerpf(.26, 1.35, into)); _home = p.eye() - Vector3(flat.x, clampf(off.y, lerpf(-.30, -.36, into), lerpf(.30, .75, into)), flat.y)
+	var e := _home; var y := -_down + .16 * sin(_now * 2.1) * smoothstep(17.0, 12.0, _down); var roll := Basis(_flat_to.cross(Vector3.UP).normalized(), .05 * sin(_now * .6) + _tilted * .42) * Basis(_flat_to, .06 * sin(_now * .43)); var room := smoothstep(16.0, 19.0, _down)
 	var at := Vector3(0, y, 0) + _axis(y); gut.global_transform = Transform3D(Basis.IDENTITY.slerp(roll, room), e) * Transform3D(Basis.IDENTITY, -at)
 	gullet.set_shader_parameter("ring", y + 1.15 + .40 * sin(_now * 2.1 + 1.0)); gullet.set_shader_parameter("tight", .50 * (1.0 - room)); gullet.set_shader_parameter("heave", _heave)
 	slop_mesh.visible = _down > 13.0; slop_mesh.global_position = Vector3(e.x, e.y + (_down - 19.35) - .62 if _down < 19.3 else e.y - .62, e.z); slop.set_shader_parameter("slosh", _slosh); heap.global_transform = Transform3D(Basis.looking_at(_flat_to, Vector3.UP) * Basis(Vector3.BACK, .05 * sin(_now * 1.1) * (1.0 + 2.0 * _slosh)), slop_mesh.global_position + _flat_to * .84 + Vector3(0, .02 * sin(_now * 1.4) * (1.0 + 2.0 * _slosh), 0)); heap.visible = slop_mesh.visible
@@ -768,7 +775,7 @@ func _rope(dt: float) -> void:
 	if _roped == 0: return
 	var a: PackedVector3Array = []
 	if _roped == 1:                                     # paying out past you
-		_anchor_y -= dt * 4.6; var x := p.eye() + Vector3(.34, 0, -.66); anchor.global_transform = Transform3D(Basis(Vector3.UP, _now * 1.1) * Basis(Vector3.BACK, .22 * sin(_now * 3.0)), Vector3(x.x, _anchor_y, x.z))
+		_anchor_y -= dt * 4.6; var x := _mid() + Vector3(.34, 0, -.66); anchor.global_transform = Transform3D(Basis(Vector3.UP, _now * 1.1) * Basis(Vector3.BACK, .22 * sin(_now * 3.0)), Vector3(x.x, _anchor_y, x.z))
 		var hi := minf(_anchor_y + 13.0, .1)
 		for i in 16: var t := i / 15.0; var q := Vector3(x.x, lerpf(hi, _anchor_y + .03, t), x.z); var loose := (1.0 - t) * .16; q += Vector3(sin(t * 9.0 + _now * 5.0), 0, cos(t * 7.0 + _now * 4.0)) * loose; q = q.lerp(Vector3(body.ankle.x, q.y, body.ankle.z), smoothstep(.25, 0.0, absf(q.y - body.ankle.y) / 4.0) * smoothstep(4.0, 11.0, x.y - _anchor_y)); a.append(q)
 	else:

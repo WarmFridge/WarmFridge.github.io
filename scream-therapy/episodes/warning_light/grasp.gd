@@ -3,7 +3,8 @@ class_name Grasp
 ## (fingers -z, back of the hand +y, thumb -x, wrist at the origin); the left hand is its mirror.
 
 static var SHAPE := {
-	"radio": Hand.closed(1.00, 1.45, .65, [Vector3(-.024, -.014, -.028), Vector3(-.030, -.046, -.034), Vector3(-.058, -.059, -.046), Vector3(-.082, -.060, -.052)]),
+	# fitted to the skin of the hand, so that nothing goes into it: tips on the front, thumb round the near side
+	"radio": Hand.bent([[.64, .875, .53], [.695, .925, .53], [.56, .84, .525], [.255, .72, .56]], [Vector3(-.024, -.014, -.028), Vector3(-.0599, -.0136, -.0325), Vector3(-.0762, -.0428, -.0394), Vector3(-.0770, -.0688, -.0455)]),
 	"bar": Hand.closed(.95, 1.50, .90, [Vector3(-.024, -.014, -.028), Vector3(-.036, -.040, -.046), Vector3(-.034, -.064, -.064), Vector3(-.018, -.074, -.080)]),
 	"bulb": Hand.closed(.50, .75, .35, [Vector3(-.024, -.014, -.028), Vector3(-.034, -.044, -.020), Vector3(-.036, -.075, -.013), Vector3(-.034, -.099, -.018)]),
 	"hook": Hand.closed(1.02, 1.60, 1.00, [Vector3(-.024, -.014, -.028), Vector3(-.038, -.038, -.048), Vector3(-.036, -.056, -.070), Vector3(-.026, -.060, -.094)])}
@@ -14,7 +15,7 @@ const BULB := Vector3(0, -.074, -.078)
 static func hold(kind: String, left: bool) -> Transform3D:
 	var s := 1.0 if left else -1.0
 	match kind:
-		"radio": return Transform3D(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), Vector3(-s * .035, -.053, -.067))                    # its back in your palm, the aerial past your thumb
+		"radio": return Transform3D(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), Vector3(-s * .035, -.0543, -.0842))                    # its back in your palm, the aerial past your thumb
 		"bulb": return Transform3D(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), BULB + Vector3(-s * .100, 0, 0))                       # by the glass, the cap past your little finger
 		"hook": return Transform3D(Basis(Vector3(0, 0, s), Vector3(-s, 0, 0), Vector3(0, -1, 0)), BAR + Vector3(-s * .036, 0, 0))                        # by the eye, the mouth past your thumb
 	return Transform3D(Basis.IDENTITY, BAR)

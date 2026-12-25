@@ -17,8 +17,13 @@ const DEAD := .90                                # how far the lift still gets a
 const SOCKETS := [Vector3(-.24, 1.06, -.97), Vector3(.20, 9.55, -1.14)]
 const RAIL := Vector3(-.12, 1.10, -.532)         # where the yellow hook hangs
 const HIP := Vector3(.165, .02, -.045)           # the radio, from your hips
-const BELT := Vector3(-.185, .035, -.02)         # and the bulb
-const BAG := Vector3(-.395, .985, -.12)
+const BELT := Vector3(-.150, .055, -.190)        # and the bulb, far enough forward to see it when you look down
+const TIED := Vector3(-.52, 1.10, -.12)          # where the bag of bulbs is tied to the railing
+const CORD := .058                               # how far under it the handles hang
+const HANDLE := .131                             # from the handles down to the rim of the bag
+const BAG_TURN := .55
+const WIDE := 1.25                               # three bulbs have to go into it
+const MIDDLE := {"radio": Vector3(0, .06, -.016), "bulb": Vector3(0, .10, 0), "hook": Vector3.ZERO}     # of the things you can carry
 const FALL := Vector3(-.2, 0, -.9798)            # the way it goes
 const BACK := [Vector3(.2, 0, .9798), Vector3(-.9485, 0, -.3167), Vector3(.7485, 0, -.6631)]
 const STRAP := 1.12
@@ -50,6 +55,8 @@ var strap: ShaderMaterial
 var hook: Node3D
 var radio: Node3D
 var bag: Node3D
+var swing: Swing                         # how it hangs
+var pouch: Node3D                        # what the radio sits in, on your belt
 var rope: Node3D                         # what the lift hangs from
 var tail: Node3D                         # and what is left of it
 var puff: MeshInstance3D
@@ -195,9 +202,10 @@ func _top() -> void:
 
 ## The lift dies, and the hook goes from the lift to the mast.
 func _bars() -> void:
-	_which = 1; await say("t1"); _belting = true
+	_which = 1; _belting = true; _show_belt(5); await say("t1")
 	var did := await _until(func(): return _belt != null, 17.0)
 	if not did:
+		_show_belt(4)
 		for h in _have.keys(): if _have[h][0].has_meta("new"): _hang_on(_have[h][0]); _free(h)
 		if _belt == null and not fresh.is_empty(): _hang_on(fresh.pop_back())
 		await say("t1b")
@@ -238,7 +246,9 @@ func _tip() -> void:
 	weather.rain(.85, 16.0); await _climb_to(_high - .05, 9.0); p.pulse = 104.0; _blow(1.0); await wait(1.4); await say("t9")
 	tween(40.0, func(v): _storm = maxf(_storm, v), _storm, .85, Tween.TRANS_LINEAR); tween(60.0, func(v): _dusk = maxf(_dusk, v), _dusk, .62, Tween.TRANS_LINEAR); _loop("gale", "gale_loop", -30.0, .1); Snd.fade(_loops["gale"], 18.0, 24.0)
 	if not await _until(func(): return _lamps[1].state == 1, 24.0): await _blown_out()
-	if _belt != null: await wait(1.0); await say("t10")
+	if _belt != null:
+		await wait(1.0); _show_belt(3); await say("t10")
+		if not await _until(func(): return _belt == null, 7.0): _show_belt(4); await say("t10b")
 	weather.thunder(1); await _until(func(): return _lamps[1].state == 2 or (_belt == null and not _holding_new()), 34.0)
 	if _lamps[1].state == 2: await wait(1.6); await say("t11")
 	else: _lamps[1].state = 3; await wait(1.0); await say("t11b")
@@ -265,16 +275,15 @@ func _falls() -> void:
 	var next := 0.0
 	while _lean < .230:
 		await get_tree().process_frame; next -= get_process_delta_time()
-		if next < 0.0: next = randf_range(.35, .8); _shake = randf_range(.6, 1.0); _buzz(.8, .2); Snd.play(["lurch", "stay_go", "gate_drop"][randi() % 3], _on_mast(randf_range(-14.0, -3.0)), randf_range(0.0, 5.0), "World", 2.4, randf_range(.7, .95)); weather.debris(2)
+		if next < 0.0: next = randf_range(.5, 1.0); _shake = randf_range(.25, .45); _buzz(.8, .2); Snd.play(["lurch", "stay_go", "gate_drop"][randi() % 3], _on_mast(randf_range(-14.0, -3.0)), randf_range(0.0, 5.0), "World", 2.4, randf_range(.7, .95)); weather.debris(2)
 	# Nobody could hold on to this.
 	Snd.play("feet_go", null, 4.0, "Body"); Snd.play("grip_slip", null, 6.0, "Body"); _let_go_all(); _drop_you(); weather.debris(10)
-	await wait(1.1); Snd.play("breath_sharp", null, -2.0, "Body"); Snd.play("strap_creak1", hook, 8.0); _buzz(1.0, .4); _shake = 1.0
-	_loop("rush", "rush_loop", -44.0, .1); var on := true; var rips := 0
+	await wait(1.4); Snd.play("breath_in1", null, -4.0, "Body"); Snd.play("strap_creak1", hook, 8.0); _buzz(1.0, .4)
+	# You hang on your strap under the mast, upright, and see all of it come: nothing turns your head for you.
+	_loop("rush", "rush_loop", -44.0, .1); var on := true; next = 1.2
 	while on:
 		await get_tree().process_frame; next -= get_process_delta_time(); var fast := _cv.length(); (_loops["rush"] as Snd.Voice).gain = lerpf(14.0, 52.0, clampf(fast / 62.0, 0.0, 1.0)); on = _c.y > 6.0 and _lean < 1.62
-		if next < 0.0: next = randf_range(.25, .6); _shake = randf_range(.5, 1.0); _buzz(clampf(fast / 50.0, .3, 1.0), .25); weather.debris(1); Snd.play(["strand0", "strand1", "bag_go"][randi() % 3], _on_mast(randf_range(-10.0, 0.0)), 6.0, "World", 2.4, randf_range(.6, .9))
-		if rips < 4 and _lean > [.42, .56, .68, .78][rips]: rips += 1; Snd.play("strap_rip", hook, 6.0 + rips, "World", 1.0, 1.1 - .08 * rips); _buzz(.8, .15); _cv += Vector3(0, -.8, 0)
-		if not _torn and _lean > .90: _torn = true; Snd.play("strap_part", hook, 12.0); Snd.play("gasp1", null, 0.0, "Body"); _buzz(1.0, .5); weather.strike()
+		if next < 0.0: next = randf_range(.7, 1.2); _buzz(clampf(fast / 50.0, .2, 1.0), .25); Snd.play(["strand0", "strand1", "strap_creak1"][randi() % 3], _on_mast(randf_range(-10.0, 0.0)), 5.0, "World", 2.4, randf_range(.6, .9))
 	p.dark(1.0); Snd.stop_all(.03); Snd.play("it_lands", null, 2.0, "Body"); _buzz(1.0, .8); set_process(false); late.set_process(false); _level(Basis.IDENTITY, p.eye())
 
 func _after() -> void:
@@ -351,7 +360,7 @@ func _fall_away(n: Node3D) -> void: var at := n.global_position; n.reparent(self
 
 func _take(h: Hand, n: Node3D, kind: String) -> void:
 	_have[h] = [n, kind]; n.set_meta("off", (h.carry() * Grasp.hold(kind, h.left)).affine_inverse() * n.global_transform); h.clasp = Grasp.SHAPE[kind]; h.buzz(.4, .04)
-func _free(h: Hand) -> void: _have.erase(h); _holds.erase(h); h.clasp = PackedVector3Array(); h.pinned = null
+func _free(h: Hand) -> void: swing.held.erase(h); _have.erase(h); _holds.erase(h); h.clasp = PackedVector3Array(); h.pinned = null
 func _let_go(n: Node3D) -> void:
 	for h in _have.keys(): if _have[h][0] == n: _dropped(h)
 func _let_go_all() -> void:
@@ -362,11 +371,17 @@ func _let_go_all() -> void:
 func _dropped(h: Hand) -> void:
 	var n: Node3D = _have[h][0]; _free(h)
 	if n == hook: Snd.play("hook_try", hook, -2.0)
-	elif n == radio: _home(radio, _hip_place())
+	elif n == radio: _home(radio, _hip_place()); if _at_hip(): Snd.play("unclip", radio, 2.0, "World", 1.0, .82); h.buzz(.7, .06)
+	elif n.has_meta("new") and not _belting and _which == 0 and _by(n.global_position, n.global_transform * MIDDLE.bulb, bag.global_position) < .19: _into_bag(n)
 	elif n.has_meta("new") and _belt == null and (_belting or (_which == 1 and _lamps[1].state != 2)) and n.global_position.distance_to(_belt_place().origin) < (.9 if _belting else .5): _hang_on(n)
 	else: _fall_away(n)
 
 func _hang_on(n: Node3D) -> void: _belt = n; n.reparent(self); _home(n, _belt_place()); Snd.play("unclip", n, -2.0); Snd.play("cloth0", n, -8.0); _buzz(.4, .05)
+## The loop on your belt catches the light a few times, for when he speaks of it.
+func _show_belt(times: int) -> void: var t := create_tween().set_loops(times); t.tween_property(_hivis, "emission_energy_multiplier", 1.5, .45).set_trans(Tween.TRANS_SINE); t.tween_property(_hivis, "emission_energy_multiplier", .12, .75).set_trans(Tween.TRANS_SINE)
+## Close enough to your hip to clip on.
+func _at_hip() -> bool: return (radio.global_transform * MIDDLE.radio).distance_to(_hip_place() * MIDDLE.radio) < .20
+func _into_bag(n: Node3D) -> void: n.reparent(bag); fresh.append(n); Snd.play("cloth1", bag, -2.0); create_tween().tween_property(n, "transform", n.get_meta("lies"), .22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 ## From wherever it is now it goes quickly, and not at once, to where it belongs.
 func _home(n: Node3D, to: Transform3D) -> void: n.set_meta("off", to.affine_inverse() * n.global_transform)
 func _settle(n: Node3D, to: Transform3D, dt: float) -> void:
@@ -385,11 +400,16 @@ func _reach(dt: float) -> void:
 		var h := p.hands[k]; var shut := h.seen and h.holding(); var now: bool = shut and not h.get_meta("was", false); h.set_meta("was", shut)
 		if _have.has(h): _carry(h, h.holding(), dt); continue
 		if _holds.has(h): _hold(h, h.holding(), dt); continue
+		var by: bool = h.seen and _belt != null and _which == 1 and h.grip().distance_to(_belt.global_transform * MIDDLE.bulb) < .24
+		if by and not _by_belt[k]: h.buzz(.55, .07)                    # your hand knows where it is before you see it
+		_by_belt[k] = by
 		if not shut or _hang: continue
 		var g := h.grip(); var c := h.frame() * Grasp.BAR; var l: Dictionary = _lamps[_which]
 		if now:
-			if _by(g, c, radio.global_transform * Vector3(0, .06, -.016)) < .16: _radio_state = 1; Snd.play("unclip", radio, 0.0); _take(h, radio, "radio"); continue
-			if (_on == "" or (_rehook and _on == "lift")) and Geometry3D.get_closest_point_to_segment(c, _eye, _mouth).distance_to(c) < .15: _on = ""; _take(h, hook, "hook"); Snd.play("hook_try", hook, -2.0); continue
+			var o := p.hands[1 - k]                         # what the other hand has goes from hand to hand
+			if _have.has(o) and _by(g, c, (_have[o][0] as Node3D).global_transform * (MIDDLE[_have[o][1]] as Vector3)) < .12: var its: Array = _have[o]; _free(o); _take(h, its[0], its[1]); Snd.play("cloth1", its[0], -10.0); continue
+			if not _held(radio) and _by(g, c, radio.global_transform * Vector3(0, .06, -.016)) < .16: _radio_state = 1; Snd.play("unclip", radio, 0.0); _take(h, radio, "radio"); continue
+			if not _held(hook) and (_on == "" or (_rehook and _on == "lift")) and Geometry3D.get_closest_point_to_segment(c, _eye, _mouth).distance_to(c) < .15: _on = ""; _take(h, hook, "hook"); Snd.play("hook_try", hook, -2.0); continue
 			if not fresh.is_empty() and _h > TOP - .3 and not _loose and _by(g, c, bag.global_position + Vector3(0, -.03, 0)) < .21 and not _holding_new() and (_belting and _belt == null or _which == 0 and l.state == 1 and fresh.size() > 1): var n: Node3D = fresh.pop_back(); n.reparent(self); _take(h, n, "bulb"); Snd.play("cloth1", bag, 0.0); continue
 			if _belt != null and _which == 1 and l.state == 1 and _by(g, c, _belt.global_transform * Vector3(0, .08, 0)) < .20: var n := _belt; _belt = null; _take(h, n, "bulb"); Snd.play("cloth1", n, 0.0); continue
 		if l.state == 0 and (_h > TOP - .3 if _which == 0 else _up > _high - .8) and (_which == 0 or _on_bars):
@@ -398,13 +418,23 @@ func _reach(dt: float) -> void:
 				var f := h.frame(h.real); var to := Transform3D(f.basis, at + up * .095 - f.basis * Grasp.BULB); _holds[h] = {"kind": "lamp", "node": l.old, "local": (l.old as Node3D).global_transform.affine_inverse() * to}; h.clasp = Grasp.SHAPE["bulb"]; Snd.play("bulb_twist", l.old, -6.0); h.buzz(.4, .05); continue
 		if not now: continue
 		if _on_bars and _grab_bar(h, c): continue
+		if not _on_bars and _grab_bag(h, c): continue
 		_grab_rail(k, h, c)
+
+## The bag can be taken hold of anywhere: by its handles, its rim or its side.
+func _grab_bag(h: Hand, c: Vector3) -> bool:
+	var l := swing.place().affine_inverse() * (cage.global_transform.affine_inverse() * c); var q := Vector2(l.x, l.z); var at := Vector3(clampf(l.x, -.03, .03), clampf(l.y, -.05, 0.0), 0)
+	if l.y < -.075: var o := (q.normalized() if q.length() > .01 else Vector2(1, 0)) * .139; at = Vector3(o.x, clampf(l.y, -HANDLE - .29, -HANDLE - .012), o.y)
+	if at.distance_to(l) > .11: return false
+	_holds[h] = {"kind": "bag", "at": at}; swing.held[h] = [at, cage.global_transform.affine_inverse() * c]; h.clasp = Grasp.SHAPE["bar"]; _pin(); Snd.play("cloth%d" % (randi() % 3), bag, 0.0); h.buzz(.35, .04); return true
 
 func _by(a: Vector3, b: Vector3, q: Vector3) -> float: return minf(a.distance_to(q), b.distance_to(q))
 
 func _carry(h: Hand, shut: bool, dt: float) -> void:
 	var n: Node3D = _have[h][0]; var kind: String = _have[h][1]; var l: Dictionary = _lamps[_which]
 	if h.seen: _settle(n, h.carry() * Grasp.hold(kind, h.left), dt)
+	if n == radio: var there := _at_hip(); if there and not n.get_meta("there", true): h.buzz(.4, .04)            # you can feel where it goes
+	if n == radio: n.set_meta("there", _at_hip())
 	if n == hook:
 		_eye = n.global_position; _mouth = _eye - n.global_basis.y.normalized() * HOOK; _eye_v = Vector3.ZERO; var i := 1 if _rehook else 0; var r := rings[i]
 		if not _hang and (i == 1 or _on == ""):
@@ -482,6 +512,7 @@ func _pin() -> void:
 			var at: Vector3 = head.global_transform * (q.at as Vector3); var b := _your.basis; var to := b.transposed() * (at - p.eye() - b * Vector3(-.17 if h.left else .17, -.26, .02)); b = b * Basis(Vector3.RIGHT, clampf(atan2(to.y, -to.z), -.9, 1.2) * .8 + .12)
 			if h.left: b = b * Basis.from_scale(Vector3(-1, 1, 1))
 			h.pinned = Transform3D(b, at - b * Grasp.BAR)
+		elif q.kind == "bag": var b := h.frame(h.real).basis; h.pinned = Transform3D(b, cage.global_transform * (swing.place() * (q.at as Vector3)) - b * Grasp.BAR)
 		else: h.pinned = (q.node as Node3D).global_transform * (q.local as Transform3D)
 
 ## What each hand is close to, and which side of it the hand is on: that is the side it stays on.
@@ -520,13 +551,15 @@ var _shake := 0.0
 var _cage_shake := 0.0
 var _twang := 0.0
 var _ring_was := 0.0
-var _bag_v := Vector2.ZERO
-var _bag_a := Vector2.ZERO
+var _cloth: ShaderMaterial
+var _cord: ShaderMaterial
+var _was_v := 0.0
+var _bag_v := Vector3.ZERO
+var _bag_lag := Vector3.ZERO
+var _clink := 0.0
 var _eye := RAIL + Vector3(0, -HOOK, 0)  # the hook: the end the strap is on, and the middle of its mouth
 var _eye_v := Vector3.ZERO
 var _mouth := RAIL
-var _u := Vector3.UP
-var _u_v := Vector3.ZERO
 
 func _process(dt: float) -> void:
 	var left := minf(dt, .4)
@@ -557,9 +590,11 @@ func _move(dt: float) -> void:
 ## It sways: slowly, a long way, and never quite the same. A gust gives it a push, and it takes three or four swings to forget it.
 func _wave(dt: float) -> void:
 	var u := _up / TOP; var a := (.0022 + .0165 * u * u) * (1.0 + 2.9 * _storm) * smoothstep(4.0, 60.0, _up)
+	var still := .24 if not _going else 2.0
+	if _going: a *= 1.0 - smoothstep(.14, .22, _lean)                # once it goes over it goes one way, without swinging about
 	for i in 2:
 		var w := 1.16 + .17 * i; var was := _sway_v[i]
-		_sway_v[i] += (a * [.65, 1.0][i] * w * w * (.24 * sin(_now * w + i * 1.9) * (1.0 + .45 * sin(_now * .19 + i * 2.1)) - [.0, .22][i] * _storm) - _sway[i] * w * w - _sway_v[i] * .24 * w) * dt
+		_sway_v[i] += (a * [.65, 1.0][i] * w * w * (.24 * sin(_now * w + i * 1.9) * (1.0 + .45 * sin(_now * .19 + i * 2.1)) - [.0, .22][i] * _storm) - _sway[i] * w * w - _sway_v[i] * still * w) * dt
 		if was * _sway_v[i] < 0.0 and absf(_sway[i]) > .022 and not _hang:      # as far as it goes: this is where it groans
 			_groan(randi() % 5, lerpf(-3.0, 4.0, clampf(absf(_sway[i]) / .09, 0.0, 1.0))); for h: Hand in _holds: h.buzz(.3, .12)
 	_sway = (_sway + _sway_v * dt).limit_length(.17)
@@ -585,17 +620,18 @@ func _swing(dt: float) -> void:
 	if not _torn:
 		var r := turn * _anchor(); var d := r - _c; var L := d.length(); var n := d / L; var v := spin.cross(r)
 		if L > STRAP: a += n * ((L - STRAP) * 260.0 - (_cv - v).dot(n) * 9.0)
-		# you hang behind the bars. Whatever swings at you, you fend it off
-		var q := turn.inverse() * _c - Vector3(0, TOP, 0) - FLOOR; var w := turn.inverse() * (_cv - v); var edge := LADDER.z + .38
-		if q.z < edge: a += turn * Vector3(0, 0, (edge - q.z) * 70.0 - minf(w.z, .3) * 8.0)
+		# You go round the side of the bars, and hang in front of them. Whatever swings at you, you fend it off
+		var q := turn.inverse() * _c - Vector3(0, TOP, 0) - FLOOR; var w := turn.inverse() * (_cv - v); var f := Vector3.ZERO
+		if q.x > -.26: f.x = -(q.x + .26) * 60.0 - w.x * 6.0
+		if q.x < -.12 and q.z > -1.50: f.z = -(q.z + 1.50) * 90.0 - w.z * 7.0
+		elif q.x >= -.12 and q.z < -.72 and q.z > -1.14: f.z = (-.72 - q.z) * 60.0 - minf(w.z, .3) * 8.0
+		a += turn * f - (_cv - spin.cross(_c)) * 2.6              # and the air and the strap take the swing out of it: you go down with the mast, not round it
 	_cv += a * dt; _c += _cv * dt
-	var to := ((turn * _anchor() - _c).normalized() * .7 + Vector3.UP * .3) if not _torn else Vector3.UP * .72 + FALL * .70
-	_u_v += ((to.normalized() - _u) * 7.0 - _u_v * 1.5) * dt; _u = (_u + _u_v * dt).normalized()
 
 ## Puts the world where it belongs round you.
 func _place(dt: float) -> void:
 	var turn := _tilt(); var here := Vector3(0, _up, 0) + FLOOR + _side
-	if _hang: _level(Basis(Quaternion(Vector3.UP, _u)), p.eye()); _foot = p.eye() + _you * Vector3(0, -.40, -.06) - _c
+	if _hang: _level(Basis(_you.get_rotation_quaternion().slerp(Quaternion.IDENTITY, 1.0 - exp(-dt * 1.7))), p.eye()); _foot = p.eye() + _you * Vector3(0, -.40, -.06) - _c
 	else: _level(turn, Vector3.ZERO); _foot = -(turn * here)
 	var j := Vector3(sin(_now * 61.0), cos(_now * 53.0), sin(_now * 47.0)) * .0040 * _shake + turn.y * .010 * _shake * sin(_now * 22.0); var m := Transform3D(turn, _foot + j); mast.transform = m
 	_your = m * Transform3D(Basis.IDENTITY, Vector3(0, _up, 0) + FLOOR); _your_inv = _your.affine_inverse(); guide.transform = _your
@@ -615,7 +651,7 @@ func _place(dt: float) -> void:
 func _bow() -> Vector3: return Vector3(FALL.x, 0, FALL.z) * (-14.0 * smoothstep(.2, 1.3, _lean) + .35 * sin(_now * 1.7) * _storm)
 
 func _drop_you() -> void:
-	_c = p.eye() + _you * Vector3(0, -.40, -.06) - _foot; _cv = (Vector3.UP.cross(FALL).normalized() * _lean_v).cross(_tilt() * _anchor()) + FALL * .4 + Vector3(0, .5, 0); _u = _you.y; _u_v = Vector3(.3, 0, .2); _hang = true; p.walls = Callable(); body.perch = Callable(); body.ground = INF; body.boat = null; body.kick = 2.2; _buzz(1.0, .4)
+	_c = p.eye() + _you * Vector3(0, -.40, -.06) - _foot; _cv = (Vector3.UP.cross(FALL).normalized() * _lean_v).cross(_tilt() * _anchor()) + FALL * .4 + Vector3(0, .5, 0); _hang = true; p.walls = Callable(); body.perch = Callable(); body.ground = INF; body.boat = null; body.kick = 2.2; _buzz(1.0, .4)
 
 func _chest() -> Vector3: return _hip() + body.face * Vector3(0, .15, -.136)
 func _mouth_at(i: int) -> Vector3: return rings[i].global_transform * (RING.normalized() * .046 + Vector3(0, -.036, 0))
@@ -639,7 +675,7 @@ func _things(dt: float) -> void:
 	if _on != "" or _held(hook): _been = true
 	if not _held(radio): _settle(radio, _hip_place(), dt)
 	if _belt != null: _settle(_belt, _belt_place(), dt)
-	loop.global_transform = _belt_place(); plate.global_transform = Transform3D(body.face, _chest())
+	loop.global_transform = _belt_place(); pouch.global_transform = _hip_place(); plate.global_transform = Transform3D(body.face, _chest())
 	# the ring slides up the wire with you
 	if _on == "lift": _ring_y[0] = lerpf(_ring_y[0], clampf((_your_inv * _chest()).y + .26, .9, 1.7), 1.0 - exp(-dt * 3.0))
 	elif _on == "mast" and not _hang: _ring_y[1] = lerpf(_ring_y[1], clampf(head.to_local(_chest()).y + .30, -1.0, BAR0 + RUNG * (BARS - 1)), 1.0 - exp(-dt * 6.0))
@@ -649,8 +685,7 @@ func _things(dt: float) -> void:
 	var L := a.distance_to(b); var sag := sqrt(maxf(STRAP * STRAP - L * L, 0.0)) * .42 * (0.0 if limp else 1.0)
 	for i in 16: var t := i / 15.0; pts.append(a.lerp(b, t) + Vector3(0, -4.0 * sag * t * (1.0 - t), 0) + (Vector3(sin(_now * 9.0 + t * 7.0), 0, cos(_now * 8.0 + t * 6.0)) * (.09 * t if limp else .010 * _storm * sin(t * PI))))
 	strap.set_shader_parameter("pts", pts); strap.set_shader_parameter("across", body.face.x)
-	# the bag swings
-	var push := Vector2(sin(_now * .83) * .02, cos(_now * .9) * .02) * (1.0 + 2.0 * _storm); _bag_v += ((push - _bag_a) * 26.0 - _bag_v * 1.1 + Vector2(1, .6) * _shake * 2.0) * dt; _bag_a += _bag_v * dt; bag.basis = Basis(Vector3.RIGHT, _bag_a.y) * Basis(Vector3.BACK, _bag_a.x)
+	_swing_bag(dt)
 	for n in frays: n.rotation.z = sin(_now * 34.0 + n.get_index()) * .12 * _twang
 	# what you let fall
 	for q in _drops.duplicate():
@@ -665,6 +700,59 @@ func _things(dt: float) -> void:
 		_wet_now = weather.amount; for q in _wet: q[0].roughness = lerpf(q[1], .34, _wet_now); q[0].albedo_color = (q[2] as Color).lerp((q[2] as Color) * .58, _wet_now)
 var _wet_now := 0.0
 
+## The bag of bulbs hangs from the railing by a cord. It feels what the lift does, the wind, and your hands.
+func _swing_bag(dt: float) -> void:
+	var c := cage.global_transform; var inv := c.basis.inverse(); var up := clampf((_v - _was_v) / maxf(dt, .001), -9.8, 14.0); _was_v = _v
+	var wind := Vector3(sin(_now * .83) + .5 * sin(_now * 2.1 + 1.0), 0, cos(_now * .71) + .4 * sin(_now * 2.7)) * (.16 + 1.1 * _storm + 2.2 * _gust) * (1.0 if not _landed else 0.0)
+	var jolt := Vector3(sin(_now * 41.0), sin(_now * 47.0) * .5, cos(_now * 37.0)) * (7.0 * _cage_shake + 5.0 * _shake)
+	var pull := inv * (Vector3(0, -9.81 - up, 0) + wind + jolt + Vector3(-_sway_v.x, 0, _sway_v.y) * 9.0)
+	swing.pushes.clear()
+	for h in p.hands:
+		if swing.held.has(h): swing.held[h][1] = c.affine_inverse() * (h.frame(h.real) * Grasp.BAR); continue
+		if not h.seen or _have.has(h) or _holds.has(h) or _hang: continue
+		if h.shown[11].distance_to(bag.global_position) > .55: continue
+		for i in [0, 8, 13, 18, 23]: swing.pushes.append([c.affine_inverse() * h.shown[i], .012, h.speed])
+		swing.pushes.append([c.affine_inverse() * ((h.shown[0] + h.shown[11]) * .5), .028, h.speed])
+	swing.tick(dt, pull, .55 if swing.held.is_empty() else 3.0)
+	var at := swing.place(); bag.transform = at * Transform3D(Basis(Vector3.UP, BAG_TURN), Vector3(0, -HANDLE, 0))
+	# the cloth comes after, and the glass in it knocks together
+	var v := (swing.v[1] + swing.v[2] + swing.v[3]) / 3.0; var knock := (v - _bag_v).length() / maxf(dt, .001); _bag_v = v; _clink -= dt; var back := Basis(Vector3.UP, -BAG_TURN) * at.basis.transposed()
+	_bag_lag = _bag_lag.lerp((back * v * -.055).limit_length(.030), 1.0 - exp(-dt * 11.0)); _cloth.set_shader_parameter("lag", Vector3(_bag_lag.x, 0, _bag_lag.z))
+	if knock > 26.0 and _clink < 0.0 and fresh.size() > 1 and _now > 1.0: _clink = randf_range(.16, .4); Snd.play("bulb_clink%d" % (randi() % 3), bag, clampf(-20.0 + knock * .16, -18.0, -4.0), "World", .8, randf_range(.93, 1.08))
+	for n in fresh: var l: Transform3D = n.get_meta("lies"); if not n.position.is_equal_approx(l.origin) and n.position.distance_to(l.origin) > .03: continue; n.basis = Basis(Vector3.BACK, _bag_lag.x * -1.6) * Basis(Vector3.RIGHT, _bag_lag.z * 1.6) * l.basis
+	var grip := [Vector4.ZERO, Vector4.ZERO]; var i := 0
+	for h in swing.held: var q: Vector3 = Basis(Vector3.UP, -BAG_TURN) * ((swing.held[h][0] as Vector3) + Vector3(0, HANDLE, 0)); grip[i] = Vector4(q.x / WIDE, q.y, q.z / WIDE, 1.0 if q.y < 0.0 else 0.0); i += 1
+	_cloth.set_shader_parameter("pull_a", grip[0]); _cloth.set_shader_parameter("pull_b", grip[1])
+	_cord.set_shader_parameter("pts", _cord_pts(at))
+
+## A ring of cord: over the railing, down, through under both handles, and up again. When the bag is lifted it goes slack.
+func _cord_pts(at: Transform3D) -> PackedVector3Array:
+	var o := PackedVector3Array(); var low := at.origin; var along := (at.basis * (Basis(Vector3.UP, BAG_TURN) * Vector3.RIGHT)).normalized(); var side := along.cross(Vector3.UP).normalized(); if side.x < 0.0: side = -side
+	var span := TIED.distance_to(low); var slack := sqrt(maxf(pow(CORD + .021, 2.0) - span * span, 0.0)) * .55; var down := (low - TIED).normalized()
+	for i in 10: var a := deg_to_rad(lerpf(200.0, -20.0, i / 9.0)); o.append(TIED + Vector3(cos(a), sin(a), 0) * .0215 + Vector3(0, 0, lerpf(-.004, .004, i / 9.0)))
+	for i in 3: var t := (i + 1) / 4.0; o.append((TIED + Vector3(.0202, -.0074, .004)).lerp(low + side * .010, t) + (Vector3(1, -.5, 0).normalized()) * slack * sin(t * PI))
+	for i in 8: var a := PI * i / 7.0; o.append(low + side * cos(a) * .0105 + down * sin(a) * .0105)
+	for i in 3: var t := (i + 1) / 4.0; o.append((low - side * .010).lerp(TIED + Vector3(-.0202, -.0074, -.004), t) + Vector3(-1, -.5, 0).normalized() * slack * sin(t * PI))
+	return o
+
+func _make_bag() -> void:
+	bag = Node3D.new(); cage.add_child(bag); _cloth = _shader("bag", "canvas", false); Build.model(bag, "bag", _cloth).scale = Vector3(WIDE, 1, WIDE); swing = Swing.new(); swing.setup(TIED, CORD, HANDLE + .20, .055, AABB(Vector3(-.142, -HANDLE - .30, -.142), Vector3(.284, .30, .284)))
+	swing.bounds = func(q: Vector3) -> Vector3:          # the railing it hangs from, and the one below it
+		var out := Vector3.ZERO
+		for r in [[1.10, .030], [.56, .05]]: var d := Vector2(q.x + .52, q.y - (r[0] as float)); var l := d.length(); if l < r[1] and l > .0001: d *= ((r[1] as float) - l) / l; out += Vector3(d.x, d.y, 0)
+		return out
+	for i in 3: var n := _make_lamp(0.0); n.set_meta("new", true); bag.add_child(n); var a := TAU * i / 3.0 + .4; n.position = Vector3(cos(a) * .064, -.176 - .012 * i, sin(a) * .064); n.rotation = Vector3(sin(a) * .06, i * 2.0, -cos(a) * .06); n.set_meta("lies", n.transform); fresh.append(n)
+	# the cord, and the knot in it
+	_cord = _shader("rope_loop", "", false); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var N := 96; var M := 7
+	for i in N + 1: for j in M + 1: st.set_normal(Vector3.UP); st.set_tangent(Plane(1, 0, 0, 1)); st.set_uv(Vector2(j / float(M), i / float(N))); st.add_vertex(Vector3.ZERO)
+	for i in N: for j in M: var a := i * (M + 1) + j; for q in [0, 1, M + 2, 0, M + 2, M + 1]: st.add_index(a + q)
+	var c := MeshInstance3D.new(); c.mesh = st.commit(); c.material_override = _cord; c.custom_aabb = AABB(TIED - Vector3.ONE * .2, Vector3.ONE * .4); cage.add_child(c)
+	var tie := Mat.plain(Color(.40, .35, .26), .92); var knot := Node3D.new(); cage.add_child(knot); knot.position = TIED + Vector3(.0225, .004, 0)
+	for q in [[Vector3(0, 0, 0), Vector3(.35, .2, 1.3)], [Vector3(.002, -.003, .001), Vector3(1.2, .5, .2)]]: var t := TorusMesh.new(); t.inner_radius = .0025; t.outer_radius = .0098; t.rings = 14; t.ring_segments = 8; Build.mesh(knot, t, q[0], tie).rotation = q[1]
+	var end := Vector3(.004, -.004, .004)
+	for i in 4: var to := end + Vector3(.0045 - .002 * i, -.010, .003); Build.tube(knot, end, to, .0036, tie, 7); end = to
+	Build.merge(knot); swing.tick(.02, Vector3(0, -9.81, 0))
+
 func _smash(n: Node3D) -> void:
 	Snd.play("squelch", radio, -4.0); Snd.play("bulb_smash", radio, 0.0); await wait(.35); _smashed += 2 if n.has_meta("new") else 1
 
@@ -672,6 +760,8 @@ func _smash(n: Node3D) -> void:
 
 var plate: Node3D                        # where the strap is made fast to you
 var loop: Node3D                         # on your belt, for the bulb
+var _hivis: StandardMaterial3D
+var _by_belt := [false, false]
 
 func _shader(id: String, tex := "", airy := true) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://episodes/warning_light/%s.gdshader" % id)
@@ -693,7 +783,9 @@ func _build() -> void:
 	_make_footing(); cage = Node3D.new(); add_child(cage); _make_cage()
 	hook = Node3D.new(); add_child(hook); Build.model(hook, "hook", _yellow()).scale = Vector3.ONE * 1.35; hook.global_position = RAIL; strap = ShaderMaterial.new(); strap.shader = load("res://episodes/warning_light/strap.gdshader"); strap.set_shader_parameter("tex_a", load("res://art/strap_a.png")); strap.set_shader_parameter("tex_n", load("res://art/strap_n.png")); strap.set_shader_parameter("metres", STRAP); strap.set_shader_parameter("wide", .034); _strap_mesh()
 	body = SeaBody.new(); add_child(body); body.setup(p); body.ground = 0.0
-	radio = _make_radio(); loop = Node3D.new(); add_child(loop); var leather := Mat.plain(Color(.07, .05, .035), .8); var t := TorusMesh.new(); t.inner_radius = .026; t.outer_radius = .034; t.rings = 20; t.ring_segments = 8; Build.mesh(loop, t, Vector3(0, .012, 0), leather).scale.y = 2.2; Build.box(loop, Vector3(.034, -.028, 0), Vector3(.006, .090, .030), leather); Build.merge(loop)
+	var leather := Mat.plain(Color(.07, .05, .035), .8); radio = _make_radio(); pouch = _make_pouch(); loop = Node3D.new(); add_child(loop); _hivis = Mat.plain(Color(1.0, .27, .03), .75); _hivis.emission_enabled = true; _hivis.emission = Color(1.0, .30, .05); _hivis.emission_energy_multiplier = .12; var strip := Mat.plain(Color(.78, .80, .78), .28, .2)
+	for q in [[0.0, .0265, .0340, 2.4, _hivis], [0.0, .0268, .0346, .7, strip]]: var t := TorusMesh.new(); t.inner_radius = q[1]; t.outer_radius = q[2]; t.rings = 22; t.ring_segments = 8; Build.mesh(loop, t, Vector3(0, .012 + (q[0] as float), 0), q[4]).scale.y = q[3]
+	Build.box(loop, Vector3(.034, -.034, 0), Vector3(.006, .105, .034), _hivis); Build.box(loop, Vector3(.0374, -.034, 0), Vector3(.0010, .105, .010), strip); Build.merge(loop)
 	plate = Node3D.new(); add_child(plate); var steel := Mat.plain(Color(.40, .40, .40), .38, .8); Build.box(plate, Vector3(0, 0, .006), Vector3(.062, .070, .010), leather); var d := TorusMesh.new(); d.inner_radius = .018; d.outer_radius = .026; d.rings = 20; d.ring_segments = 8; Build.mesh(plate, d, Vector3(0, -.004, -.006), steel).basis = Basis(Vector3.RIGHT, PI * .5 - .5); Build.merge(plate)
 	puff = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(9, 9); puff.mesh = q; var pm := _shader("puff"); pm.set_shader_parameter("cloud", load("res://art/cloud.png")); puff.material_override = pm; puff.extra_cull_margin = 60.0; puff.visible = false; add_child(puff)
 	weather = Weather.new(); add_child(weather); weather.setup(self)
@@ -808,8 +900,7 @@ func _make_cage() -> void:
 	gate = Node3D.new(); cage.add_child(gate); gate.position = Vector3(0, .0, -W - .012); for h in [.56, 1.10]: _rod(gate, gate, Vector3(-W + .03, h, 0), Vector3(W - .03, h, 0), .017, y if h > 1.0 else z)
 	for x in [-1.0, 0.0, 1.0]: _rod(gate, gate, Vector3(x * (W - .035), .02, 0), Vector3(x * (W - .035), 1.10, 0), .013, z, "rail", 8)
 	Build.box(gate, Vector3(0, .06, 0), Vector3(W * 2.0 - .06, .11, .004), z); Build.merge(gate)
-	bag = Node3D.new(); cage.add_child(bag); bag.position = BAG; var cv := Mat.baked("canvas", 1.0).duplicate() as StandardMaterial3D; cv.cull_mode = BaseMaterial3D.CULL_DISABLED; cv.uv1_scale = Vector3(3, 3, 1); Build.model(bag, "bag", cv)
-	for i in 3: var n := _make_lamp(0.0); n.set_meta("new", true); bag.add_child(n); n.position = Vector3(-.052 + .052 * i, -.165 - .02 * (i % 2), [.012, -.028, .016][i]); n.rotation = Vector3(.18 - .1 * i, 0, .14 - .14 * i); fresh.append(n)
+	_make_bag()
 
 func _strap_mesh() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 48; var k := 0
@@ -819,6 +910,12 @@ func _strap_mesh() -> void:
 		k += (n + 1) * 2
 	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = strap; o.top_level = true; o.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40)); add_child(o)
 
+## Open at the top and at the front, so that you can see it is empty.
+func _make_pouch() -> Node3D:
+	var n := Node3D.new(); add_child(n); var m := Mat.plain(Color(.07, .05, .035), .8); var stitch := Mat.plain(Color(.30, .24, .15), .9)
+	Build.box(n, Vector3(0, .034, -.0365), Vector3(.074, .078, .005), m); Build.box(n, Vector3(0, -.006, -.0165), Vector3(.074, .005, .044), m); Build.box(n, Vector3(0, .012, .0045), Vector3(.074, .034, .005), m)
+	for s in [-1.0, 1.0]: Build.box(n, Vector3(s * .0350, .030, -.0165), Vector3(.005, .070, .040), m); Build.box(n, Vector3(s * .0300, .012, .0072), Vector3(.0012, .030, .0006), stitch)
+	Build.box(n, Vector3(0, .076, -.043), Vector3(.030, .050, .006), m); Build.merge(n); return n
 func _make_radio() -> Node3D:
 	var n := Node3D.new(); add_child(n); var m := Mat.baked("walkie", .8).duplicate() as StandardMaterial3D; m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = .25; var k := Mat.plain(Color(.030, .030, .028), .6)
 	Build.box(n, Vector3(0, .06, -.0165), Vector3(.062, .124, .032), k); Build.panel(n, Vector3(0, .06, .0002), Vector2(.060, .122), Vector3.BACK, Vector3.UP, m); Build.tube(n, Vector3(.020, .12, -.016), Vector3(.020, .215, -.016), .0060, k, 10); Build.tube(n, Vector3(-.014, .12, -.016), Vector3(-.014, .136, -.016), .0085, k, 12); Build.box(n, Vector3(-.033, .075, -.016), Vector3(.004, .034, .014), Mat.plain(Color(.45, .10, .03), .6)); Build.merge(n)

@@ -216,6 +216,9 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [bees.aif](https://freesound.org/s/345793/) | Christinesguitar |
 | [Body fall_04.wav](https://freesound.org/s/346692/) | Adam_N |
 | [Body fall_03.wav](https://freesound.org/s/346693/) | Adam_N |
+| [Chink_04.wav](https://freesound.org/s/346696/) | Adam_N |
+| [Chink_03.wav](https://freesound.org/s/346697/) | Adam_N |
+| [Chink_01.wav](https://freesound.org/s/346699/) | Adam_N |
 | [Clatter wood_08.wav](https://freesound.org/s/349267/) | Adam_N |
 | [Clatter wood_07.wav](https://freesound.org/s/349268/) | Adam_N |
 | [Cutting through rope](https://freesound.org/s/349847/) | simonjeffery13 |
