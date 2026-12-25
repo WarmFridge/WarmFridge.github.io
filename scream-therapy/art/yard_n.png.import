@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c5737s581tk6r"
-path.s3tc="res://.godot/imported/field_colours.png-c7c90f14e3497c809280b9ead1917542.s3tc.ctex"
-path.etc2="res://.godot/imported/field_colours.png-c7c90f14e3497c809280b9ead1917542.etc2.ctex"
+uid="uid://of5742vk42pg"
+path.s3tc="res://.godot/imported/yard_n.png-37d8fa2f5724b2b2f6ea44661f37a165.s3tc.ctex"
+path.etc2="res://.godot/imported/yard_n.png-37d8fa2f5724b2b2f6ea44661f37a165.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://art/field_colours.png"
-dest_files=["res://.godot/imported/field_colours.png-c7c90f14e3497c809280b9ead1917542.s3tc.ctex", "res://.godot/imported/field_colours.png-c7c90f14e3497c809280b9ead1917542.etc2.ctex"]
+source_file="res://art/yard_n.png"
+dest_files=["res://.godot/imported/yard_n.png-37d8fa2f5724b2b2f6ea44661f37a165.s3tc.ctex", "res://.godot/imported/yard_n.png-37d8fa2f5724b2b2f6ea44661f37a165.etc2.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

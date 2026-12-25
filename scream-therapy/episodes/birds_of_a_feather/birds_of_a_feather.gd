@@ -9,7 +9,8 @@ const MOON := Vector3(-.50, .42, -.76)
 const HUT := Vector3(-3.6, .10, 9.0)            # the hut behind you. Its shutters look out over the field
 const PARKED := Vector3(-.4, 0, 1.4)              # side-on, so its lights go past the hut and not into it
 const PARKED_AT := 118.0
-const SCHOOL_BELL := Vector3(21, 9.4, -8)
+const Headlamps := preload("res://episodes/birds_of_a_feather/headlamps.gd")
+const SCHOOL_BELL := Vector3(21, 9.4, -7.9)
 const HEARTH := Vector3(-5.65, .55, 9.14)        # the ways into the hut
 const WINDOW := Vector3(-1.73, 1.48, 9.56)
 const EYE_R := .0185
@@ -28,7 +29,8 @@ var _poke := 0.0
 var _bite := 0.0
 var _near := 0.0
 var lamp: SpotLight3D
-var flares: Array[MeshInstance3D] = []
+var beams: Array = []                    # the headlamps of the truck and of the van
+var bell: Node3D                         # in the tower over there
 var farmer: Figure
 var _mouth: Node3D
 var van: Node3D                          # her son's
@@ -153,7 +155,7 @@ func _alone() -> void:
 	Snd.fade(_loops["lark"], -40.0, .8, true); await wait(3.0)                                       # the skylark has stopped
 	var top: Vector3 = Vector3(0, _tall + .20, .235); crows[2].come(Vector3(16, 9.5, 26), func(): return Transform3D(Basis(Vector3.UP, .35), top), 4.6); await wait(4.5); Snd.play("claw2", top, 4.0); p.pulse = 70.0
 	_where = ["frame", "wire", "tree", "fence", "roof", "ground", "ground"]; await wait(6.0); Snd.play("tok0", top + Vector3(0, .25, -.05), 2.0); await wait(4.0)
-	Snd.play("school_bell", SCHOOL_BELL, 14.0, "World", 5.0); await wait(3.0)
+	Snd.play("school_bell", SCHOOL_BELL, 14.0, "World", 5.0); create_tween().tween_method(func(t): bell.rotation.x = .62 * minf(t * 1.4, 1.0) * exp(-maxf(t - 6.0, 0.0) * .55) * sin(t * TAU / 1.9), 0.0, 13.0, 13.0); await wait(3.0)
 	_visit(0, 0, Vector3(-24, 10, -20), 4.8); await wait(8.0); Snd.play("gull1", Vector3(-20, 8, 30), 12.0, "World", 6.0); _where = ["wire", "roof", "ground", "ground", "hedge", "tree"]; await wait(5.0)
 	crows[0].caw("caw0", 0.0); await wait(1.0); Snd.play("caw2", top, 2.0); await wait(.8); Snd.play("caw1", Vector3(9, 3, -7), 9.0, "World", 4.0); await wait(1.1); Snd.play("caw3", Vector3(-9, 5, 8), 9.0, "World", 4.0); p.pulse = 80.0; p.breathing = true
 	_where = ["ground", "ground", "near", "wire", "frame", "tree"]; await wait(7.0); _loop("roost", "roost_loop", -22.0, 1.0); Snd.fade(_loops["roost"], -11.0, 9.0); await wait(10.0)
@@ -484,7 +486,7 @@ func _came_down(at: Vector3) -> void:
 	var d := at.distance_to(p.eye()); if d > 26.0 or randf() > 1.6 / (1.0 + d * .22): return
 	_hush = _now + randf_range(.10, .32); Snd.play("land%d" % (randi() % 4), at, 5.0, "World", 1.8, randf_range(.92, 1.1))
 
-func _lights_on(n: Node3D) -> void: for q: Node3D in [lamp] + flares: if q.get_parent() != n: q.reparent(n, false)
+func _lights_on(n: Node3D) -> void: if lamp.get_parent() != n: lamp.reparent(n, false)
 func _barricaded() -> void:
 	p.dark(0.0); hut.barred = true; hut.bar.transform = Transform3D(Basis.IDENTITY, Hut.SLOT); hut.angle = [.012, .012]; for i in [0, 1, 2, 3, 4, 6, 7, 9]: hut.break_hole(i)
 	farmer.position = HUT + Vector3(1.14, 0, .06); farmer.rotation.y = -1.3; farmer.stand_still(); _pokes = true; _tap_glass(); _dusk = .62; p.breathing = true; _loop("idle", "truck_idle_loop", -4.0, .5, truck, 3.0); _loop("fire", "fire_loop", 0.0, .5, HUT + Vector3(Hut.X0, .3, .14), 1.0); _loop("mob", "mob_loop", -5.0, .4, HUT + Vector3(0, 1.4, -2.6), 2.2); _loop("peck", "peck_loop", 1.0, 1.0, HUT + Vector3(.15, 1.45, Hut.Z0 - .1), 1.0); _loop("tin", "tin_loop", 0.0, 1.0, HUT + Vector3(.2, 2.75, .7), 1.4); flock.mobs.visible = true; flock.mob.set_shader_parameter("amount", 1.0); flock.mob.set_shader_parameter("close", 0.0)
@@ -599,7 +601,7 @@ func _light() -> void:
 	sun.visible = sun.light_energy > .01; var amb := Color(.46, .50, .60).lerp(Color(.30, .29, .40), smoothstep(.1, .5, _dusk)).lerp(Color(.070, .088, .145), smoothstep(.5, 1.0, _dusk)); env.ambient_light_color = amb * (1.0 - .45 * _veil) * (.42 if _in else 1.0)
 	var fog := Color(.70, .60, .52).lerp(Color(.34, .24, .25), smoothstep(.1, .5, _dusk)).lerp(Color(.022, .027, .044), smoothstep(.5, 1.0, _dusk)); env.fog_light_color = fog; env.background_color = fog
 	sky.set_shader_parameter("dusk", _dusk); sky.set_shader_parameter("sun", Vector3(EVENING.x, sin(el), EVENING.z)); sky.set_shader_parameter("moon", MOON); sky.set_shader_parameter("haze", fog); sky.set_shader_parameter("now", _now); sky.set_shader_parameter("veil", _veil)
-	lamp.light_energy = (8.0 if _in else 22.0) * _beam; var car := lamp.get_parent() as Node3D; lamp.visible = _beam > .01 and car.visible; for f in flares: f.visible = lamp.visible; (f.material_override as ShaderMaterial).set_shader_parameter("power", 1.1 * _beam * smoothstep(.72, 1.0, -car.global_basis.z.dot((p.eye() - car.global_position).normalized())))
+	lamp.light_energy = (8.0 if _in else 22.0) * _beam; var car := lamp.get_parent() as Node3D; lamp.visible = _beam > .01 and car.visible; for b in beams: b.light(_beam if b.car == car else 0.0, p.eye())
 	(_led.material_override as ShaderMaterial).set_shader_parameter("power", _lit * (.85 + .15 * sin(_now * 21.0)))
 	for m: ShaderMaterial in flock.all_mats() + _crow_mats(): m.set_shader_parameter("air", Vector3(amb.r, amb.g, amb.b)); m.set_shader_parameter("sun", to); m.set_shader_parameter("day", day); m.set_shader_parameter("stare", _stare); m.set_shader_parameter("lamp", lamp.global_position); m.set_shader_parameter("beam", -lamp.global_basis.z); m.set_shader_parameter("power", _beam if lamp.visible else 0.0); m.set_shader_parameter("now", flock.now); m.set_shader_parameter("you", p.eye())
 	if _in: var warm := Color(.12, .080, .050) * hut.lamp_on + Color(.09, .042, .016) * hut.fire + amb * .30 + Color(.20, .26, .40) * hut.moon; for m: ShaderMaterial in [flock.small, flock.large] + _crow_mats(): m.set_shader_parameter("air", Vector3(warm.r, warm.g, warm.b))
@@ -673,7 +675,6 @@ func _mob(dt: float) -> void:
 # ================================================================ building it
 
 func _tex(id: String, c := Color(1, 1, 1), n := 1.0, scale := 1.0) -> StandardMaterial3D: var m := Mat.baked(id, n).duplicate() as StandardMaterial3D; m.albedo_color = c; m.metallic = 0.0; m.metallic_texture = null; m.uv1_scale = Vector3(scale, scale, 1); return m
-func _paints(rough := .8) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_texture = load("res://art/field_colours.png"); m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; m.roughness = rough; return m
 func _shader(id: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://episodes/birds_of_a_feather/%s.gdshader" % id); return m
 func _quiet(n: Node) -> void: for m in n.find_children("*", "GeometryInstance3D", true, false): (m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -683,7 +684,8 @@ func _build() -> void:
 	sky = _shader("sky"); sky.render_priority = -100; sky.set_shader_parameter("cloud", load("res://art/cloud.png")); var ball := SphereMesh.new(); ball.radius = 850.0; ball.height = 1700.0; ball.radial_segments = 32; ball.rings = 16; var o := Build.mesh(self, ball, Vector3.ZERO, sky); o.extra_cull_margin = 2000.0; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.set_script(load("res://episodes/slack_water/follow.gd")); o.set("ear", p)
 	var g := _shader("ground"); for k in ["a", "n", "r"]: g.set_shader_parameter("soil_" + k, load("res://art/soil_%s.png" % k))
 	g.set_shader_parameter("cloud", load("res://art/cloud.png")); _quiet(Build.model(self, "field", g))
-	_quiet(Build.model(self, "hedge", _tex("hedge", Color(1, 1, 1), 1.4))); Build.model(self, "elm", _tex("bark", Color(1, 1, 1), 1.2)); Build.model(self, "poles", _paints()); _quiet(Build.model(self, "yard", _paints())); _quiet(Build.model(self, "farm", _paints())); var w := _shader("cable"); _quiet(Build.model(self, "wires", w))
+	_quiet(Build.model(self, "hedge", _tex("hedge", Color(1, 1, 1), 1.4))); Build.model(self, "elm", _tex("bark", Color(.60, .53, .46), 1.2)); Build.model(self, "poles", Mat.baked("poles")); for k in ["yard", "farm", "church"]: var far := Build.model(self, k, Mat.baked(k)); _quiet(far); bell = far.find_child("*bell*", true, false) if k == "church" else bell
+	var w := _shader("cable"); _quiet(Build.model(self, "wires", w))
 	var lit := Mat.glow(Color(1.0, .66, .30), .9); Build.panel(self, Vector3(-13.6, 1.7, -44.90), Vector2(.92, 1.42), Vector3.BACK, Vector3.UP, lit)
 	flock = Flock.new(); add_child(flock); flock.setup(p); flock.kinds["view"] = _in_view(); flock.touched = _came_down; for i in 8: var c := Visitor.new(); add_child(c); c.setup(p, flock.air); (crows if i < 5 else hers).append(c)
 	var coat := StandardMaterial3D.new(); coat.albedo_texture = load("res://art/sparrow_a.png"); coat.normal_enabled = true; coat.normal_texture = load("res://art/robin_n.png"); coat.roughness = .8; for i in SEATS.size(): var l := Little.new(); add_child(l); l.setup(p, flock.air, coat); l.room = AABB(HUT + Vector3(Hut.X0 + .3, .5, Hut.Z0 + .26), Vector3(Hut.X1 - Hut.X0 - .5, 1.8, Hut.Z1 - Hut.Z0 - .6)); _quiet(l); little.append(l)
@@ -714,6 +716,9 @@ func _make_wear() -> void:
 	Build.tube(clapper, Vector3(0, .01, 0), Vector3(0, .075, 0), .0022, Mat.plain(Color(.45, .36, .22)), 5)
 
 func _make_truck() -> void:
-	truck = Node3D.new(); add_child(truck); truck.position = Vector3(-2.6, 0, -23.9); truck.rotation.y = PI * .5; Build.model(truck, "truck", _paints(.42)); van = Node3D.new(); add_child(van); van.visible = false; var other := _paints(.34); other.albedo_color = Color(.55, .74, 1.0); Build.model(van, "truck", other)
+	truck = Node3D.new(); add_child(truck); truck.position = Vector3(-2.6, 0, -23.9); truck.rotation.y = PI * .5; Build.model(truck, "truck", Mat.baked("truck")); van = Node3D.new(); add_child(van); van.visible = false; var other := Mat.baked("truck").duplicate() as StandardMaterial3D; other.albedo_color = Color(.80, .82, 1.0); Build.model(van, "truck", other).find_child("*load*", true, false).visible = false
+	var pane := StandardMaterial3D.new(); pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pane.albedo_color = Color(.10, .13, .14, .34); pane.roughness = .06; pane.metallic_specular = .8
+	for n: Node3D in [truck, van]:
+		for m: MeshInstance3D in n.find_children("*glass*", "MeshInstance3D", true, false): m.material_override = pane; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var h := Headlamps.new(); h.setup(n, .655, .895, -2.50); beams.append(h)
 	lamp = SpotLight3D.new(); truck.add_child(lamp); lamp.position = Vector3(0, 1.0, -2.5); lamp.rotation.x = -.035; lamp.spot_range = 70.0; lamp.spot_angle = 27.0; lamp.spot_angle_attenuation = .7; lamp.spot_attenuation = .55; lamp.light_color = Color(1.0, .86, .62); lamp.light_specular = .4
-	for s in [-1.0, 1.0]: flares.append(glow(truck, Vector3(s * .56, .92, -2.50), 3.4, Color(1.0, .84, .58), 1.0))

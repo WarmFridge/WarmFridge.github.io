@@ -48,13 +48,16 @@ def ears(P):
     return out + [tuple(ix)]
 
 class Kit:
-    def __init__(s): s.parts, s._m, s._den, s._xf, s._node, s._r = [], np.eye(4), 1., None, 'mesh', np.random.RandomState(1)
+    def __init__(s): s.parts, s._m, s._den, s._xf, s._node, s._r, s.pivot = [], np.eye(4), 1., None, 'mesh', np.random.RandomState(1), {}
     # ---- where the next parts go
     @contextmanager
     def at(s, *m):
         was = s._m
         for q in m: s._m = s._m @ q
         yield s; s._m = was
+    def to(s, *m):
+        """Like at, but until the next end of an at."""
+        for q in m: s._m = s._m @ q
     @contextmanager
     def fine(s, k): was, s._den = s._den, s._den * k; yield s; s._den = was                  # more (or fewer) texels a metre
     @contextmanager
@@ -106,7 +109,13 @@ class Kit:
             n /= L; x = q[1] - q[0]; j = 1
             while np.linalg.norm(x) < 1e-9 and j < b - 1: j += 1; x = q[j] - q[0]
             x /= np.linalg.norm(x); y = np.cross(n, x); t += [(k(i, a_), k(i, b_), k(i, c_)) if e else (k(i, a_), k(i, c_), k(i, b_)) for a_, b_, c_ in ears(np.stack([(q - q[0]) @ x, (q - q[0]) @ y], -1))]
+        if any(caps) or np.allclose(P[0], P[-1]): q = P.reshape(-1, 3) - P.reshape(-1, 3).mean(0); i = np.array(t); flip = np.einsum('ij,ij->i', q[i[:, 0]], np.cross(q[i[:, 1]], q[i[:, 2]])).sum() < 0
         return s.add(P.reshape(-1, 3), t, mat, angle, grain, flip)
+    def trim(s, path, prof, mat, closed=False, angle=40, grain=None):
+        """A moulding along a line in x and y, mitred at the corners. prof: closed outline of (to the left of the way it runs, z)."""
+        P = np.asarray(path, float); n = len(P); e = (np.roll(P, -1, 0) - P); e /= np.maximum(np.linalg.norm(e, axis=1), 1e-9)[:, None]; N = np.stack([-e[:, 1], e[:, 0]], -1); m = N + np.roll(N, 1, 0)
+        if not closed: m[0], m[-1] = 2 * N[0], 2 * N[-2]; N[-1] = N[-2]
+        m = m / np.maximum((m * N).sum(1), .4)[:, None]; r = [[V(*(P[i] + m[i] * a), z) for a, z in prof] for i in range(n)]; return s.loft(r + r[:1] if closed else r, mat, (not closed,) * 2, angle, False, grain)
     def lathe(s, prof, mat, n=24, angle=40, wob=None):
         """(radius, height) from the top down, turned round y: the outside is on the left hand going down. wob(p) moves the points, for dents."""
         a = np.arange(n) / n * 2 * np.pi; P = np.array([[V(max(r, 1e-5) * np.cos(b), y, max(r, 1e-5) * np.sin(b)) for b in a] for r, y in prof]); P = wob(P.reshape(-1, 3)).reshape(P.shape) if wob else P; return s.grid(P, mat, angle, True, True, 1)
@@ -131,8 +140,9 @@ class Kit:
             if head == 'hex': s.loft([[V(r * c * np.cos(a), r * c * np.sin(a), z) for a in np.arange(6) / 6 * 2 * np.pi] for c, z in ((1, -r * .3), (1, r * .55), (.86, r * .7))], mat, (False, True), 40)
             else: s.loft([[V(r * c * np.cos(a), r * c * np.sin(a), z) for a in np.arange(8) / 8 * 2 * np.pi] for c, z in ((1, -r * .2), (.94, r * .26), (.55, r * .55))], mat, (False, True), 70)
     # ---- out
-    def bake(s, name, size=1024, mats=None, rays=40, near=.012, far=None, tone=None):
-        """Writes art/<name>.glb and its textures. near is how wide the worn edges and the dirt in the joints are, in metres."""
+    def bake(s, name, size=1024, mats=None, rays=40, near=.012, far=None, tone=None, floor=None, eyes=None, away=.25, keep=()):
+        """Writes art/<name>.glb and its textures. near is how wide the worn edges and the dirt in the joints are, in metres. floor: the height of the ground it stands on.
+        Triangles that cannot be seen from anywhere are left out (not in the nodes named in keep). eyes: where people look at it from; what is turned away from all of them gets fewer texels."""
         import xatlas
         mats = {**MATS, **(mats or {})}; size = min(size, int(os.environ.get('SMALL', size))); at = xatlas.Atlas()
         for p in s.parts:
@@ -148,14 +158,21 @@ class Kit:
                     r.append(key[h])
                 tn.append(r)
             p['N'], p['V'], p['Q'], p['T'] = np.array(N), v[sv], p['q'][sv], np.array(tn)
-            at.add_mesh((p['V'] * p['den']).astype(np.float32), p['T'].astype(np.uint32), p['N'].astype(np.float32))
+        # everything the rays can hit
+        from embreex import rtcore_scene; from embreex.mesh_construction import TriangleMesh
+        tris = np.concatenate([put(x, p['v'])[p['t']] for p in s.parts for x in p['xf']]); tris = tris if floor is None else np.concatenate([tris, [[V(-1e3, floor, -1e3), V(0, floor, 2e3), V(2e3, floor, -1e3)]]]); sc = rtcore_scene.EmbreeScene(); TriangleMesh(sc, tris.astype(np.float32)); q3 = np.concatenate([p['v'] for p in s.parts]); ext = float((q3.max(0) - q3.min(0)).max()); far = far or min(ext * .35, 1.5)
+        parts, was = [], sum(len(p['t']) * len(p['xf']) for p in s.parts)
+        for p in s.parts:                                                             # leave out what nobody can see, and split off what is turned away
+            open_, near_ = _seen(sc, p, eyes) if p['node'] not in keep else (np.ones(len(p['T']), bool), np.ones(len(p['T']), bool))
+            for k, d in ((open_ & near_, 1.), (open_ & ~near_, away)):
+                if not k.any(): continue
+                ix, tt = np.unique(p['T'][k], return_inverse=True); parts.append({**p, 'V': p['V'][ix], 'N': p['N'][ix], 'Q': p['Q'][ix], 'T': tt.reshape(-1, 3), 'den': p['den'] * d})
+        s.parts = parts
+        for p in s.parts: at.add_mesh((p['V'] * p['den']).astype(np.float32), p['T'].astype(np.uint32), p['N'].astype(np.float32))
         c, o = xatlas.ChartOptions(), xatlas.PackOptions(); c.max_iterations = 1; c.max_cost = 3.0; o.resolution = size; o.padding = max(2, size // 512); o.bilinear = True; at.generate(c, o)
         v, n, q, t, uv, pid, off = [], [], [], [], [], [], 0
         for i, p in enumerate(s.parts): a, b, w = at[i]; a = np.asarray(a); v.append(p['V'][a]); n.append(p['N'][a]); q.append(p['Q'][a]); uv.append(np.asarray(w, float)); t.append(np.asarray(b).astype(int).reshape(-1, 3) + off); pid.append(np.full(len(a), i)); off += len(a)
         v, n, q, t, uv, pid = (np.concatenate(k) for k in (v, n, q, t, uv, pid)); tg = tangents(v, t, uv, n); unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]
-        # everything the rays can hit
-        from embreex import rtcore_scene; from embreex.mesh_construction import TriangleMesh
-        tris = np.concatenate([put(x, p['v'])[p['t']] for p in s.parts for x in p['xf']]); sc = rtcore_scene.EmbreeScene(); TriangleMesh(sc, tris.astype(np.float32)); ext = float((tris.reshape(-1, 3).max(0) - tris.reshape(-1, 3).min(0)).max()); far = far or min(ext * .35, 1.5)
         first = np.array([p['xf'][0] for p in s.parts]); wv = np.einsum('nij,nj->ni', first[pid][:, :3, :3], v) + first[pid][:, :3, 3]; wn = unit(np.einsum('nij,nj->ni', first[pid][:, :3, :3], n))
         half = max(size // 2, 256); tri, bar = _raster(uv * half, t, half); m = tri >= 0; ti, b = t[tri[m]], bar[m][..., None]; got = _shine(sc, (wv[ti] * b).sum(1), unit((wn[ti] * b).sum(1)), rays, near, far); maps = []; w = np.maximum(gaussian_filter(m.astype(float), .8), 1e-6); ix = distance_transform_edt(~m, return_distances=False, return_indices=True)
         for k in got: im = np.zeros((half, half)); im[m] = k; maps.append(np.where(m, gaussian_filter(im, .8) / w, 0)[ix[0], ix[1]])
@@ -169,16 +186,16 @@ class Kit:
             for lot in np.array_split(np.nonzero(k)[0], max(1, k.sum() // 400000)):
                 if not len(lot): continue
                 pi = part[lot]; spot = lambda d=0.: Spot(q=Q[lot] + (np.einsum('nij,ni->nj', J[pi], d * e) if np.ndim(d) else 0), w=P[lot] + d * e, n=N[lot], ao=ao[lot], cav=cav[lot], edge=edge[lot], seed=seeds[pi], half=halves[pi]); C[lot], Ro[lot], Me[lot] = ma[0](spot())
-                h0 = ma[1](spot()); Nn[lot, 0] = -(ma[1](spot(T0[lot])) - h0) / e; Nn[lot, 1] = -(ma[1](spot(B0[lot])) - h0) / e
+                ma = ma if ma[1] else (ma[0], lambda g: np.zeros(len(g.q))); h0 = ma[1](spot()); Nn[lot, 0] = -(ma[1](spot(T0[lot])) - h0) / e; Nn[lot, 1] = -(ma[1](spot(B0[lot])) - h0) / e
         Nn[:, :2] = clamp(Nn[:, :2], -1.6, 1.6); Nn = unit(Nn); C = tone(C, P, N, ao) if tone else C; ix = distance_transform_edt(~m, return_distances=False, return_indices=True)
         def tex(vals, ch): im = np.zeros((size, size, ch), np.float32); im[m] = vals; return im[ix[0], ix[1]]
-        os.makedirs(OUT, exist_ok=True); save_png(os.path.join(OUT, name + '_a.png'), tex(C, 3)); save_png(os.path.join(OUT, name + '_n.png'), tex(Nn * .5 + .5, 3)); save_png(os.path.join(OUT, name + '_r.png'), tex(np.stack([ao, Ro, Me], -1), 3)); out = {}
+        os.makedirs(OUT, exist_ok=True); save_png(os.path.join(OUT, name + '_a.png'), tex(C, 3)); save_png(os.path.join(OUT, name + '_n.png'), tex(Nn * .5 + .5, 3)); save_png(os.path.join(OUT, name + '_r.png'), _small(tex(np.stack([ao, Ro, Me], -1), 3))); out = {}
         for i, p in enumerate(s.parts):
             k = pid == i; tt = t[k[t[:, 0]]] - np.nonzero(k)[0][0]
             for x in p['xf']: A = x[:3, :3]; fl = np.linalg.det(A) < 0; out.setdefault(p['node'], []).append((put(x, v[k]), tt[:, ::-1] if fl else tt, unit(n[k] @ np.linalg.inv(A)), np.c_[unit(tg[k][:, :3] @ A.T), tg[k][:, 3:] * (-1 if fl else 1)], uv[k]))
         nodes = []
         for nm, L in out.items(): o_ = np.cumsum([0] + [len(l[0]) for l in L]); nodes.append((nm, np.concatenate([l[0] for l in L]), np.concatenate([l[1] + a for l, a in zip(L, o_)]), *(np.concatenate([l[j] for l in L]) for j in (2, 3, 4))))
-        write(name, nodes); print(f'{name}: {sum(len(k[1]) for k in nodes)} verts, {sum(len(k[2]) for k in nodes)} tris, {len(s.parts)} parts, {size}px, {100 * m.mean():.0f}% used, {texel * 1000:.1f} mm a texel' + ''.join(f'\n    {k[0]}: {len(k[2])} tris' for k in nodes if len(nodes) > 1), flush=True)
+        write(name, nodes, s.pivot); print(f'{name}: {sum(len(k[1]) for k in nodes)} verts, {sum(len(k[2]) for k in nodes)} tris, {len(s.parts)} parts, {was} tris before the hidden ones went, {size}px, {100 * m.mean():.0f}% used, {texel * 1000:.1f} mm a texel' + ''.join(f'\n    {k[0]}: {len(k[2])} tris' for k in nodes if len(nodes) > 1), flush=True)
 
 class Spot:
     """What a material knows about each place: q in the part's own axes (z along the grain), w in the prop, normal, occlusion, open joints, worn edges."""
@@ -200,6 +217,20 @@ def _raster(P, t, size):
                 if d > best[y, x]: best[y, x] = d; tri[y, x] = i; bar[y, x, 0], bar[y, x, 1], bar[y, x, 2] = l0, l1, l2
     return tri, bar
 
+def _small(a): a = np.asarray(a); n = a.shape[0] // 2; return a.reshape(n, 2, n, 2, -1).mean((1, 3)).astype(a.dtype)          # roughness and metal do with half the size
+
+def _seen(sc, p, eyes):
+    """For each triangle: can it be seen from outside at all, and can one of the eyes see it?"""
+    t = p['T']; n = len(t); out, near = np.zeros(n, bool), np.zeros(n, bool); f32 = lambda q: np.ascontiguousarray(q, np.float32); W = np.array([(1/3, 1/3, 1/3), (.86, .07, .07), (.07, .86, .07), (.07, .07, .86), (.48, .48, .04), (.04, .48, .48), (.48, .04, .48)])
+    for x in p['xf']:
+        v = put(x, p['V']); A = v[t]; N = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * np.sign(np.linalg.det(x[:3, :3])); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-14)[:, None]; P = np.einsum('ki,nij->nkj', W, A).reshape(-1, 3) + np.repeat(N, len(W), 0) * 1.5e-3; M = np.repeat(N, len(W), 0); X = np.cross(M, np.where(np.abs(M[:, :1]) < .8, V(1, 0, 0), V(0, 1, 0))); X /= np.linalg.norm(X, axis=1)[:, None]; Y = np.cross(M, X); ph = np.random.RandomState(2).rand(len(P)) * 6.283
+        go = lambda O, D, L: np.asarray(sc.run(f32(O), f32(D), dists=np.full(len(O), L, np.float32), query='DISTANCE'))
+        for i in range(48): u = (i + .5) / 48; w = ph + i * 2.39996; r = np.sqrt(u) * .995; D = X * (r * np.cos(w))[:, None] + Y * (r * np.sin(w))[:, None] + M * np.sqrt(1 - r * r); out |= (go(P, D, 500.) > 499).reshape(n, -1).any(1)
+        if eyes is None: near[:] = True
+        else:
+            for e in np.asarray(eyes, float): D = e - P; L = np.linalg.norm(D, axis=1); D /= L[:, None]; k = (D * M).sum(1) > .01; o = np.zeros(len(P), bool); o[k] = np.asarray(sc.run(f32(P[k]), f32(D[k]), dists=np.full(k.sum(), 1e4, np.float32), query='DISTANCE')) > L[k] * .999 if k.any() else False; near |= o.reshape(n, -1).any(1)
+    return out | (near if eyes is not None else False), near
+
 def _shine(sc, P, N, rays, near, far):
     """Occlusion, open joints (1 open, 0 deep in a corner) and exposed edges (0 to 1), for each place."""
     n = len(P); a, c, e = np.zeros(n), np.zeros(n), np.zeros(n); X = np.cross(N, np.where(np.abs(N[:, :1]) < .8, V(1, 0, 0), V(0, 1, 0))); X /= np.linalg.norm(X, axis=1)[:, None]; Y = np.cross(N, X); ph = np.random.RandomState(0).rand(n) * 2 * np.pi; f32 = lambda q: np.ascontiguousarray(q, np.float32)
@@ -208,8 +239,8 @@ def _shine(sc, P, N, rays, near, far):
     for i in range(16): u = (i + .5) / 16; w = ph + i * 2.39996; r = np.sqrt(u); D = X * (r * np.cos(w))[:, None] + Y * (r * np.sin(w))[:, None] - N * np.sqrt(1 - u); e += np.minimum(go(P - N * 2e-4, D, near * 2) / near, 1)
     return a / rays, c / rays, clamp(1 - e / 16, 0, 1)
 
-def write(name, nodes):
-    """nodes: (name, vertices, triangles, normals, tangents, uv)"""
+def write(name, nodes, pivot={}):
+    """nodes: (name, vertices, triangles, normals, tangents, uv). pivot: where a node has its origin."""
     buf, views, acc = b'', [], []
     def put_(a, comp, typ, target, mm=False):
         nonlocal buf; buf += b'\0' * (-len(buf) % 4); views.append({'buffer': 0, 'byteOffset': len(buf), 'byteLength': a.nbytes, 'target': target}); buf += a.tobytes(); d = {'bufferView': len(views) - 1, 'componentType': comp, 'count': len(a), 'type': typ}
@@ -217,8 +248,8 @@ def write(name, nodes):
         acc.append(d); return len(acc) - 1
     g = {'asset': {'version': '2.0', 'generator': 'hard.py'}, 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': [], 'meshes': []}
     for i, (nm, v, t, n, tg, uv) in enumerate(nodes):
-        big = len(v) > 65535; at = {'POSITION': put_(v.astype(np.float32), 5126, 'VEC3', 34962, True), 'NORMAL': put_(n.astype(np.float32), 5126, 'VEC3', 34962), 'TANGENT': put_(tg.astype(np.float32), 5126, 'VEC4', 34962), 'TEXCOORD_0': put_(uv.astype(np.float32), 5126, 'VEC2', 34962)}
-        g['meshes'].append({'name': nm, 'primitives': [{'attributes': at, 'indices': put_(t.astype(np.uint32 if big else np.uint16).reshape(-1), 5125 if big else 5123, 'SCALAR', 34963)}]}); g['nodes'].append({'name': nm, 'mesh': i})
+        v = v - pivot.get(nm, np.zeros(3)); big = len(v) > 65535; at = {'POSITION': put_(v.astype(np.float32), 5126, 'VEC3', 34962, True), 'NORMAL': put_(n.astype(np.float32), 5126, 'VEC3', 34962), 'TANGENT': put_(tg.astype(np.float32), 5126, 'VEC4', 34962), 'TEXCOORD_0': put_(uv.astype(np.float32), 5126, 'VEC2', 34962)}
+        g['meshes'].append({'name': nm, 'primitives': [{'attributes': at, 'indices': put_(t.astype(np.uint32 if big else np.uint16).reshape(-1), 5125 if big else 5123, 'SCALAR', 34963)}]}); g['nodes'].append({'name': nm, 'mesh': i, **({'translation': [float(x) for x in pivot[nm]]} if nm in pivot else {})})
     g.update(accessors=acc, bufferViews=views, buffers=[{'byteLength': len(buf)}]); js = json.dumps(g, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); buf += b'\0' * (-len(buf) % 4)
     with open(os.path.join(OUT, name + '.glb'), 'wb') as fh: fh.write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(buf)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(buf), b'BIN\0') + buf)
 
@@ -291,4 +322,33 @@ def enamel(tone=(.55, .55, .50), chip=.35):
     def m(g, d=0.): p = _o(g); return step(.60 - d, .625 - d, 1.0 * chip * g.edge + .42 * fbm(p * 62, 3) + .34 * fbm(p * 11 + 4, 2) + .16 * chip)
     def c(g): p = _o(g); C = tone * (.90 + .18 * fbm(p * 9, 3))[:, None]; C = mix(C, (.27, .13, .055), m(g, .025) * .8); C = mix(C, (.035, .030, .028), m(g)); C, r = _grime(g, C, .22 + .5 * m(g, .03), .75); return C, clamp(r, .1, 1), np.zeros(len(p))
     return c, lambda g: -.0007 * m(g)
+def shingle(tone=(.235, .215, .195), wide=.19, moss=.4, gap=.05):
+    """One course of wooden shingles or slates, told apart along the grain."""
+    tone = np.asarray(tone, float)
+    def cell(g): x = g.q[:, 2] / wide + g.seed * 37; x = x + .22 * np.sin(np.floor(x) * 12.9 + g.seed * 78); i = np.floor(x); h = np.sin(i * 127.1 + np.floor(g.seed * 999) * 31.7) * 43758.5; return x - i, h - np.floor(h)
+    def c(g):
+        f, h = cell(g); p = _o(g); C = tone * (.55 + .75 * h + .5 * (fbm(p * V(60, 60, 9), 3) - .5))[:, None]; C = mix(C, C * V(1.18, 1.0, .80), step(.6, .9, h) * .7); C = mix(C, (.030, .027, .024), step(gap, gap * .4, np.minimum(f, 1 - f)) * .9); k = moss * step(.50, .78, fbm(g.w * 1.7 + 3, 4) + .22 * (h - .5)); C = mix(C, (.15, .155, .075), k * .8); C, r = _grime(g, C, .84 + .1 * (h - .5), .7); return C, clamp(r, .3, 1), np.zeros(len(p))
+    return c, lambda g: .006 * cell(g)[1] - .010 * step(gap, gap * .3, np.minimum(cell(g)[0], 1 - cell(g)[0])) + .0015 * fbm(_o(g) * V(90, 90, 14), 2)
+def pane(tone=(.055, .065, .075), dust=.5):
+    """Window glass with nothing lit behind it."""
+    tone = np.asarray(tone, float)
+    def c(g): p = _o(g); a = fbm(p * V(3, 3, 1.2), 3); C = tone * (.5 + 1.1 * a)[:, None]; d = clamp(dust * (.25 + .9 * (fbm(p * 11, 4) - .45) + 1.6 * (1 - g.cav)), 0, .8); C = mix(C, (.21, .19, .16), d); return C, clamp(.07 + .9 * d, .05, 1), np.zeros(len(p))
+    return c, lambda g: .0012 * fbm(_o(g) * 5, 2)
+def image(img, rough=.7, age=.5, metal=0., turn=0., cover=1.):
+    """A print: on the face of a box (grain up, facing z), or wrapped round a turned part. img: a picture, or a size and a drawing function."""
+    if isinstance(img, tuple):
+        from PIL import Image, ImageDraw
+        W, H, f = img; im = Image.new('RGB', (W, H), (226, 214, 186)); f(im, ImageDraw.Draw(im)); img = im
+    A = np.asarray(img.convert('RGB'), float) / 255.
+    def c(g):
+        r = np.hypot(g.q[:, 0], g.q[:, 1]); flat_ = g.half[:, 0] < g.half[:, 1] * .3; u = np.where(flat_, g.q[:, 1] / g.half[:, 1] * .5 + .5, (np.arctan2(g.q[:, 1], g.q[:, 0]) / 6.2832 * cover + .5 + turn) % 1.); v = .5 - g.q[:, 2] / g.half[:, 2] * .5
+        x, y = clamp(u * A.shape[1] - .5, 0, A.shape[1] - 1), clamp(v * A.shape[0] - .5, 0, A.shape[0] - 1); C = np.stack([map_coordinates(A[..., k], [y, x], order=1) for k in range(3)], -1)
+        p = _o(g); a = fbm(p * 14, 4); b = fbm(p * 60, 3); C = mix(C, C * V(.80, .70, .50), age * (.3 + .7 * a)); C = C * (1 - age * .35 * step(.55, .75, b))[:, None]; w = step(.45, .9, g.edge) * age; C = mix(C, C * .5 + .30, w * .6); C, ro = _grime(g, C, np.full(len(p), rough), .6 + age * .5); return C, ro, np.full(len(p), metal)
+    return c, None
+def letters(size, bold=True, kind='Serif'):
+    from PIL import ImageFont
+    return ImageFont.truetype(f"/usr/share/fonts/truetype/liberation/Liberation{kind}-{'Bold' if bold else 'Regular'}.ttf", size)
+def write_lines(d, W, lines, ink=(40, 32, 26)):
+    """[(y, text, size)] in the middle of a print."""
+    for y, tx, z, *k in lines: d.text((W / 2, y), tx, fill=k[0] if k else ink, font=letters(z, True, k[1] if len(k) > 1 else 'Serif'), anchor='mm')
 MATS = dict(brass=brass(), iron=iron(), rusty=iron(rust=.8), chrome=chrome(), tin=tin(), rubber=rubber(), wood=wood(), oak=wood((.215, .140, .082), (.075, .046, .027), wear=.35), grey_wood=wood((.30, .25, .19), (.12, .095, .07), grey=.7, crack=.9), stone=stone(), soot=flat((.022, .020, .018), .96), black=flat((.02, .02, .022), .8))
