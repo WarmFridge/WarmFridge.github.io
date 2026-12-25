@@ -1,6 +1,6 @@
 # Hole in One (tiny holes)
 
-Sitting down, about nine minutes. Room two of the same clinic, on the same evening. *The Eye of the Needle* is going on behind the wall on your right, and you can hear it.
+Sitting down, about six minutes. Room two of the same clinic, on the same evening. *The Eye of the Needle* is going on behind the wall on your right, and you can hear it.
 
 **What it is about.** Not holes as such: holes in skin, in clusters, with something in them, and the skin is yours. What is written about this fear says that it is disgust more than fright, that it is worst on human skin, and that it is most likely an old alarm for things that live in us. So it itches, it spreads where you touch it, and nobody else will touch it.
 

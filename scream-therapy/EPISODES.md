@@ -12,7 +12,7 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 | 6 | Bugs | **No Vacancy.** The last room in a dirty motel: first the kitchen, then the bathroom. You walk around for this one. See below. | Later |
 | 7 | Snakes | **Don't Let It Rattle You.** You wake up in a tent. Something heavy is in the sleeping bag with you, and you must not move. | Undecided |
 | 8 | Birds | **Birds of a Feather...** Standing in for a scarecrow, arms out, in a field at dusk. Then a stone hut with two windows. See below. | No |
-| 9 | Trypophobia | **Hole in One.** The skin clinic, the room next to the eye clinic. A magnifier, tweezers, and your own hand. | Undecided |
+| 9 | Trypophobia | **Hole in One.** The skin clinic, the room next to the eye clinic. A magnifier, tweezers, and your own hand. See below. | No |
 | 10 | Thalassophobia | **Out of Your Depth.** A rowing boat, a flat blue sea, and a friend on the radio. See below. | No |
 | 11 | Nyctophobia | **Meet Your Match.** A power cut, seven matches, and somebody who only moves while they are out. | Undecided |
 | 13 | Storms | **It Never Rains...** A thunderstorm, a flood and a hurricane, one growing out of the other. After 4, 9 and 11. See below. | Undecided |
@@ -21,11 +21,13 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 
 **12, being watched.** You are watching television in your living room. Small things are not where you left them. By the end you understand that someone has been living in the house the whole time.
 
-Finished so far: numbers 1, 2, 4, 6, 8 and 10. Next are 9 and 11.
+Finished so far: numbers 1, 2, 4, 6, 8, 9 and 10. Next is 11.
 
 **2, heights.** The lift takes you up, you change the first lamp, and the lift dies. The man on the radio is always about to have it fixed. The second lamp is at the very tip, so you hang the bulb on your hip and climb the bars, one hand after the other: any bar you can reach will do, you cannot fall while you climb, and letting go only leaves you hanging on your strap. Halfway you move your hook from the lift to the mast, and then the lift goes down without you. The mast sways the whole time and the rain gets harsh. The stays go one by one, and the whole mast goes.
 
 **4, needles.** You are strapped down by the hand, and somebody very polite cannot find the vein. He goes through it, drops the needle, wipes it, snaps it off and has to fetch the rest out. Then your chin goes on the rest and the lids are clipped. Small things have been wrong from the start: a photograph, a coat, a buzzer next door. The man in the mask is not the doctor. Everything in order, and what gives it away, is in `episodes/eye_of_the_needle/STORY.md`. Do not read it before you have played it.
+
+**9, tiny holes.** You have brought something to the doctor in a matchbox. She lays your hand under a magnifier, and you draw a ring round the place yourself. It spreads where you scratch it. She is called away next door, the lights go out, and you have a pair of tweezers. What she saw, and what you see, are not the same thing, and she is not as well as she looks either. Everything in order in [its story](episodes/hole_in_one/STORY.md).
 
 **6, bugs.** The telephone rings. While you listen, something goes into the ear with the telephone at it, through your head, and flies off out of the other. The caller mentions the wallpaper, and there is a loose corner. Behind it is where they live. In the bathroom the tap and the shower cough before the water comes, and it is not only water. They come up the toilet too. Last is the washbasin: the small ones scatter up the walls to get away from what is coming up the drain.
 

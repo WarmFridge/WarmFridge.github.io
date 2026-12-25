@@ -1,5 +1,5 @@
 extends Episode
-## HOLE IN ONE. Trypophobia, about eight minutes, sitting down.
+## HOLE IN ONE. Trypophobia, about six minutes, sitting down.
 ##
 ## Room two of the clinic, on the evening of The Eye of the Needle, which goes on behind the wall on your right. You have brought some in a matchbox.
 ## There is nothing on your hand. Dr. Pell knows that as soon as she slides the box open, and never once says that she can see them.
