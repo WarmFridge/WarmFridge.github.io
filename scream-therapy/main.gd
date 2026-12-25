@@ -43,15 +43,15 @@ func _ready() -> void:
 	which = int(args.get("episode", "0"))
 	if args.has("again"): _first = false
 	if args.has("from") or args.has("play"): _start(args.get("from", ""))
-	else: _show_room()
+	else: Needs.fetch("menu"); _show_room()
 
 func _show_room() -> void:
 	p.limits = AABB(); p.pulse = 0.0; p.breathing = false
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP)
-	p.lids(1.0); p.glare(0.0); p.beam(Vector3.ZERO, 0.0); p.dark(1.0); p.rearm(); _step = MENU; await loading.come()
+	p.lids(1.0); p.glare(0.0); p.beam(Vector3.ZERO, 0.0); p.dark(1.0); p.rearm(); _step = MENU; await loading.come(); await Needs.ready(get_tree())
 	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES); room.chosen.connect(_chosen)
 	if Snd.trace: print("ROOM at %d ms" % Time.get_ticks_msec())
-	await Warm.scene(room, p)
+	await Warm.scene(room, p); Needs.drop()
 	var t := 0.0
 	while _first and p.xr and not p.awake and t < 20.0: await get_tree().process_frame; t += get_process_delta_time()          # wait until you have it on
 	await loading.away()
@@ -138,7 +138,7 @@ func _end(sec: float) -> void:
 	if episode == null: return
 	var e := episode; episode = null
 	p.tween_dark(0.0, 1.0, minf(sec, .35)); p.pulse = 0.0; p.breathing = false
-	Snd.stop_all(sec)
+	Snd.stop_all(sec); Needs.fetch("menu")
 	await get_tree().create_timer(sec + .4).timeout
 	for h in p.hands: h.reset()
 	e.queue_free(); Snd.muffle(20000.0)

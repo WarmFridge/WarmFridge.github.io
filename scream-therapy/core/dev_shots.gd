@@ -65,7 +65,8 @@ func setup(player: Player, a: Dictionary) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	if needs and get_parent().episode and Engine.get_process_frames() > 40: needs = false; for f in Needs.of(get_parent().episode): print("NEEDS ", f)
+	var scene: Node = get_parent().episode if get_parent().episode else get_parent().room
+	if needs and scene and _t > 1.0: needs = false; for f in Needs.of(scene): print("NEEDS ", f)
 	if opening >= 0:
 		var r: WindowRoom = get_parent().room; p.flat_look = look[0]
 		if r == null or r._t < 1.5: _t = 0.0; return
