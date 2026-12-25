@@ -48,7 +48,7 @@ var _swarms := {}                        # name -> array of materials
 var _loops := {}
 var _phone := 0                          # 0 on the wall, 1 in your hand, 2 let go of
 var _ringing := false
-var _have := {}                          # hand -> [node, transform in the hand]
+var _have := {}                          # the hands that have the phone
 var _off := .19                          # how much of the wallpaper has come away
 var _end := Vector3(0, -.24, .10)
 var _pulled := false
@@ -542,7 +542,7 @@ func _in_the_hand(dt: float) -> void:
 			var close: bool = _call and minf(handset.global_position.distance_to(_ear_spot(1.0)), handset.global_position.distance_to(_ear_spot(-1.0))) < .32; _held += dt
 			if h.holding():
 				# It settles across the palm, as a phone does: the ear end by your thumb, both cups looking out of the hand.
-				_lost = 0.0; _settle = minf(_settle + dt / .16, 1.0); var held: Transform3D = _have[h]; handset.global_transform = Transform3D(h.turned(), h.grip()) * held.interpolate_with(_across(h), smoothstep(0.0, 1.0, _settle))
+				_lost = 0.0; Grasp.settle(handset, h.carry() * Grasp.hold("phone", h.left), dt)
 				if close or _call and _held > 3.5: _to_the_ear(h)
 			elif not h.seen and close: _to_the_ear(h)                              # the headset cannot see a hand beside your head
 			elif not h.seen and _lost < .4: _lost += dt
@@ -552,8 +552,10 @@ func _in_the_hand(dt: float) -> void:
 			if _phone == 0: Snd.play("phone_up", PHONE, 0.0)
 			_phone = 1
 
-func _take(h: Hand) -> void: _have[h] = Transform3D(h.turned(), h.grip()).affine_inverse() * handset.global_transform.orthonormalized(); h.buzz(.4, .05); _settle = 0.0; _lost = 0.0
-func _drop_phone() -> void: _have.clear(); _stuck = 0.0; _phone = 2; Snd.play("phone_drop", handset, -4.0); _fall_v = Vector3.ZERO
+func _take(h: Hand) -> void: _have[h] = true; Grasp.taken(handset, h, "phone"); h.buzz(.4, .05); _lost = 0.0
+func _drop_phone() -> void:
+	for h: Hand in _have: h.clasp = PackedVector3Array()
+	_have.clear(); _stuck = 0.0; _phone = 2; Snd.play("phone_drop", handset, -4.0); _fall_v = Vector3.ZERO
 
 func _to_the_ear(h: Hand) -> void:
 	var cam: Transform3D = p.cam.global_transform.orthonormalized(); var x: float = (cam.affine_inverse() * h.grip()).x
@@ -571,11 +573,6 @@ func _on_the_ear(dt: float) -> void:
 		if not h.seen or off < .14: continue
 		if h.holding() and off < .30: _stuck = 0.0; _take(h)
 		else: _drop_phone()
-
-## Where the handset sits in a closed hand, seen from the hand.
-func _across(h: Hand) -> Transform3D:
-	var up: Vector3 = (h.shown[6] - h.shown[21]).normalized(); var out := h.palm_normal(); out = (out - up * out.dot(up)).normalized(); var b := Basis(up.cross(out), up, out)
-	return Transform3D(h.turned(), h.grip()).affine_inverse() * Transform3D(b, h.grip() + b * Vector3(0, 0, .024))
 
 ## Is a hand near a rod through c, reaching half to either side?
 func _reaches(h: Hand, c: Vector3, half: Vector3, r: float) -> bool:

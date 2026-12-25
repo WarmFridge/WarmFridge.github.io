@@ -409,7 +409,7 @@ func _flip(to: int, change: Callable) -> void:
 	fill.light_color = Color(.70, .86, .62) if to == 1 else Color(.78, .88, .95); await wait(.10); p.tween_dark(1.0, 0.0, .10); await wait(.2)
 
 func _lay_out(n: int) -> void: syringe.visible = n == 2; cap.visible = n == 2; cloth.visible = n == 0
-func _coat(on: bool) -> void: nurse_mat.albedo_color = Color(.12, .13, .19) if on else Color(.80, .90, 1.0)
+func _coat(on: bool) -> void: nurse_mat.albedo_color = Color(.12, .13, .19) if on else Color(.80, .90, 1.0); nurse.dye(nurse_mat.albedo_color)
 func _door(v: float) -> void: for d in door: d.rotation.y = v
 func _bead() -> void: tween(.5, func(v): bead.scale = Vector3.ONE * maxf(v, .01), 0.0, 1.0); bead.visible = true
 var _only := -1
@@ -525,7 +525,7 @@ func _spurt(on: bool) -> void:
 	jet.set_shader_parameter("on_from", _now); jet.set_shader_parameter("on_to", 1e6); _loops["spurt"] = Snd.play("e_spurt_loop", strap, 2.0)
 	for i in 9: get_tree().create_timer(.15 + i * .5).timeout.connect(func(): Snd.play("e_splat%d" % (i % 3), doctor, -3.0 - .5 * i); _tied.buzz(.5, .08))
 func _bloody(v: float) -> void:
-	apron.set_shader_parameter("amount", v); doctor._skin.set_shader_parameter("spatter", v * .62); mess.visible = v > .01; mess.multimesh.visible_instance_count = int(v * mess.multimesh.instance_count)
+	apron.set_shader_parameter("amount", v); doctor.stain(v * .7, v); doctor._skin.set_shader_parameter("spatter", v * .62); mess.visible = v > .01; mess.multimesh.visible_instance_count = int(v * mess.multimesh.instance_count)
 
 func _blood(dt: float) -> void:
 	if not strap.visible and not wings.visible: return
@@ -773,7 +773,7 @@ func _people() -> void:
 	doctor = Person.new(); add_child(doctor); doctor.setup("head_c", Color(.60, .45, .38), Color(.24, .32, .36)); nurse = Person.new(); add_child(nurse); nurse.setup("head_d", Color(.36, .23, .165), Color(.10, .055, .028))
 	for e in doctor._eyes: ((e as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("cloud", .85)
 	for q in [[doctor, Color(.74, .72, .62)], [nurse, Color(.80, .90, 1.0)]]:
-		var m := Mat.baked("gown", .4).duplicate() as StandardMaterial3D; m.albedo_color = q[1]
+		var m := Mat.baked("gown", .4).duplicate() as StandardMaterial3D; m.albedo_color = q[1]; (q[0] as Person).dye(q[1])
 		for b: MeshInstance3D in q[0]._s.find_children("*", "MeshInstance3D", true, false) + ([] if not q[0]._s.get_parent() is MeshInstance3D else [q[0]._s.get_parent()]): b.material_override = m
 		if q[0] == nurse: nurse_mat = m
 	var ap: Node3D = load("res://art/apron.glb").instantiate(); apron = ShaderMaterial.new(); apron.shader = load("res://episodes/eye_of_the_needle/apron.gdshader"); for k in [["skin", "a"], ["bumps", "n"], ["orm", "r"]]: apron.set_shader_parameter(k[0], load("res://art/apron_%s.png" % k[1]))

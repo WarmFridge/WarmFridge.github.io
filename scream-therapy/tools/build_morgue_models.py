@@ -344,7 +344,7 @@ def head_b(): head('head_b', 0.12, 9.0, [.105, .070, .055], [.640, .435, .335])
 def head_c(): head('head_c', 1.25, 4.0, [.62, .60, .56], [.700, .520, .440])          # Dr. Amory
 def head_d(): head('head_d', 0.40, 6.5, [.060, .042, .036], [.455, .290, .205])          # Nurse Bell
 
-# Surgical gown with gloved hands. T-pose, 1.78 m, facing +z. Colour: y = glove.
+# Surgical gown with gloved hands, and no sleeves: those are real cloth, tools/build_sleeves.py. T-pose, 1.78 m, facing +z.
 SH, EL, WR = (0.185, 1.445, -0.02), (0.462, 1.445, -0.025), (0.715, 1.445, -0.015)
 def to_hand(q): return np.stack([-(q[..., 2] - WR[2]), q[..., 1] - WR[1], -(q[..., 0] - WR[0])], -1)
 def from_hand(j): return (WR[0] - j[2], WR[1] + j[1], WR[2] - j[0])
@@ -370,10 +370,12 @@ def gown_sdf(p):
     return smax(d - neckband - cuff, .42 - y, .01)
 
 def gown():
-    glove = lambda p: hand_sdf(to_hand(np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)), True)
+    def glove(p):                                                  # pulled up over the cuff of the sleeve (tools/build_sleeves.py), with a rolled edge
+        q = to_hand(np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)); s = clamp((q[..., 2] - .030) / .035, 0, 1)
+        return smax(hand_sdf(q, True) - .0026 * s * s * (3 - 2 * s), q[..., 2] - .0785, .0015)
     shells = []
-    for k, f, lo, hi, st, tgt in [(0, gown_sdf, (-.30, .40, -.26), (.30, 1.58, .28), .0085, 7000), (0, gown_sdf, (.29, 1.34, -.13), (.76, 1.55, .10), .0052, 3400), (0, gown_sdf, (-.76, 1.34, -.13), (-.29, 1.55, .10), .0052, 3400),
-                                  (1, glove, (.64, 1.38, -.09), (.94, 1.50, .09), .0021, 4200), (1, glove, (-.94, 1.38, -.09), (-.64, 1.50, .09), .0021, 4200)]:
+    for k, f, lo, hi, st, tgt in [(0, gown_sdf, (-.214, .40, -.26), (.214, 1.58, .28), .0085, 7000),
+                                  (1, glove, (.630, 1.38, -.09), (.94, 1.50, .09), .0021, 4200), (1, glove, (-.94, 1.38, -.09), (-.630, 1.50, .09), .0021, 4200)]:
         v, t = mesh_region(f, lo, hi, st, tgt)
         t, n = orient(f, v, t); shells.append((k, f, v, t, n))
     b = []
@@ -402,13 +404,32 @@ def gown():
         g *= (1 - .35 * seam)[:, None]
         l = np.tile([.735, .705, .640], (len(p), 1)) * (.88 + .24 * fbm(p * 60, 3))[:, None]
         l = mix(l, [.56, .45, .38], clamp(.75 - ao, 0, 1) * .8)
-        k = sh >= 3
+        k = sh >= 1
         c = np.where(k[:, None], l, g); r = np.where(k, .38, .90)
         return c * (.36 + .64 * ao)[:, None], r
     def fine(p, k):
         if k == 1: return (noise(p * 420) - .5) * .00022
         return (noise(p * V(90, 45, 90)) - .5) * .0030 + (noise(p * V(210, 100, 210)) - .5) * .0010
     bake('gown', shells, 2048, paint, fine, b, .034, 1.0, weights, detail=2.0)
+    tuck()
+
+def tuck():
+    """The edge of each arm hole goes in under the sleeve that is sewn over it, and where the box cut a nick in the skirt it is drawn shut. Changes art/gown.glb where it lies, once."""
+    import json, struct
+    from sculpt import OUT
+    f = os.path.join(OUT, 'gown.glb'); b = bytearray(open(f, 'rb').read()); L = struct.unpack('<I', b[12:16])[0]; j = json.loads(bytes(b[20:20 + L])); off = 28 + L
+    def acc(i, k, ty):
+        a = j['accessors'][i]; return np.frombuffer(b, ty, a['count'] * k, off + j['bufferViews'][a['bufferView']].get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, k)
+    pr = j['meshes'][0]['primitives'][0]; v = acc(pr['attributes']['POSITION'], 3, np.float32); ia = j['accessors'][pr['indices']]; t = acc(pr['indices'], 1, {5123: np.uint16, 5125: np.uint32}[ia['componentType']]).reshape(-1, 3).astype(int)
+    if j.get('extras', {}).get('tucked') or np.abs(v[(np.abs(v[:, 0]) < .23) & (v[:, 1] > 1.3), 0]).max() < .2135: print('already tucked'); return
+    _, inv = np.unique(np.round(v * 1e5).astype(int), axis=0, return_inverse=True); inv = inv.ravel(); T = inv[t]; e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1); u, c = np.unique(e, axis=0, return_counts=True); q = v.copy()
+    cut = np.isin(inv, np.unique(u[c == 1])) & (np.abs(v[:, 0]) < .23) & (v[:, 1] < 1.3)
+    for s in (1, -1):
+        k = cut & (v[:, 0] * s > 0)
+        if k.any(): q[k] = v[k].mean(0)
+        y, z = v[:, 1] - SH[1], v[:, 2] - SH[2]; r = np.hypot(y, z); x = np.clip((v[:, 0] * s - (SH[0] + .007)) / .020, 0, 1); near = (v[:, 0] * s > 0) & (np.abs(v[:, 0]) < .23) & (v[:, 1] > 1.3) & (r < .12); g = np.where(near, 1 - .024 * x * x * (3 - 2 * x) / np.maximum(r, .02), 1.0); q[:, 1] += y * (g - 1); q[:, 2] += z * (g - 1)
+        q[near, 0] = np.where(np.abs(v[near, 0]) > .213, s * .213, v[near, 0])
+    v[:] = q; open(f, 'wb').write(b); print('tucked', int(cut.sum()), 'points of a nick closed')
 
 # An apron for a man who expects to be splashed: the front of the gown, a little further out, with the same bones. Its outline is in the picture.
 def apron():

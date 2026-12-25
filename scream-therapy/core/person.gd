@@ -26,6 +26,14 @@ var key_r := 0.0
 var elbow_out := 0.35
 var rest_later := false                  # let the arms hang
 
+## What they wear: the gown, and the two sleeves with the cloth that really folds.
+var gown: MeshInstance3D
+var sleeves := {}
+var _sleeve := {}
+func dye(c: Color) -> void: for k in _sleeve: _sleeve[k].set_shader_parameter("tint", c)
+## Blood on the sleeves: how much of it is spattered, and how far it has run.
+func stain(spatter: float, run: float) -> void: for k in _sleeve: _sleeve[k].set_shader_parameter("spatter", spatter); _sleeve[k].set_shader_parameter("run", run)
+
 var _s: Skeleton3D
 var _b := {}
 var _rest := {}
@@ -43,7 +51,12 @@ func setup(head_id: String, skin: Color, iris: Color, glasses := false) -> void:
 	var body := Build.model(self, "gown", Mat.baked("gown", .4))
 	_s = body.find_children("*", "Skeleton3D", true, false)[0]
 	var mi: MeshInstance3D = body.find_children("*", "MeshInstance3D", true, false)[0]
-	mi.custom_aabb = AABB(Vector3(-1.2, -0.2, -1.2), Vector3(2.4, 2.4, 2.4))
+	mi.custom_aabb = AABB(Vector3(-1.2, -0.2, -1.2), Vector3(2.4, 2.4, 2.4)); gown = mi
+	var poses: Texture2D = load("res://art/sleeve_poses.res"); var at: Array = Array(poses.get_meta("angles"))
+	for k in ["L", "R"]:
+		var m := ShaderMaterial.new(); m.shader = load("res://core/sleeve.gdshader"); m.set_shader_parameter("poses", poses); m.set_shader_parameter("weave", load("res://art/weave.png")); m.set_shader_parameter("rows", int(poses.get_meta("rows")))
+		m.set_shader_parameter("angles_a", Vector4(at[0], at[1], at[2], at[3])); m.set_shader_parameter("angles_b", Vector2(at[4], at[5])); m.set_shader_parameter("side", 1.0 if k == "L" else -1.0)
+		var o := MeshInstance3D.new(); o.mesh = load("res://art/sleeve_%s.res" % k.to_lower()); o.material_override = m; o.custom_aabb = mi.custom_aabb; add_child(o); sleeves[k] = o; _sleeve[k] = m
 	for i in _s.get_bone_count():
 		_b[_s.get_bone_name(i)] = i
 		_rest[_s.get_bone_name(i)] = _s.get_bone_global_rest(i).origin
@@ -130,13 +143,20 @@ func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float,
 	var a: float = _rest["arm" + k].distance_to(_rest["fore" + k]); var b: float = _rest["fore" + k].distance_to(_rest["hand" + k])
 	var v: Vector3 = w.origin - s; var l := clampf(v.length(), .12, (a + b) * .995); var dir := v.normalized()
 	var wr: Vector3 = s + dir * l; short[k] = v.length() - l
-	var bend := (Vector3(sx * elbow_out, -1.0, -.35)); bend = (bend - dir * bend.dot(dir)).normalized()
+	var hang := clampf(-dir.y, 0.0, 1.0) ** 2 if _sleeve.has(k) else 0.0      # an elbow that hangs points back, not out
+	var bend := (Vector3(sx * elbow_out * (1.0 - .80 * hang), -1.0, -.35 - .65 * hang)); bend = (bend - dir * bend.dot(dir)).normalized()
 	var ca := (a * a + l * l - b * b) / (2 * a * l); var sa := sqrt(maxf(1 - ca * ca, 0))
 	var e: Vector3 = s + dir * a * ca + bend * a * sa
 	var rest := _frame(Vector3(sx, 0, 0), Vector3(0, 0, -1)).transposed()
 	_s.set_bone_global_pose(_b["clav" + k], cl)
 	_s.set_bone_global_pose(_b["arm" + k], Transform3D(_frame((e - s) / a, bend) * rest, s))
-	_s.set_bone_global_pose(_b["fore" + k], Transform3D(_frame((wr - e).normalized(), bend) * rest, e))
+	# The forearm turns the hand over, and the end of the sleeve goes round with it.
+	var fr := _frame((wr - e).normalized(), bend); var back := w.basis.y; var turn := 0.0 if not _sleeve.has(k) else clampf(wrapf(atan2(back.dot(fr.z), back.dot(fr.y)) - sx * PI * .5, -PI, PI), -1.9, 1.9)
+	_s.set_bone_global_pose(_b["fore" + k], Transform3D(Basis(fr.x, turn) * fr * rest, e))
+	if _sleeve.has(k):                     # somebody in a coat has sleeves of their own
+		var straight := Transform3D(rest.transposed(), _rest["arm" + k]); var m: ShaderMaterial = _sleeve[k]; var up := _frame((e - s) / a, bend)
+		m.set_shader_parameter("arm", Projection(Transform3D(up, s))); m.set_shader_parameter("clav", Projection(cl * Transform3D(Basis.IDENTITY, -_rest["clav" + k]) * straight)); m.set_shader_parameter("chest", Projection(chest * Transform3D(Basis.IDENTITY, -_rest["chest"]) * straight))
+		m.set_shader_parameter("bend", up.x.angle_to(fr.x)); m.set_shader_parameter("twist", turn)
 	var hrest := Basis(Vector3(sx, 0, 0), Vector3.UP, Vector3(sx, 0, 0).cross(Vector3.UP)).transposed()
 	_s.set_bone_global_pose(_b["hand" + k], Transform3D((w.basis.orthonormalized() * hrest).orthonormalized(), wr))
 	var ax := Vector3(0, 0, -sx)

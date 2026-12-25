@@ -164,11 +164,13 @@ func _hooked() -> Transform3D:
 	var a := leaf[0].transform * Vector3(.190, SLOT.y, SLOT.z - leaf[0].position.z); var b := leaf[1].transform * Vector3(-.190, SLOT.y, SLOT.z - leaf[1].position.z); var x := (b - a).normalized(); return Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)).orthonormalized(), (a + b) * .5)
 func bar_home() -> void:
 	if barred: return
+	if bar_hand: bar_hand.clasp = PackedVector3Array()
 	barred = true; bar_hand = null; bar_free = false; Snd.play("bar_in", global_position + SLOT, 5.0, "World", .8); _bar_was = bar.transform; _drop = 0.0; create_tween().tween_property(self, "_drop", 1.0, .10)
 func bar_away() -> void:
 	if not barred: return
 	barred = false; bar_out = true; bar_free = false; bar_hand = null; Snd.play("bar_in", bar, 0.0); _fall()
 func _fall() -> void:
+	if bar_hand: bar_hand.clasp = PackedVector3Array()
 	bar_hand = null; var from := bar.transform; var to := Transform3D(Basis(Vector3.UP, .5), Vector3(clampf(from.origin.x, -1.0, .5), .03, clampf(from.origin.z, -.3, .5))); var t := create_tween(); t.tween_method(func(u): bar.transform = from.interpolate_with(to, u), 0.0, 1.0, .42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t.tween_callback(func(): Snd.play("bar_in", bar, 2.0))
 
 # ---------------------------------------------------------------- every frame
@@ -210,9 +212,12 @@ func _hands(_dt: float) -> void:
 	for h in p.hands:
 		var shut: bool = h.seen and h.holding(); var fresh: bool = shut and not h.get_meta("shut", false); h.set_meta("shut", shut); if not h.seen: continue
 		if bar_hand == h:
-			bar.global_transform = Transform3D(h.turned(), h.grip()) * bar_from
+			Grasp.settle(bar, h.carry() * bar_from, _dt)
 			if not bar_out and bar.position.distance_to(SLOT) < .24: h.buzz(.9, .10); bar_home()
-			elif not shut: _fall()
+			elif not shut: h.clasp = PackedVector3Array(); _fall()
 		elif fresh and bar_hand == null and Geometry3D.get_closest_point_to_segment(h.grip(), bar.global_transform * Vector3(-.4, 0, 0), bar.global_transform * Vector3(.4, 0, 0)).distance_to(h.grip()) < .15 and (not barred or bar_free):
 			if barred: barred = false; bar_out = true; bar_free = false; Snd.play("bar_in", bar, 0.0)
-			bar_hand = h; bar_from = Transform3D(h.turned(), h.grip()).affine_inverse() * bar.global_transform; h.buzz(.5, .05)
+			# The palm goes on whichever side it is nearest to, and the fingers go round it there.
+			var c := h.carry(); var r := (c.basis.inverse() * bar.global_basis).orthonormalized(); var x := Vector3(signf(r.x.x) if r.x.x != 0.0 else 1.0, 0, 0); var y := Vector3(0, signf(r.y.y), 0) if absf(r.y.y) > absf(r.y.z) else Vector3(0, 0, signf(r.y.z)); var kind := "plank" if y.y != 0.0 else "flat_plank"
+			var along := clampf((bar.global_transform.affine_inverse() * h.grip()).x, -.34, .34); var b := Basis(x, y, x.cross(y)); bar_hand = h; h.clasp = Grasp.fingers(kind); bar_from = Transform3D(b, Grasp.middle(Grasp.STICKS[kind][0], Grasp.STICKS[kind][1]) - b * Vector3(along, 0, 0))
+			bar.set_meta("off", (c * bar_from).affine_inverse() * bar.global_transform.orthonormalized()); h.buzz(.5, .05)

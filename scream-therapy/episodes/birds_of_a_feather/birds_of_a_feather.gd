@@ -43,6 +43,8 @@ var _on = null                           # what she is looking at, if it is not 
 var hat: Node3D
 var clapper: Node3D
 var boards: Array[Node3D] = []
+var string: Node3D                       # it hangs from this, and in your hand it dangles
+var _dangle := Vector3.UP
 var crows: Array[Visitor] = []
 var hers: Array[Visitor] = []            # the three that went for her
 var little: Array[Little] = []           # the first to come down the chimney
@@ -174,7 +176,8 @@ func _inside() -> void:
 	else: p.dark(1.0); _taught = true
 	_loops.clear(); _fury = 0.0; _tired = false; _want = 0; _in = true; flock.mobs.visible = false; for c in crows: c.off()
 	if is_instance_valid(hat): hat.visible = false
-	_drop.clear(); clapper.visible = false; _have = null; for a in arms: a.ghost = null; a.out = false; a.bird = -1; p.hands[arms.find(a)].ghost = null
+	_drop.clear(); clapper.visible = false; if _have: _have.clasp = PackedVector3Array(); _have = null
+	for a in arms: a.ghost = null; a.out = false; a.bird = -1; p.hands[arms.find(a)].ghost = null
 	body.planted = false; body.ground = HUT.y; p.place(HUT + Vector3(0, _tall, 0), Vector3.FORWARD, Vector3.UP); p.limits = AABB(HUT + Vector3(-.75, .30, -.52), Vector3(1.50, 1.75, 1.35))
 	flock.move_to(HUT, 2.0, 16.0); flock.mid = HUT + Vector3(0, 1.3, -15.4)
 	for m in [flock.small, flock.large]: m.set_shader_parameter("door", HEARTH); m.set_shader_parameter("door2", HUT + Vector3(0, 1.42, Hut.Z0 - .06)); m.set_shader_parameter("door3", WINDOW + Vector3(.14, 0, 0)); m.set_shader_parameter("low", HUT + Vector3(Hut.X0 + .30, .30, Hut.Z0 + .26)); m.set_shader_parameter("high", HUT + Vector3(Hut.X1 - .26, 2.20, Hut.Z1 - .30))
@@ -422,9 +425,9 @@ func _radio_hand() -> void:
 	if radio == null or not radio.visible: return
 	if _radio_by != null:
 		if not _radio_by.seen: return
-		if not _radio_by.holding() and not _radio_by.guessed: _radio_by = null; create_tween().tween_property(radio, "transform", _nail, .35).set_trans(Tween.TRANS_SINE); Snd.play("bar_in", radio, -10.0, "World", .8, 1.6); return
-		radio.global_transform = Transform3D(_radio_by.turned(), _radio_by.grip()) * Transform3D(Basis(Vector3.UP, 0.0), Vector3(0, -.055, .012)); return
-	for h in p.hands: if h.seen and h.holding() and h.grip().distance_to(radio.global_position + Vector3(0, .07, 0)) < .13: _radio_by = h; h.buzz(.5, .05); Snd.play("squelch", radio, -6.0, "World", .6); return
+		if not _radio_by.holding() and not _radio_by.guessed: _radio_by.clasp = PackedVector3Array(); _radio_by = null; create_tween().tween_property(radio, "transform", _nail, .35).set_trans(Tween.TRANS_SINE); Snd.play("bar_in", radio, -10.0, "World", .8, 1.6); return
+		Grasp.settle(radio, _radio_by.carry() * Grasp.hold("radio", _radio_by.left), get_process_delta_time()); return
+	for h in p.hands: if h.seen and h.holding() and h.grip().distance_to(radio.global_position + Vector3(0, .07, 0)) < .13 and h.clasp.is_empty(): _radio_by = h; Grasp.taken(radio, h, "radio"); h.buzz(.5, .05); Snd.play("squelch", radio, -6.0, "World", .6); return
 
 func _make_radio() -> Node3D:
 	var n := Node3D.new(); add_child(n); var m := Mat.baked("walkie", .8).duplicate() as StandardMaterial3D; m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = .10; var k := Mat.plain(Color(.030, .030, .028), .6); var g := Node3D.new(); n.add_child(g)
@@ -636,11 +639,12 @@ func _arm_things(dt: float) -> void:
 
 func _clapper(dt: float) -> void:
 	if _have == null:
-		for h in p.hands: if h.seen and h.holding() and h.grip().distance_to(clapper.global_position + Vector3(0, -.08, 0)) < .19: _have = h; h.buzz(.5, .05); Snd.play("claw0", clapper, 0.0); _was = h.grip(); break
-		if _have == null: clapper.global_transform = Transform3D(Basis(Vector3.BACK, sin(_now * 1.3) * .05), Vector3(.40, _bar - .09, .12)); _swing(dt, 0.0); return
+		for h in p.hands: if h.seen and h.holding() and h.grip().distance_to(clapper.global_position + Vector3(0, -.08, 0)) < .19: _have = h; Grasp.taken(clapper, h, "clapper"); h.buzz(.5, .05); Snd.play("claw0", clapper, 0.0); _was = clapper.global_position; break
+		if _have == null: clapper.global_transform = Transform3D(Basis(Vector3.BACK, sin(_now * 1.3) * .05), Vector3(.40, _bar - .09, .12)); string.basis = Basis.IDENTITY; _dangle = Vector3.UP; _swing(dt, 0.0); return
 	var h := _have; if not h.seen: return
-	if not h.holding() and not h.guessed: _have = null; return
-	var b := h.turned(); clapper.global_transform = Transform3D(b * Basis(Vector3.RIGHT, PI * .5), h.grip()); var v := (h.grip() - _was) / maxf(dt, .001); _was = h.grip(); var old := _v; _v = _v.lerp(v, 1.0 - exp(-dt * 30.0)); _swing(dt, (_v - old).dot(clapper.global_basis.z) * 9.0)
+	if not h.holding() and not h.guessed: h.clasp = PackedVector3Array(); _have = null; return
+	Grasp.settle(clapper, h.carry() * Grasp.hold("clapper", h.left), dt); var tip := clapper.global_transform * Vector3(0, -.10, 0); var v := (tip - _was) / maxf(dt, .001) if _was.distance_to(tip) < .5 else Vector3.ZERO; _was = tip; _dangle = _dangle.lerp((Vector3(0, -1, 0) - v * .5).normalized(), 1.0 - exp(-dt * 9.0)); if _dangle.length() > .1: string.basis = Basis(Quaternion(Vector3.UP, (clapper.global_basis.orthonormalized().inverse() * _dangle).normalized()))
+	var old := _v; _v = _v.lerp(v, 1.0 - exp(-dt * 30.0)); _swing(dt, (_v - old).dot(clapper.global_basis.z) * 9.0)
 	if _v.length() > .75 and (_clap_way == Vector3.ZERO or _v.normalized().dot(_clap_way) < -.1):
 		_clap_way = _v.normalized(); Snd.play("clap%d" % (randi() % 4), clapper, clampf(_v.length() * 3.0 - 3.0, -4.0, 5.0), "World", .8, randf_range(.95, 1.05)); h.buzz(.8, .04); _open_v += 9.0; _burst.append(_now); _burst = _burst.filter(func(t): return t > _now - 1.4)
 		if _burst.size() >= 4: _burst.clear(); _clapped()
@@ -719,7 +723,7 @@ func _make_wear() -> void:
 	hat = Node3D.new(); p.cam.add_child(hat); hat.position = Vector3(0, .104, .040); hat.rotation.x = .05; var felt := _tex("tweed", Color(.62, .56, .50), .7, 1.0); felt.cull_mode = BaseMaterial3D.CULL_DISABLED; Build.model(hat, "hat", felt)
 	clapper = Node3D.new(); add_child(clapper); var wood := Mat.baked("planks", 1.0).duplicate() as StandardMaterial3D; wood.albedo_color = Color(1.0, .92, .80); Build.beam(clapper, Vector3(0, -.055, 0), Vector3(.028, .13, .018), wood, 1); Build.beam(clapper, Vector3(0, -.185, 0), Vector3(.078, .14, .010), wood, 3)
 	for s in [1.0, -1.0]: var b := Node3D.new(); clapper.add_child(b); b.position = Vector3(0, -.122, .012 * s); Build.beam(b, Vector3(0, -.066, 0), Vector3(.074, .13, .009), wood, 4 if s > 0 else 6); boards.append(b)
-	Build.tube(clapper, Vector3(0, .01, 0), Vector3(0, .075, 0), .0022, Mat.plain(Color(.45, .36, .22)), 5)
+	string = Node3D.new(); clapper.add_child(string); string.position = Vector3(0, .008, 0); Build.tube(string, Vector3.ZERO, Vector3(0, .067, 0), .0022, Mat.plain(Color(.45, .36, .22)), 5)
 
 func _make_truck() -> void:
 	truck = Node3D.new(); add_child(truck); truck.position = Vector3(-2.6, 0, -23.9); truck.rotation.y = PI * .5; Build.model(truck, "truck", Mat.baked("truck")); van = Node3D.new(); add_child(van); van.visible = false; var other := Mat.baked("truck").duplicate() as StandardMaterial3D; other.albedo_color = Color(.80, .82, 1.0); Build.model(van, "truck", other).find_child("*load*", true, false).visible = false

@@ -872,15 +872,16 @@ func _torch(dt: float) -> void:
 		var to := e + Vector3(.16, -.16, -.46); var d := to - _torch_at; var v := clampf(-d.y * .55, 0.0, 1.5); _torch_at.y -= v * dt; _torch_at.x = lerpf(_torch_at.x, to.x + sin(_now * 1.1) * .05, 1.0 - exp(-dt * 1.2)); _torch_at.z = lerpf(_torch_at.z, to.z, 1.0 - exp(-dt * 1.2))
 		_torch_dir = Vector3(sin(_now * .9) * .55, -.75, -.6 + cos(_now * .7) * .35).normalized()
 		for h in p.hands:
-			if h.seen and h.holding() and h.palm().distance_to(_torch_at) < .17: _held = 2; _hold = h; h.buzz(.5, .06)
+			if h.seen and h.holding() and h.palm().distance_to(_torch_at) < .17: _held = 2; _hold = h; Grasp.taken(torch, h, "torch"); h.buzz(.5, .06)
 	elif _held == 2:
-		if not _hold.seen: _held = 3
-		else: _torch_at = _hold.palm() + _hold.palm_normal() * .03; var d := (_hold.real[6] - _hold.real[21]).normalized(); _torch_dir = _torch_dir.slerp(d, 1.0 - exp(-dt * 22.0)).normalized(); _torch_at += _torch_dir * .02
+		if not _hold.seen or not _hold.holding(): _held = 3; _hold.clasp = PackedVector3Array()      # let go, and it hangs beside you on its cord
+		else: Grasp.settle(torch, _hold.carry() * Grasp.hold("torch", _hold.left), dt); _torch_at = torch.global_position; _torch_dir = -torch.global_basis.z.normalized()
 	else:
 		var to := e + g * .34 + p.cam.global_basis.x * .16 - p.cam.global_basis.y * .20; _torch_at = _torch_at.lerp(to, 1.0 - exp(-dt * 5.0)); _torch_dir = _torch_dir.slerp((e + g * 6.0 - _torch_at).normalized(), 1.0 - exp(-dt * 4.0)).normalized()
 		for h in p.hands:
-			if h.seen and h.holding() and h.palm().distance_to(_torch_at) < .15: _held = 2; _hold = h; h.buzz(.5, .06)
-	torch.global_transform = Transform3D(Basis.looking_at(_torch_dir, Vector3.UP if absf(_torch_dir.y) < .95 else Vector3.BACK), _torch_at)
+			if h.seen and h.holding() and h.palm().distance_to(_torch_at) < .15: _held = 2; _hold = h; Grasp.taken(torch, h, "torch"); h.buzz(.5, .06)
+	if _held != 2: torch.global_transform = Transform3D(Basis.looking_at(_torch_dir, Vector3.UP if absf(_torch_dir.y) < .95 else Vector3.BACK), _torch_at)
+	spill.global_position = _torch_at + _torch_dir * .19 + (e - _torch_at).normalized() * .13      # what the water throws back, so that you see whose hand it is
 	glass.visible = _power > .0; spot.light_energy = _power * .9; spill.light_energy = _power * .035; beam.set_shader_parameter("power", _power); if _power > .0: lens.albedo_color = Color(3, 2.8, 2.4) * minf(_power / 4.0, 1.0)
 	else: lens.albedo_color = Color(.05, .05, .05)
 
