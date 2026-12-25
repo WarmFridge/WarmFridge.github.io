@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""Kit for hard things: lamps, cars, buildings, furniture. A prop is put together from bevelled parts, each with a material, and gets one set of textures.
+Rays find the shaded joints and the exposed edges, so that dirt collects where it would and paint wears off where it would.
+
+Needs numpy, scipy, numba, pillow, xatlas and embreex. SMALL=512 in the environment makes quick drafts."""
+import json, os, struct
+import numpy as np
+from contextlib import contextmanager
+from numba import njit
+from scipy.ndimage import gaussian_filter, distance_transform_edt, map_coordinates
+from sculpt import V, OUT, fbm, clamp, tangents, save_png, _noise
+
+def noise(p): return _noise(np.asarray(p, float))
+def step(a, b, x): t = clamp((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def mix(a, b, w): w = np.asarray(w, float); w = w[:, None] if w.ndim == 1 else w; return np.asarray(a, float) * (1 - w) + np.asarray(b, float) * w
+
+# ---------------------------------------------------------------- places
+def T(x=0., y=0., z=0.): m = np.eye(4); m[:3, 3] = (x, y, z); return m
+def S(x, y=None, z=None): m = np.eye(4); m[0, 0], m[1, 1], m[2, 2] = x, x if y is None else y, x if z is None else z; return m
+def R(axis, a):
+    c, s = np.cos(a), np.sin(a); m = np.eye(4); i, j = {'x': (1, 2), 'y': (2, 0), 'z': (0, 1)}[axis]; m[i, i] = m[j, j] = c; m[i, j], m[j, i] = -s, s; return m
+def look(at, f, up=(0, 1, 0)):
+    """Local z goes along f, local y roughly up."""
+    f = np.asarray(f, float); f = f / np.linalg.norm(f); u = np.asarray(up, float); u = V(1, 0, 0) if abs(f @ u) > .98 * np.linalg.norm(u) else u
+    x = np.cross(u, f); x /= np.linalg.norm(x); m = np.eye(4); m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = x, np.cross(f, x), f, at; return m
+def put(m, v): v = np.asarray(v, float); return v @ m[:3, :3].T + m[:3, 3]
+
+def curve(P, n=4):
+    """A smooth line through the points, n steps from each to the next."""
+    P = np.asarray(P, float); Q = np.concatenate([[2 * P[0] - P[1]], P, [2 * P[-1] - P[-2]]]); out = []
+    for i in range(1, len(Q) - 2):
+        a, b, c, d = Q[i - 1:i + 3]
+        for t in np.arange(n) / n: out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return np.array(out + [P[-1]])
+
+def ears(P):
+    """Triangles of a simple outline in the plane, counter-clockwise."""
+    P = np.asarray(P, float); ix = list(range(len(P))); area = lambda a, b, c: (P[b, 0] - P[a, 0]) * (P[c, 1] - P[a, 1]) - (P[c, 0] - P[a, 0]) * (P[b, 1] - P[a, 1]); out = []
+    if sum(P[i, 0] * P[(i + 1) % len(P), 1] - P[(i + 1) % len(P), 0] * P[i, 1] for i in ix) < 0: ix.reverse()
+    while len(ix) > 3:
+        best = None
+        for k in range(len(ix)):
+            a, b, c = ix[k - 1], ix[k], ix[(k + 1) % len(ix)]; A = area(a, b, c)
+            if A <= 1e-14 or any(area(a, b, q) > -1e-14 and area(b, c, q) > -1e-14 and area(c, a, q) > -1e-14 for q in ix if q not in (a, b, c)): continue
+            e = max(np.linalg.norm(P[a] - P[b]), np.linalg.norm(P[b] - P[c]), np.linalg.norm(P[c] - P[a])); best = max(best or (-1, 0), (A / e / e, k))
+        if best is None: ix.pop(0); continue
+        k = best[1]; out.append((ix[k - 1], ix[k], ix[(k + 1) % len(ix)])); ix.pop(k)
+    return out + [tuple(ix)]
+
+class Kit:
+    def __init__(s): s.parts, s._m, s._den, s._xf, s._node, s._r = [], np.eye(4), 1., None, 'mesh', np.random.RandomState(1)
+    # ---- where the next parts go
+    @contextmanager
+    def at(s, *m):
+        was = s._m
+        for q in m: s._m = s._m @ q
+        yield s; s._m = was
+    @contextmanager
+    def fine(s, k): was, s._den = s._den, s._den * k; yield s; s._den = was                  # more (or fewer) texels a metre
+    @contextmanager
+    def node(s, n): was, s._node = s._node, n; yield s; s._node = was
+    @contextmanager
+    def many(s, places):
+        """The same thing in several places, painted once."""
+        was, m = s._xf, s._m; s._xf = [m @ q for q in places]; s._m = np.eye(4); yield s; s._xf, s._m = was, m
+    # ---- parts
+    def add(s, v, t, mat, angle=50, grain=None, flip=False):
+        v, t = np.asarray(v, float).reshape(-1, 3), np.asarray(t, int).reshape(-1, 3); a = np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1); t = t[a > 1e-12]; t = t[:, ::-1] if flip else t
+        if np.linalg.det(s._m[:3, :3]) < 0: t = t[:, ::-1]
+        lo, hi = v.min(0), v.max(0); ax = int(np.argmax(hi - lo)) if grain is None else grain; k = [(ax + 1) % 3, (ax + 2) % 3, ax]                    # local z runs along the grain
+        s.parts.append(dict(v=put(s._m, v), t=t, q=(v - (lo + hi) / 2)[:, k], half=(hi - lo)[k] / 2, mat=mat, angle=angle, den=s._den, xf=s._xf or [np.eye(4)], node=s._node, seed=s._r.rand())); return s.parts[-1]
+    def box(s, c, size, mat, b=.004, grain=None, m=None, taper=1.):
+        """Bevelled. taper narrows the top."""
+        h = np.asarray(size, float) / 2; b = min(b, h.min() * .9); v = []; ix = {}
+        for sg in np.ndindex(2, 2, 2):
+            g = np.array(sg) * 2 - 1
+            for ax in range(3): q = g * (h - b); q[ax] = g[ax] * h[ax]; ix[(sg, ax)] = len(v); v.append(q)
+        v = np.array(v); t = []; k = lambda *a: ix[a]
+        def poly(p):
+            q = v[p]; n = np.cross(q[1] - q[0], q[2] - q[0]); p = p if n @ q.mean(0) > 0 else p[::-1]; t.extend((p[0], p[i], p[i + 1]) for i in range(1, len(p) - 1))
+        def cor(**e): g = [0] * 3; [g.__setitem__(int(a[1]), x) for a, x in e.items()]; return tuple(g)
+        for ax in range(3):
+            a1, a2 = (ax + 1) % 3, (ax + 2) % 3
+            for e in (0, 1):
+                poly([k(cor(**{f'a{ax}': e, f'a{a1}': x, f'a{a2}': y}), ax) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))])
+                for f in (0, 1): lo, hi = (cor(**{f'a{ax}': e, f'a{a1}': f, f'a{a2}': z}) for z in (0, 1)); poly([k(lo, ax), k(hi, ax), k(hi, a1), k(lo, a1)])       # the edge between two faces
+        for g in np.ndindex(2, 2, 2): poly([k(g, 0), k(g, 1), k(g, 2)])
+        if taper != 1.: f = 1 + (taper - 1) * (v[:, 1] + h[1]) / (2 * h[1]); v[:, 0] *= f; v[:, 2] *= f
+        if m is not None: v = v @ np.asarray(m)[:3, :3].T
+        return s.add(v + np.asarray(c, float), t, mat, 50, grain)
+    def grid(s, P, mat, angle=50, wrap=False, flip=False, grain=None):
+        """P[i][j]; the outside is where i x j points out."""
+        P = np.asarray(P, float); a, b = P.shape[:2]; t = []; k = lambda i, j: i * b + (j % b)
+        for i in range(a - 1):
+            for j in range(b if wrap else b - 1): t += [(k(i, j), k(i + 1, j), k(i + 1, j + 1)), (k(i, j), k(i + 1, j + 1), k(i, j + 1))]
+        return s.add(P.reshape(-1, 3), t, mat, angle, grain, flip)
+    def loft(s, rings, mat, caps=(True, True), angle=50, flip=False, grain=None):
+        """Closed outlines one after another, counter-clockwise seen from the end they run towards."""
+        P = np.asarray(rings, float); a, b = P.shape[:2]; t = []; k = lambda i, j: i * b + (j % b)
+        for i in range(a - 1):
+            for j in range(b): t += [(k(i, j), k(i, j + 1), k(i + 1, j + 1)), (k(i, j), k(i + 1, j + 1), k(i + 1, j))]
+        for e, i in ((0, 0), (1, a - 1)):
+            if not caps[e]: continue
+            q = P[i]; n = sum(np.cross(q[j] - q[0], q[(j + 1) % b] - q[0]) for j in range(b)); L = np.linalg.norm(n)
+            if L < 1e-12: continue
+            n /= L; x = q[1] - q[0]; j = 1
+            while np.linalg.norm(x) < 1e-9 and j < b - 1: j += 1; x = q[j] - q[0]
+            x /= np.linalg.norm(x); y = np.cross(n, x); t += [(k(i, a_), k(i, b_), k(i, c_)) if e else (k(i, a_), k(i, c_), k(i, b_)) for a_, b_, c_ in ears(np.stack([(q - q[0]) @ x, (q - q[0]) @ y], -1))]
+        return s.add(P.reshape(-1, 3), t, mat, angle, grain, flip)
+    def lathe(s, prof, mat, n=24, angle=40, wob=None):
+        """(radius, height) from the top down, turned round y: the outside is on the left hand going down. wob(p) moves the points, for dents."""
+        a = np.arange(n) / n * 2 * np.pi; P = np.array([[V(max(r, 1e-5) * np.cos(b), y, max(r, 1e-5) * np.sin(b)) for b in a] for r, y in prof]); P = wob(P.reshape(-1, 3)).reshape(P.shape) if wob else P; return s.grid(P, mat, angle, True, True, 1)
+    def tube(s, path, r, mat, n=8, caps=True, angle=70, up=(0, 1, 0), flat=1., closed=False):
+        path = np.asarray(path, float); L = len(path); r = np.broadcast_to(r, L); P = []; x = None
+        for i in range(L):
+            f = path[(i + 1) % L] - path[i - 1] if closed else path[min(i + 1, L - 1)] - path[max(i - 1, 0)]; f = f / np.linalg.norm(f)
+            if x is None: w = np.asarray(up, float); w = w if abs(f @ w) < .95 else V(1, .1, .05); x = np.cross(f, w)
+            x = x - f * (x @ f); x /= np.linalg.norm(x); y = np.cross(f, x); P.append([path[i] + r[i] * (np.cos(a) * x + np.sin(a) * y * flat) for a in np.arange(n) / n * 2 * np.pi])
+        if closed: P.append(P[0])
+        return s.loft(P, mat, (caps and not closed,) * 2, angle)
+    def rod(s, a, b, r, mat, n=12, bev=None, r2=None):
+        """A straight round bar with its ends taken off."""
+        a, b = V(*a), V(*b); L = np.linalg.norm(b - a); f = (b - a) / L; r2 = r if r2 is None else r2; c = min(min(r, r2) * .25 if bev is None else bev, L * .3); return s.tube([a, a + f * c, b - f * c, b], [r - c, r, r2, r2 - c], mat, n, True, 50)
+    def prism(s, poly, d, mat, b=.003, angle=50, grain=None):
+        """An outline in x and y, d thick along z."""
+        P = np.asarray(poly, float); A = sum(P[i, 0] * P[(i + 1) % len(P), 1] - P[(i + 1) % len(P), 0] * P[i, 1] for i in range(len(P))); P = P if A > 0 else P[::-1]
+        e = np.roll(P, -1, 0) - P; e /= np.maximum(np.linalg.norm(e, axis=1), 1e-9)[:, None]; n = np.stack([-e[:, 1], e[:, 0]], -1); m = n + np.roll(n, 1, 0); m = m / np.maximum((m * n).sum(1), .25)[:, None]; I = P + m * b
+        lay = lambda q, z: np.concatenate([q, np.full((len(q), 1), z)], 1); return s.loft([lay(I, -d / 2), lay(P, -d / 2 + b), lay(P, d / 2 - b), lay(I, d / 2)] if b else [lay(P, -d / 2), lay(P, d / 2)], mat, (True, True), angle, False, grain)
+    def bolt(s, at, n, r, mat, head='dome'):
+        with s.at(look(at, n)):
+            if head == 'hex': s.loft([[V(r * c * np.cos(a), r * c * np.sin(a), z) for a in np.arange(6) / 6 * 2 * np.pi] for c, z in ((1, -r * .3), (1, r * .55), (.86, r * .7))], mat, (False, True), 40)
+            else: s.loft([[V(r * c * np.cos(a), r * c * np.sin(a), z) for a in np.arange(8) / 8 * 2 * np.pi] for c, z in ((1, -r * .2), (.94, r * .26), (.55, r * .55))], mat, (False, True), 70)
+    # ---- out
+    def bake(s, name, size=1024, mats=None, rays=40, near=.012, far=None, tone=None):
+        """Writes art/<name>.glb and its textures. near is how wide the worn edges and the dirt in the joints are, in metres."""
+        import xatlas
+        mats = {**MATS, **(mats or {})}; size = min(size, int(os.environ.get('SMALL', size))); at = xatlas.Atlas()
+        for p in s.parts:
+            v, t = p['v'], p['t']; f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); u = f / np.maximum(np.linalg.norm(f, axis=1), 1e-14)[:, None]; same = np.unique(np.round(v, 6), axis=0, return_inverse=True)[1].ravel(); by, key, N, sv, tn = {}, {}, [], [], []
+            for i, q in enumerate(t):
+                for c in q: by.setdefault(same[c], []).append(i)
+            cs = np.cos(np.radians(p['angle']))
+            for i, q in enumerate(t):
+                r = []
+                for c in q:
+                    k = [j for j in by[same[c]] if u[j] @ u[i] > cs] or [i]; n = f[k].sum(0); n = n / max(np.linalg.norm(n), 1e-14); h = (c, tuple(np.round(n, 3)))
+                    if h not in key: key[h] = len(N); N.append(n); sv.append(c)
+                    r.append(key[h])
+                tn.append(r)
+            p['N'], p['V'], p['Q'], p['T'] = np.array(N), v[sv], p['q'][sv], np.array(tn)
+            at.add_mesh((p['V'] * p['den']).astype(np.float32), p['T'].astype(np.uint32), p['N'].astype(np.float32))
+        c, o = xatlas.ChartOptions(), xatlas.PackOptions(); c.max_iterations = 1; c.max_cost = 3.0; o.resolution = size; o.padding = max(2, size // 512); o.bilinear = True; at.generate(c, o)
+        v, n, q, t, uv, pid, off = [], [], [], [], [], [], 0
+        for i, p in enumerate(s.parts): a, b, w = at[i]; a = np.asarray(a); v.append(p['V'][a]); n.append(p['N'][a]); q.append(p['Q'][a]); uv.append(np.asarray(w, float)); t.append(np.asarray(b).astype(int).reshape(-1, 3) + off); pid.append(np.full(len(a), i)); off += len(a)
+        v, n, q, t, uv, pid = (np.concatenate(k) for k in (v, n, q, t, uv, pid)); tg = tangents(v, t, uv, n); unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]
+        # everything the rays can hit
+        from embreex import rtcore_scene; from embreex.mesh_construction import TriangleMesh
+        tris = np.concatenate([put(x, p['v'])[p['t']] for p in s.parts for x in p['xf']]); sc = rtcore_scene.EmbreeScene(); TriangleMesh(sc, tris.astype(np.float32)); ext = float((tris.reshape(-1, 3).max(0) - tris.reshape(-1, 3).min(0)).max()); far = far or min(ext * .35, 1.5)
+        first = np.array([p['xf'][0] for p in s.parts]); wv = np.einsum('nij,nj->ni', first[pid][:, :3, :3], v) + first[pid][:, :3, 3]; wn = unit(np.einsum('nij,nj->ni', first[pid][:, :3, :3], n))
+        half = max(size // 2, 256); tri, bar = _raster(uv * half, t, half); m = tri >= 0; ti, b = t[tri[m]], bar[m][..., None]; got = _shine(sc, (wv[ti] * b).sum(1), unit((wn[ti] * b).sum(1)), rays, near, far); maps = []; w = np.maximum(gaussian_filter(m.astype(float), .8), 1e-6); ix = distance_transform_edt(~m, return_distances=False, return_indices=True)
+        for k in got: im = np.zeros((half, half)); im[m] = k; maps.append(np.where(m, gaussian_filter(im, .8) / w, 0)[ix[0], ix[1]])
+        tri, bar = _raster(uv * size, t, size); m = tri >= 0; ti, b = t[tri[m]], bar[m][..., None]; ys, xs = np.nonzero(m); part = pid[ti[:, 0]]; ao, cav, edge = (map_coordinates(k, [(ys + .5) * half / size - .5, (xs + .5) * half / size - .5], order=1, mode='nearest') for k in maps)
+        P = (wv[ti] * b).sum(1); N = unit((wn[ti] * b).sum(1)); Q = (q[ti] * b).sum(1); T0 = (tg[ti] * b).sum(1); W = np.where(T0[:, 3:] < 0, -1., 1.); N0 = unit((n[ti] * b).sum(1)); T0 = T0[:, :3]; T0 = unit(T0 - N0 * (T0 * N0).sum(1, keepdims=True)); B0 = np.cross(N0, T0) * W
+        J = np.array([np.linalg.lstsq(np.c_[p['v'], np.ones(len(p['v']))], p['q'], rcond=None)[0][:3] for p in s.parts])                                      # how a part's own axes change along the prop's
+        cr = lambda a, k: a[t[:, k]] - a[t[:, 0]]; A3 = np.linalg.norm(np.cross(cr(v, 1), cr(v, 2)), axis=1).sum(); d1, d2 = cr(uv, 1), cr(uv, 2); A2 = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]).sum(); texel = np.sqrt(A3 / A2) / size; e = max(texel * .7, 1.5e-4)
+        C = np.zeros((len(P), 3)); Ro, Me = np.zeros(len(P)), np.zeros(len(P)); Nn = np.zeros((len(P), 3)); Nn[:, 2] = 1; names = [p['mat'] for p in s.parts]; seeds = np.array([p['seed'] for p in s.parts]); halves = np.array([p['half'] for p in s.parts])
+        for nm in dict.fromkeys(names):
+            k = np.isin(part, [i for i, x in enumerate(names) if x == nm]); ma = mats[nm]
+            for lot in np.array_split(np.nonzero(k)[0], max(1, k.sum() // 400000)):
+                if not len(lot): continue
+                pi = part[lot]; spot = lambda d=0.: Spot(q=Q[lot] + (np.einsum('nij,ni->nj', J[pi], d * e) if np.ndim(d) else 0), w=P[lot] + d * e, n=N[lot], ao=ao[lot], cav=cav[lot], edge=edge[lot], seed=seeds[pi], half=halves[pi]); C[lot], Ro[lot], Me[lot] = ma[0](spot())
+                h0 = ma[1](spot()); Nn[lot, 0] = -(ma[1](spot(T0[lot])) - h0) / e; Nn[lot, 1] = -(ma[1](spot(B0[lot])) - h0) / e
+        Nn[:, :2] = clamp(Nn[:, :2], -1.6, 1.6); Nn = unit(Nn); C = tone(C, P, N, ao) if tone else C; ix = distance_transform_edt(~m, return_distances=False, return_indices=True)
+        def tex(vals, ch): im = np.zeros((size, size, ch), np.float32); im[m] = vals; return im[ix[0], ix[1]]
+        os.makedirs(OUT, exist_ok=True); save_png(os.path.join(OUT, name + '_a.png'), tex(C, 3)); save_png(os.path.join(OUT, name + '_n.png'), tex(Nn * .5 + .5, 3)); save_png(os.path.join(OUT, name + '_r.png'), tex(np.stack([ao, Ro, Me], -1), 3)); out = {}
+        for i, p in enumerate(s.parts):
+            k = pid == i; tt = t[k[t[:, 0]]] - np.nonzero(k)[0][0]
+            for x in p['xf']: A = x[:3, :3]; fl = np.linalg.det(A) < 0; out.setdefault(p['node'], []).append((put(x, v[k]), tt[:, ::-1] if fl else tt, unit(n[k] @ np.linalg.inv(A)), np.c_[unit(tg[k][:, :3] @ A.T), tg[k][:, 3:] * (-1 if fl else 1)], uv[k]))
+        nodes = []
+        for nm, L in out.items(): o_ = np.cumsum([0] + [len(l[0]) for l in L]); nodes.append((nm, np.concatenate([l[0] for l in L]), np.concatenate([l[1] + a for l, a in zip(L, o_)]), *(np.concatenate([l[j] for l in L]) for j in (2, 3, 4))))
+        write(name, nodes); print(f'{name}: {sum(len(k[1]) for k in nodes)} verts, {sum(len(k[2]) for k in nodes)} tris, {len(s.parts)} parts, {size}px, {100 * m.mean():.0f}% used, {texel * 1000:.1f} mm a texel' + ''.join(f'\n    {k[0]}: {len(k[2])} tris' for k in nodes if len(nodes) > 1), flush=True)
+
+class Spot:
+    """What a material knows about each place: q in the part's own axes (z along the grain), w in the prop, normal, occlusion, open joints, worn edges."""
+    def __init__(s, **k): s.__dict__.update(k)
+
+@njit(cache=True)
+def _raster(P, t, size):
+    tri = np.full((size, size), -1, np.int32); bar = np.zeros((size, size, 3), np.float32); best = np.full((size, size), -9., np.float32)
+    for i in range(len(t)):
+        a, b, c = P[t[i, 0]], P[t[i, 1]], P[t[i, 2]]; det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(det) < 1e-9: continue
+        x0, x1 = max(0, int(min(a[0], b[0], c[0]) - 1)), min(size - 1, int(max(a[0], b[0], c[0]) + 1)); y0, y1 = max(0, int(min(a[1], b[1], c[1]) - 1)), min(size - 1, int(max(a[1], b[1], c[1]) + 1))
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                X, Y = x + .5, y + .5; l0 = ((b[1] - c[1]) * (X - c[0]) + (c[0] - b[0]) * (Y - c[1])) / det; l1 = ((c[1] - a[1]) * (X - c[0]) + (a[0] - c[0]) * (Y - c[1])) / det; l2 = 1 - l0 - l1; d = 1.
+                if min(l0, l1, l2) < 0:                                               # just outside: take a place on its rim, so that thin things still get their texels
+                    l0, l1, l2 = max(l0, 0.), max(l1, 0.), max(l2, 0.); k = l0 + l1 + l2; l0, l1, l2 = l0 / k, l1 / k, l2 / k; dx, dy = l0 * a[0] + l1 * b[0] + l2 * c[0] - X, l0 * a[1] + l1 * b[1] + l2 * c[1] - Y; d = -(dx * dx + dy * dy) ** .5
+                    if d < -.75: continue
+                if d > best[y, x]: best[y, x] = d; tri[y, x] = i; bar[y, x, 0], bar[y, x, 1], bar[y, x, 2] = l0, l1, l2
+    return tri, bar
+
+def _shine(sc, P, N, rays, near, far):
+    """Occlusion, open joints (1 open, 0 deep in a corner) and exposed edges (0 to 1), for each place."""
+    n = len(P); a, c, e = np.zeros(n), np.zeros(n), np.zeros(n); X = np.cross(N, np.where(np.abs(N[:, :1]) < .8, V(1, 0, 0), V(0, 1, 0))); X /= np.linalg.norm(X, axis=1)[:, None]; Y = np.cross(N, X); ph = np.random.RandomState(0).rand(n) * 2 * np.pi; f32 = lambda q: np.ascontiguousarray(q, np.float32)
+    def go(O, D, reach): return np.minimum(np.asarray(sc.run(f32(O), f32(D), dists=np.full(n, reach, np.float32), query='DISTANCE')), reach)
+    for i in range(rays): u = (i + .5) / rays; w = ph + i * 2.39996; r = np.sqrt(u); D = X * (r * np.cos(w))[:, None] + Y * (r * np.sin(w))[:, None] + N * np.sqrt(1 - u); d = go(P + N * 2e-4, D, far); a += np.minimum(d / far, 1) ** .6; c += np.minimum(d / (near * 2.5), 1)
+    for i in range(16): u = (i + .5) / 16; w = ph + i * 2.39996; r = np.sqrt(u); D = X * (r * np.cos(w))[:, None] + Y * (r * np.sin(w))[:, None] - N * np.sqrt(1 - u); e += np.minimum(go(P - N * 2e-4, D, near * 2) / near, 1)
+    return a / rays, c / rays, clamp(1 - e / 16, 0, 1)
+
+def write(name, nodes):
+    """nodes: (name, vertices, triangles, normals, tangents, uv)"""
+    buf, views, acc = b'', [], []
+    def put_(a, comp, typ, target, mm=False):
+        nonlocal buf; buf += b'\0' * (-len(buf) % 4); views.append({'buffer': 0, 'byteOffset': len(buf), 'byteLength': a.nbytes, 'target': target}); buf += a.tobytes(); d = {'bufferView': len(views) - 1, 'componentType': comp, 'count': len(a), 'type': typ}
+        if mm: d['min'], d['max'] = a.min(0).tolist(), a.max(0).tolist()
+        acc.append(d); return len(acc) - 1
+    g = {'asset': {'version': '2.0', 'generator': 'hard.py'}, 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': [], 'meshes': []}
+    for i, (nm, v, t, n, tg, uv) in enumerate(nodes):
+        big = len(v) > 65535; at = {'POSITION': put_(v.astype(np.float32), 5126, 'VEC3', 34962, True), 'NORMAL': put_(n.astype(np.float32), 5126, 'VEC3', 34962), 'TANGENT': put_(tg.astype(np.float32), 5126, 'VEC4', 34962), 'TEXCOORD_0': put_(uv.astype(np.float32), 5126, 'VEC2', 34962)}
+        g['meshes'].append({'name': nm, 'primitives': [{'attributes': at, 'indices': put_(t.astype(np.uint32 if big else np.uint16).reshape(-1), 5125 if big else 5123, 'SCALAR', 34963)}]}); g['nodes'].append({'name': nm, 'mesh': i})
+    g.update(accessors=acc, bufferViews=views, buffers=[{'byteLength': len(buf)}]); js = json.dumps(g, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); buf += b'\0' * (-len(buf) % 4)
+    with open(os.path.join(OUT, name + '.glb'), 'wb') as fh: fh.write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(buf)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(buf), b'BIN\0') + buf)
+
+# ---------------------------------------------------------------- what things are made of: (colour, roughness, metal), and the relief in metres
+def _o(g): return g.q + g.seed[:, None] * V(17.3, 31.7, 11.9)                    # so that no two parts are alike
+def _grime(g, c, r, k=1., tint=(.05, .040, .030)): d = clamp((1 - g.cav) * 1.25 + (1 - g.ao) * .55 - .18 + .5 * (fbm(g.w * 9 + 4, 3) - .5), 0, 1) * k; return mix(c, tint, d * .85), r + (.92 - r) * d * .8
+def brass(tone=(.52, .37, .15), dark=(.13, .085, .045), shine=.5, green=.25):
+    def c(g):
+        p = _o(g); a = fbm(p * 22, 4); b = fbm(p * 90 + 3, 3); w = clamp(shine * .55 + g.edge * 1.1 - (1 - g.cav) * .9 + (a - .5) * 1.5, 0, 1); C = mix(np.tile(dark, (len(p), 1)), tone, w) * (.80 + .4 * b)[:, None]; v = clamp(step(.60, .80, fbm(p * 34 + 9, 3)) * step(.95, .55, g.cav + g.edge) * green * 2, 0, .8); C = mix(C, (.12, .24, .19), v)
+        r = .62 - .30 * w + .18 * (b - .5) + .3 * v; C, r = _grime(g, C, r, .8); return C, clamp(r, .18, 1), clamp(.95 - .6 * v - .25 * (1 - w), 0, 1)
+    return c, lambda g: .00022 * fbm(_o(g) * 60, 3) + .0009 * fbm(_o(g) * 13 + 5, 2)
+def iron(tone=(.052, .050, .050), rust=.35):
+    def c(g):
+        p = _o(g); a = fbm(p * 26, 4); b = fbm(p * 110, 3); s = clamp(rust * 1.5 + (a - .62) * 2.4 + (1 - g.cav) * rust, 0, 1); C = np.asarray(tone) * (.7 + .6 * b)[:, None]; C = mix(C, mix(np.tile((.17, .070, .028), (len(p), 1)), (.30, .14, .055), b), s * .85); w = step(.35, .8, g.edge + .35 * (a - .5)) * (1 - s * .7)
+        C = mix(C, (.20, .19, .185), w * .7); C, r = _grime(g, C, .58 + .35 * s - .2 * w, .6); return C, clamp(r, .25, 1), clamp(.55 + .4 * w - .5 * s, 0, 1)
+    return c, lambda g: .0006 * fbm(_o(g) * 70, 3) + .0008 * fbm(_o(g) * 18, 2)
+def paint(tone, chip=.5, under=(.20, .19, .18), rust=.6, gloss=.38, fade=.25, dirt=1., metal=.7, streak=.5):
+    """Paint on steel: bleached on top, worn off at the edges, rust running down."""
+    tone = np.asarray(tone, float)
+    def m(g): p = _o(g); a = fbm(p * 20, 4); return step(.56, .64, g.edge * chip * 1.25 + (a - .5) * (.55 + .5 * chip) + .22 * chip + .10 * (fbm(p * 120, 2) - .5))
+    def c(g):
+        p = _o(g); b = fbm(p * 7 + 2, 3); f = fbm(p * 140, 2); w = m(g); up = clamp(g.n[:, 1], 0, 1); C = tone * (.86 + .28 * b)[:, None]; C = mix(C, tone * .55 + .45 * tone.mean() + .06, clamp(fade * (.4 + up) + (b - .5) * .5 * fade, 0, 1)); bare = mix(np.tile(under, (len(p), 1)), mix(np.tile((.15, .060, .025), (len(p), 1)), (.33, .15, .055), f), clamp(rust * 1.2 + (fbm(p * 45, 3) - .5) * 2, 0, 1)); C = mix(C, bare, w)
+        s = step(.56, .86, fbm(g.w * V(30, 2.2, 30) + 7, 3)) * step(.25, .0, np.abs(g.n[:, 1])) * streak * rust; C = mix(C, C * V(.62, .42, .30), s * .8); C, r = _grime(g, C, gloss + .16 * (f - .5) + .42 * w + .2 * s + .22 * up * fade, dirt); return C, clamp(r, .08, 1), clamp(metal * w * (1 - rust * .8), 0, 1)
+    return c, lambda g: -.00035 * m(g) + .00012 * fbm(_o(g) * 160, 2)
+def chrome(age=.4):
+    def c(g): p = _o(g); s = step(.62, .74, fbm(p * 40, 4) + .25 * age - .06 + .3 * (1 - g.cav) * age); C = mix(np.full((len(p), 3), .62), (.24, .13, .070), s * .9); C, r = _grime(g, C, .16 + .32 * fbm(p * 15, 3) * age + .5 * s, .7); return C, clamp(r, .08, 1), clamp(1 - .8 * s, 0, 1)
+    return c, lambda g: -.0002 * step(.62, .74, fbm(_o(g) * 40, 4) + .25 * age - .06)
+def tin(tone=(.36, .37, .38), rust=.3):
+    def c(g):
+        p = _o(g); a = fbm(p * 14, 4); b = np.abs(noise(p * 46) - .5) * 2; C = np.asarray(tone) * (.72 + .34 * a + .16 * b)[:, None]; s = step(.60, .80, a * .5 + fbm(p * 60, 3) * .5 + rust * .38 + (1 - g.cav) * .25 - .10); C = mix(C, mix(np.tile((.16, .066, .028), (len(p), 1)), (.32, .15, .06), fbm(p * 90, 2)), s * .9)
+        w = step(.4, .9, g.edge) * (1 - s); C = mix(C, (.55, .56, .57), w * .6); C, r = _grime(g, C, .50 + .4 * s - .12 * w, .8); return C, clamp(r, .2, 1), clamp(.85 - .75 * s, 0, 1)
+    return c, lambda g: .0004 * fbm(_o(g) * 50, 3) + .0016 * fbm(_o(g) * 9 + 3, 2)
+def rubber(tone=(.035, .035, .036), dust=.5):
+    def c(g): p = _o(g); C = np.asarray(tone) * (.7 + .6 * fbm(p * 30, 3))[:, None]; d = clamp(dust * (fbm(p * 9, 3) + .8 * (1 - g.cav)), 0, 1); return mix(C, (.16, .135, .105), d * .8), .86 + .1 * d, np.zeros(len(p))
+    return c, lambda g: .0004 * fbm(_o(g) * 90, 3)
+def _ring(g): p = g.q * V(1, 1, .055) + g.seed[:, None] * V(3.1, 5.7, 9.3); return p, fbm(p * 11, 3)
+def wood(tone=(.30, .205, .125), dark=(.115, .072, .042), grey=.0, wear=.5, gloss=.72, fine=1., crack=.5):
+    """Grain along the part. grey weathers it."""
+    tone, dark = np.asarray(tone, float), np.asarray(dark, float)
+    def l(g): p, w = _ring(g); return .5 + .5 * np.sin((p[:, 0] * 46 + p[:, 1] * 34) * fine + 13 * w + 6.3 * g.seed)
+    def k(g): p, w = _ring(g); return step(.80, .90, 1 - np.abs(fbm(p * 60 + 5, 2) - .5) * 5.2 * (1.25 - .5 * crack)) * step(.42, .62, fbm(p * 7 + 21, 2)) * crack
+    def c(g):
+        p, w = _ring(g); a = l(g); f = fbm(p * V(210, 210, 330), 2); C = mix(np.tile(dark, (len(p), 1)), tone, clamp(.30 + .62 * a * (.55 + .5 * w) + .55 * (f - .5) + .25 * (g.seed - .5), 0, 1)); C = mix(C, V(.27, .255, .235) * (.65 + .6 * f)[:, None], grey * clamp(.55 + .8 * (w - .4) + .3 * a, 0, 1)); C = mix(C, C * .22, k(g))
+        e = step(.30, .85, g.edge + .3 * (fbm(g.q * 40, 3) - .5)); C = mix(C, tone * 1.18 + .02, e * wear * .6); C, r = _grime(g, C, gloss + .2 * (f - .5) - .10 * e, .9); return C, clamp(r, .2, 1), np.zeros(len(p))
+    return c, lambda g: .0007 * l(g) * (.4 + grey) + .0006 * fbm(_ring(g)[0] * V(210, 210, 330), 2) - .0022 * k(g) - .0012 * step(.5, 1., g.edge) * fbm(g.q * 45, 2)
+def flaky(tone, bare=None, flake=.5, dirt=1.):
+    """Old paint coming off wood."""
+    tone = np.asarray(tone, float); B = bare or wood(grey=.75, crack=.8)
+    def m(g): return step(.50, .53, flake * .62 + .85 * (fbm(g.q * V(26, 26, 7) + g.seed[:, None] * 9, 4) - .5) + .45 * g.edge * flake + .10 * (fbm(_ring(g)[0] * V(90, 90, 160), 2) - .5))
+    def c(g): C, r, z = B[0](g); w = m(g); D, r2 = _grime(g, tone * (.82 + .32 * fbm(_o(g) * 6, 3))[:, None], .55, dirt); return mix(D, C, w), r2 * (1 - w) + r * w, z
+    return c, lambda g: .0009 * (1 - m(g)) + B[1](g) * (.25 + .75 * m(g))
+def stone(tone=(.36, .345, .32), moss=.3, rough=1.):
+    tone = np.asarray(tone, float)
+    def c(g):
+        p = _o(g); C = tone * (.62 + .45 * fbm(p * 5, 4) + .35 * fbm(p * 38, 4) + .22 * (g.seed - .5))[:, None]; C = mix(C, C * V(1.10, .98, .80), step(.4, .7, fbm(p * 3 + 8, 3))); k = moss * step(.45, .75, fbm(g.w * 2.3 + 5, 4) + .25 * clamp(g.n[:, 1], 0, 1) + .2 * (1 - g.cav)); C = mix(C, (.13, .145, .07), k * .8); C = mix(C, (.46, .45, .36), moss * step(.66, .72, fbm(g.w * 11 + 2, 3)) * .6)
+        C, r = _grime(g, C, np.full(len(p), .93), .8); return mix(C, C * 1.25 + .02, step(.3, .9, g.edge) * .5), r, np.zeros(len(p))
+    return c, lambda g: rough * (.010 * fbm(_o(g) * 12, 3) + .004 * fbm(_o(g) * 60, 3))
+def cloth(tone, weave=900., rough=.95):
+    tone = np.asarray(tone, float)
+    def c(g): p = _o(g); C = tone * (.70 + .5 * fbm(p * 12, 4) + .12 * np.sin(p[:, 0] * weave) * np.sin(p[:, 2] * weave))[:, None]; C, r = _grime(g, C, np.full(len(p), rough), .8); return C, r, np.zeros(len(p))
+    return c, lambda g: .0025 * fbm(_o(g) * 24, 3) + .0002 * np.sin(g.q[:, 0] * weave) * np.sin(g.q[:, 2] * weave)
+def flat(tone, rough=.5, metal=0., dirt=.7, spots=0., bump=.0002):
+    """Anything plain: china, wax, paper, leather, plastic."""
+    tone = np.asarray(tone, float)
+    def c(g): p = _o(g); a = fbm(p * 14, 4); C = tone * (.86 + .26 * a)[:, None]; C = mix(C, (.10, .065, .040), step(.70, .76, fbm(p * 34 + 7, 3) + .10 * g.edge) * spots); C, r = _grime(g, C, rough + .15 * (a - .5), dirt); return C, clamp(r, .05, 1), np.full(len(p), float(metal))
+    return c, lambda g: bump * fbm(_o(g) * 40, 3)
+def enamel(tone=(.55, .55, .50), chip=.35):
+    """Glass on iron: smooth, with black chips that have rusted at the rim."""
+    tone = np.asarray(tone, float)
+    def m(g, d=0.): p = _o(g); return step(.60 - d, .625 - d, 1.0 * chip * g.edge + .42 * fbm(p * 62, 3) + .34 * fbm(p * 11 + 4, 2) + .16 * chip)
+    def c(g): p = _o(g); C = tone * (.90 + .18 * fbm(p * 9, 3))[:, None]; C = mix(C, (.27, .13, .055), m(g, .025) * .8); C = mix(C, (.035, .030, .028), m(g)); C, r = _grime(g, C, .22 + .5 * m(g, .03), .75); return C, clamp(r, .1, 1), np.zeros(len(p))
+    return c, lambda g: -.0007 * m(g)
+MATS = dict(brass=brass(), iron=iron(), rusty=iron(rust=.8), chrome=chrome(), tin=tin(), rubber=rubber(), wood=wood(), oak=wood((.215, .140, .082), (.075, .046, .027), wear=.35), grey_wood=wood((.30, .25, .19), (.12, .095, .07), grey=.7, crack=.9), stone=stone(), soot=flat((.022, .020, .018), .96), black=flat((.02, .02, .022), .8))
