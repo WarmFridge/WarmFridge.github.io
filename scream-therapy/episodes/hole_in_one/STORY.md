@@ -1,4 +1,4 @@
-# The Hole Truth (tiny holes)
+# Hole in One (tiny holes)
 
 Sitting down, about nine minutes. Room two of the same clinic, on the same evening. *The Eye of the Needle* is going on behind the wall on your right, and you can hear it.
 

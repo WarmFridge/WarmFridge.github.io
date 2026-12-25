@@ -74,6 +74,9 @@ void fragment() {
 #endif
 	vec3 c = texture(tex_a, UV).rgb; vec3 r = texture(tex_r, UV).rgb; vec3 t = texture(tex_t, UV).rgb;
 	float l = dot(c, vec3(0.20, 0.55, 0.25)) / 0.150; float red = smoothstep(1.9, 3.2, c.r / max(c.g, 0.004)); l = mix(l, 0.85, red);      // no old cuts either
+#ifdef HOLES
+	l = max(l, dot(textureLod(tex_a, UV, 4.6).rgb, vec3(0.20, 0.55, 0.25)) / 0.150 * 0.93); vec4 near_skin = texture(skin_grain, UV * 25.0);      // from this near there would be a lot more to see of them
+#endif
 	vec3 skin = mix(back * (1.0 - folds * t.b), front, t.r); skin = mix(skin, nails, t.g * 0.85);
 	c = mix(c, skin * mix(vec3(1.05, 0.90, 0.86), vec3(1.0), smoothstep(0.3, 1.2, l)) * pow(clamp(l, 0.10, 1.7), 0.75), alive);
 	c = mix(c, mix(mix(vec3(0.33, 0.27, 0.25), mix(back, front, 0.35), alive), c, 0.12), UV2.y);      // the flat end of the wrist is plain skin
@@ -103,20 +106,25 @@ void fragment() {
 #endif
 #ifdef HOLES
 	{
-		vec2 uv = (at_rest.xz - holes_on.xy) / holes_on.zw; vec4 who = texture(holes_map, uv);
+		vec2 uv = (at_rest.xz - holes_on.xy) / holes_on.zw; c *= (1.0 - 0.13 * near_skin.b) * mix(vec3(1.05, 0.95, 0.93), vec3(0.97, 1.02, 1.02), near_skin.a);
 		if (UV2.y < 0.5 && at_rest.y > -0.012 && uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
-			vec3 n = normalize(out_rest), tx = normalize(vec3(1.0, 0.0, 0.0) - n * n.x), tz = cross(tx, n), look = vec3(dot(look_v, side_v), dot(look_v, up_v), dot(look_v, long_v)); look = vec3(dot(look, tx), dot(look, tz), min(dot(look, n), -0.12)); float px = length(fwidth(at_rest)) * 0.7; vec3 turn = vec3(0.0, 0.0, 1.0); float halo = 0.0;
+			vec4 who = texture(holes_map, uv); vec2 done = texture(marks, uv).rg * smoothstep(-0.012, -0.006, at_rest.y); c = mix(c, c * vec3(1.04, 0.44, 0.39), min(done.g * (0.62 + 0.55 * near_skin.a), 1.0)); tight = done.g * 0.4;
+			c = mix(c, c * vec3(0.20, 0.085, 0.42) + vec3(0.006, 0.0, 0.022), clamp(done.r * (0.80 + 0.45 * near_skin.b), 0.0, 1.0) * (1.0 - 0.35 * truth));
+			vec3 n = normalize(out_rest), tx = normalize(vec3(1.0, 0.0, 0.0) - n * n.x), tz = cross(tx, n), look = vec3(dot(look_v, side_v), dot(look_v, up_v), dot(look_v, long_v)); look = vec3(dot(look, tx), dot(look, tz), min(dot(look, n), -0.12)); float px = length(fwidth(at_rest)) * 0.7; vec3 turn = vec3(0.0, 0.0, 1.0); vec2 blot = vec2(near_skin.a, texture(skin_grain, at_rest.xz * 90.0 + 0.3).a);
 			for (int k = 0; k < 2; k++) {
 				int i = int((k == 0 ? who.r : who.g) * 255.0 + 0.5); if (i >= MANY) continue; vec4 pit = pits[i], in_ = pits_in[i]; if (pit.z < 0.00005) continue;
-				vec3 o = at_rest - vec3(pit.x, pit.w, pit.y); vec3 at = vec3(dot(o, tx), dot(o, tz), 0.0); if (dot(at, at) > pit.z * pit.z * 20.0) continue;
-				Hole h = hole(at, look, pit.z, in_, fract(float(i) * 0.618), px); halo = max(halo, h.halo); turn.xy -= h.tilt * (1.0 - h.on);
+				vec3 o = at_rest - vec3(pit.x, pit.w, pit.y); vec3 at = vec3(dot(o, tx), dot(o, tz), 0.0); if (dot(at, at) > pit.z * pit.z * 25.0) continue;
+				Hole h = hole(at, look, pit.z, in_, fract(float(i) * 0.618), px, blot); turn.xy -= h.tilt * (1.0 - h.on);
+				c = mix(c, c * vec3(1.02, 0.40, 0.36), clamp(h.halo, 0.0, 1.0) * (1.0 - h.on) * 0.80); c = mix(c, c * 0.72 + vec3(0.17, 0.125, 0.10), h.pale * (1.0 - h.on) * 0.50); tight = max(tight, max(h.halo * 0.5, h.pale) * (1.0 - h.on));
 				if (h.on > 0.0) { c = mix(c, h.col * h.dark, h.on); turn = mix(turn, h.n, h.on); wet = max(wet, h.wet * h.on); tight = max(tight, h.on); }
-				c = mix(c, c * vec3(1.05, 0.50, 0.44), h.halo * (1.0 - h.on) * 0.75); tight = max(tight, h.halo * 0.6);
 			}
 			turn = normalize(turn); vec3 nr = tx * turn.x + tz * turn.y + n * turn.z; NORMAL = mix(NORMAL, normalize(side_v * nr.x + up_v * nr.y + long_v * nr.z), step(0.0005, dot(turn.xy, turn.xy)));
 		}
 	}
 #endif
 	ALBEDO = c * balance; NORMAL_MAP = mix(texture(tex_n, UV).rgb, vec3(0.5, 0.5, 1.0), UV2.y); NORMAL_MAP_DEPTH = 0.38 * (1.0 - 0.75 * max(wet, tight));
+#ifdef HOLES
+	NORMAL_MAP.xy += (near_skin.rg - 0.5) * 0.75 * (1.0 - UV2.y);
+#endif
 	AO = mix(r.r, 1.0, UV2.y); AO_LIGHT_AFFECT = 0.35; ROUGHNESS = mix(mix(mix(r.g, 0.34, t.g * 0.6), 0.40, tight * 0.7), 0.13, wet); SPECULAR = 0.4;
 }

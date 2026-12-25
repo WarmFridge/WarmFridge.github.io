@@ -461,7 +461,9 @@ func _coat(on: bool) -> void: var c := Color(.12, .13, .19) if on else Color(.80
 func _door(v: float) -> void: for d in door: d.rotation.y = v
 func _bead() -> void: tween(.5, func(v): bead.scale = Vector3.ONE * maxf(v, .01), 0.0, 1.0); bead.visible = true
 var _only := -1
-func _one_eye(i: int) -> void: _only = i; thin.set_shader_parameter("only", i)
+func _one_eye(i: int) -> void: _only = i; thin.set_shader_parameter("only", _for_whom(i))
+## Without a headset there is only one picture, and it is the left one: whatever is for the eye you look through is for that picture.
+func _for_whom(i: int) -> int: return i if p.xr or p.cam.h_offset <= 0.0 else 1 - i if i >= 0 else -1
 func _turn_file() -> void:
 	var a: Transform3D = file.global_transform; var b := Transform3D(Basis(Vector3.RIGHT, -.10), _eye(-1.0) + Vector3(.03, -.07, -.40)); Snd.play("paper", file, -4.0); _scan = 0.0; tween(1.1, func(v): _scan = v); _held[file].at = func(): return a.interpolate_with(b, _scan)
 	doctor.look = p.eye() + Vector3(.1, .03, .3)
@@ -749,7 +751,7 @@ func _things() -> void:
 func _lone(c: Color) -> StandardMaterial3D: return Mat.plain(c, .12)
 func _speck() -> Mesh: var b := SphereMesh.new(); b.radius = .0011; b.height = .0022; b.radial_segments = 8; b.rings = 4; return b
 func _own(id: String, tint := Color.WHITE) -> StandardMaterial3D: var m := Mat.baked(id).duplicate() as StandardMaterial3D; m.albedo_color = tint; return m
-func _for_eye(i: int) -> ShaderMaterial: var m := thin.duplicate() as ShaderMaterial; m.set_shader_parameter("only", i); m.set_shader_parameter("shine", .8); return m
+func _for_eye(i: int) -> ShaderMaterial: var m := thin.duplicate() as ShaderMaterial; m.set_shader_parameter("only", _for_whom(i)); m.set_shader_parameter("shine", .8); return m
 
 ## By the door: the coat and the hat somebody came in with this morning. And the room on the other side of the wall.
 func _left_behind() -> void:

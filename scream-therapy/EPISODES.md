@@ -12,7 +12,7 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 | 6 | Bugs | **No Vacancy.** The last room in a dirty motel: first the kitchen, then the bathroom. You walk around for this one. See below. | Later |
 | 7 | Snakes | **Don't Let It Rattle You.** You wake up in a tent. Something heavy is in the sleeping bag with you, and you must not move. | Undecided |
 | 8 | Birds | **Birds of a Feather...** Standing in for a scarecrow, arms out, in a field at dusk. Then a stone hut with two windows. See below. | No |
-| 9 | Trypophobia | **The Hole Truth.** The skin clinic, the room next to the eye clinic. A magnifier, tweezers, and your own hand. | Undecided |
+| 9 | Trypophobia | **Hole in One.** The skin clinic, the room next to the eye clinic. A magnifier, tweezers, and your own hand. | Undecided |
 | 10 | Thalassophobia | **Out of Your Depth.** A rowing boat, a flat blue sea, and a friend on the radio. See below. | No |
 | 11 | Nyctophobia | **Meet Your Match.** A power cut, seven matches, and somebody who only moves while they are out. | Undecided |
 | 13 | Storms | **It Never Rains...** A thunderstorm, a flood and a hurricane, one growing out of the other. After 4, 9 and 11. See below. | Undecided |

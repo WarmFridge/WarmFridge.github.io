@@ -1,5 +1,5 @@
 {
- "about": "The Hole Truth. Dr. Pell never once says that she can see them. Everything she says is true the first time you hear it and means something else the second time. Room one, on the other side of the wall, is The Eye of the Needle, the same evening.",
+ "about": "Hole in One. Dr. Pell never once says that she can see them. Everything she says is true the first time you hear it and means something else the second time. Room one, on the other side of the wall, is The Eye of the Needle, the same evening.",
  "speakers": {
   "pell":      {"like": "bf_lily", "speed": 0.92, "feel": 0.45, "hold": 0.50, "room": "tile"},
   "pell_soft": {"like": "bf_lily", "speed": 0.90, "feel": 0.38, "hold": 0.50, "room": "tile"},

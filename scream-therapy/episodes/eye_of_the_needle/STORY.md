@@ -26,4 +26,4 @@ Sitting down. An eye clinic, the last appointment of the day. It is the worst ca
 
 **For the eyes in a headset:** the needle never comes nearer than where two eyes can still meet on it until the last moment, and then it is drawn for the one eye only. No flashing: the sparks are single and dim.
 
-**The same building** has the skin clinic (*The Hole Truth*) behind the next door.
+**The same building** has the skin clinic (*Hole in One*) behind the next door.
