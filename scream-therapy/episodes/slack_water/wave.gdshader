@@ -29,7 +29,7 @@ void vertex() {
 	nn = normalize(vec3(0.02 * cos(x * 0.045 + now * 0.25), -t.x, t.y)); wp = vec3(x, a.y, wz + a.x + 3.0 * sin(x * 0.021 + 0.6)); VERTEX = wp;
 }
 void fragment() {
-	if (hull > 0.5 && in_hull((to_boat * vec4(wp, 1.0)).xyz, 0.02)) discard;
+	if (hull > 0.5 && in_hull((to_boat * vec4(wp, 1.0)).xyz, 0.60)) discard;
 	vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET; vec3 v = wp - eye; float dist = length(v); vec3 d = v / dist; vec3 n = normalize(nn);
 	float up = clamp(s / 0.62, 0.0, 1.0); vec2 g = vec2(wp.x, up * 34.0 - now * 5.0);
 	vec4 a = texture(sea, g * vec2(0.040, 0.022)), b = texture(sea, g * vec2(0.13, 0.050) + 0.3); float close = exp(-dist * 0.012);

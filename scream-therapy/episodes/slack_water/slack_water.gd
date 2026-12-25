@@ -61,6 +61,10 @@ var radio_lamp: OmniLight3D
 var squid_eye: ShaderMaterial
 var arms: Array[ShaderMaterial] = []
 var torch: Node3D
+var light: Node3D                        # the same one, while it still lies in the boat
+var _fell := -1.0                        # how long ago the sea knocked it off the bench
+const BENCH := Transform3D(Vector3(.342, .226, -.912), Vector3(.0, .971, .240), Vector3(.940, -.082, .331), Vector3(.085, .3175, -.445))
+const BOARDS := Vector3(.215, -.004, -.30)
 var spot: SpotLight3D
 var spill: OmniLight3D
 var beam: ShaderMaterial
@@ -226,6 +230,7 @@ func _swamped() -> void:
 
 ## The bottom of the boat comes down on the water. It goes through your seat, and some of it comes over the side.
 func _slam(i: int, k: float) -> void:
+	if _fell < 0.0: _fell = 0.0
 	Snd.play("slam%d" % (i % 3), boat.global_transform * Vector3(0, -.1, -1.0), 2.0 + 4.0 * k, "World", 1.6, randf_range(.88, 1.08)); Snd.play("boat_creak%d" % (i % 3), boat, 3.0 + 4.0 * k, "World", 1.5, randf_range(.7, 1.0))
 	var side := 1.0 if i % 2 == 0 else -1.0; _bump_v -= 1.9 * k; _tilt_v += Vector2(1.3 if i % 3 else -.9, side * 1.9) * k; _splash = maxf(_splash, k); _comes_over(side, k)
 	for h in p.hands: h.buzz(1.0, .16)
@@ -664,7 +669,17 @@ func _comes_over(side: float, k: float) -> void:
 	if _lift > .35: return
 	_poured = (_poured + 1) % 3; var m := pours[_poured]; m.set_shader_parameter("side", side); m.set_shader_parameter("from", randf_range(.30, .66)); m.set_shader_parameter("reach", randf_range(.17, .26)); m.set_shader_parameter("hard", k); _ages[_poured] = 0.0
 	Snd.play("gut_splash", boat.global_transform * Vector3(side * .5, .3, -.3), 1.0 + 3.0 * k, "World", 1.2, randf_range(1.05, 1.3)); create_tween().tween_property(self, "_bilge", minf(_bilge + (.045 if _bilge > -.11 else .085) * k, .17), .55).set_delay(.35); create_tween().tween_property(self, "_chop", 1.0, .3).set_delay(.3)
+## The first sea over the side takes the torch off the bench. After that it lies on the boards, or floats, as it says on it.
+func _light_moves(dt: float) -> void:
+	if _fell < 0.0: return
+	var was := _fell; _fell += dt; var u := clampf(_fell / .62, 0.0, 1.0); var a := Quaternion(BENCH.basis.orthonormalized()); var b := Quaternion(Basis.looking_at(Vector3(.45, 0, -.89).normalized(), Vector3.UP) * Basis(Vector3.BACK, 1.9)); var wet := maxf(_bilge + .012 - BOARDS.y, 0.0) if _going == 0.0 else 0.0
+	var at := BENCH.origin.lerp(BOARDS, u); at.y = lerpf(BENCH.origin.y, BOARDS.y, u * u) + .05 * sin(u * PI); var afloat := smoothstep(.0, .05, wet) * u
+	at += Vector3(sin(_now * 1.3) * .035, wet + .006 * sin(_now * 3.1), sin(_now * .9 + 1.0) * .03) * afloat; light.transform = Transform3D(Basis(a.slerp(b, u)) * Basis(Vector3.BACK, -TAU * u * (1.0 - u) * 2.0 + .25 * sin(_now * 1.7) * afloat), at)
+	if was < .60 and _fell >= .60: Snd.play("knock2", light, -5.0, "World", .6, 1.25)
+	elif was < .82 and _fell >= .82: Snd.play("knock4", light, -13.0, "World", .6, 1.4)
+
 func _bilge_moves(dt: float) -> void:
+	_light_moves(dt)
 	for i in 3: _ages[i] += dt; pour_meshes[i].visible = _ages[i] < 1.25; if pour_meshes[i].visible: pours[i].set_shader_parameter("age", _ages[i]); pours[i].set_shader_parameter("level", _bilge); pours[i].set_shader_parameter("day", _day)
 	if _going > 0.0: _bilge = move_toward(_bilge, -.20, dt * .45)      # and out of it again when the boat goes over
 	bilge_mesh.visible = _bilge > -.17; if not bilge_mesh.visible: return
@@ -673,7 +688,7 @@ func _bilge_moves(dt: float) -> void:
 	_ran += _lies * dt * -1.6; _chop = maxf(_chop - dt * .55, .22); var m := bilge; m.set_shader_parameter("level", _bilge); m.set_shader_parameter("tip", _lies); m.set_shader_parameter("chop", _chop); m.set_shader_parameter("ran", _ran); m.set_shader_parameter("day", _day)
 func _make_bilge() -> void:
 	bilge = _shader("bilge"); bilge_mesh = _sheet(bilge, 44, 14, true)
-	for i in 3: var m := _shader("pour", "", false); pours.append(m); pour_meshes.append(_sheet(m, 40, 22, false))
+	for i in 3: var m := _shader("pour", "", false); pours.append(m); pour_meshes.append(_sheet(m, 72, 22, false))
 func _sheet(m: ShaderMaterial, nx: int, ny: int, both: bool) -> MeshInstance3D:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in nx + 1: for k in ny + 1: var v := k / float(ny); st.set_uv(Vector2(i / float(nx), v * 2.0 - 1.0 if both else v)); st.add_vertex(Vector3(i, k, 0))
@@ -915,7 +930,7 @@ func _rope_mesh(m: ShaderMaterial, sides: int) -> MeshInstance3D:
 func _make_boat(to: Node3D) -> void:
 	Build.model(to, "boat", Mat.baked("boat")); Build.model(to, "boat_out", Mat.baked("boat_out")); var gear := Build.model(to, "boat_gear", Mat.baked("boat_gear"))
 	reel = gear.get_node("reel"); reel.reparent(to, false); reel.transform = Transform3D(Basis.IDENTITY, REEL)
-	gear.get_node("torch").free(); Build.model(to, "torch", Mat.baked("torch")).transform = Transform3D(Basis.looking_at(Vector3(.098, 0, -.196).normalized(), Vector3.UP) * Basis(Vector3.BACK, 1.9), Vector3(.255, -.010, -.27))      # you will want it later
+	gear.get_node("torch").free(); light = Build.model(to, "torch", Mat.baked("torch")); light.transform = BENCH      # you will want it later
 
 func _make_radio() -> Node3D:
 	var n := Node3D.new(); add_child(n); var m := Mat.baked("radio", 1.0).duplicate() as StandardMaterial3D; _radio_mat = m; m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = .35; var k := Mat.plain(Color(.032, .034, .036), .6)

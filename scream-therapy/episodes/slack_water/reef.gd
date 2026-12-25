@@ -50,9 +50,9 @@ func _deep(id: String, tint: Vector3) -> ShaderMaterial:
 
 ## The wreck has two pictures: one for the stern, which you stop beside, and one for the rest of her. Down there only blue is left of the daylight, so they are painted as pale as they would look to eyes that got used to it.
 func _ship(n: Node3D, screw: Node3D) -> void:
-	for m: MeshInstance3D in n.get_child(0).find_children("*", "MeshInstance3D", true, false): m.material_override = _deep("wreck", Vector3(1.9, 2.3, 2.5))
-	for m: MeshInstance3D in screw.find_children("*", "MeshInstance3D", true, false): m.material_override = _deep("screw", Vector3(1.9, 2.3, 2.5))
-	Build.model(n, "wreck_fore", _deep("wreck_fore", Vector3(1.9, 2.3, 2.5)))
+	for m: MeshInstance3D in n.get_child(0).find_children("*", "MeshInstance3D", true, false): m.material_override = _deep("wreck", Vector3(1.5, 1.45, 1.35))
+	for m: MeshInstance3D in screw.find_children("*", "MeshInstance3D", true, false): m.material_override = _deep("screw", Vector3(1.5, 1.45, 1.35))
+	Build.model(n, "wreck_fore", _deep("wreck_fore", Vector3(1.5, 1.45, 1.35)))
 	for m: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Everything that is alive and does not go anywhere. Each lot is one mesh, and is only there while you are near enough to see it.

@@ -14,9 +14,9 @@ uniform float rough = 0.0;
 uniform float wave_z = -5000.0;
 uniform float wave_h = 0.0;
 varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float far = length(wp.xz); wp.y += swell(wp.xz + drift, now, rough) * exp(-far * 0.004); VERTEX = wp - MODEL_MATRIX[3].xyz; }
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float far = length(wp.xz); wp.y += swell(wp.xz + drift, now, rough) * exp(-far * 0.004); if (far < 9.0) wp -= vec3(to_boat[0].y, to_boat[1].y, to_boat[2].y) * hull_press((to_boat * vec4(wp, 1.0)).xyz); VERTEX = wp - MODEL_MATRIX[3].xyz; }
 void fragment() {
-	if (in_hull((to_boat * vec4(wp, 1.0)).xyz, -0.02)) discard;
+	if (in_hull((to_boat * vec4(wp, 1.0)).xyz, 0.60)) discard;
 	vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET; vec3 v = wp - eye; float dist = length(v); vec3 d = v / dist;
 	vec2 g = wp.xz + drift; float near = exp(-dist * 0.045), mid = exp(-dist * 0.010);
 	vec2 s = (texture(sea, g * 0.19 + now * vec2(0.010, 0.017)).rg - 0.5) * 0.17 * near + (texture(sea, g.yx * 0.061 - now * vec2(0.007, 0.010)).rg - 0.5) * 0.20 * mid + (texture(sea, g * 0.0085 + now * 0.0015).rg - 0.5) * 0.10 * exp(-dist * 0.004);
