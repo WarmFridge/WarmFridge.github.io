@@ -757,19 +757,6 @@ func _wall_at(to: Node3D, a: Vector2, b: Vector2, y0: float, y1: float, n: Vecto
 	var u := Vector3.UP.cross(n); var s := Vector3(c.x, 0, c.y).dot(u) - w * .5
 	Build.panel(to, Vector3(c.x, (y0 + y1) * .5, c.y), Vector2(w, y1 - y0), n, Vector3.UP, m, Rect2(s / rep + shift, (TALL - y1) / rep, w / rep, (y1 - y0) / rep))
 
-## Dark gathered in the corners of a box of a room, all in one mesh. r: left, right, back (small z), front (large z).
-func _corners(to: Node3D, r: Array, y0 := 0.0) -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var k := [0]; var e := .003; var x0: float = r[0] + e; var x1: float = r[1] - e; var z0: float = r[2] + e; var z1: float = r[3] - e
-	var quad := func(a: Vector3, b: Vector3, inward: Vector3):               # dark along a-b, clear at a + inward
-		for q in [[a, 1.0], [b, 1.0], [b + inward, 0.0], [a + inward, 0.0]]: st.set_uv(Vector2(0, q[1])); st.set_normal(Vector3.UP); st.add_vertex(q[0])
-		for i in [0, 1, 2, 0, 2, 3]: st.add_index(k[0] + i)
-		k[0] += 4
-	var c := [Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1)]; var mid := Vector3((x0 + x1) * .5, 0, (z0 + z1) * .5); var T := Vector3(0, TALL - e, 0); var F := Vector3(0, y0 + e, 0)
-	for i in 4:
-		var a: Vector3 = c[i]; var b: Vector3 = c[(i + 1) % 4]; var way := (b - a).normalized(); var into := Vector3.UP.cross(way); if into.dot(mid - a) < 0.0: into = -into
-		quad.call(a + T, b + T, Vector3(0, -.55, 0)); quad.call(a + F, b + F, Vector3(0, .42, 0)); quad.call(a + T, b + T, into * .50); quad.call(a + F, b + F, into * .38); quad.call(a + F, a + T, way * .32); quad.call(b + F, b + T, -way * .32)
-	var o := MeshInstance3D.new(); o.mesh = st.commit(); var m := ShaderMaterial.new(); m.shader = load("res://episodes/no_vacancy/shade.gdshader"); m.render_priority = -5; o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; to.add_child(o)
-
 func _layer(n: Node, l: int) -> void:
 	for m: Node in n.find_children("*", "VisualInstance3D", true, false):
 		if m is GeometryInstance3D: (m as GeometryInstance3D).layers = l
@@ -784,6 +771,7 @@ func _build() -> void:
 		for m: MeshInstance3D in q[0].find_children("*", "MeshInstance3D", true, false): m.material_override = _tex(q[1], Color(1, 1, 1), .35)
 	_layer(body, 3)
 	_make_bugs()
+	add_child(preload("res://episodes/no_vacancy/dressing.gd").new().dress(self))
 
 func _make_kitchen() -> void:
 	var n := Node3D.new(); kitchen.add_child(n); var paper := _tex("paper70", Color(.92, .90, .86)); paper.metallic_specular = .22; var sh := .1667; var l: float = K[0]; var r: float = K[1]; var z0: float = K[2]; var z1: float = K[3]
@@ -802,38 +790,17 @@ func _make_kitchen() -> void:
 	_wall_at(n, Vector2(l, z0), Vector2(l, wz0), 0, TALL, Vector3.RIGHT, paper, 1.2); _wall_at(n, Vector2(l, wz1), Vector2(l, z1), 0, TALL, Vector3.RIGHT, paper, 1.2); _wall_at(n, Vector2(l, wz0), Vector2(l, wz1), 0, wy0, Vector3.RIGHT, paper, 1.2); _wall_at(n, Vector2(l, wz0), Vector2(l, wz1), wy1, TALL, Vector3.RIGHT, paper, 1.2)
 	pane = ShaderMaterial.new(); pane.shader = load("res://episodes/no_vacancy/outside.gdshader"); pane.set_shader_parameter("sign_tex", load("res://art/sign.png")); pane.set_shader_parameter("dirt", load("res://art/enamel_a.png")); pane.set_shader_parameter("to_window", Transform3D(Basis(Vector3.FORWARD, Vector3.UP, Vector3.LEFT), Vector3(l - .06, wy0, .5)).affine_inverse())
 	Build.panel(kitchen, Vector3(l - .06, (wy0 + wy1) * .5, .5), Vector2(wz1 - wz0, wy1 - wy0), Vector3.RIGHT, Vector3.UP, pane)
-	var wood := _tex("planks", Color(.62, .55, .44)); for q in [[Vector3(l + .01, (wy0 + wy1) * .5, wz0 - .02), Vector3(.05, .90, .06)], [Vector3(l + .01, (wy0 + wy1) * .5, wz1 + .02), Vector3(.05, .90, .06)], [Vector3(l + .01, wy1 + .03, .5), Vector3(.05, .07, .80)], [Vector3(l + .03, wy0 - .02, .5), Vector3(.12, .035, .82)], [Vector3(l - .03, (wy0 + wy1) * .5, .5), Vector3(.03, .035, .70)], [Vector3(l - .03, (wy0 + wy1) * .5, wz0 + .012), Vector3(.05, .80, .025)], [Vector3(l - .03, (wy0 + wy1) * .5, wz1 - .012), Vector3(.05, .80, .025)]]: Build.beam(n, q[0], q[1], wood, 3)
-	var net := _tex("curtain", Color(.85, .78, .62)); net.cull_mode = BaseMaterial3D.CULL_DISABLED; for q in [[wz0 - .02, .62, .52], [wz1 - .20, .54, .50]]: var c := Build.model(n, "curtain", net); c.transform = Transform3D(Basis(Vector3.UP, -PI * .5) * Basis.from_scale(Vector3(q[1], q[2], .5)), Vector3(l + .06, wy1 + .03, q[0]))
-	Build.tube(n, Vector3(l + .06, wy1 + .035, wz0 - .06), Vector3(l + .06, wy1 + .035, wz1 + .10), .006, _tex("formica", Color(.6, .5, .3)), 6)
 	# the wall towards the bathroom, the doorway, and the front door, which is behind you to the right
 	_wall_at(n, Vector2(l, z0), Vector2(DOOR[0], z0), 0, TALL, Vector3.BACK, paper, 1.2); _wall_at(n, Vector2(DOOR[0], z0), Vector2(DOOR[1], z0), DOOR[2], TALL, Vector3.BACK, paper, 1.2); _wall_at(n, Vector2(DOOR[1], z0), Vector2(r, z0), 0, TALL, Vector3.BACK, paper, 1.2)
 	_wall_at(n, Vector2(r, z0), Vector2(r, .74), 0, TALL, Vector3.LEFT, paper, 1.2, .3); _wall_at(n, Vector2(r, .74), Vector2(r, 1.50), 2.02, TALL, Vector3.LEFT, paper, 1.2, .3); _wall_at(n, Vector2(r, 1.50), Vector2(r, z1), 0, TALL, Vector3.LEFT, paper, 1.2, .3)
-	Build.panel(n, Vector3(r + .015, 1.01, 1.12), Vector2(.76, 2.02), Vector3.LEFT, Vector3.UP, _tex("mdoor", Color(.52, .44, .38))); var brass := _tex("enamel", Color(.62, .44, .16)); var ball := SphereMesh.new(); ball.radius = .028; ball.height = .056; Build.mesh(n, ball, Vector3(r - .035, .98, 1.42), brass)
-	for i in 11: Build.box(n, Vector3(r - .012 - .010 * sin(i * .3), 1.42 - .028 * sin(i / 10.0 * PI), 1.40 - .012 * i + .12), Vector3(.004, .010 if i % 2 else .004, .014), brass)
-	for q in [[Vector3(r - .008, 1.01, .71), Vector3(.03, 2.08, .07)], [Vector3(r - .008, 1.01, 1.53), Vector3(.03, 2.08, .07)], [Vector3(r - .008, 2.05, 1.12), Vector3(.03, .07, .89)], [Vector3((l + r) * .5, .05, z1 - .008), Vector3(r - l, .10, .02)], [Vector3((l + DOOR[0]) * .5, .05, z0 + .008), Vector3(DOOR[0] - l, .10, .02)], [Vector3(r - .008, .05, .38), Vector3(.02, .10, .62)]]: Build.beam(n, q[0], q[1], wood, 5)
-	# worktop, sink, cupboards
-	var top := _all_round("formica", Color(.95, .93, .88), 1.0); var front := _all_round("formica", Color(.55, .47, .36), 1.3); var dark := Mat.plain(Color(.030, .024, .018), .9); var x0 := -1.55; var x1 := -.97; var hx0 := -1.43; var hx1 := -1.09; var hz0 := .27; var hz1 := .73
-	Build.box(n, Vector3(hx1 + (x1 - hx1) * .5, .88, .525), Vector3(x1 - hx1, .04, .95), top); Build.box(n, Vector3((x0 + hx0) * .5, .88, .525), Vector3(hx0 - x0, .04, .95), top); Build.box(n, Vector3((hx0 + hx1) * .5, .88, (.05 + hz0) * .5), Vector3(hx1 - hx0, .04, hz0 - .05), top); Build.box(n, Vector3((hx0 + hx1) * .5, .88, (hz1 + 1.0) * .5), Vector3(hx1 - hx0, .04, 1.0 - hz1), top)
-	var steel := _tex("enamel", Color(.34, .34, .31)); steel.roughness = .5; var hc := Vector3((hx0 + hx1) * .5, .80, .5); Build.panel(n, hc + Vector3(0, -.10, 0), Vector2(hx1 - hx0, hz1 - hz0), Vector3.UP, Vector3.FORWARD, steel); for q in [[Vector3((hx1 - hx0) * .5, 0, 0), Vector3.LEFT, hz1 - hz0], [Vector3(-(hx1 - hx0) * .5, 0, 0), Vector3.RIGHT, hz1 - hz0], [Vector3(0, 0, (hz1 - hz0) * .5), Vector3.FORWARD, hx1 - hx0], [Vector3(0, 0, -(hz1 - hz0) * .5), Vector3.BACK, hx1 - hx0]]: Build.panel(n, hc + q[0], Vector2(q[2], .20), q[1], Vector3.UP, steel, Rect2(0, 0, 1, .4))
-	Build.panel(n, hc + Vector3(0, -.045, 0), Vector2(hx1 - hx0, hz1 - hz0), Vector3.UP, Vector3.FORWARD, _murk())
-	Build.box(n, Vector3(-1.25, .47, .525), Vector3(.50, .78, .95), front); Build.box(n, Vector3(-1.27, .05, .525), Vector3(.48, .10, .95), dark); for i in 2:
-		var d := Node3D.new(); n.add_child(d); d.position = Vector3(-.992, .47, .06 + .47 * i); d.rotation.y = .42 if i == 1 else .0; Build.box(d, Vector3(0, 0, .23), Vector3(.018, .72, .455), front); Build.box(d, Vector3(.016, .24, .40), Vector3(.012, .10, .012), brass)
-	Build.box(n, Vector3(-.999, .47, .76), Vector3(.004, .70, .43), dark)
-	var sp := Build.model(n, "spout", _tex("enamel", Color(.62, .61, .56))); sp.transform = Transform3D(Basis(Vector3.UP, PI * .5), Vector3(-1.485, .90, .5)); var china := _all_round("enamel", Color(.86, .82, .70), 2.2); var r2 := RandomNumberGenerator.new(); r2.seed = 5
-	for i in 5: var pl := Build.model(n, "plate", china); pl.transform = Transform3D(Basis.from_euler(Vector3(r2.randf_range(-.12, .12) + (.5 if i == 4 else 0.0), r2.randf() * 6.0, r2.randf_range(-.1, .1))), Vector3(-1.27 + r2.randf_range(-.02, .02), .755 + .016 * i + (.03 if i == 4 else 0.0), .46 + r2.randf_range(-.02, .02)))
-	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(.55, .60, .52, .20); gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gm.roughness = .08; gm.cull_mode = BaseMaterial3D.CULL_DISABLED; var gl := Build.model(kitchen, "glass_up", gm); gl.position = Vector3(-1.12, .901, .86)                 # somebody before you caught one
-	for q in [[Vector3(-1.44, .955, .92), Color(.42, .08, .05)], [Vector3(-1.37, .955, .95), Color(.12, .22, .14)], [Vector3(-1.44, .955, .14), Color(.45, .38, .14)]]: var c := CylinderMesh.new(); c.top_radius = .033; c.bottom_radius = .033; c.height = .11; c.radial_segments = 18; Build.mesh(n, c, q[0], _tex("enamel", q[1]))
-	Build.box(n, Vector3(-1.20, .922, .12), Vector3(.27, .038, .13), _tex("canvas", Color(.75, .55, .36)))
-	# the fridge
-	var fr := _all_round("enamel", Color(.66, .66, .47), 1.0); Build.box(n, Vector3(-1.265, .80, 1.295), Vector3(.54, 1.50, .57), fr); for q in [[1.32, .40], [.60, 1.00]]: var bx := Build.box(n, Vector3(-.975, q[0], 1.295), Vector3(.045, q[1], .55), fr); bx.name = "fridge"
-	for y in [1.20, .98]: Build.tube(n, Vector3(-.935, y - .06, 1.07), Vector3(-.935, y + .06, 1.07), .009, brass, 8)
-	Build.box(n, Vector3(-1.26, .03, 1.295), Vector3(.50, .06, .53), dark); Build.box(n, Vector3(-1.25, 1.60, 1.32), Vector3(.33, .10, .24), _tex("canvas", Color(.60, .42, .28)))
-	Build.box(n, Vector3(.20, 1.22, z0 + .006), Vector3(.075, .115, .012), china); Build.box(n, Vector3(.20, 1.22, z0 + .015), Vector3(.012, .026, .016), china)
+	# the window frame, the doors, the fridge, the worktop and all that stands about is in dressing.gd. Here is what is wet or see-through: the water in the sink, and a glass somebody before you caught one with
+	Build.panel(n, Vector3(-1.26, .755, .5), Vector2(.32, .44), Vector3.UP, Vector3.FORWARD, _murk())
+	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(.55, .60, .52, .20); gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gm.roughness = .08; gm.cull_mode = BaseMaterial3D.CULL_DISABLED; var gl := Build.model(kitchen, "glass_up", gm); gl.position = Vector3(-1.12, .901, .86)
 	# the tube
-	_tube_mat = Mat.glow(Color(.82, .92, .80), 1.1); Build.tube(kitchen, Vector3(-.75, 2.265, .85), Vector3(.35, 2.265, .85), .017, _tube_mat, 10); Build.box(n, Vector3(-.2, 2.315, .85), Vector3(1.20, .06, .075), _tex("enamel", Color(.72, .70, .62)))
+	_tube_mat = Mat.glow(Color(.82, .92, .80), 1.1); Build.tube(kitchen, Vector3(-.75, 2.265, .85), Vector3(.35, 2.265, .85), .017, _tube_mat, 10)
 	tube = OmniLight3D.new(); tube.position = Vector3(-.2, 2.16, .85); tube.omni_range = 4.4; tube.light_color = Color(.88, 1.0, .80); tube.omni_attenuation = 1.0; tube.light_cull_mask = 3; add_child(tube); _tube_glow = glow(kitchen, Vector3(-.2, 2.25, .85), 1.5, Color(.75, .92, .70), .34).material_override
 	neon = OmniLight3D.new(); neon.position = Vector3(-1.34, 1.62, .5); neon.omni_range = 4.2; neon.light_color = Color(1.0, .20, .13); neon.omni_attenuation = .9; neon.light_cull_mask = 3; add_child(neon)
-	Build.merge(n); _corners(kitchen, K)
+	Build.merge(n)
 
 func _murk() -> StandardMaterial3D: var m := Mat.plain(Color(.10, .075, .035), .08); return m
 
@@ -842,37 +809,24 @@ func _make_bath() -> void:
 	Build.panel(n, Vector3((l + r) * .5, 0, (z0 + z1) * .5), Vector2(r - l, z1 - z0), Vector3.UP, Vector3.FORWARD, _tex("mosaic", Color(1.7, 1.68, 1.6)), Rect2(0, 0, (r - l) / .8, (z1 - z0) / .8)); Build.panel(n, Vector3((l + r) * .5, TALL, (z0 + z1) * .5), Vector2(r - l, z1 - z0), Vector3.DOWN, Vector3.FORWARD, _tex("stain", Color(.92, .92, .92)), Rect2(.05, .16, .9, .56))
 	_wall_at(n, Vector2(l, z0), Vector2(l, z1), 0, TALL, Vector3.RIGHT, tile, 1.2); _wall_at(n, Vector2(l, z0), Vector2(r, z0), 0, TALL, Vector3.BACK, tile, 1.2, .3); _wall_at(n, Vector2(r, z0), Vector2(r, z1), 0, TALL, Vector3.LEFT, tile, 1.2, .55)
 	_wall_at(n, Vector2(l, z1), Vector2(DOOR[0], z1), 0, TALL, Vector3.FORWARD, tile, 1.2); _wall_at(n, Vector2(DOOR[0], z1), Vector2(DOOR[1], z1), DOOR[2], TALL, Vector3.FORWARD, tile, 1.2); _wall_at(n, Vector2(DOOR[1], z1), Vector2(r, z1), 0, TALL, Vector3.FORWARD, tile, 1.2)
-	var wood := _tex("planks", Color(.55, .49, .38)); for s in [DOOR[0] + .012, DOOR[1] + .008]: Build.beam(n, Vector3(s, DOOR[2] * .5, 0), Vector3(.03, DOOR[2], .13), wood, 2)
-	Build.beam(n, Vector3((DOOR[0] + DOOR[1]) * .5, DOOR[2] + .01, 0), Vector3(DOOR[1] - DOOR[0] + .06, .03, .13), wood, 4); Build.beam(n, Vector3((DOOR[0] + DOOR[1]) * .5, .006, 0), Vector3(DOOR[1] - DOOR[0], .012, .11), wood, 6)
-	var white := _all_round("enamel", Color(.80, .79, .70), 1.2); var chrome := _tex("enamel", Color(.50, .49, .44)); var dark := Mat.plain(Color(.012, .010, .008), .8)
-	# shower tray, its drain, the rail and the curtain
-	Build.panel(n, Vector3(-.85, .035, -.75), Vector2(.80, 1.40), Vector3.UP, Vector3.FORWARD, _tex("enamel", Color(.62, .59, .48)), Rect2(0, 0, 1.4, 2.4)); Build.box(n, Vector3(-.455, .07, -.75), Vector3(.07, .14, 1.40), _all_round("enamel", Color(.80, .79, .70), 1.6)); var dr := CylinderMesh.new(); dr.top_radius = .045; dr.bottom_radius = .045; dr.height = .004; Build.mesh(n, dr, Vector3(-.86, .038, -.75), chrome); for i in 5: Build.box(n, Vector3(-.86, .041, -.775 + .0125 * i), Vector3(.05, .002, .005), dark)
-	Build.tube(n, Vector3(-.455, 2.0, z0), Vector3(-.455, 2.0, z1), .011, chrome, 10).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var cur := _tex("curtain", Color(.92, .92, .88), .7); cur.cull_mode = BaseMaterial3D.CULL_DISABLED; cur.backlight_enabled = true; cur.backlight = Color(.42, .38, .28); var c := Build.model(n, "curtain", cur); c.transform = Transform3D(Basis(Vector3.UP, -PI * .5) * Basis.from_scale(Vector3(.66, 1, .85)), Vector3(-.455, 1.985, z0 + .015))
-	Build.tube(n, Vector3(l + .018, 1.13, -.75), Vector3(l + .018, 1.98, -.75), .010, chrome, 8)
-	tap = Build.model(bath, "valve", chrome); tap.position = Vector3(l, TAP.y, TAP.z); tap.rotation.y = PI * .5
-	var arm := Node3D.new(); bath.add_child(arm); arm.position = Vector3(l, 2.0, -.75); arm.rotation.y = PI * .5; rose = Node3D.new(); arm.add_child(rose); Build.model(rose, "shower", chrome); Build.model(rose, "holes", dark)
+	# the shower, its curtain and pipes, the toilet and what lies about are in dressing.gd. Here are the parts the story takes hold of
+	tap = Node3D.new(); bath.add_child(tap); tap.position = Vector3(l, TAP.y, TAP.z); tap.rotation.y = PI * .5
+	var arm := Node3D.new(); bath.add_child(arm); arm.position = Vector3(l, 2.0, -.75); arm.rotation.y = PI * .5; rose = Node3D.new(); arm.add_child(rose)
 	_pan = Node3D.new(); n.add_child(_pan); _pan.position = Vector3(.14, 0, z0 + .40)
-	var wc := Build.model(n, "toilet", white); wc.position = Vector3(.14, 0, z0); var w := CylinderMesh.new(); w.top_radius = .085; w.bottom_radius = .085; w.height = .002; Build.mesh(n, w, Vector3(.14, .285, z0 + .40), _murk())
-	Build.box(n, Vector3(.62, .72, z0 + .035), Vector3(.13, .015, .07), chrome); var roll := CylinderMesh.new(); roll.top_radius = .045; roll.bottom_radius = .045; roll.height = .10; var ro := Build.mesh(n, roll, Vector3(.62, .66, z0 + .06), Mat.plain(Color(.55, .52, .44), .95)); ro.rotation.z = PI * .5
+	var w := CylinderMesh.new(); w.top_radius = .085; w.bottom_radius = .085; w.height = .002; Build.mesh(n, w, Vector3(.14, .285, z0 + .40), _murk())
 	# the bulb, on its wire. It turns about the ceiling
-	lamp = Node3D.new(); bath.add_child(lamp); lamp.position = Vector3(LAMP.x, TALL, LAMP.z); Build.tube(lamp, Vector3.ZERO, Vector3(0, -.25, 0), .0035, dark, 6); Build.tube(lamp, Vector3(0, -.24, 0), Vector3(0, -.295, 0), .017, _tex("enamel", Color(.28, .22, .16)), 12)
+	lamp = Node3D.new(); bath.add_child(lamp); lamp.position = Vector3(LAMP.x, TALL, LAMP.z);
 	_bulb_mat = Mat.glow(Color(1.0, .84, .60), 1.0); var s := SphereMesh.new(); s.radius = .030; s.height = .066; Build.mesh(lamp, s, Vector3(0, -.325, 0), _bulb_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _bulb_glow = glow(lamp, Vector3(0, -.325, 0), 1.1, Color(1.0, .74, .40), .3).material_override
 	bulb = OmniLight3D.new(); bulb.set_meta("both", true); lamp.add_child(bulb); bulb.position = Vector3(0, -.36, 0); bulb.omni_range = 4.0; bulb.light_color = Color(1.0, .78, .50); bulb.omni_attenuation = 1.0; bulb.light_cull_mask = 6; bulb.shadow_bias = .04
 	spill = SpotLight3D.new(); bath.add_child(spill); spill.look_at_from_position(Vector3(.40, 1.9, -.85), Vector3(.58, 0, .85)); spill.light_color = Color(1.0, .78, .50); spill.spot_range = 4.0; spill.spot_angle = 27.0; spill.spot_angle_attenuation = .6; spill.light_cull_mask = 3
 	var fill := Build.soft_light(bath, Vector3(-.2, 1.5, -.7), Color(1.0, .80, .56), .42, 3.2); fill.light_cull_mask = 6; _fill = fill
 	under_door = glow(bath, Vector3(.66, .02, -.075), .85, Color(1.0, .12, .08), .0).material_override
-	Build.merge(n); _corners(bath, B)
-
-func _make_door() -> void:
-	door = Node3D.new(); add_child(door); door.position = Vector3(DOOR[1], 0, -.035); var m := _tex("mdoor"); var n := Node3D.new(); door.add_child(n)
-	for s in [-1.0, 1.0]: Build.panel(n, Vector3(-.355, 1.025, s * .018), Vector2(.70, 1.97), Vector3(0, 0, s), Vector3.UP, m)
-	Build.panel(n, Vector3(-.705, 1.025, 0), Vector2(.036, 1.97), Vector3.LEFT, Vector3.UP, m, Rect2(.02, 0, .05, 1)); Build.panel(n, Vector3(-.355, .04, 0), Vector2(.70, .036), Vector3.DOWN, Vector3.FORWARD, m, Rect2(0, .95, 1, .05))
-	for s in [-1.0, 1.0]: var b := SphereMesh.new(); b.radius = .026; b.height = .046; Build.mesh(n, b, Vector3(-.645, 1.02, s * .055), _tex("enamel", Color(.62, .44, .16))); Build.tube(n, Vector3(-.645, 1.02, s * .018), Vector3(-.645, 1.02, s * .05), .010, _tex("enamel", Color(.62, .44, .16)), 8)
 	Build.merge(n)
 
+func _make_door() -> void: door = Node3D.new(); add_child(door); door.position = Vector3(DOOR[1], 0, -.035)              # what turns on it is in dressing.gd
+
 func _make_phone() -> void:
-	var cream := _all_round("enamel", Color(.80, .72, .50), 1.7); var ph := Build.model(kitchen, "phone", cream); ph.position = PHONE
-	handset = Node3D.new(); add_child(handset); Build.model(handset, "handset", cream); _layer(handset, 3); handset.transform = Transform3D(Basis(Vector3.UP, PI), PHONE + CRADLE)
+	handset = Node3D.new(); add_child(handset); handset.transform = Transform3D(Basis(Vector3.UP, PI), PHONE + CRADLE)
 	cord = ShaderMaterial.new(); cord.shader = load("res://episodes/no_vacancy/cord.gdshader"); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 460
 	for i in n + 1: for s in 4: st.set_normal(Vector3.UP); st.set_uv(Vector2(s / 4.0, i / float(n))); st.add_vertex(Vector3.ZERO)
 	for i in n: for s in 4: for q in [[0, s], [1, s], [0, (s + 1) % 4], [0, (s + 1) % 4], [1, s], [1, (s + 1) % 4]]: st.add_index((i + q[0]) * 4 + q[1])
