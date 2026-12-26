@@ -24,7 +24,8 @@ var fine_r := 0.0
 var key_l := 0.0                         # holding something thin: thumb on top, first finger curled under it
 var key_r := 0.0
 var elbow_out := 0.35
-var across := {"L": 0.0, "R": 0.0}      # 1: that arm reaches over to the other side, and its elbow comes round in front
+var across := {"L": 0.0, "R": 0.0}      # 1: that arm reaches over to the other side, and its elbow may come round in front
+var sway_arms := 0.0                     # how far the arms swing: walking
 var rest_later := false                  # let the arms hang
 
 ## What they wear: the gown, and the two sleeves with the cloth that really folds.
@@ -46,6 +47,11 @@ var _look := Vector3.ZERO
 var _t := randf() * 10.0
 var _blink := 2.0
 var _dart := Vector3.ZERO
+var _elbow := {}                         # which way each elbow points, kept from one moment to the next
+var _go := Vector3.INF                   # where they stood a moment ago
+var _speed := 0.0
+var _stride := 0.0
+var _lead := Vector2.ZERO                # the body goes along with what the hands do: how far it turns, and how far it bends
 var _next_dart := 0.0
 
 ## The gown: its colour, and that of the gloves, or of the hands if there are none.
@@ -61,7 +67,7 @@ func setup(head_id: String, skin: Color, iris: Color, glasses := false) -> void:
 	mi.custom_aabb = AABB(Vector3(-1.2, -0.2, -1.2), Vector3(2.4, 2.4, 2.4)); gown = mi
 	var poses: Texture2D = load("res://art/sleeve_poses.res"); var at: Array = Array(poses.get_meta("angles"))
 	for k in ["L", "R"]:
-		var m := ShaderMaterial.new(); m.shader = load("res://core/sleeve.gdshader"); m.set_shader_parameter("poses", poses); m.set_shader_parameter("weave", load("res://art/weave.png")); m.set_shader_parameter("rows", int(poses.get_meta("rows")))
+		var m := ShaderMaterial.new(); m.shader = load("res://core/sleeve.gdshader"); m.set_shader_parameter("poses", poses); m.set_shader_parameter("weave", load("res://art/weave.png")); m.set_shader_parameter("rows", int(poses.get_meta("rows"))); m.set_shader_parameter("seam", int(poses.get_meta("seam")))
 		m.set_shader_parameter("angles_a", Vector4(at[0], at[1], at[2], at[3])); m.set_shader_parameter("angles_b", Vector2(at[4], at[5])); m.set_shader_parameter("side", 1.0 if k == "L" else -1.0)
 		var o := MeshInstance3D.new(); o.mesh = load("res://art/sleeve_%s.res" % k.to_lower()); o.material_override = m; o.custom_aabb = mi.custom_aabb; add_child(o); sleeves[k] = o; _sleeve[k] = m
 	for i in _s.get_bone_count():
@@ -106,24 +112,28 @@ static func grip(at: Vector3, fingers: Vector3, palm: Vector3) -> Transform3D:
 	return Transform3D(Basis(f, up, f.cross(up)), at)
 
 func rest_hands() -> void:
-	hand_l = grip(global_transform * Vector3(.24, .98, .20), global_basis * Vector3(-.2, -.7, .5), global_basis * Vector3(-1, 0, 0))
-	hand_r = grip(global_transform * Vector3(-.24, .98, .20), global_basis * Vector3(.2, -.7, .5), global_basis * Vector3(1, 0, 0))
+	for sx: float in [1.0, -1.0]:
+		var w := sin(_stride + (0.0 if sx > 0.0 else PI)) * sway_arms; var a := .42 * w; var up := .10 * maxf(w, 0.0)      # from the shoulder, and a little more bend in front than behind
+		var o := Vector3(.245 * sx, 1.43, -.02) + Basis(Vector3.RIGHT, -a) * Vector3(0, -.475, .075) + Vector3(0, up * .3, 0)
+		var g := grip(global_transform * o, global_basis * (Basis(Vector3.RIGHT, -a * 1.2) * Vector3(-.10 * sx, -1.0, .30)), global_basis * Vector3(-sx, -.05, -.25))
+		if sx > 0.0: hand_l = g
+		else: hand_r = g
 
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
-	_t += dt
+	_t += dt; _walking(dt)
 	if rest_later: rest_hands()
 	var sway := Vector3(sin(_t * .61) * .006, 0, sin(_t * .43 + 1.0) * .006)
 	var br := sin(_t * 1.45) * 0.008
 	# trunk
-	var y := Basis(Vector3.UP, twist)
+	var inv := global_transform.affine_inverse(); _follow_hands(dt, inv)
+	var y := Basis(Vector3.UP, twist + _lead.x * .35)
 	var g := {}
 	g["hips"] = Transform3D(y, _rest["hips"] + sway * .3)
 	g["spine"] = _child(g["hips"], "hips", "spine", y * Basis(Vector3.RIGHT, lean * .45))
-	g["chest"] = _child(g["spine"], "spine", "chest", y * Basis(Vector3.RIGHT, lean + br))
+	g["chest"] = _child(g["spine"], "spine", "chest", Basis(Vector3.UP, twist + _lead.x) * Basis(Vector3.RIGHT, lean + br + _lead.y))
 	# head follows what it is looking at, eyes get there first
 	_look = look if _look == Vector3.ZERO else _look.lerp(look, 1.0 - exp(-dt * 5.0))
-	var inv := global_transform.affine_inverse()
 	var to: Vector3 = (inv * _look)
 	var neck0: Transform3D = _child(g["chest"], "chest", "neck", Basis.IDENTITY)
 	var d := (to - neck0.origin - Vector3(0, .12, .05)).normalized()
@@ -135,25 +145,57 @@ func _process(dt: float) -> void:
 	_head.transform = g["head"]
 	_skin.set_shader_parameter("bend", Projection(g["head"].affine_inverse() * g["neck"] * Transform3D(Basis.IDENTITY, _rest["head"] - _rest["neck"])))
 	for k in ["hips", "spine", "chest", "neck", "head"]: _s.set_bone_global_pose(_b[k], g[k])
-	_arm("L", 1.0, g["chest"], inv * hand_l, curl_l, pinch_l, key_l, fine_l)
-	_arm("R", -1.0, g["chest"], inv * hand_r, curl_r, pinch_r, key_r, fine_r)
+	_arm("L", 1.0, g["chest"], inv * hand_l, curl_l, pinch_l, key_l, fine_l, dt)
+	_arm("R", -1.0, g["chest"], inv * hand_r, curl_r, pinch_r, key_r, fine_r, dt)
 	_face(dt)
 
 func _child(parent: Transform3D, pn: String, n: String, b: Basis) -> Transform3D:
 	return Transform3D(b.orthonormalized(), parent * (_rest[n] - _rest[pn]))
 
-func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float, pinch: float, key: float, fine: float) -> void:
+## How fast they are going, for the swing of the arms.
+func _walking(dt: float) -> void:
+	var o := global_position; var by := 0.0 if _go == Vector3.INF else Vector2(o.x - _go.x, o.z - _go.z).length(); _go = o
+	if by > .3: by = 0.0
+	_speed = lerpf(_speed, by / maxf(dt, .001), 1.0 - exp(-dt * 7.0)); _stride += by * 4.6; sway_arms = clampf(_speed * .75, 0.0, .85) if o.y > -.1 else 0.0
+
+## Nobody reaches with an arm alone: the chest turns a little towards what they reach for, and bends to it.
+func _follow_hands(dt: float, inv: Transform3D) -> void:
+	var l := inv.origin + inv.basis * hand_l.origin; var r := inv.origin + inv.basis * hand_r.origin; var far := maxf(maxf(l.z, r.z) - .34, 0.0); var to := Vector2(clampf((r.z - l.z) * .42 - (l.x + r.x) * -.16, -.24, .24), clampf(far * .5, 0.0, .10)) if not rest_later else Vector2(-.10 * sin(_stride) * sway_arms, 0.0)
+	_lead = to if _elbow.is_empty() else _lead.lerp(to, 1.0 - exp(-dt * 4.0))
+
+## What it costs to have the elbow there: an arm hangs if it can, the wrist does not like to bend, the elbow does not go through the chest, and never behind the back or over the shoulder.
+func _cost(sx: float, s: Vector3, w: Vector3, dir: Vector3, bend: Vector3, up: float, out_: float, h: Basis, chest: Transform3D, over: float) -> float:
+	var e := s + dir * up + bend * out_; var ua := (e - s).normalized(); var fo := (w - e).normalized()
+	var wrist := acos(clampf(fo.dot(h.x), -1.0, 1.0)); var side := absf(asin(clampf(fo.dot(h.z), -1.0, 1.0)))                    # bent up or down, and bent sideways, which it can hardly do at all
+	var c := .55 * wrist * wrist + 1.1 * side * side + 6.0 * maxf(wrist - 1.05, 0.0)
+	var hinge := fo.cross(ua)
+	if hinge.length() > .05: hinge = hinge.normalized(); var a := absf(atan2(h.y.dot(fo.cross(hinge)), h.y.dot(hinge) * sx)); c += .8 * maxf(a - 1.45, 0.0) ** 2        # palm down, thumb up or palm up, but no further round
+	c += .75 * (ua.y + 1.0) + 9.0 * maxf(ua.y + .05, 0.0) + 2.2 * maxf(-ua.z - .45, 0.0) + (1.0 - over) * 2.6 * maxf(-sx * ua.x - .10, 0.0) + .5 * maxf(sx * ua.x - .55, 0.0)
+	var q := chest.affine_inverse() * e; var in_ := 1.0 - Vector2(q.x / .235, (q.z + .01) / .165).length(); c += 9.0 * maxf(in_, 0.0) * float(q.y > -.45)
+	q = chest.affine_inverse() * (e.lerp(w, .4)); in_ = 1.0 - Vector2(q.x / .20, (q.z + .01) / .155).length(); return c + 7.0 * maxf(in_, 0.0) * float(q.y > -.45)
+
+func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float, pinch: float, key: float, fine: float, dt := 0.0) -> void:
 	var cl := _child(chest, "chest", "clav" + k, chest.basis)
 	var reach: Vector3 = (w.origin - cl * (_rest["arm" + k] - _rest["clav" + k]))
-	cl.basis = Basis(Vector3.BACK, clampf(reach.y * .35, -.12, .28) * sx) * Basis(Vector3.UP, clampf(-reach.z * .5, -.35, .2) * sx) * cl.basis
+	cl.basis = Basis(Vector3.BACK, clampf(reach.y * .45 + .05, -.10, .34) * sx) * Basis(Vector3.UP, clampf(-reach.z * .6, -.38, .2) * sx) * cl.basis
 	var s: Vector3 = cl * (_rest["arm" + k] - _rest["clav" + k])
 	var a: float = _rest["arm" + k].distance_to(_rest["fore" + k]); var b: float = _rest["fore" + k].distance_to(_rest["hand" + k])
 	var v: Vector3 = w.origin - s; var l := clampf(v.length(), .12, (a + b) * .995); var dir := v.normalized()
 	var wr: Vector3 = s + dir * l; short[k] = v.length() - l
-	var hang := clampf(-dir.y, 0.0, 1.0) ** 2 if _sleeve.has(k) else 0.0      # an elbow that hangs points back, not out
-	var bend := (Vector3(sx * elbow_out * (1.0 - .80 * hang), -1.0, -.35 - .65 * hang)) + Vector3(0, .75, 2.2) * float(across[k]); bend = (bend - dir * bend.dot(dir)).normalized()
 	var ca := (a * a + l * l - b * b) / (2 * a * l); var sa := sqrt(maxf(1 - ca * ca, 0))
+	# The elbow can be anywhere on a circle round the line from shoulder to wrist. It looks for the best place near where it is, and goes there.
+	var h := w.basis.orthonormalized(); var was: Vector3 = _elbow.get(k, Vector3.ZERO); var over: float = across[k]; var bend: Vector3
+	if was == Vector3.ZERO or dt > .2:
+		var u := dir.cross(Vector3.RIGHT if absf(dir.x) < .8 else Vector3.UP).normalized(); var least := INF
+		for i in 36: var t := u.rotated(dir, TAU * i / 36.0); var c := _cost(sx, s, wr, dir, t, a * ca, a * sa, h, chest, over); if c < least: least = c; bend = t
+	else:
+		was = was - dir * was.dot(dir); was = was.normalized() if was.length() > .05 else dir.cross(Vector3(sx, 0, .2)).normalized(); bend = was; var least := _cost(sx, s, wr, dir, was, a * ca, a * sa, h, chest, over) - .02; var to := 0.0
+		for d: float in [.06, -.06, .22, -.22, .7, -.7, fposmod(_t * 2.7, 1.0) * TAU - PI]: var c := _cost(sx, s, wr, dir, was.rotated(dir, d), a * ca, a * sa, h, chest, over); if c < least: least = c; to = d
+		bend = was.rotated(dir, clampf(to * (1.0 - exp(-dt * 12.0)), -5.0 * dt, 5.0 * dt))
+	_elbow[k] = bend
 	var e: Vector3 = s + dir * a * ca + bend * a * sa
+	# a wrist goes so far and no further
+	var fo := (wr - e).normalized(); var off := fo.angle_to(h.x); if off > 1.15: var ax_ := h.x.cross(fo).normalized(); h = Basis(ax_, (off - 1.15) * .85) * h; w.basis = h
 	var rest := _frame(Vector3(sx, 0, 0), Vector3(0, 0, -1)).transposed()
 	_s.set_bone_global_pose(_b["clav" + k], cl)
 	_s.set_bone_global_pose(_b["arm" + k], Transform3D(_frame((e - s) / a, bend) * rest, s))
