@@ -13,6 +13,7 @@ const LAMP := [-.31, .31, -1.36, -.14]
 const TOP := .74
 const EYE := Vector3(0, 1.20, 0)
 const SEAT := Vector3(0, -.28, -1.10)            # where she sits
+const PUSHED := Vector3(-.40, 0, -1.47)          # and where the stool goes when she gets up
 const HOME := Vector3(.006, .0285, -.262)        # your wrist on the towel, from the top of the table. For a right hand
 const TURNED := .11
 const OVER := Vector3(0, .115, -.285)            # the middle of the glass over it
@@ -157,7 +158,7 @@ func _under_the_glass() -> void:
 	_gaze = "glass"; await wait(1.8); await say("s7"); _peel_ready = true
 	await _until(func(): return _peel >= 1.0, 11.0)
 	if _peel < 1.0: await _she_peels()
-	_peel_ready = false; _itch = .12; await wait(.8); _gaze = "you"; await wait(4.8); _gaze = "glass"; await wait(3.6); _gaze = "you"; await wait(.8)
+	_peel_ready = false; await wait(.7); await _she_shows(); _itch = .12; await wait(.4); _gaze = "you"; await wait(2.6); _gaze = "glass"; await wait(3.6); _gaze = "you"; await wait(.8)
 	# the ring
 	_give_pen(); await say("s8"); _pen_ready = true
 	await _until(func(): return _ringed(), 9.0)
@@ -190,14 +191,19 @@ func _alone() -> void:
 	_may_scratch = true; _tw_ready = true; pits.least = 1.0; tween(30.0, func(v): _itch = v, _itch, 1.0); tween(26.0, func(v): pits.stir = v, 0.0, .9); _spread(0.0, 100, 1.9, 1.0)
 	_loops["squirm"] = Snd.play("h_squirm_loop", own, -40.0, "World", .35); tween(24.0, func(v): _loops.squirm.gain = v, 0.0, 30.0)
 	await wait(3.0); Snd.play("e_buzz", NEXT_DOOR, -3.0); await wait(3.6); Snd.play("latch", NEXT_DOOR + Vector3(0, -.4, 1.2), -16.0); await wait(1.2)
-	await say("s21", NEXT_DOOR + Vector3(0, 0, .5)); await wait(1.1); await say("s22", NEXT_DOOR); await wait(1.6)
+	await say("s21", NEXT_DOOR + Vector3(0, 0, .5)); await wait(1.1); await say("s22", NEXT_DOOR); await wait(1.2)
+	if _pulled == 0: await say("s38", NEXT_DOOR + Vector3(0, 0, .5), 5.0); await wait(1.4)
 	for i in 5: Snd.play("step%d" % (i % 4), Vector3(1.6 - .10 * i, .1, -3.2 + .02 * i), -17.0 + 1.6 * i); await wait(.62)
 	# He turns out the lights on his way. There is nobody there who would have said anything.
 	ground.set_shader_parameter("near", .35); tween(1.5, func(v): ground.set_shader_parameter("who", v), .55, .02, Tween.TRANS_QUAD, Tween.EASE_OUT); await wait(1.6); tween(.7, func(v): ground.set_shader_parameter("near", v), .35, 1.0); await wait(2.3)
 	Snd.play("switch", Vector3(.95, 1.2, -2.7), -2.0); _lights(false); p.pulse = 84.0; ground.set_shader_parameter("who", 9.0); await wait(1.2)
 	for i in 4: await wait(.62); Snd.play("step%d" % (i % 4), Vector3(.9 - .35 * i, .1, -3.3), -11.0 - 2.2 * i)
 	var t := 0.0
-	while _pulled < 5 and t < 40.0: await wait(.25); t += .25
+	var more := false; var tick := 5.0
+	while _pulled < 5 and t < 44.0:
+		await wait(.25); t += .25
+		if _has == "" and _pulled == 0 and t > tick: tick += 8.0; Snd.play("e_steel3", tw, -10.0, "World", .8, 1.3); other.buzz(.25, .05); own.buzz(.5, .3)      # they shift a little where they lie
+		if not more and (_pulled >= 2 or t > 16.0 and _pulled == 1): more = true; say("s39", NEXT_DOOR + Vector3(0, 0, .5), 5.0)
 	await wait(3.0)
 
 func _the_long_one() -> void:
@@ -274,12 +280,12 @@ func turn(yaw: float, sec: float) -> void:
 		var y := lerp_angle(a, yaw, k); var o := pell.position; var d := Basis(Vector3.UP, y - pell.rotation.y); pell.rotation.y = y
 		for h in ["hand_l", "hand_r"]: var g: Transform3D = pell.get(h); pell.set(h, Transform3D(d * g.basis, o + d * (g.origin - o))))
 func walk(to: Vector3, yaw: float, sec: float) -> void:
-	var a := pell.position; var ya := pell.rotation.y
-	if not _held.values().any(func(q): return true): pell.rest_later = true
-	tween(sec, func(k): pell.position = a.lerp(to, k) + Vector3(0, -absf(sin(k * sec * 5.0)) * .012 * sin(k * PI), 0); pell.rotation.y = lerp_angle(ya, yaw, k))
+	if _held.is_empty(): pell.rest_later = true
+	tween(sec, pell.stroll(to, yaw), 0.0, 1.0, Tween.TRANS_LINEAR)
 func _sit() -> void:
-	Snd.play("e_stool1", SEAT + Vector3(0, .6, 0), -5.0); hands_rest(.9); tween(.9, func(k): pell.position.y = lerpf(0.0, SEAT.y, k); pell.lean = .13 * k + .20 * sin(k * PI)); await wait(.95)
-func _rise() -> void: Snd.play("e_stool0", SEAT + Vector3(0, .6, 0), -6.0); hands_down(.7); tween(.8, func(k): pell.position.y = lerpf(SEAT.y, 0.0, k); pell.lean = .13 * (1.0 - k) + .22 * sin(k * PI)); await wait(.85)
+	_stool_to(Vector3(SEAT.x, 0, SEAT.z), PI, .55); await wait(.35); Snd.play("e_stool1", SEAT + Vector3(0, .6, 0), -5.0); hands_rest(.9); tween(.9, func(k): pell.position.y = lerpf(0.0, SEAT.y, k); pell.lean = .13 * k + .20 * sin(k * PI)); await wait(.95)
+func _stool_to(at: Vector3, yaw: float, sec: float) -> void: var a := swivel.position; var b := swivel.rotation.y; Snd.play("e_stool0", a.lerp(at, .5) + Vector3(0, .1, 0), -13.0, "World", 1.0, 1.25); tween(sec, func(k): swivel.position = a.lerp(at, k); swivel.rotation.y = lerp_angle(b, yaw, k), 0.0, 1.0, Tween.TRANS_SINE, Tween.EASE_OUT)
+func _rise() -> void: Snd.play("e_stool0", SEAT + Vector3(0, .6, 0), -6.0); hands_down(.7); tween(.8, func(k): pell.position.y = lerpf(SEAT.y, 0.0, k); pell.lean = .13 * (1.0 - k) + .22 * sin(k * PI)); await wait(.85); _stool_to(PUSHED, PI + 1.1, .9)          # she shoves it back with her legs
 func _low() -> bool: return pell.position.y < -.1
 func _side_hand(left: bool) -> Transform3D:
 	var g := pell.global_transform; var s := 1.0 if left else -1.0
@@ -289,12 +295,11 @@ func _on_table(left: bool, at: Vector3, across := .55) -> Transform3D: var s := 
 func hands_rest(sec: float) -> void: for left in [true, false]: move_hand(left, _on_table(left, Vector3(.13 if left else -.13, 0, -.70)), sec)
 func hands_up() -> void: var h := pell.head_at(); var b := pell.global_basis; for left in [true, false]: var s := 1.0 if left else -1.0; move_hand(left, Person.grip(h + b * Vector3(.035 * s, -.075, .135), Vector3(0, .9, 0) + b * Vector3(-.42 * s, 0, .05), b * Vector3(-.1 * s, 0, -1)), .45)
 func move_hand(left: bool, to: Transform3D, sec: float) -> void:
-	pell.rest_later = false; var a := pell.hand_l if left else pell.hand_r; var qa := a.basis.orthonormalized().get_rotation_quaternion(); var qb := to.basis.orthonormalized().get_rotation_quaternion()
+	pell.rest_later = false; var go := pell.way(pell.hand_l if left else pell.hand_r, to)
 	var f := func(k: float):
-		var t := Transform3D(Basis(qa.slerp(qb, k)), a.origin.lerp(to.origin, k) + Vector3(0, sin(k * PI) * .035 * minf(a.origin.distance_to(to.origin) * 3.0, 1.0), 0))
-		if left: pell.hand_l = t
-		else: pell.hand_r = t
-	_still(left); pell.set_meta("tw_l" if left else "tw_r", tween(sec, f))
+		if left: pell.hand_l = go.call(k)
+		else: pell.hand_r = go.call(k)
+	_still(left); pell.set_meta("tw_l" if left else "tw_r", tween(sec, f, 0.0, 1.0, Tween.TRANS_LINEAR))
 func _still(left: bool) -> void:
 	var key := "tw_l" if left else "tw_r"
 	if pell.has_meta(key) and pell.get_meta(key).is_valid(): pell.get_meta(key).kill()
@@ -361,6 +366,29 @@ func _strip_down() -> void:
 	_peel = 1.0; var a := strip.global_transform; _strip_free = a; var to := Transform3D(Basis(Vector3.UP, .9) * Basis(Vector3.BACK, PI), Vector3(-sx * .185, TOP + .016, -.47)) * Transform3D(Basis.IDENTITY, Vector3(0, -.012, .057)); if a.basis.determinant() < 0.0: to.basis = to.basis * Basis.from_scale(Vector3(-1, 1, 1))
 	tween(.7, func(k): _strip_free = Transform3D(Basis(a.basis.x.lerp(to.basis.x, k), a.basis.y.lerp(to.basis.y, k), a.basis.z.lerp(to.basis.z, k)), a.origin.lerp(to.origin, k) + Vector3(0, .05 * sin(k * PI), 0)))
 
+# ---- a bit of fluff, and what tweezers are for
+var _fluff: Node3D
+var _fluff_on := false                           # it sticks to your hand
+var _tip_now := Vector3.ZERO
+var _tip_to := Callable()
+func _fluff_at() -> Vector2: return _five() + Vector2(.014, -.017)
+func _on_fluff(up: float) -> Vector3: var f := own.frame(); var at := _fluff_at(); return f * Vector3(at.x, _height(at.x, at.y) + .0007, at.y) + Vector3(0, up, -up * .5)
+func _above(v: Vector3) -> Vector3: return v
+func _she_shows() -> void:
+	if _fluff == null: return
+	var left := sx < 0.0; var s := 1.0 if left else -1.0; var lie := _tw_home(); var on := Basis(Vector3.UP, PI - .45 * s) * Basis(Vector3.RIGHT, -.86)
+	_gaze = "hand"; _open = 1.0; say("s36"); tween(1.0, func(v): pell.lean = v, pell.lean, .30); _tip_now = lie.origin + Vector3(0, .06, -.02); _tip_to = _on_fluff.bind(.050)
+	Snd.play("e_steel2", tw, -7.0, "World", .6); hold(tw, left, Vector3(0, 0, .052), Vector3(.05 * s, -.3, -1), Vector3(.2 * s, -1, .1), func(): return Transform3D(on, _tip_now), 1.1)
+	await wait(1.5)
+	_tip_to = _on_fluff.bind(.0); await wait(maxf(Snd.length("s36") - 1.4, .7))
+	say("s37"); await wait(.5); tween(.25, func(v): _open = v, 1.0, 0.0); Snd.play("e_pick0", tw, -5.0, "World", .5); own.buzz(.35, .05); await wait(.75)
+	_tip_to = _on_fluff.bind(.007); _fluff_on = false; own.buzz(.25, .4); await wait(.55); own.buzz(.6, .05); Snd.play("h_open1", own, -9.0, "World", .4)      # that is all there is to it
+	_tip_to = _on_fluff.bind(.085); await wait(.8); _gaze = "you"; var c := dish.global_position; _tip_to = _above.bind(c + Vector3(0, .040, 0)); await wait(1.0)
+	_gaze = "tweezers"; tween(.2, func(v): _open = v, 0.0, 1.0); await wait(.15); var a := _fluff.global_transform; tween(.12, func(k): _fluff.global_transform = Transform3D(a.basis, a.origin.lerp(c + Vector3(.004, .003, .002), k)), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); await wait(.5)
+	tween(.6, func(v): pell.lean = v, pell.lean, .56); var from_ := tw.global_transform; tween(.7, func(k): _lay_down = k); _held[tw].at = _laying.bind(from_, lie); await wait(.75); Snd.play("e_steel3", tw, -9.0, "World", .6); drop(tw); tween(.8, func(v): pell.lean = v, pell.lean, .13); hands_rest_one(left); _tip_to = Callable(); await wait(.5)
+var _lay_down := 0.0
+func _laying(a: Transform3D, b: Transform3D) -> Transform3D: return a.interpolate_with(b, _lay_down).translated(Vector3(0, .03 * sin(_lay_down * PI), 0))
+
 # ---- the pen
 func _pen_home() -> Transform3D: return Transform3D(Basis(Vector3.UP, .25 * sx) * Basis(Vector3.RIGHT, .012), Vector3(-sx * .150, TOP + .0064, -.36))
 func _give_pen() -> void:
@@ -412,7 +440,7 @@ var EAR_WAY := _ear_way()
 func _ear_way() -> Basis: var y := Vector3(-.16, .82, -.55).normalized(); var z := (Vector3.LEFT - y * Vector3.LEFT.dot(y)).normalized(); return Basis(y.cross(z), y, z)
 func _at_her_ear() -> Transform3D: return pell._head.global_transform * Transform3D(EAR_WAY, EAR - EAR_WAY * Vector3(0, .090, -.013))
 func _take_phone(to: Callable, sec: float) -> void:
-	hold(phone, false, Vector3.ZERO, Vector3.FORWARD, Vector3.DOWN, to, sec, true); var g := Person.grip(Vector3.ZERO, EAR_WAY.inverse() * Vector3(.10, .40, .90), EAR_WAY.inverse() * Vector3(1, 0, -.1)); g.origin = Vector3(0, -.012, .027) - g.basis * Vector3(.082, -.034, 0); _held[phone].grip = g
+	hold(phone, false, Vector3.ZERO, Vector3.FORWARD, Vector3.DOWN, to, sec, true); var g := Person.grip(Vector3.ZERO, EAR_WAY.inverse() * Vector3(.15, .68, .72), EAR_WAY.inverse() * Vector3(1, 0, -.1)); g.origin = Vector3(0, -.012, .027) - g.basis * Vector3(.082, -.034, 0); _held[phone].grip = g
 func _put_back_phone() -> void: _take_phone(func(): return _phone_home, .7); await wait(.75); drop(phone); phone.global_transform = _phone_home; hands_down(.7)
 var _scr := false
 var _scr_t := 0.0
@@ -504,7 +532,7 @@ func _shy() -> void:
 ## The plaster comes off in your own fingers.
 func _peeling_off(dt: float) -> void:
 	if _strip_free != null: strip.global_transform = _strip_free; return
-	strip.global_transform = own.frame()
+	if _peel > .3 and _fluff == null: _fluff = fluffs[0].duplicate(); add_child(_fluff); _fluff.visible = true; _fluff_on = true; _dress_copy(_fluff)     # some of it stays behind
 	if _peeling == null:
 		if _peel_ready and other.seen and other.holding() and _peel < 1.0 and other.grip().distance_to(own.frame() * Vector3(.0036, .013, -.0572)) < .070: _peeling = other; _peel_from = own.frame().affine_inverse() * other.grip(); other.buzz(.2, .03); Snd.play("h_plaster", own, -3.0, "World", .5)
 	else:
@@ -514,14 +542,15 @@ func _peeling_off(dt: float) -> void:
 	for m in strip_mats: m.set_shader_parameter("peel", _peel)
 	dt = dt
 
-func _tw_home() -> Transform3D: return Transform3D(Basis(Vector3.UP, -.35 * sx + PI * .0) * Basis(Vector3.BACK, PI * .5), Vector3(-sx * .205, TOP + .0062, -.335))
+func _tw_home() -> Transform3D: return Transform3D(Basis(Vector3.UP, -2.45 * sx), Vector3(-sx * .236, TOP + .0056, -.322))
 func _in_fingers(long: float) -> Dictionary:
 	var f := other.frame(other.real); var by := other.carry().basis.orthonormalized(); var s := -1.0 if other.left else 1.0
 	var g := (f * Consent.GRASP[4] + f * Consent.GRASP[9]) * .5; var tail := (by * Vector3(-.16 * s, .94, .30)).normalized(); var near := smoothstep(TOP + .22, TOP + .08, g.y)
 	if tail.y < .60: tail = tail.lerp((tail - Vector3.UP * tail.y).normalized() * .80 + Vector3.UP * .60, near).normalized()
 	return {"f": f, "tail": tail, "tip": g - tail * long, "x": by * Vector3(1, 0, 0)}
 func _set_tool(n: Node3D, tip: Vector3, tail: Vector3, x: Vector3, dt: float) -> void:
-	var side := (x - tail * x.dot(tail)).normalized(); var to := Transform3D(Basis(side, tail.cross(side), tail), tip); _off = _off.interpolate_with(Transform3D.IDENTITY, 1.0 - exp(-dt * 14.0)); n.global_transform = to * _off
+	var side := (x - tail * x.dot(tail)).normalized(); var to := Transform3D(Basis(side, tail.cross(side), tail), tip); _off = _off.interpolate_with(Transform3D.IDENTITY, 1.0 - exp(-dt * 14.0)); n.global_transform = to * _off; _rel = (other.pinned if other.pinned != null else other.frame(other.real) as Transform3D).affine_inverse() * n.global_transform
+var _rel := Transform3D.IDENTITY                  # how it lies in your hand: after the hand has moved it is put back like that, so it never trails behind
 var _off := Transform3D.IDENTITY
 
 func _reach_for(n: Node3D, what: String, home: Transform3D) -> void:
@@ -534,7 +563,7 @@ var _loose := 0.0
 var _fresh := false                              # you have not let go of the trigger since you took it
 
 func _let_go() -> void:
-	_has = ""; other.clasp = PackedVector3Array(); other.pinned = null; _catch_off(); _quiet_pull(); if _pen_sound: _pen_sound.gain = -50.0
+	_has = ""; _self = false; _rested = 0.0; other.clasp = PackedVector3Array(); other.pinned = null; _catch_off(); _quiet_pull(); if _pen_sound: _pen_sound.gain = -50.0
 
 func _tools(dt: float) -> void:
 	var shut := other.seen and other.holding()
@@ -564,13 +593,25 @@ func _draw(dt: float) -> void:
 
 # ---- the tweezers
 func _nip() -> bool: return other.pinching() or not p.xr and other.holding()
+## Rest the points on one of them for a moment and they take hold by themselves; pull away and it comes. The trigger does the same, for whoever finds it.
 func _tweezing(dt: float) -> void:
 	var q := _in_fingers(TW_TIP); var tip: Vector3 = q.tip; var f := own.frame(); var push := Vector3.ZERO; var nip := _nip()
 	if _fresh and not nip: _fresh = false
 	if _fresh and not _by_grip: nip = false                               # that was you taking them
+	if nip: _self = false
+	nip = nip or _self
 	var l := f.affine_inverse() * tip; var y := _height(l.x, l.z)
 	if y > -.02 and l.y < y + .0006 and l.y > y - .05: push = f.basis.y * (y + .0006 - l.y)
 	elif tip.y < TOP + .012 and tip.y > TOP - .06: push = Vector3(0, TOP + .012 - tip.y, 0)
+	if _catch < 0 and _load == null and not _th.held:
+		var on := _nearest_end(tip + push); var d := on.distance_to(tip + push)
+		if d < REACH: push = (tip + push).lerp(on, .75 * smoothstep(REACH, .006, d)) - tip
+		if d < REACH * .8 and not nip:
+			if _rested <= 0.0: other.buzz(.12, .02)
+			_rested += dt; if _rested > .65: _self = true; nip = true
+		else: _rested = 0.0
+	elif _self and _load != null and _catch < 0:                          # and once it is out they let go of it over the dish, or after a while
+		_rested += dt; if _rested > 2.4 or _rested > .35 and _over_dish(tip): _self = false; _rested = 0.0; nip = _nip() and not (_fresh and not _by_grip)
 	# what they have hold of does not come at once
 	if _catch >= 0:
 		var h := pits.where(_catch); var d := h.distance_to(tip); var way := (tip - h).normalized() if d > .002 else pits.out_of(_catch); way = (way + pits.out_of(_catch) * .6).normalized(); var give := .0035 + .0085 * (1.0 - exp(-d / .030)); push = h + way * give - tip; var k := clampf((d - .008) / .040, 0.0, 1.0); _tight(k)
@@ -583,7 +624,17 @@ func _tweezing(dt: float) -> void:
 	if _load: _load.global_transform = _in_tips(tip, q.tail)
 	# put them down: open your hand over the tray, or let go of the grip
 	var hold_on := other.holding(); _loose = 0.0 if hold_on else _loose + dt
-	if not hold_on and _load == null and not _th.held and (_by_grip and _loose > .12 or tip.distance_to(_tw_home().origin) < .055 and _loose > .35 or tip.y > TOP + .30 and _loose > 1.2): _let_go(); Snd.play("e_steel3", tw, -11.0)
+	if not hold_on and _load == null and not _th.held and (_by_grip and _loose > .12 or tip.distance_to(_tw_home() * Vector3(0, 0, .05)) < .075 and _loose > .35 or tip.y > TOP + .30 and _loose > 1.2): _let_go(); Snd.play("e_steel3", tw, -11.0)
+
+const REACH := .024
+var _self := false                               # they have hold of it without the trigger
+var _rested := 0.0
+func _over_dish(tip: Vector3) -> bool: var c := dish.global_position; return Vector2(tip.x - c.x, tip.z - c.z).length() < .105
+## The nearest thing to take hold of: one of them, or the end of the thread.
+func _nearest_end(tip: Vector3) -> Vector3:
+	if _th.on and not _th.gone and tip.distance_to(_end_of_it()) < REACH: return _end_of_it()
+	var i := pits.nearest(tip, REACH); return pits.where(i) + pits.out_of(i) * .0012 if i >= 0 and not (i == LAST and _th.on) and pits.up[i] >= -1.5 else Vector3.INF
+func _blades() -> void: for i in 2: blades[i].rotation.y = .046 * _open * (1.0 if i == 0 else -1.0)
 
 func _in_tips(tip: Vector3, tail: Vector3) -> Transform3D:
 	var down := -tail
@@ -591,14 +642,14 @@ func _in_tips(tip: Vector3, tail: Vector3) -> Transform3D:
 	var w := .55 * sin(_now * 13.0) + .35 * sin(_now * 21.0); var x := tail.cross(Vector3(.3, .2, .9)).normalized(); down = (down + x * w * (.10 if _catch >= 0 else .38)).normalized(); x = down.cross(Vector3(.2, .9, .4)).normalized(); return Transform3D(Basis(x, down.cross(x), down), tip + tail * .0012)
 func _closes(tip: Vector3) -> void:
 	other.buzz(.35, .03)
-	if _th.on and not _th.gone and tip.distance_to(_end_of_it()) < .017: _th.held = true; _loops["thread"] = Snd.play("h_thread_loop", own, -4.0, "World", .45); _loops.thread.gain = -40.0; own.buzz(.5, .08); Snd.play("e_pick0", tw, -6.0, "World", .5); return
-	var i := pits.nearest(tip, .0135)
+	if _th.on and not _th.gone and tip.distance_to(_end_of_it()) < REACH: _th.held = true; _loops["thread"] = Snd.play("h_thread_loop", own, -4.0, "World", .45); _loops.thread.gain = -40.0; own.buzz(.5, .08); Snd.play("e_pick0", tw, -6.0, "World", .5); return
+	var i := pits.nearest(tip, REACH)
 	if i < 0 or i == LAST and _th.on or pits.up[i] < -1.5: Snd.play("e_pick1", tw, -9.0, "World", .5); return
 	_catch = i; pits.up[i] = Pits.NOBODY; pits.want[i] = Pits.NOBODY; _load = _another(0); Snd.play("e_pick0", tw, -5.0, "World", .5); own.buzz(.6, .10); _loops["pull"] = Snd.play("h_pull_loop", own, -2.0, "World", .45); _loops.pull.gain = -40.0
 func _tight(k: float) -> void: if _loops.has("pull"): _loops.pull.gain = lerpf(-30.0, 0.0, sqrt(k)); own.buzz(.10 + .55 * k, .03); other.buzz(.05 + .30 * k, .03)
 func _quiet_pull() -> void: for k in ["pull", "thread"]: if _loops.has(k): Snd.fade(_loops[k], -50.0, .08, true); _loops.erase(k)
 func _comes_out() -> void:
-	Snd.play("h_pop%d" % (_pulled % 4), pits.where(_catch), 1.0, "World", .45); own.buzz(1.0, .12); other.buzz(.6, .05); p.pulse = minf(p.pulse + 5.0, 112.0); pits.empty(_catch); _catch = -1; _pulled += 1; _quiet_pull(); _relief = 1.2
+	_rested = 0.0; Snd.play("h_pop%d" % (_pulled % 4), pits.where(_catch), 1.0, "World", .45); own.buzz(1.0, .12); other.buzz(.6, .05); p.pulse = minf(p.pulse + 5.0, 112.0); pits.empty(_catch); _catch = -1; _pulled += 1; _quiet_pull(); _relief = 1.2
 	if _pulled in [1, 3, 5, 8]: for i in 2: pits.begin(pits.next(), .5 + .3 * i)                # and it makes room for others
 func _catch_off() -> void:
 	if _catch >= 0: pits.up[_catch] = -1.1; pits.want[_catch] = -.9; if _load: _load.queue_free(); grubs.erase(_load); _load = null
@@ -607,7 +658,7 @@ func _opens(tip: Vector3) -> void:
 	if _catch >= 0: _catch_off(); _quiet_pull(); Snd.play("h_open0", own, -8.0, "World", .4); return
 	if _th.held: _th.held = false; _quiet_pull(); return
 	if _load == null: return
-	var g := _load; _load = null; var c := dish.global_position; var over := Vector2(tip.x - c.x, tip.z - c.z).length() < .105; var to := Vector3(clampf(tip.x, c.x - .045, c.x + .045), c.y + .0032, clampf(tip.z, c.z - .02, c.z + .012)) if over else Vector3(tip.x, TOP + (.0108 if absf(tip.x) < .2 and tip.z > -.49 else .0012), tip.z); var a := g.global_transform; var z := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized(); var b := Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), to)
+	var g := _load; _load = null; var c := dish.global_position; var over := _over_dish(tip); var to := Vector3(clampf(tip.x, c.x - .045, c.x + .045), c.y + .0032, clampf(tip.z, c.z - .02, c.z + .012)) if over else Vector3(tip.x, TOP + (.0108 if absf(tip.x) < .2 and tip.z > -.49 else .0012), tip.z); var a := g.global_transform; var z := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized(); var b := Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), to)
 	tween(maxf(sqrt(maxf(tip.y - to.y, .002) / 4.9), .05), func(k): g.global_transform = a.interpolate_with(b, k), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN).finished.connect(func(): Snd.play("e_drip%d" % (randi() % 3) if over else "h_open1", to, -9.0, "World", .5); g.set_meta("lies", b))
 func _another(i: int) -> Node3D: var g: Node3D = grubs[0].duplicate(); add_child(g); g.visible = true; grubs.append(g); _dress_copy(g); i = i; return g
 
@@ -672,12 +723,15 @@ const LAMP_ON := 1.25
 
 func _process(dt: float) -> void:
 	if pell == null: return
-	_now += dt; _lay(dt); _peeling_off(dt); _shy(); _tools(dt); _scratching(dt); _itching(dt); _look(); _carry(); _her_scratching(dt)
+	_now += dt; if _tip_to.is_valid(): _tip_now = _tip_now.lerp(_tip_to.call(), 1.0 - exp(-dt * 6.5))
+	if _fluff and not _fluff_on and _tip_to.is_valid() and _open < .5: _fluff.global_transform = Transform3D(tw.global_basis.orthonormalized().scaled(Vector3.ONE * 1.5), tw.global_transform * Vector3(0, 0, -.0006))
+	_lay(dt); _peeling_off(dt); _shy(); _tools(dt); _scratching(dt); _itching(dt); _look(); _carry(); _her_scratching(dt)
 	if hands_follow_ring: pell.hand_r = _on_ring(false)
 	if hand_held: pell.hand_l = _hold_hand()
 	if on_drawer: pell.hand_r = _at_drawer()
 	if _winding: pell.hand_r = pell.hand_r.orthonormalized().interpolate_with(_on_roll().orthonormalized(), 1.0 - exp(-dt * 13.0)); pell.curl_r = .75
-	swivel.position = Vector3(pell.position.x, 0, pell.position.z) if _low() else SEAT * Vector3(1, 0, 1); swivel.rotation.y = PI + pell.rotation.y
+	_blades()
+	if _low(): swivel.position = Vector3(pell.position.x, 0, pell.position.z); swivel.rotation.y = PI + pell.rotation.y        # the stool only turns under somebody who sits on it
 
 func _look() -> void:
 	match _gaze:
@@ -697,6 +751,11 @@ class Later extends Node:
 	func _process(dt: float) -> void: f.call(dt)
 
 func _late(dt: float) -> void:
+	if _has != "" and other.seen:
+		var n := pen if _has == "pen" else tw; var was := n.global_transform; n.global_transform = other.frame() * _rel
+		if _load != null and _has == "tweezers": _load.global_transform = n.global_transform * was.affine_inverse() * _load.global_transform
+	if _strip_free == null: strip.global_transform = own.frame()                # after the hand has got to where it is now, so that it cannot lag behind it
+	if _fluff and _fluff_on: var at := _fluff_at(); var f := own.frame(); _fluff.global_transform = Transform3D(f.basis.orthonormalized() * Basis(Vector3.UP, .7), f * Vector3(at.x, _height(at.x, at.y) + .0008, at.y)).scaled_local(Vector3.ONE * 1.5)
 	_thread_now(dt)
 	if hers_on:
 		hers.pinned = Transform3D(Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(-1, 1, 1)), Vector3(HERS.x, TOP + HERS.y, HERS.z)); hers.update(Transform3D.IDENTITY, dt)
@@ -766,7 +825,7 @@ func _things() -> void:
 	for k in ["mesh", "blind", "louvre"]: _node(all, k, m, room)
 	door = [_node(all, "door", m, room), _node(all, "glass", ground, room)]; phone = _node(all, "handset", m, room); _phone_home = phone.global_transform
 	var chair := _node(all, "chair", m, room); chair.position = Vector3(-1.05, 0, -.35); chair.rotation.y = .75; var mine := chair.duplicate() as Node3D; room.add_child(mine); mine.position = Vector3(0, 0, .10); mine.rotation.y = PI
-	swivel = _node(all, "swivel", m, room); all.free()
+	swivel = _node(all, "swivel", m, room); swivel.position = PUSHED; swivel.rotation.y = PI + 1.1; all.free()
 	all = load("res://art/skin_fruit.glb").instantiate(); m = Mat.baked("skin_fruit")
 	for q in [["vase", Vector3(-.05, .878, -2.22), .4], ["sponge", Vector3(-1.08, .880, -2.10), .7], ["plate", Vector3(.26, .878, -2.06), .2]]: var n := _node(all, q[0], m, room); n.position = q[1]; n.rotation.y = q[2]
 	all.free()
@@ -774,7 +833,7 @@ func _things() -> void:
 	all = load("res://art/skin_tools.glb").instantiate(); m = Mat.baked("skin_tools"); box = Node3D.new(); room.add_child(box); drawer = Node3D.new(); box.add_child(drawer); _own_place(_node(all, "sleeve", m, box))
 	_own_place(_node(all, "drawer", m, drawer)); for k in ["bits_a", "bits_b"]: bits.append(_own_place(_node(all, k, m, drawer)))
 	bits[1].visible = false; box.global_transform = _box_home()
-	dish = _own_place(_node(all, "dish", m, room)); dish.position = Vector3(-sx * .285, TOP, -.40); dish.rotation.y = .5 * sx; roll = _own_place(_node(all, "roll", m, room)); roll.position = Vector3(-sx * .40, TOP + .0262, -.70); roll.rotation.y = .4
+	dish = _own_place(_node(all, "dish", m, room)); dish.position = Vector3(-sx * .300, TOP, -.490); dish.rotation.y = .5 * sx; roll = _own_place(_node(all, "roll", m, room)); roll.position = Vector3(-sx * .40, TOP + .0262, -.70); roll.rotation.y = .4
 	pen = _own_place(_node(all, "pen", m, room)); cap = _own_place(_node(all, "cap", m, room)); biro = _own_place(_node(all, "biro", m, room)); folder = _own_place(_node(all, "folder", m, room)); tw = Node3D.new(); room.add_child(tw)
 	for k in ["tw_l", "tw_r"]: var b := _own_place(_node(all, k, m, tw)); b.position = Vector3(0, 0, .118); blades.append(b)
 	tw.global_transform = _tw_home(); for n in [pen, cap, biro, folder]: n.visible = false

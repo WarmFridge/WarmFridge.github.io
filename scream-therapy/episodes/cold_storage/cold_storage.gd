@@ -468,16 +468,13 @@ func _mouth(who: Person) -> Node3D: return who._head
 func _face(who: Person) -> Vector3: return who.head_at() + Vector3(0, .02, 0)
 
 func move_hand(who: Person, left: bool, to: Transform3D, sec: float) -> void:
-	var a := who.hand_l if left else who.hand_r
-	var qa := a.basis.orthonormalized().get_rotation_quaternion(); var qb := to.basis.orthonormalized().get_rotation_quaternion()
+	var go := who.way(who.hand_l if left else who.hand_r, to)
 	var f := func(k: float):
-		var o := a.origin.lerp(to.origin, k) + Vector3(0, sin(k * PI) * .035 * minf(a.origin.distance_to(to.origin) * 3.0, 1.0), 0)
-		var t := Transform3D(Basis(qa.slerp(qb, k)), o)
-		if left: who.hand_l = t
-		else: who.hand_r = t
+		if left: who.hand_l = go.call(k)
+		else: who.hand_r = go.call(k)
 	var key := "tw_l" if left else "tw_r"
 	if who.has_meta(key) and who.get_meta(key).is_valid(): who.get_meta(key).kill()
-	who.set_meta(key, tween(sec, f))
+	who.set_meta(key, tween(sec, f, 0.0, 1.0, Tween.TRANS_LINEAR))
 
 func _rest_hand(who: Person, left: bool) -> Transform3D:
 	var g := who.global_transform; var s := 1.0 if left else -1.0
@@ -487,10 +484,7 @@ func _hands_at_rest() -> void:
 	for w in [harlan, reyes]: w.hand_l = _rest_hand(w, true); w.hand_r = _rest_hand(w, false)
 
 func walk(who: Person, to: Vector3, yaw: float, sec: float) -> void:
-	var a := who.position; var ya := who.rotation.y
-	tween(sec, func(k):
-		who.position = a.lerp(to, k) + Vector3(0, -absf(sin(k * sec * 5.0)) * .012 * sin(k * PI), 0)
-		who.rotation.y = lerp_angle(ya, yaw, k))
+	tween(sec, who.stroll(to, yaw), 0.0, 1.0, Tween.TRANS_LINEAR)
 	for i in int(sec / .6): get_tree().create_timer(i * .6 + .1).timeout.connect(func(): Snd.play("step%d" % (randi() % 4), who, -7.0))
 
 func _walk_off(a: Vector3, b: Vector3, n: int, out: String) -> void:

@@ -106,6 +106,7 @@ func length(id: String) -> float: return stream(id).get_length()
 func length_of(s: AudioStream) -> float: return INF if s is AudioStreamOggVorbis and s.loop else s.get_length()
 
 ## at: Vector3, Node3D or null for a sound inside your own head.
+var trim := 0.0                          # an episode that is too loud next to its voices turns everything else down by this
 var trace: Node                          # the developer tool, when it wants a log of what plays when
 
 func play(id: String, at = null, vol := 0.0, out := "World", ref := 1.0, pitch := 1.0) -> Voice:
@@ -114,7 +115,7 @@ func play(id: String, at = null, vol := 0.0, out := "World", ref := 1.0, pitch :
 	v.player = AudioStreamPlayer.new()
 	v.player.stream = stream(id)
 	v.player.pitch_scale = pitch
-	v.vol = vol
+	v.vol = vol + trim
 	v.ref = ref
 	add_child(v.player)
 	v.placed = at != null

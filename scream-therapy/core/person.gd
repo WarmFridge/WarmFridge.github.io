@@ -48,7 +48,7 @@ var _t := randf() * 10.0
 var _blink := 2.0
 var _dart := Vector3.ZERO
 var _elbow := {}                         # which way each elbow points, kept from one moment to the next
-var _go := Vector3.INF                   # where they stood a moment ago
+var _went := Vector3.INF                   # where they stood a moment ago
 var _speed := 0.0
 var _stride := 0.0
 var _lead := Vector2.ZERO                # the body goes along with what the hands do: how far it turns, and how far it bends
@@ -111,6 +111,10 @@ static func grip(at: Vector3, fingers: Vector3, palm: Vector3) -> Transform3D:
 	var f := fingers.normalized(); var up := -(palm - f * palm.dot(f)).normalized()
 	return Transform3D(Basis(f, up, f.cross(up)), at)
 
+var _rested := false                     # the hands sink to their sides from wherever they are
+var _rest_t := 1.0
+var _rest_from: Array[Transform3D] = [Transform3D(), Transform3D()]
+var _stride_known := false
 func rest_hands() -> void:
 	for sx: float in [1.0, -1.0]:
 		var w := sin(_stride + (0.0 if sx > 0.0 else PI)) * sway_arms; var a := .42 * w; var up := .10 * maxf(w, 0.0)      # from the shoulder, and a little more bend in front than behind
@@ -122,7 +126,13 @@ func rest_hands() -> void:
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
 	_t += dt; _walking(dt)
-	if rest_later: rest_hands()
+	if rest_later:
+		var g := global_transform
+		if not _rested: _rested = true; _rest_t = 0.0 if _stride_known else 1.0; _rest_from = [g.affine_inverse() * hand_l, g.affine_inverse() * hand_r]
+		_rest_t = minf(_rest_t + dt / .75, 1.0); rest_hands(); var k := smooth(_rest_t)
+		if k < 1.0: hand_l = g * _rest_from[0].orthonormalized().interpolate_with((g.affine_inverse() * hand_l).orthonormalized(), k); hand_r = g * _rest_from[1].orthonormalized().interpolate_with((g.affine_inverse() * hand_r).orthonormalized(), k)
+	else: _rested = false
+	_stride_known = true
 	var sway := Vector3(sin(_t * .61) * .006, 0, sin(_t * .43 + 1.0) * .006)
 	var br := sin(_t * 1.45) * 0.008
 	# trunk
@@ -152,9 +162,26 @@ func _process(dt: float) -> void:
 func _child(parent: Transform3D, pn: String, n: String, b: Basis) -> Transform3D:
 	return Transform3D(b.orthonormalized(), parent * (_rest[n] - _rest[pn]))
 
+## Off gently, quickest halfway, gently there: how people move whatever they move.
+static func smooth(k: float) -> float: k = clampf(k, 0.0, 1.0); return k * k * k * (k * (k * 6.0 - 15.0) + 10.0)
+
+## The way a hand goes from one place to another: in a slight bow, up and away from the chest. It has turned the way it wants before it is quite there. For a tween that runs evenly.
+func way(a: Transform3D, b: Transform3D) -> Callable:
+	var qa := a.basis.orthonormalized().get_rotation_quaternion(); var qb := b.basis.orthonormalized().get_rotation_quaternion(); var far := a.origin.distance_to(b.origin); var mid := (a.origin + b.origin) * .5; var out_ := (mid - global_position) * Vector3(1, 0, 1); var along := (b.origin - a.origin).normalized()
+	var bow := Vector3.UP * .75 + out_.normalized() * .45; bow = (bow - along * bow.dot(along)) * minf(far * .15, .060)
+	return func(k: float) -> Transform3D: var t := smooth(k); return Transform3D(Basis(qa.slerp(qb, smooth(k * 1.18))), a.origin.lerp(b.origin, t) + bow * sin(PI * t))
+
+## The way somebody walks: they turn to where they are going, go there at an even pace, and turn to what they came for as they arrive. A step or two they take sideways. Moves the person; for a tween that runs evenly.
+func stroll(to: Vector3, yaw: float) -> Callable:
+	var a := position; var ya := rotation.y; var d := (to - a) * Vector3(1, 0, 1); var far := d.length(); var head := atan2(d.x, d.z) if far > .01 else yaw; var side := Vector3(d.z, 0, -d.x).normalized(); var turns := smoothstep(.35, .80, far)
+	return func(k: float) -> void:
+		var r := .24; var t := (k * k / (2.0 * r) if k < r else k - r * .5 if k < 1.0 - r else 1.0 - r - (1.0 - k) * (1.0 - k) / (2.0 * r)) / (1.0 - r); var busy := smoothstep(0.0, .12, t) * smoothstep(1.0, .88, t); var steps := far * t * 4.6
+		position = a.lerp(to, t) + side * sin(steps) * .011 * busy + Vector3.UP * (-.013 * (.5 - .5 * cos(steps * 2.0)) * busy)
+		var straight := lerp_angle(ya, yaw, smooth(k)); var there := lerp_angle(lerp_angle(ya, head, smooth(k / .34)), yaw, smooth((k - .62) / .38)); rotation.y = lerp_angle(straight, there, turns)
+
 ## How fast they are going, for the swing of the arms.
 func _walking(dt: float) -> void:
-	var o := global_position; var by := 0.0 if _go == Vector3.INF else Vector2(o.x - _go.x, o.z - _go.z).length(); _go = o
+	var o := global_position; var by := 0.0 if _went == Vector3.INF else Vector2(o.x - _went.x, o.z - _went.z).length(); _went = o
 	if by > .3: by = 0.0
 	_speed = lerpf(_speed, by / maxf(dt, .001), 1.0 - exp(-dt * 7.0)); _stride += by * 4.6; sway_arms = clampf(_speed * .75, 0.0, .85) if o.y > -.1 else 0.0
 
@@ -170,7 +197,7 @@ func _cost(sx: float, s: Vector3, w: Vector3, dir: Vector3, bend: Vector3, up: f
 	var c := .55 * wrist * wrist + 1.1 * side * side + 6.0 * maxf(wrist - 1.05, 0.0)
 	var hinge := fo.cross(ua)
 	if hinge.length() > .05: hinge = hinge.normalized(); var a := absf(atan2(h.y.dot(fo.cross(hinge)), h.y.dot(hinge) * sx)); c += .8 * maxf(a - 1.45, 0.0) ** 2        # palm down, thumb up or palm up, but no further round
-	c += .75 * (ua.y + 1.0) + 9.0 * maxf(ua.y + .05, 0.0) + 2.2 * maxf(-ua.z - .45, 0.0) + (1.0 - over) * 2.6 * maxf(-sx * ua.x - .10, 0.0) + .5 * maxf(sx * ua.x - .55, 0.0)
+	c += .75 * (ua.y + 1.0) + 9.0 * maxf(ua.y + .05, 0.0) + 2.2 * maxf(-ua.z - .72, 0.0) + (1.0 - over) * 2.6 * maxf(-sx * ua.x - .10, 0.0) + 2.4 * maxf(sx * ua.x - .20, 0.0) * smoothstep(.55, -.35, ua.y)
 	var q := chest.affine_inverse() * e; var in_ := 1.0 - Vector2(q.x / .235, (q.z + .01) / .165).length(); c += 9.0 * maxf(in_, 0.0) * float(q.y > -.45)
 	q = chest.affine_inverse() * (e.lerp(w, .4)); in_ = 1.0 - Vector2(q.x / .20, (q.z + .01) / .155).length(); return c + 7.0 * maxf(in_, 0.0) * float(q.y > -.45)
 

@@ -110,7 +110,7 @@ func _process(dt: float) -> void:
 	hb = Basis(Quaternion(hb.orthonormalized()).slerp(Quaternion(hung.orthonormalized()), limp)); g["neck"] = Transform3D(Basis(Quaternion((g["chest"] as Transform3D).basis.orthonormalized()).slerp(Quaternion(hb), .45)), neck0.origin); g["head"] = _child(g["neck"], "neck", "head", hb); _head.transform = g["head"]
 	for k in ["hips", "spine", "chest", "neck", "head"]: _s.set_bone_global_pose(_b[k], g[k])
 	_leg("L", 0, g["hips"], inv); _leg("R", 1, g["hips"], inv); _arms(dt, inv, g["chest"])
-	_arm("L", 1.0, g["chest"], _hold[0], curl_l, 0.0, 0.0, 0.0); _arm("R", -1.0, g["chest"], _hold[1], curl_r, 0.0, 0.0, 0.0); _finger(); hand_l = global_transform * _hold[0]; hand_r = global_transform * _hold[1]; _face(dt)
+	_arm("L", 1.0, g["chest"], _hold[0], curl_l, 0.0, 0.0, 0.0, dt); _arm("R", -1.0, g["chest"], _hold[1], curl_r, 0.0, 0.0, 0.0, dt); _finger(); hand_l = global_transform * _hold[0]; hand_r = global_transform * _hold[1]; _face(dt)
 	_started = true
 
 # ---------------------------------------------------------------- feet

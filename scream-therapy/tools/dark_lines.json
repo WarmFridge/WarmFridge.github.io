@@ -1,11 +1,41 @@
 {
   "about": "Meet Your Match. Ruth lives across the road and watches her neighbours' windows, kindly. He is never explained. He is pleased with everything, and helpful. The line about living on her own is Walter's.",
   "speakers": {
-    "ruth": {"like": "bf_alice", "speed": 0.9, "feel": 0.55, "hold": 0.45, "room": "phone"},
-    "ruth_home": {"like": "bf_alice", "speed": 0.92, "feel": 0.6, "hold": 0.45, "room": "hut"},
-    "him_line": {"like": "bm_fable", "speed": 0.88, "feel": 0.42, "hold": 0.5, "room": "phone"},
-    "him_down": {"like": "bm_fable", "speed": 0.9, "feel": 0.55, "hold": 0.45, "room": "corridor"},
-    "him": {"like": "bm_fable", "speed": 0.84, "feel": 0.36, "hold": 0.55, "room": "bed"}
+    "ruth": {
+      "like": "bf_alice",
+      "speed": 0.9,
+      "feel": 0.55,
+      "hold": 0.45,
+      "room": "phone"
+    },
+    "ruth_home": {
+      "like": "bf_alice",
+      "speed": 0.92,
+      "feel": 0.6,
+      "hold": 0.45,
+      "room": "hut"
+    },
+    "him_line": {
+      "like": "bm_fable",
+      "speed": 0.88,
+      "feel": 0.42,
+      "hold": 0.5,
+      "room": "phone"
+    },
+    "him_down": {
+      "like": "bm_fable",
+      "speed": 0.9,
+      "feel": 0.55,
+      "hold": 0.45,
+      "room": "corridor"
+    },
+    "him": {
+      "like": "bm_fable",
+      "speed": 0.84,
+      "feel": 0.36,
+      "hold": 0.55,
+      "room": "bed"
+    }
   },
   "lines": {
     "r_1": ["ruth", "Hello? It's Ruth, across the road. I didn't wake you, did I?"],
@@ -28,6 +58,10 @@
     "h_5": ["him", "Here. Let me."],
     "h_6": ["him", "There you are."],
     "r_12": ["ruth_home", "There, you see, Walter? The lights are back on."],
-    "r_13": ["ruth_home", "Oh, and look, he's waving. Wave back."]
+    "r_13": ["ruth_home", "Oh, and look, he's waving. Wave back."],
+    "r_14": ["ruth", "Have you got a candle, dear? You light a candle."],
+    "r_15": ["ruth", "Walter says it'll only be the breaker. It'll keep till morning, he says. You stay in bed."],
+    "h_7": ["him", "Move over."],
+    "h_8": ["him", "Shh. Go back to sleep."]
   }
 }
