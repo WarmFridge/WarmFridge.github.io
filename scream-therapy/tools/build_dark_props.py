@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The bedroom in "Meet Your Match": python3 tools/build_dark_props.py [room table box bed shade]
+"""The bedroom in "Meet Your Match": python3 tools/build_dark_props.py [room table box bed quilt shade]
 You sit up in bed at the origin and look along -z at the chest of drawers, with the door on the right of it and the wardrobe on the left. The window is in the left wall, the bedside table on your right.
 Put in place by episodes/meet_your_match/. The wallpaper and the other surfaces come from tools/build_dark_textures.py."""
 import json, os, sys
@@ -281,4 +281,4 @@ def shade():
     k_ = gaussian_filter(got.astype(float), 1.2); im = np.where(got, gaussian_filter(np.where(got, im, 0), 1.2) / np.maximum(k_, 1e-6), 1); Image.fromarray(np.round(im * 255).astype(np.uint8)).save(os.path.join(OUT, 'dark_shade.png'), optimize=True); print('shade', im.min(), im.mean())
 
 if __name__ == '__main__':
-    for k_ in sys.argv[1:] or ['room', 'table', 'box', 'bed', 'shade']: globals()[k_]()
+    for k_ in sys.argv[1:] or ['room', 'table', 'box', 'bed', 'quilt', 'shade']: globals()[k_]()

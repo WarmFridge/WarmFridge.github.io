@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tj5tugxx8332"
-path="res://.godot/imported/dark_quilt_r.png-f686d321bac92018fe493f935bfa04c4.ctex"
+path.s3tc="res://.godot/imported/dark_quilt_r.png-f686d321bac92018fe493f935bfa04c4.s3tc.ctex"
+path.etc2="res://.godot/imported/dark_quilt_r.png-f686d321bac92018fe493f935bfa04c4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/dark_quilt_r.png"
-dest_files=["res://.godot/imported/dark_quilt_r.png-f686d321bac92018fe493f935bfa04c4.ctex"]
+dest_files=["res://.godot/imported/dark_quilt_r.png-f686d321bac92018fe493f935bfa04c4.s3tc.ctex", "res://.godot/imported/dark_quilt_r.png-f686d321bac92018fe493f935bfa04c4.etc2.ctex"]
 
 [params]
 
