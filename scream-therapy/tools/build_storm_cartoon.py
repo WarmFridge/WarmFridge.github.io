@@ -152,7 +152,6 @@ def music():
         drums += [(b * 4 + q, 36, .1, 84) for q in (0, 2)] + [(b * 4 + q, 38, .1, 62) for q in (1, 3)] + [(b * 4 + q + .5, 42, .1, 44) for q in range(4)]
     drums += [(41.3, 49, .5, 118), (41.3, 36, .2, 120), (53.3, 57, .5, 100), (53.35, 56, .1, 90)]; [drums.append((24 + k * .25, 38, .1, 34 + k)) for k in range(64)]
     render([(0, 71, 104, 64, lead), (1, 13, 92, 64, xyl), (2, 58, 108, 64, tuba), (3, 3, 74, 64, chops), (9, 0, 88, 64, drums)], 'st_cartoon_loop', loop=24.)
-    render([(0, 71, 104, 64, [(0, 67, .4, 100), (.5, 72, .4, 104), (1., 76, .4, 104), (1.5, 72, .4, 100), (2, 84, 1.4, 112)]), (1, 13, 92, 64, [(0, 79, .3, 84), (.5, 84, .3, 84), (1., 88, .3, 84), (1.5, 84, .3, 84), (2, 96, .8, 96)]), (2, 58, 108, 64, [(0, 36, .4, 100), (1, 43, .4, 100), (2, 36, 1.2, 112)]), (3, 3, 74, 64, [(2, n, 1., 88) for n in (60, 64, 67)]), (9, 0, 88, 64, [(q, 38, .1, 70) for q in (0, .5, 1, 1.5)] + [(2, 49, .5, 96), (2, 36, .2, 116)])], 'st_thats_all')
     x = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', os.path.join(AUD, 'st_cartoon_loop.ogg'), '-af', 'lowpass=f=520:p=2,lowpass=f=900,aecho=.8:.6:41|67:.3|.2,volume=2.4', '-c:a', 'libvorbis', '-q:a', '3', os.path.join(AUD, 'st_upstairs_loop.ogg')], check=True); print('st_upstairs_loop')
 if __name__ == '__main__':
     for f in sys.argv[1:] or ('film', 'cards', 'music'): globals()[f]()

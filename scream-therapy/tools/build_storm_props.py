@@ -37,9 +37,10 @@ def fnt(s, bold=True, kind='Sans'): return letters(s, bold, kind)
 def cellar():
     k = Kit(); rs = np.random.RandomState(12); x0, x1 = SX; xm, xw = (x0 + x1) / 2, x1 - x0
     # ---- the stairs: open at the back, worn hollow in the middle of every tread
+    k._node = 'stairs'
     for i in range(1, N):
         z = FOOT - (i - .5) * GO; P = [[V(xm + (xw - .036) * (a / 10 - .5), y - (.006 * np.exp(-((a / 10 - .5) / .22) ** 2) if top else 0), z + zz) for a in range(11)] for y, zz, top in ((i * RISE - .038, .137, 0), (i * RISE - .006, .143, 0), (i * RISE - .001, .136, 1), (i * RISE, .10, 1), (i * RISE, -.10, 1), (i * RISE - .004, -.137, 0), (i * RISE - .038, -.137, 0), (i * RISE - .038, .137, 0))]
-        k.grid(P, 'tread', 45, grain=0); [k.box((xm + s * (xw / 2 - .019), i * RISE - .019, z), (.002, .036, .272), 'tread', 0, 2) for s in (-1, 1)]; [k.bolt((xm + s * (xw / 2 - .030), i * RISE + .0005, z + q), (0, 1, 0), .0045, 'iron') for s in (-1, 1) for q in (-.08, .07)]
+        k.grid([q[::-1] for q in P], 'tread', 45, grain=0); [k.box((xm + s * (xw / 2 - .019), i * RISE - .019, z), (.002, .036, .272), 'tread', 0, 2) for s in (-1, 1)]; [k.bolt((xm + s * (xw / 2 - .030), i * RISE + .0005, z + q), (0, 1, 0), .0045, 'iron') for s in (-1, 1) for q in (-.08, .07)]
     a = np.arctan2(RISE, GO); L = np.hypot(UP, N * GO) + .02
     for x in (x0 + .001, x1 - .001):
         with k.at(T(x, UP / 2 - .062, FOOT + .02 - N * GO / 2) @ R('x', a)): k.box((0, 0, 0), (.040, .250, L), 'old', .005, 2)
@@ -47,12 +48,14 @@ def cellar():
     for z in (FOOT + .03, -1.72, -2.42): k.box((xr - .034, up_(z) + .42, z), (.040, 1.02, .085), 'old', .006, 1)
     for d, s in ((.92, .066), (.50, .038)): p0, p1 = V(xr - .034, up_(FOOT + .10) + d, FOOT + .10), V(xr - .034, up_(-2.60) + d, -2.60); k.loft([[p0 + (p1 - p0) * t + V(s * .5 * np.sin(q), .040 * np.cos(q), 0) for q in np.arange(10) / 10 * tau] for t in np.linspace(0, 1, 6)], 'rail', (True, True), 50, grain=2)
     # ---- the iron post by your left hand, and the board on it: how high the water stood, and when
+    k._node = 'post'
     px, pz = POST; k.lathe([(.0, H - .17), (.075, H - .17), (.075, H - .182), (.0455, H - .186), (.0455, .016), (.080, .012), (.080, .0), (.0, .0)], 'post', 24, 35); k.parts[-1]['v'] += V(px, 0, pz); k.pivot['nail'] = V(px + .0, 1.215, pz + .074)
     with k.at(T(px, .74, pz + .0585)): k.box((0, 0, 0), (.105, 1.06, .024), 'marks', .0025, 1)
     for y in (.32, 1.16): k.tube([V(px + .049 * np.cos(q) * (1 if np.sin(q) < .4 else 1.18), y, pz + (.049 * np.sin(q) if np.sin(q) < .4 else .0735)) for q in np.arange(20) / 20 * tau], .0030, 'steel', 6, closed=True)
     with k.node('nail'), k.at(T(*k.pivot['nail'])): k.rod((0, 0, -.02), (0, .012, .036), .0030, 'steel', 8); k.rod((0, .0118, .035), (0, .0125, .0372), .0058, 'steel', 10)
-    k.box((px, H - .235, (-.50 + NEAR) / 2 - .02), (.14, .13, NEAR + .50 + .1), 'old', .006, 2)                      # the beam it carries
+    with k.node('beam'): k.box((px, H - .235, (-.50 + NEAR) / 2 - .02), (.14, .13, NEAR + .50 + .1), 'old', .006, 2)                      # the beam it carries
     # ---- the wall that is on its way in: two boards across, two props from the floor, wedges
+    k._node = 'props'
     b0, b1, bt = BULGE; bm = (b0 + b1) / 2
     for y in (.72, 1.52): k.box((bm, y, FAR + .135), (b1 - b0 + .10, .19, .050), 'new', .004, 0)
     for x in (b0 + .22, b1 - .22):
@@ -64,6 +67,7 @@ def cellar():
         n, m = 40, 60; P = np.zeros((m + 1, n + 1, 3)); u, v = np.meshgrid(np.linspace(b0, b1, n + 1), np.linspace(0, bt, m + 1)); e = np.minimum(np.minimum(u - b0, b1 - u) / .28, np.minimum(v / .3, (bt - v) / .25)); P[..., 0], P[..., 1] = u, v; P[..., 2] = FAR + .062 * step(0, 1, e) * np.exp(-((v - 1.06) / .62) ** 2); return P
     with k.node('bulge'): k.grid(skin(0)[:, ::-1], 'crackwall', 60, grain=1)
     # ---- the window high in the wall: a well in the blocks, an iron frame
+    k._node = 'well'
     z0, z1, y0, y1 = PANE; zm, ym = (z0 + z1) / 2, (y0 + y1) / 2; w_, h_ = z1 - z0, y1 - y0
     for y, s in ((y0, 1), (y1, -1)): k.box((R_ + .11, y - s * .010, zm), (.225, .020, w_ + .04), 'sill', .003, 2)
     for z, s in ((z0, 1), (z1, -1)): k.box((R_ + .11, ym, z - s * .010), (.225, h_, .020), 'sill', .003, 1)
@@ -72,6 +76,7 @@ def cellar():
         for z in (z0 + .016, zm, z1 - .016): k.box((R_ + .125, ym, z), (.022, h_, .030 if z != zm else .022), 'sash', .003, 1)
         k.box((R_ + .102, y1 - .028, zm - .10), (.022, .012, .060), 'brass', .003, 2)
     # ---- washer, dryer, and what stands on them
+    k._node = 'laundry'
     for z, n in ((-2.12, 'wash'), (-1.46, 'dry')):
         with k.at(T(1.52, 0, z) @ R('y', -np.pi / 2)):
             k.loft([[V(x, y, z_) for x, z_ in rrect(.63 - 2 * o, .60 - 2 * o, .022, 4)][::-1] for y, o in ((.04, .006), (.046, 0), (.885, 0), (.897, .004), (.900, .012))], 'white', (True, True), 40, grain=1); [k.rod((sx * .27, 0, sz * .25), (sx * .27, .045, sz * .25), .018, 'rubber', 10) for sx in (-1, 1) for sz in (-1, 1)]
@@ -84,6 +89,7 @@ def cellar():
     crumple(k, (1.46, .945, -1.60), V(.20, .055, .17), 'linen', rs, 22, 12, .30); crumple(k, (1.40, .985, -1.66), V(.12, .045, .10), 'stripe', rs, 20, 10, .34)
     k.tube(curve([V(1.80, .96, -1.46), V(1.815, 1.10, -1.46), V(1.80, 1.30, -1.44), V(1.835, 1.38, -1.43)], 5), .050, 'foil', 14); k.tube([V(1.84, 1.50, -1.03), V(1.84, .10, -1.03)], .010, 'copper', 8)
     # ---- a bench by your right hand
+    k._node = 'bench'
     bx0, bx1, bz0, bz1, by = .54, 1.02, -.66, .16, .92
     for i in range(4): d = (bx1 - bx0) / 4; k.box((bx0 + d * (i + .5), by - .020, (bz0 + bz1) / 2 + rs.uniform(-.005, .005)), (d - .003, .040, bz1 - bz0), 'bench', .005, 2)
     for x in (bx0 + .05, bx1 - .05):
@@ -94,6 +100,7 @@ def cellar():
     with k.at(T(.90, by, -.56) @ R('y', .4)): k.lathe([(.036, .105), (.039, .107), (.040, .103), (.040, .004), (.037, .0), (.0, .0)], 'can_b', 20); [k.tube([V(a_, .02, b), V(a_ * 2.6, .19, b * 2.4)], .0050, 'new', 6) for a_, b in ((.012, .004), (-.010, .010), (.0, -.012))]; [k.box((a_ * 3.0, .21, b * 2.8), (.020, .050, .008), 'bristle', .002, 1) for a_, b in ((.012, .004), (-.010, .010), (.0, -.012))]
     k.rod((.80, by + .012, -.02), (.93, by + .012, .06), .0035, 'steel', 7); k.rod((.72, by + .014, -.07), (.80, by + .013, -.02), .0130, 'red', 10, .003, .0105)
     # ---- the breaker box on the end wall, left of the stairs
+    k._node = 'box'
     bx, bh = -1.18, 1.42; k.pivot['lid'] = V(bx - .185, bh, FAR + .098)
     with k.at(T(bx, bh, FAR)):
         k.box((0, 0, .003), (.37, .56, .006), 'greybox', .001, 1); [k.box((s * .184, 0, .046), (.004, .56, .092), 'greybox', .001, 1) for s in (-1, 1)]; [k.box((0, s * .279, .046), (.37, .004, .092), 'greybox', .001, 0) for s in (-1, 1)]; k.box((0, -.01, .060), (.235, .46, .004), 'greybox', .001, 1)
@@ -102,6 +109,7 @@ def cellar():
         [k.rod((x, .28, .045), (x, .36, .045), .014, 'steel', 12) for x in (-.09, .02, .10)]; [k.tube(curve([V(x, .35, .045), V(x + .01, .55, .040), V(x + .01, H - bh, .040)], 5), .0085, 'cable', 8) for x in (-.09, .02, .10)]
     with k.node('lid'), k.at(T(*k.pivot['lid'])): k.box((.187, 0, 0), (.372, .562, .006), 'greybox', .002, 1); k.box((.187, 0, -.0035), (.20, .40, .001), 'whatfor', .0002, 1, R('y', np.pi)); k.box((.352, .0, .006), (.022, .055, .008), 'steel', .003, 1); k.box((.187, .17, .0036), (.15, .075, .0012), 'warn', .0003, 1)
     # ---- shelves on the left with what a house puts by. The jars are on their own: they walk
+    k._node = 'shelf'
     sz0, sz1, sx0, sx1 = -2.55, -1.20, L_ + .02, L_ + .34; levels = (.34, .80, 1.26, 1.70); szm = (sz0 + sz1) / 2
     for z in (sz0 + .02, szm, sz1 - .02): [k.box((x, .93, z), (.036, 1.86, .036), 'old', .004, 1) for x in (sx0 + .02, sx1 - .02)]
     for y in levels: k.box(((sx0 + sx1) / 2, y - .012, szm), (sx1 - sx0, .024, sz1 - sz0), 'old', .003, 2)
@@ -115,6 +123,7 @@ def cellar():
     for z, r_, h, m in ((-1.80, .085, .20, 'can_a'), (-1.98, .070, .17, 'can_c'), (-2.15, .085, .20, 'can_b'), (-2.36, .078, .18, 'can_a')):
         with k.at(T((sx0 + sx1) / 2, .80, z) @ R('y', z * 5)): canister(k, r_, h, m)
     # ---- the water heater in the far corner, and pipes along the wall
+    k._node = 'heater'
     with k.at(T(-1.98, 0, -3.26)):
         k.lathe([(.0, 1.50), (.10, 1.50), (.235, 1.475), (.250, 1.455), (.250, .11), (.240, .10), (.0, .10)], 'white', 30, 40); [k.rod((.17 * np.cos(q), 0, .17 * np.sin(q)), (.17 * np.cos(q), .10, .17 * np.sin(q)), .014, 'black', 8) for q in (.4, 2.5, 4.6)]
         with k.at(R('y', .75) @ T(0, .42, .247)): k.box((0, 0, 0), (.17, .22, .030), 'greybox', .006, 1); k.rod((.0, -.02, .014), (.0, -.02, .040), .030, 'red', 16)
@@ -123,17 +132,21 @@ def cellar():
         k.tube(curve([V(0, 1.50, 0), V(0, 1.80, 0), V(-.05, 1.92, -.12), V(-.10, 2.0, -.40)], 5), .052, 'foil', 14)
     for y in (1.905, 1.955): k.tube([V(-2.0, y, FAR + .045), V(L_ + .5, y, FAR + .045)], .011, 'copper', 8); k.tube(curve([V(L_ + .045, y, FAR + .3), V(L_ + .045, y, -1.0), V(L_ + .045, y, 1.4)], 3), .011, 'copper', 8)
     # ---- behind you, for whoever turns round: boxes, a mower under a sheet, a sledge on the wall
+    k._node = 'behind'
     for x, z, w, h, d, m in ((-1.9, 1.10, .52, .40, .44, 'taxes'), (-1.36, 1.18, .44, .34, .38, 'xmas'), (-1.88, 1.12, .44, .33, .36, 'xmas2'), (1.36, 1.12, .50, .44, .42, 'taxes2')):
         y = .40 if m == 'xmas2' else 0
         with k.at(T(x, y + h / 2, z) @ R('y', np.pi + rs.uniform(-.25, .25))): k.box((0, 0, 0), (w, h, d), 'cardboard', .005, 0); k.box((0, 0, d / 2 + .0006), (w * .80, h * .5, .0010), m, .0002, 1)
     crumple(k, (.10, .30, 1.10), V(.50, .42, .32), 'linen', rs, 30, 16, .22)
     with k.at(T(.95, 1.25, NEAR - .05) @ R('z', 1.45)): [k.box((0, s * .11, -.02), (1.0, .022, .030), 'red', .005, 0) for s in (-1, 1)]; [k.box((0, .055 * q, .0), (.92, .046, .012), 'new', .003, 0) for q in (-1.5, -.5, .5, 1.5)]
     # ---- the drain, the bulb, the ring the cord runs through
+    k._node = 'mesh'
     k.rod((.78, .0, -1.32), (.78, .006, -1.32), .085, 'iron', 26); [k.box((.78 + q * .022, .0065, -1.32), (.008, .0014, np.sqrt(max(.07 ** 2 - (q * .022) ** 2, 0)) * 2), 'gap', 0, 2) for q in range(-3, 4)]
     k.pivot['bulb'] = V(.62, 1.955, -1.10)
+    k._node = 'beam'
     with k.at(T(.62, 0, -1.10)): k.rod((0, H - .182, 0), (0, H - .215, 0), .046, 'china', 20); k.rod((0, H - .21, 0), (0, H - .262, 0), .021, 'china', 16); k.tube(curve([V(.022, H - .235, 0), V(.030, 1.86, .002), V(.031, 1.62, .0)], 4), .0012, 'steel', 5)
     with k.node('bulb'), k.at(T(*k.pivot['bulb'])): k.lathe([(.013, .040), (.014, .026), (.022, .008), (.030, -.014), (.028, -.032), (.018, -.045), (.0, -.049)], 'glasswhite', 20, 60)
     k.tube([V(-.30, H - .175, -.55), V(-.30, H - .20, -.55)], .0035, 'steel', 6); k.tube([V(-.30 + .013 * np.cos(q), H - .213 + .013 * np.sin(q), -.55) for q in np.arange(16) / 16 * tau], .0028, 'steel', 6, closed=True)
+    k._node = 'mesh'
     # ---- the note tied to the post, and the peg on the end of the cord
     k.pivot['note'] = V(9, 0, 0); k.pivot['peg'] = V(10, 0, 0)
     with k.node('note'), k.at(T(9, 0, 0)): k.box((0, -.062, 0), (.092, .124, .0010), 'note', .0002, 1)
@@ -410,6 +423,12 @@ def adrift():
     for n, L in (('plank0', 1.25), ('plank1', .82)):
         m = at(n)
         with k.node(n), k.at(m): k.box((0, .006, 0), (L, .036, .14), 'old', .004, 0); [k.tube([V(x, .02, z), V(x + .004, .052, z)], .0022, 'steel', 5) for x, z in ((L * .42, .03), (L * .42, -.04))]
+    m = at('stake')                                                                                          # a stud snapped off lengthwise. The point is at -z, 0 is where it goes in
+    with k.node('stake'), k.at(m):
+        tip = lambda t, q: V(.019 * (1 - .93 * t ** 1.3) * q[0] + .012 * t * (1 + .4 * np.sin(t * 9)), .044 * (1 - .95 * t ** .9) * q[1] - .020 * t, .26 - t * .46); C = [(-1, -1), (0, -1.03), (1, -1), (1.03, 0), (1, 1), (0, 1.03), (-1, 1), (-1.03, 0)]
+        k.loft([[tip(t, q) + V(.0022 * np.sin(17 * t + 3 * j), .0030 * np.sin(23 * t + 5 * j), .010 * np.sin(4 * j) * t) for j, q in enumerate(C)] for t in np.linspace(0, .44, 7)], 'new', (False, False), 28, grain=2); k.loft([[tip(t, q) + V(.0022 * np.sin(17 * t + 3 * j), .0030 * np.sin(23 * t + 5 * j), .010 * np.sin(4 * j) * t) for j, q in enumerate(C)] for t in np.linspace(.44, 1, 9)], 'bloody', (False, True), 28, grain=2)
+        k.loft([[V(.019 * q[0], .044 * q[1], z) for q in C] for z in (.86, .26)][::-1], 'new', (False, True), 40, grain=2)
+        for x, y, L, a_, m_ in ((.012, .020, .20, .20, 'bloody'), (-.010, -.026, .24, -.16, 'bloody'), (.004, .034, .15, .32, 'new'), (-.014, .010, .13, -.34, 'new')): k.loft([[V(x + (1 - t) * .0045 * np.cos(q), y + (1 - t) * .0065 * np.sin(q), .10 - t * L) + V(np.sin(a_) * t * t * .06, a_ * t * .09, 0) for q in np.arange(5) / 5 * tau] for t in (0, .3, .6, .85, .99)], m_, (True, True), 40, grain=2)
     m = at('basket')
     with k.node('basket'), k.at(m @ T(0, -.10, 0)):
         for i in range(6): y, g = .02 + i * .050, .82 + i * .035; P = [V(x * g, y, z * g) for x, z in rrect(.56, .38, .08, 6)]; k.tube(P, .0095, 'basket', 7, closed=True)
@@ -439,7 +458,7 @@ def adrift():
     def page(g): x = g.q; C = np.tile(V(.64, .62, .54), (len(x), 1)); ln = step(.35, .30, np.abs((x[:, 2] / .012) % 1 - .5)) * (np.abs(x[:, 1]) < .085) * step(.42, .5, noise(x * V(0, 260, 0) + np.floor(x[:, 2:3] / .012) * 3.7)); C = mix(C, V(.12, .11, .12), ln * .75); return C, np.full(len(x), .95), np.zeros(len(x))
     def ball_(g): d = g.q / np.maximum(np.linalg.norm(g.q, axis=1), 1e-6)[:, None]; C = np.where((np.abs(d[:, 1:2]) < .24), V(.62, .60, .54), np.where(np.sin(np.arctan2(d[:, 0], d[:, 2]) * 3)[:, None] > 0, V(.48, .045, .035), V(.05, .14, .38))); C, r = _grime(g, C, np.full(len(d), .35), .6); return C, r, np.zeros(len(d))
     jug = lambda im, d: (d.rectangle((0, 0, *im.size), fill=(228, 226, 218)), [(d.rectangle((x + 20, 130, x + 200, 330), fill=(40, 70, 150)), d.text((x + 110, 200), 'BLEACH', fill=(240, 236, 224), font=fnt(38), anchor='mm'), d.text((x + 110, 262), 'whiter', fill=(250, 210, 70), font=fnt(34), anchor='mm')) for x in (20, 276)])
-    mats = dict(ball=(ball_, None), old=old((.330, .240, .150), .5), steel=iron((.24, .24, .24), .3), basket=flat((.42, .44, .40), .45, 0, .9), linen=cloth((.52, .50, .45), 900.), stripe=cloth((.17, .22, .30), 800.), jug=image((512, 480, jug), .4, .2), blue=flat((.05, .10, .36), .4), can=paint((.17, .22, .15), .6, (.27, .27, .26), .8, .42), cardboard=flat((.24, .165, .095), .9, 0, 1.0), xmas=image((512, 200, lambda im, d: (d.rectangle((0, 0, *im.size), fill=(136, 100, 62)), d.text((256, 100), 'XMAS', fill=(30, 26, 30), font=hand_font(190), anchor='mm'))), .9, .7), photo=image((400, 490, photo), .25, .5), walnut=wood((.270, .150, .075), (.110, .055, .028), wear=.3, gloss=.42), chair=old((.270, .155, .080), .6), tin=tin((.40, .40, .40), .5), bark=wood((.17, .14, .11), (.06, .05, .04), grey=.5, crack=1.), leaves=flat((.065, .115, .035), .9, 0, 1.2, 0, .015), page=(page, None))
+    mats = dict(new=wood((.560, .420, .250), (.400, .280, .150), wear=.15, gloss=.8, crack=.4, fine=.7), bloody=wood((.230, .022, .014), (.105, .008, .006), wear=.1, gloss=.18, crack=.3, fine=.7), ball=(ball_, None), old=old((.330, .240, .150), .5), steel=iron((.24, .24, .24), .3), basket=flat((.42, .44, .40), .45, 0, .9), linen=cloth((.52, .50, .45), 900.), stripe=cloth((.17, .22, .30), 800.), jug=image((512, 480, jug), .4, .2), blue=flat((.05, .10, .36), .4), can=paint((.17, .22, .15), .6, (.27, .27, .26), .8, .42), cardboard=flat((.24, .165, .095), .9, 0, 1.0), xmas=image((512, 200, lambda im, d: (d.rectangle((0, 0, *im.size), fill=(136, 100, 62)), d.text((256, 100), 'XMAS', fill=(30, 26, 30), font=hand_font(190), anchor='mm'))), .9, .7), photo=image((400, 490, photo), .25, .5), walnut=wood((.270, .150, .075), (.110, .055, .028), wear=.3, gloss=.42), chair=old((.270, .155, .080), .6), tin=tin((.40, .40, .40), .5), bark=wood((.17, .14, .11), (.06, .05, .04), grey=.5, crack=1.), leaves=flat((.065, .115, .035), .9, 0, 1.2, 0, .015), page=(page, None))
     k.bake('storm_adrift', 1024, mats, 32, .012, loose=tuple(names), eyes=[(0, 1, 0)])
 
 # ---------------------------------------------------------------- what is left standing round the hole afterwards
@@ -453,9 +472,16 @@ def rim():
             for i in range(int(L / .40) + 1):
                 x = i * .40 + .03; hh = tall(x / L) * rs.uniform(.55, 1.15)
                 if hh > .10: k.loft([[V(x + sx * .019, y, sz * .045 - .02 * s_) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))][::-1] for y in (.11, .11 + hh * .7)] + [[V(x + sx * .019 * (.7 if j else 1), .11 + hh * (.80 + .12 * j + .16 * rs.rand()), sz * .045 * (.8 if j else 1) - .02 * s_) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))][::-1] for j in (0,)], 'stud', (True, True), 40, grain=1)
-            P = []; n_ = max(int(L / .11), 4)                                                                 # plaster inside, siding outside, both torn off along the top
+            P = []; n_ = max(int(L / .042), 8); hh = .5                                                                 # plaster inside, siding outside, both torn off along the top
             for sd, mat, z in ((1, 'plaster', .030 * s_), (-1, 'siding', -.072 * s_)):
-                t = [max(.0, tall(i / n_) * (.42 + .75 * noise(np.array([[i * .45 + sd * 7 + a[0], a[2], .3]]))[0]) - .10) for i in range(n_ + 1)]
+                t = []
+                for i in range(n_ + 1):
+                    if rs.rand() < .34: hh = rs.uniform(.38, 1.0)                                        # it breaks in steps and points, not in hills
+                    t.append(max(0., tall(i / n_) * (.25 + .75 * noise(np.array([[i * .17 + sd * 7 + a[0], a[2], .3]]))[0]) * hh * rs.uniform(.86, 1.06) - .06))
+                if sd == 1:                                                                               # the laths it was put on, sticking out over it
+                    for j in range(26):
+                        y = .15 + j * .052; run = [i for i in range(n_ + 1) if t[i] > y - .13 and t[i] < y + .03]
+                        for i in run[::7]: k.box((L * i / n_ + rs.uniform(-.05, .05), y, -.004 * s_), (rs.uniform(.12, .42), .032, .007), 'stud', .001, 1)
                 k.loft([[V(L * i / n_, .11 + 0, z - .006), V(L * i / n_, .112 + max(t[i], .004), z - .006), V(L * i / n_, .112 + max(t[i], .004), z + .006), V(L * i / n_, .11, z + .006)][::-1] for i in range(n_ + 1)], mat, (True, True), 40, grain=0)
     hump = lambda *q: lambda t: sum(h_ * np.exp(-((t - c) / w) ** 2) for c, w, h_ in q)
     side((L_, FAR), (R_, FAR), (0, 0, 1), hump((.05, .16, 1.5), (.95, .12, 1.0), (.62, .10, .35))); side((L_, FAR), (L_, NEAR), (1, 0, 0), hump((.0, .14, 1.5), (.45, .10, .5), (.85, .12, .9))); side((R_, FAR), (R_, NEAR), (-1, 0, 0), hump((.02, .10, 1.0), (.50, .14, .75), (.92, .08, .5))); side((L_, NEAR), (R_, NEAR), (0, 0, -1), hump((.1, .10, .9), (.7, .16, .8)))
@@ -470,7 +496,7 @@ def rim():
         k.box((0, 1.0, 0), (.62, 2.0, .44), 'mortar', .003, 1)
     for x, z, a, b in ((-1.55, FAR + .02, .30, -.5), (1.2, FAR + .02, -.2, -.62), (L_ + .02, -.4, .5, -.4), (R_ - .02, .6, -.3, -.5)): k.tube(curve([V(x, H + .15, z), V(x + a * .3, H + .22, z + .10), V(x + a * .5, H - .1, z + .16), V(x + a * .6, H + b, z + .14)], 5), .0075, 'cable', 6)
     k.pivot['door'] = V(20, 0, 0)
-    mats = dict(old=old(), stud=wood((.470, .350, .200), (.330, .215, .110), wear=.2, gloss=.75, crack=.3), plaster=flat((.56, .53, .45), .9, 0, .8, .2, .002), siding=paint((.50, .53, .50), .3, (.30, .24, .16), .1, .7, .3, .9, 0), brick=stone((.33, .145, .10), .05), mortar=stone((.36, .35, .32), 0), cable=flat((.42, .41, .37), .6))
+    mats = dict(old=old(), stud=wood((.470, .350, .200), (.330, .215, .110), wear=.2, gloss=.75, crack=.3), plaster=flat((.40, .365, .285), .9, 0, .8, .35, .003), siding=paint((.50, .53, .50), .3, (.30, .24, .16), .1, .7, .3, .9, 0), brick=stone((.33, .145, .10), .05), mortar=stone((.36, .35, .32), 0), cable=flat((.42, .41, .37), .6))
     k.bake('storm_rim', 1024, mats, 32, .02, walls=shell('cellar'), eyes=[(x, y, z) for x in (-.5, 0, .5) for y in (1.4, 1.8) for z in (-.3, .3)], away=.3)
 
 # ---------------------------------------------------------------- how much of the room each place on the walls can see

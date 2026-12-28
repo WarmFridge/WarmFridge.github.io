@@ -51,7 +51,7 @@ static func round_a(high: float, wide: float, corner: float) -> PackedVector3Arr
 static func middle(high: float, wide: float) -> Vector3: return Vector3(0, -.018 - high, -.095 + wide)
 
 ## The sticks there are: [half as high, half as wide, corner].
-const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007], "syringe": [.0078, .0078, .0078], "candle": [.0122, .0122, .0122]}
+const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007], "syringe": [.0078, .0078, .0078], "candle": [.0122, .0122, .0122], "post": [.0460, .0460, .0460], "remote": [.0115, .0255, .006], "knob": [.0092, .0092, .0092], "peg": [.0142, .0142, .0142]}
 static func fingers(kind: String) -> PackedVector3Array: return SHAPE[kind] if SHAPE.has(kind) else round_a(STICKS[kind][0], STICKS[kind][1], STICKS[kind][2])
 
 ## So that it does not jump into your hand but settles there. Call taken() once, and then this on every frame.

@@ -1,0 +1,77 @@
+class_name Twister
+extends Node3D
+## How the house goes, what goes round in it, and the sky that is there afterwards.
+
+const EDGE := 6                          # this piece of the floor stays, with the television on it
+var house: StormHouse
+var over: ShaderMaterial
+var dome: MeshInstance3D
+var rim: Node3D
+var turn := 1.0                          # how fast it goes round
+var now := 0.0
+var _round := []
+var _up := []
+var _pages := []
+var car: Node3D                          # goes round with its lights on
+var nose := Vector3(0, .62, -2.25)       # where they are
+var ahead := -1.0                        # which way it drives, along z
+var hold_car := false
+var near := 0.0                          # how much of the last one is over you
+var far := []                            # whole houses, so far off that they are specks
+var beast := Vector4(-1.139, 4.4, .80, 0)  # the last one: which way, how far off, how wide, and whether it is there
+
+func setup(h: StormHouse) -> void:
+	house = h; over = Flood._shader("over"); over.set_shader_parameter("cloud", load("res://art/cloud.png")); over.render_priority = -90; var s := SphereMesh.new(); s.radius = 46.0; s.height = 92.0; s.radial_segments = 40; s.rings = 20
+	dome = Build.mesh(self, s, Vector3.ZERO, over); dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rim = Build.model(self, "storm_rim", house._mat("storm_rim")); var r := RandomNumberGenerator.new(); r.seed = 11
+	var den := func(k: String) -> Mesh: return house.parts[k].mesh
+	for q in [[den.call("sofa"), "storm_den", 5.2, 7.5, 1.0], [den.call("lamp"), "storm_den", 4.2, 9.5, 1.3], [Build.mesh_in("motel_fridge"), "motel_fridge", 7.0, 11.0, 1.0], [Build.mesh_in("mast_car"), "mast_car", 9.5, 14.5, 1.0], [Build.mesh_in("elm"), "bark", 10.5, 9.5, .8], [house.door.mesh, "storm_cellar", 4.6, 6.4, 1.0]]:
+		var hub := _circle(q[0], house._outside(q[1]), q[2], q[3], q[4], r)
+		if q[1] == "mast_car": car = hub; nose -= (q[0] as Mesh).get_aabb().get_center()
+	var wood := house._outside("storm_floor"); for i in 9: _circle(house.bits[[0, 1, 2, 3, 5, 9, 10, 11, 13][i]].mesh, wood, r.randf_range(4.0, 11.0), r.randf_range(6.0, 17.0), r.randf_range(.5, 1.0), r)
+	var loose := house._outside("storm_adrift"); for i in 10: _circle(house.parts["f_" + ["plank0", "plank1", "carton", "chair", "sheet", "picture", "basket", "plank0", "plank1", "sheet"][i]].mesh, loose, r.randf_range(3.2, 8.0), r.randf_range(5.0, 13.0), r.randf_range(1.0, 1.6), r)
+	var paper := house._mat("storm_adrift"); for i in 16:
+		var n := Build.mesh(self, house.parts.page, Vector3.ZERO, paper); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _pages.append({"n": n, "at": Vector3(r.randf_range(-1.7, 1.5), 4.0 + i * .75, r.randf_range(-2.8, .9)), "s": r.randf() * 9.0, "down": false})
+	var all := house._open("storm_yard"); for q in [[all.find_child("house", true, false).mesh, "storm_yard", 8, .15], [Build.mesh_in("elm"), "bark", 5, .20], [house.bits[1].mesh, "storm_floor", 18, .30]]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = q[0]; mm.instance_count = q[2]; var g := MultiMeshInstance3D.new(); g.multimesh = mm; g.material_override = house._outside(q[1], Vector3.ONE * .55); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.custom_aabb = AABB(Vector3(-50, -5, -50), Vector3(100, 80, 100)); add_child(g); var c: Vector3 = (q[0] as Mesh).get_aabb().get_center()
+		for i in q[2]: far.append({"mm": mm, "i": i, "c": c, "a": r.randf() * TAU, "r": r.randf_range(24.0, 38.0), "y": r.randf_range(5.0, 46.0), "size": q[3] * r.randf_range(.75, 1.3), "axis": Vector3(r.randf() - .5, r.randf() - .5, r.randf() - .5).normalized(), "s": r.randf() * 9.0, "k": r.randf()})
+	all.free(); house.skies.append(over); visible = false; for q in _pages: q.n.visible = false
+
+func _circle(mesh: Mesh, mat: Material, wide: float, high: float, size: float, r: RandomNumberGenerator) -> Node3D:
+	var hub := Node3D.new(); add_child(hub); var c := mesh.get_aabb().get_center(); var n := Build.mesh(hub, mesh, -c, mat); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _round.append({"hub": hub, "a": r.randf() * TAU, "r": wide, "y": high, "axis": Vector3(r.randf() - .5, r.randf() - .5, r.randf() - .5).normalized(), "spin": r.randf_range(1.2, 4.0), "size": size, "s": r.randf() * 9.0}); return hub
+
+## One board after the other: it works loose at one end, and then it is gone.
+func rip(i: int, loose := .7) -> void:
+	var n := house.bits[i]; var side := Vector3(1 if n.position.x > 0 else -1, 0, .4).normalized(); _up.append({"n": n, "from": n.transform, "t": 0.0, "loose": loose, "axis": side.cross(Vector3.UP), "v": Vector3(side.x * 1.5, 3.0, -1.0), "far": 0.0, "w": Vector3(randf() - .5, randf() - .5, randf() - .5) * 6.0})
+func lift(n: Node3D, loose := .3) -> void: _up.append({"n": n, "from": n.transform, "t": 0.0, "loose": loose, "axis": Vector3(1, 0, .3).normalized(), "v": Vector3(-1.0, 4.0, -2.0), "far": 0.0, "w": Vector3(.6, .3, -.5)})
+func gone() -> bool: return _up.is_empty()
+
+var shudder := 0.0                       # the whole floor over your head, before it goes
+func update(dt: float) -> void:
+	now += dt * maxf(turn, .06); over.set_shader_parameter("now", now)
+	if shudder > 0.0: for i in house.bits.size(): if not house.bits[i].has_meta("off"): house.bits[i].position.y = 2.25 + shudder * .007 * maxf(sin(now * (31.0 + i) + i * 2.0), 0.0)
+	for i in range(_up.size() - 1, -1, -1):
+		var q: Dictionary = _up[i]; q.t += dt; q.n.set_meta("off", true); var u: float = clampf(q.t / q.loose, 0.0, 1.0); var f: Transform3D = q.from
+		if u < 1.0: q.n.transform = Transform3D(Basis(q.axis, .22 * u * u + .02 * u * sin(q.t * 60.0)) * f.basis, f.origin + Vector3(0, .16 * u * u + .01 * u * sin(q.t * 47.0), 0))
+		else:
+			var t: float = q.t - q.loose; q.v += Vector3(-q.n.position.z - .9, 0, q.n.position.x) * dt * 5.0 + Vector3(0, 19.0, 0) * dt; q.n.position += q.v * dt; q.n.basis = Basis((q.w as Vector3).normalized(), dt * (q.w as Vector3).length() * minf(t * 2.0, 1.6)) * q.n.basis
+			if q.n.position.y > 22.0: q.n.visible = false; _up.remove_at(i)
+	if not visible: return
+	# far off they are slow. Nearer, they are not
+	var out := beast.w > .5; var hub := Vector3(cos(beast.x), 0, sin(beast.x)) * 32.0; var wide := tan(asin(minf(beast.z * .66 / beast.y, .85))) * 32.0
+	for q in far:
+		q.a += dt * (.34 if out else .30 + .20 * q.k) * minf(turn, 1.0); var b := Basis(q.axis, now * (.5 + q.k) + q.s).scaled(Vector3.ONE * q.size * (1.6 * smoothstep(.25, .7, near) if out else 1.0)); var at := Vector3(cos(q.a) * q.r, q.y, sin(q.a) * q.r)
+		if out: var r: float = wide * (1.02 + .55 * q.k * q.k) * (1.0 + .5 * q.y / 46.0); at = hub + Vector3(cos(q.a) * r, 2.0 + q.y * .42 + sin(now * .5 + q.s) * .8, sin(q.a) * r); if at.length() > hub.length() + wide * .2: b = Basis().scaled(Vector3.ONE * .0001)
+		elif not _going: b = Basis().scaled(Vector3.ONE * .0001)
+		q.mm.set_instance_transform(q.i, Transform3D(b, at - b * (q.c as Vector3)))
+	for q in _round:
+		if hold_car and q.hub == car: continue
+		q.a += dt * turn * 9.5 / (q.r + 1.0); var r: float = q.r * (1.0 + .10 * sin(now * .7 + q.s)); q.hub.transform = Transform3D(Basis(q.axis, now * q.spin + q.s).scaled(Vector3.ONE * q.size), Vector3(cos(q.a) * r, q.y + 1.2 * sin(now * .9 + q.s), -.9 + sin(q.a) * r))
+	for q in _pages:
+		if not q.down: continue
+		var s: float = q.s + now * 0.0; q.t = q.get("t", 0.0) + dt; var w: float = q.t * 1.5 + s; if q.at.y > q.get("floor", 0.0): q.at += Vector3(cos(w) * .34, -.36 - .16 * absf(sin(w)), sin(w * .7) * .20) * dt; q.n.transform = Transform3D(Basis(Vector3(0, 0, 1), cos(w) * .7) * Basis(Vector3(1, 0, 0), sin(w * .7) * .5) * Basis(Vector3.UP, s), q.at)
+		else: q.at.y = q.floor; q.n.transform = Transform3D(Basis(Vector3.UP, s + q.t * .05), q.at)
+
+var _going := true
+func orbit(on: bool) -> void: _going = on; for q in _round: q.hub.visible = on
+## Paper comes down for a long time afterwards.
+func paper(level: float) -> void: for q in _pages: q.down = true; q.floor = level + .004; q.n.visible = true

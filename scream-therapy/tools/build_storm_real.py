@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every sound in "It Never Rains..." that is not the machine's voice or the cartoon: a house, thunder, hail, water where it should not be, and the wind that takes the floor off.
-Usage: python3 tools/build_storm_real.py [day thunder house hail flood still twister eye radio]"""
+Usage: python3 tools/build_storm_real.py [day thunder house hail flood still twister eye ending radio]"""
 import sys
 import numpy as np
 from real import *
@@ -83,10 +83,16 @@ def eye():
     x = zeros(9.); a = cut(417660, .8, 5.2, .55, a=1., d=.2); add(x, swell(a, ((0, .1), (5, .5), (9, 1.6))), 0, 1.); add(x, swell(rough(9., 30, 300, .3, .4, 21), ((0, 0), (5, .3), (9, 1))) * .22, 0, 1.); add(x, swell(cut(361414, 6., 6., .62, a=.8, d=.1), ((0, .1), (9, 1.))), 0, .8); save('st_wall_comes', x, 6.)
     x = zeros(3.2); add(x, cut(175410, .02, 1.2, .6, tidy=True, a=.01, d=.2), 0, .7); add(x, cut(173591, 0., 1.6, .8, a=.001, d=.4), 1.05, .9); add(x, cut(316744, 0., 1.6, .55, a=.004, d=.6), 1.06, 1.2); add(x, low(40, .35, 1.), 1.05, 1.6); save('st_tv_falls', x, 6.)
 
+def ending():
+    save('st_horn_loop', ring(cut(83465, .5, 3.4, .93, a=.05, d=.05), 2.6, .5), -8.)                                                                      # the horn of a car that nobody is in, stuck
+    x = zeros(1.5); add(x, cut(403646, .0, .8, .72, a=.0006, d=.2), .0, 1.3); add(x, cut(395423, .0, .5, .8, a=.0006, d=.1), .02, 1.1); add(x, cut(234237, 2.0, .7, .8, a=.002, d=.4), .05, 1.); add(x, low(58, .09, .5), .0, 2.2); add(x, cut(354097, .3, .5, 1.1, a=.001, d=.2), .0, .5); save('st_stab', x, 5.)
+    x = zeros(1.2); add(x, cut(346299, 2.54, .85, .92, a=.0004, d=.25), 0, 1.4); add(x, cut(367624, .06, .6, .9, a=.0005, d=.2), .03, .8); add(x, low(44, .22, .7), 0, 2.6); add(x, cut(355052, .0, .6, .8, a=.001, d=.2), .02, .9); add(x, cut(403646, .0, .5, .6, a=.0006, d=.1), .04, .8); save('st_smash', x, 7.)
+    x = zeros(1.6); add(x, cut(144159, .155, .42, .88, a=.0003, d=.12), 0, 1.5); add(x, cut(134025, .535, .56, .92, a=.0004, d=.15), .012, 1.1); add(x, cut(355052, .0, .6, .74, a=.0004, d=.2), .006, 1.1); add(x, cut(346695, .615, .5, .8, a=.0004, d=.3), .0, 1.5); add(x, cut(187136, .355, .5, .72, a=.0004, d=.3), .004, 1.); add(x, low(46, .20, .8), 0, 2.4); add(x, cut(160828, 6.84, .3, .8, a=.002, d=.15), .19, .5); save('st_crack', x, 7.)                      # you, and the ground
+
 def radio():
     save('st_crank_loop', ring(cut(395042, .1, 6.4, 1.3, tidy=True, a=.02, d=.05), 4.2, .35) + .6 * ring(cut(328760, .6, 5.3, 1.1, tidy=True, a=.05, d=.05), 4.2, .4), -7.)
     s = 9; x = rough(s + 2, 500, 3600, .22, .45, 31) * .10; r = np.random.RandomState(5); [add(x, cut(232841, 3.1 + r.rand(), .04, 1.5, a=.0004, d=.01), r.uniform(0, s), r.uniform(.05, .3)) for _ in range(40)]; save('st_static_loop', ring(x, s, 1.), -13.)
     x = zeros(.6); add(x, cut(249931, .69, .14, 1.3, a=.0005), 0, 1.); add(x, rough(.4, 600, 4000, .1, .3, 5) * .1, .05, .5); save('st_radio_on', x, -6.)
     x = zeros(.5); add(x, cut(249931, .69, .10, 1.9, a=.0005), 0, 1.); save('st_remote', x, -10.)
-for f in sys.argv[1:] or ('day', 'thunder', 'house', 'hail', 'flood', 'still', 'twister', 'eye', 'radio'): globals()[f]()
+for f in sys.argv[1:] or ('day', 'thunder', 'house', 'hail', 'flood', 'still', 'twister', 'eye', 'ending', 'radio'): globals()[f]()
 credits()

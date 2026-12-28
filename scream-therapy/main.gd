@@ -20,6 +20,8 @@ const EPISODES := [
 		"lying": false, "first": "Sit down.", "how": "Upright, with room for both hands on a table in front of you."},
 	{"name": "Nyctophobia", "skin": "brown", "about": "Snuffed Out. About six minutes, sitting up in bed.", "script": "res://episodes/meet_your_match/meet_your_match.gd", "window": "match", "sound": "w_dark_loop",
 		"lying": false, "first": "Sit down.", "how": "On your own bed, if you dare. Upright, with your legs out in front of you."},
+	{"name": "Astraphobia", "skin": "pale", "about": "It Never Rains... About seven minutes, sitting down.", "script": "res://episodes/it_never_rains/it_never_rains.gd", "window": "storm", "sound": "w_storm_loop",
+		"lying": false, "first": "Sit down.", "how": "With room to reach out in front of you and to both sides."},
 ]
 
 var p: Player

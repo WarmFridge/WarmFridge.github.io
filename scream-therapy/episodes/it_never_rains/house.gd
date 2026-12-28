@@ -1,0 +1,88 @@
+class_name StormHouse
+extends Node3D
+## The house: the basement as it is, with its floor above it, and the living room up there where it belongs, on the other side of the door at the top of the stairs.
+## The basement's origin is where you stand in it, looking along -z up the stairs. The living room keeps its own measure, from your place on the sofa looking along -z at the television.
+
+const DEN := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)), Vector3(-1.37, 2.45, -6.42))
+const UP := 2.45
+const WALL := -3.7                              # the end wall of the basement, the one that is cracked
+const SCREEN := Vector3(-.055, .86, -2.34)       # the middle of the picture, in the living room
+const TV := Vector3(.02, .561, -2.56)
+const LAMP := Vector3(1.04, .95, .03)
+const PULL := Vector3(.734, .985, .062)           # the knob on the stairs' side, from the hinges
+const BITS := 14
+const STUFF := {"block": "storm_block", "slab": "storm_slab", "plaster": "storm_wall", "lino": "lino", "carpet": "carpet", "panel": "storm_panel"}
+const TINT := {"block": Vector3(.90, .89, .84), "slab": Vector3.ONE, "plaster": Vector3(1.0, .93, .76), "lino": Vector3(.95, .90, .80), "carpet": Vector3(1.15, 1.0, .62), "panel": Vector3(.92, .86, .78)}
+
+var cellar := Node3D.new()                        # everything below, except what comes off
+var shaft := Node3D.new()                         # the walls round the stairs, and the door frame
+var den := Node3D.new()
+var yard := Node3D.new()
+var bits: Array[MeshInstance3D] = []              # the floor
+var door: MeshInstance3D
+var parts := {}                                   # everything that moves, by its name
+var mats: Array[ShaderMaterial] = []
+var upstairs: Array[ShaderMaterial] = []          # what the living room is made of
+var skies: Array[ShaderMaterial] = []
+var tube: ShaderMaterial
+var shade: ShaderMaterial
+var bulb: ShaderMaterial
+var _all := {}
+
+func setup() -> void:
+	for n in [cellar, shaft, den]: add_child(n)
+	den.transform = DEN; den.add_child(yard); _walls()
+	var c := _open("storm_cellar"); var m := _mat("storm_cellar")
+	for k in ["mesh", "stairs", "post", "props", "well", "laundry", "bench", "box", "shelf", "heater", "behind", "beam", "nail", "bulge", "frame", "lid", "bulb", "note", "peg"] + range(8).map(func(i): return "jar%d" % i): _take(c, k, m, cellar)
+	_take(c, "case", m, shaft); door = _take(c, "door", m, self); bulb = _mat("storm_cellar"); parts.bulb.material_override = bulb; parts.bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.free()
+	var f := _open("storm_floor"); m = _mat("storm_floor"); for i in BITS: bits.append(_take(f, "f%d" % i, m, self))
+	f.free(); var d := _open("storm_den"); m = _mat("storm_den"); shade = _mat("storm_den")
+	upstairs.append(m); for k in ["mesh", "sofa", "lamp", "shade", "second", "needle", "fan"]: _take(d, k, m if k != "shade" else shade, den, "den" if k == "mesh" else k)
+	parts.shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; d.free()
+	var t := _open("storm_tele"); m = _mat("storm_tele"); var tv := Node3D.new(); den.add_child(tv); tv.position = TV; parts.tv = tv; _take(t, "set", m, tv); tube = _shader("tube"); tube.set_shader_parameter("film", load("res://art/storm_film.png")); tube.set_shader_parameter("cards", load("res://art/storm_cards.png")); _take(t, "screen", tube, tv)
+	for k in ["remote", "radio", "crank"]: _take(t, k, m, self)
+	parts.dome_mat = _mat("storm_tele"); _take(t, "dome", parts.dome_mat, parts.radio).transform = Transform3D.IDENTITY; t.free(); parts.dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parts.fridge = Build.model(den, "motel_fridge", _mat("motel_fridge", "", Vector3(1.0, .98, .92))); parts.fridge.transform = Transform3D(Basis(Vector3.UP, PI * .5), Vector3(-3.92, 0, -1.30)); _yard()
+
+func _open(id: String) -> Node3D: return load("res://art/%s.glb" % id).instantiate()
+## Takes one part out of a model, and puts it where it belongs.
+func _take(all: Node3D, id: String, mat: Material, to: Node3D, name_ := "") -> MeshInstance3D:
+	var q: MeshInstance3D = all.find_child(id, true, false); q.get_parent().remove_child(q); q.owner = null; to.add_child(q); q.material_override = mat; parts[name_ if name_ != "" else id] = q; return q
+func _shader(id: String) -> ShaderMaterial: var q := ShaderMaterial.new(); q.shader = load("res://episodes/it_never_rains/%s.gdshader" % id); return q
+func _mat(id: String, dim := "", tint := Vector3.ONE) -> ShaderMaterial:
+	var q := _shader("storm"); for k in ["a", "n", "r"]: q.set_shader_parameter("tex_" + k, load("res://art/%s_%s.png" % [id, k]))
+	if dim != "": q.set_shader_parameter("shade", load("res://art/%s.png" % dim))
+	q.set_shader_parameter("tint", tint); mats.append(q); return q
+func every(what: String, v: Variant) -> void: for q in mats: q.set_shader_parameter(what, v)
+func lift(c: Color) -> void: for q in upstairs: q.set_shader_parameter("lift", Vector3(c.r, c.g, c.b))
+func weather(what: String, v: Variant) -> void: for q in skies: q.set_shader_parameter(what, v)
+
+func _walls() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://episodes/it_never_rains/rooms.json")); var span: float = d.span; var by := {}
+	for w: Array in d.walls: by.get_or_add([w[0], w[1]], []).append(w)
+	for k: Array in by:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for w: Array in by[k]:
+			var o := _v(w[3]); var u := _v(w[4]); var v := _v(w[5]); var n := _v(w[8]); var flip := u.cross(v).dot(n) > 0.0; var flat := absf(n.y) > .5; var c := []
+			for q in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]: c.append([o + u * w[6] * q.x + v * w[7] * q.y, Vector2(w[6] * q.x, w[7] * q.y)])
+			for i in ([0, 2, 1, 0, 3, 2] if flip else [0, 1, 2, 0, 2, 3]):
+				var at: Vector3 = c[i][0]; var l: Vector2 = c[i][1]; var uv := Vector2(at.dot(u.abs()), at.z if flat else -at.y); st.set_normal(n); st.set_uv(uv / float(w[2])); st.set_uv2((Vector2(w[9], w[10]) + l) / span); st.add_vertex(at)
+		st.generate_tangents(); var q := Build.mesh({"cellar": cellar, "shaft": shaft, "den": den}[k[0]], st.commit(), Vector3.ZERO, _mat(STUFF[k[1]], "storm_shade", TINT[k[1]])); q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; q.set_meta("wall", k[1]); if k[0] != "cellar": upstairs.append(q.material_override)
+func _v(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+
+func _outside(id: String, tint := Vector3.ONE) -> ShaderMaterial:
+	var q := _shader("yard"); for k in ["a", "n", "r"]: if ResourceLoader.exists("res://art/%s_%s.png" % [id, k]): q.set_shader_parameter("tex_" + k, load("res://art/%s_%s.png" % [id, k]))
+	q.set_shader_parameter("cloud", load("res://art/cloud.png")); q.set_shader_parameter("tint", tint); skies.append(q); return q
+func _yard() -> void:
+	var all := _open("storm_yard"); var hm: Mesh = all.find_child("house", true, false).mesh; var fm: Mesh = all.find_child("fence", true, false).mesh; var g := -.45
+	for q in [[Vector3(3.6, g, -29), 0.0, Vector3(1.0, .97, .90)], [Vector3(-11.5, g, -30), .05, Vector3(.70, .86, .95)], [Vector3(19.5, g, -30), -.08, Vector3(1.0, .82, .66)]]: var h := Build.mesh(yard, hm, q[0], _outside("storm_yard", q[2])); h.rotation.y = q[1]
+	var plain := _outside("storm_yard"); for i in 9: if i != 5: Build.mesh(yard, fm, Vector3(-8.1 + i * 2.4, g, -13.2), plain)
+	for q in [["box", Vector3(5.0, g, -13.6), .0], ["pole", Vector3(8.4, g, -15.0), .1], ["pole", Vector3(-9.0, g, -15.0), -.05]]: var o := Build.mesh(yard, all.find_child(q[0], true, false).mesh, q[1], plain); o.rotation.y = q[2]
+	all.free(); var lawn := _shader("lawn"); lawn.set_shader_parameter("cloud", load("res://art/cloud.png")); lawn.set_shader_parameter("home", Projection(DEN.affine_inverse())); skies.append(lawn); var pm := PlaneMesh.new(); pm.size = Vector2(90, 42); Build.mesh(yard, pm, Vector3(0, g, -24.5), lawn)
+	var bowl: ShaderMaterial = lawn.duplicate(); bowl.set_shader_parameter("above", true); bowl.render_priority = -100; skies.append(bowl); var qm := QuadMesh.new(); qm.size = Vector2(150, 60); Build.mesh(yard, qm, Vector3(6, 20, -46), bowl)
+	for n: GeometryInstance3D in yard.find_children("*", "GeometryInstance3D", true, false): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.layers = 4
+
+## How far the door stands open, 0 to about 1.6. It opens into the living room.
+func open(a: float) -> void: door.transform = Transform3D(Basis(Vector3.UP, a), Vector3(-.546, UP + .006, -3.44)); _door = a
+var _door := 0.0
+func knob() -> Vector3: return door.global_transform * PULL

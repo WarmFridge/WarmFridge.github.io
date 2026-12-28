@@ -27,6 +27,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Wind-sea 03-091007.wav](https://freesound.org/s/82270/) | ra_gun |
 | [snapping ruler vibration.aif](https://freesound.org/s/82801/) | payattention |
 | [stick snap.wav](https://freesound.org/s/82802/) | payattention |
+| [Car Horn.wav](https://freesound.org/s/83465/) | bsumusictech |
 | [0005_Crystal Lamp with Swing Front.wav](https://freesound.org/s/84526/) | Andreas.Mustola |
 | [bobbiepeaches02.wav](https://freesound.org/s/85408/) | ReadeOnly |
 | [Rattle1.wav](https://freesound.org/s/94131/) | BMacZero |
@@ -69,6 +70,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [paloma.wav](https://freesound.org/s/129355/) | Bernardomatasoto |
 | [Explosion and Rubble/Debris](https://freesound.org/s/132929/) | CkSned |
 | [thump (on carpet)](https://freesound.org/s/133282/) | animationIsaac |
+| [Necksnap_build.wav](https://freesound.org/s/134025/) | danielrutterfilms |
 | [CricketFallEveningNov2011.wav](https://freesound.org/s/134772/) | kvgarlic |
 | [Dump Truck](https://freesound.org/s/134897/) | jberkuta14 |
 | [birds-incl-woodpigeon-crow.wav](https://freesound.org/s/135777/) | echobones |
@@ -83,6 +85,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Fly_versus_Lamp.wav](https://freesound.org/s/143118/) | 1pjladd2 |
 | [pouring water into the bath (bath filled already).wav](https://freesound.org/s/143246/) | Zabuhailo |
 | [water slowly poured into the bath.wav](https://freesound.org/s/143247/) | Zabuhailo |
+| [BreakingNeck.wav](https://freesound.org/s/144159/) | cinevid |
 | [water gurgling in the bath overflow hole.wav](https://freesound.org/s/144275/) | Zabuhailo |
 | [Crack_of_branch.wav](https://freesound.org/s/144890/) | Adam_N |
 | [Desk Thud.wav](https://freesound.org/s/146977/) | JWMalahy |
@@ -95,6 +98,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Dial Tone](https://freesound.org/s/158427/) | ramicio |
 | [CHAIR,_WOODEN_SQUEAKS2.wav](https://freesound.org/s/159645/) | rightpurdy |
 | [Watermelon_Splat3.wav](https://freesound.org/s/159663/) | lolamadeus |
+| [Bone slowly being broken.wav](https://freesound.org/s/160828/) | animationIsaac |
 | [20120719ThunderBig.wav](https://freesound.org/s/161491/) | daveincamas |
 | [drop into lake.wav](https://freesound.org/s/162208/) | vancer |
 | [Big Liquid Gurgle Pour Splash FF208.aif](https://freesound.org/s/162892/) | martinimeniscus |
@@ -178,6 +182,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Breaking Glass #3.wav](https://freesound.org/s/233605/) | Agaxly |
 | [Breaking Glass #1.wav](https://freesound.org/s/233607/) | Agaxly |
 | [Light Knocking on door.wav](https://freesound.org/s/233795/) | Dlam1991 |
+| [Eating Juicy Meat.wav](https://freesound.org/s/234237/) | ProductionNow |
 | [waterdrop.wav](https://freesound.org/s/234528/) | are16ocean |
 | [seeds (cristal jar)4.wav](https://freesound.org/s/235278/) | Godowan |
 | [seeds (cristal jar)5.wav](https://freesound.org/s/235279/) | Godowan |
@@ -272,8 +277,10 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [SHOWER CURTAIN SLIDING.wav](https://freesound.org/s/345102/) | metrostock99 |
 | [Cottage Door Handles - Assorted Opening, Rattling and Closing](https://freesound.org/s/345312/) | EpicWizard |
 | [bees.aif](https://freesound.org/s/345793/) | Christinesguitar |
+| [Car Crash_EXT.wav](https://freesound.org/s/346299/) | PauliusI |
 | [Body fall_04.wav](https://freesound.org/s/346692/) | Adam_N |
 | [Body fall_03.wav](https://freesound.org/s/346693/) | Adam_N |
+| [Body fall_01.wav](https://freesound.org/s/346695/) | Adam_N |
 | [Chink_04.wav](https://freesound.org/s/346696/) | Adam_N |
 | [Chink_03.wav](https://freesound.org/s/346697/) | Adam_N |
 | [Chink_01.wav](https://freesound.org/s/346699/) | Adam_N |
@@ -286,6 +293,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Toddler breathing sleeping.MP3](https://freesound.org/s/352627/) | macdaddyno1 |
 | [rip of a rotten bough, close up, H6.wav](https://freesound.org/s/354097/) | Bini_trns |
 | [splitting an old tree trunk, close up, one single crack, H6.wav](https://freesound.org/s/354104/) | Bini_trns |
+| [Bone Crunch.wav](https://freesound.org/s/355052/) | GreatNate98 |
 | [snijden_aubergine.wav](https://freesound.org/s/360791/) | dutchlady |
 | [Phone Hang Up Hard.MP3](https://freesound.org/s/361154/) | FunWithSound |
 | [160928_0049 wind.wav](https://freesound.org/s/361414/) | toiletrolltube |
@@ -300,6 +308,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Flashlight clicking.wav](https://freesound.org/s/366897/) | Marissrar |
 | [160170_wind blowing curtain_OWI.WAV](https://freesound.org/s/367328/) | CarloVan19 |
 | [trencadissa.wav](https://freesound.org/s/367448/) | lluiset7 |
+| [Crash.wav](https://freesound.org/s/367624/) | FxKid2 |
 | [VSH-10-fist-thump-metal pipe-short.wav](https://freesound.org/s/369081/) | newagesoup |
 | [VSH-13-fist-thump-metal pipe-short.wav](https://freesound.org/s/369110/) | newagesoup |
 | [VSH-11-fist-thump-metal pipe-short.wav](https://freesound.org/s/369112/) | newagesoup |
@@ -382,6 +391,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Raindrops on window sill 1 (short)](https://freesound.org/s/394936/) | giddster |
 | [thunder boomer_raw.wav](https://freesound.org/s/394959/) | parabolix |
 | [Turn crank_Old_Metal_Machine_Loop.wav](https://freesound.org/s/395042/) | AslakHostaker |
+| [Bone break/crack 4](https://freesound.org/s/395423/) | ihitokage |
 | [Running in forest/grass.MP3](https://freesound.org/s/395564/) | SoundsForHim |
 | [spilled coins](https://freesound.org/s/395824/) | Loremonger |
 | [Welding_Electric Sparks.wav](https://freesound.org/s/396240/) | weaveofkev |
@@ -416,6 +426,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Button Click Switch Valve Water Drips](https://freesound.org/s/402461/) | LampEight |
 | [Door Open Close Heavy Wooden Medium Creak Seal Theatre](https://freesound.org/s/402464/) | LampEight |
 | [Human_Steps_Barefoot_Wood.wav](https://freesound.org/s/403600/) | LamaMakesMusic |
+| [Wood_Bones_Break_Slow_Juicy - 02.ogg](https://freesound.org/s/403646/) | LamaMakesMusic |
 | [Birds in action.wav](https://freesound.org/s/404453/) | straget |
 | [metal clips and climbing gear handling ext rattling strap dummy victim to gurney for air lift rescue.flac](https://freesound.org/s/405043/) | kyles |
 | [Car Engine Start.wav](https://freesound.org/s/405322/) | tberger2168 |
