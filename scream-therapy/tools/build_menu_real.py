@@ -141,6 +141,15 @@ def needles():
     y = zeros(2.6); add(y, cut(BOARD[2], 0, .18, .72, a=.0005), 0, 1.); add(y, lp(cut(400997, .02, .5, .9), 500), 0, .5); add(y, hp(cut(259559, 1.06, .12, .8, a=.0008), 700), 0, .4)
     hum = cut(82801, .92, .36, 1.35, a=.001, d=.10); [add(y, hum, .004 + .085 * k, .42 * .62 ** k) for k in range(8)]; add(y, steel(1.1), .002, .3); put_out('stick_last', wet(y, 1.5, .30), 70)
 
+def storm():
+    """The ninth window: a garden on a fine day with something a long way off, and what comes in when it is opened."""
+    s = 19; x = .55 * ring(cut(427435, 2., 21., 1., tidy=True, a=.4, d=.4), s, 2.) + .16 * ring(cut(389739, 0., 9.2, .97, tidy=True, a=.2, d=.3), 9.5, .5)[np.arange(int(s * SR)) % int(9.5 * SR)] + .22 * ring(hp(cut(361414, 2., 20., .8, a=.4, d=.4), 90), s, 2.5)
+    [at_loop(x, lp(cut(k, a, d, by, a=.5, d=2.), hi), at, g) for k, a, d, by, hi, at, g in ((341945, 1.6, 8.6, .82, 520, 3.5, 1.1), (434155, .3, 8., .86, 700, 11.5, 1.3))]; put_out('w_storm_loop', x, 48, -15.)
+    d = 6.4; x = zeros(d); g = cut(361414, 6., 5.8, .8, a=.02, d=1.8); add(x, g * np.interp(np.arange(len(g)) / SR, (0, .35, .7, 3., 7.), (.15, .3, 1., .8, .2)), 0, 1.1); add(x, cut(232841, 3.06, .10, 1.4, a=.0005, d=.02), .36, .5); add(x, cut(264826, 7.6, 5.6, .94, a=.002, d=2.4), .38, 1.5); add(x, low(40, .4, 1.2), .39, 1.1)
+    h = cut(232288, .5, 4.4, .9, a=.12, d=1.4); add(x, h, .62, .8); add(x, cut(163364, 3.72, .5, 1.2, tidy=True, a=.001, d=.2), .66, .22); add(x, lp(cut(394959, .3, 3.6, .92, a=.05, d=2.), 1600), 2.4, .5); put_out('spill_storm', x, 40)
+    for i, (k, a) in enumerate(((341945, 1.6), (336314, 1.2))): put_out(f'm_far{i}', lp(cut(k, a, 5.6, .86, a=.12, d=2.6), 900), 42)
+    for i in range(3): y = zeros(.45); add(y, cut(248236, .61, .10, .62 + .13 * i, a=.0005, d=.04), 0, 1.); add(y, cut(248236, .61, .06, .95 + .1 * i, a=.0005, d=.03), .10 + .02 * i, .35); put_out(f'm_stone{i}', wet(y, .35, .10), 90)
+
 def desk():
     """The consent form: a pen on paper, the board it lies on, and the catches of the windows when you have signed."""
     x = ring(np.concatenate([cut(392153, 7.4, 2.7, tidy=True, a=.02, d=.02), cut(392153, 9.2, 2.2, .94, tidy=True, a=.02, d=.02)]), 3.4, .4); put_out('pen_loop', x, 150)
@@ -154,5 +163,5 @@ def desk():
         x = zeros(1.1); add(x, cut(k, a, d, by, tidy=True, a=.002, d=.1), 0, .9); add(x, cut(421030, [5.0, 7.94, 3.42][i], .3, .8, tidy=True, a=.002, d=.15), [.36, .30, .34][i], .8); put_out(f'latch{i}', x, 90)
 
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'desk'): globals()[f]()
+    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'storm', 'desk'): globals()[f]()
     credits()

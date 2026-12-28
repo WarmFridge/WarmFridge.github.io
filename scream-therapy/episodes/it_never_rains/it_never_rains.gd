@@ -28,6 +28,8 @@ var panes: ShaderMaterial
 var dust: ShaderMaterial
 var sparks: ShaderMaterial
 var stake: Node3D
+var jam: Node3D                          # the sofa you were sitting on
+var near := 0.0                          # how small the basement has got
 
 var stage := "den"
 var gloom := 0.0
@@ -96,6 +98,7 @@ func _build() -> void:
 	dust = _made("dust"); flood._many(self, 240, dust); sparks = _made("spark"); flood._many(self, 90, sparks)
 	var note: Node3D = house.parts.note; note.transform = Transform3D(Basis(Vector3.UP, .30) * Basis(Vector3(1, 0, 0), -.06).scaled(Vector3.ONE * 1.30), Vector3(-.408, 1.62, -.402))
 	house.parts.radio.transform = BENCH; _radio_at = flood.float_it(house.parts.radio, Vector2(BENCH.origin.x, BENCH.origin.z), .16, -1.02); stake = house.parts.f_stake; stake.visible = false
+	jam = Node3D.new(); add_child(jam); Build.mesh(jam, Build.mesh_in("storm_sofa"), Vector3.ZERO, house._mat("storm_sofa")); jam.visible = false
 	var im: Image = (load("res://art/storm_film_light.png") as Texture2D).get_image(); if im.is_compressed(): im.decompress()
 	for i in im.get_width(): _colours.append(im.get_pixel(i, 0))
 	house.parts.remote.global_transform = house.DEN * REST; house.parts.lid.rotation.y = -.10
@@ -116,10 +119,10 @@ func _stand(i := 2) -> void:
 	if i >= 5: _filled()
 	if i >= 7: _bare()
 ## For starting in the middle: the water is in already, or the house is off already.
-func _filled() -> void: flood.puddle = 99.0; flood.level = HIGH; pull.nail = false; house.parts.nail.visible = false; pull.slip = .6; slit_pane.visible = false; _radio_at.on = true; house.every("wet", HIGH + .02); flood.drop_in("limb", Vector2(-1.55, -2.3)); flood.drop_in("picture", Vector2(.55, -1.6))
+func _filled() -> void: flood.puddle = 99.0; flood.level = HIGH; pull.nail = false; house.parts.nail.visible = false; pull.slip = .6; slit_pane.visible = false; _radio_at.on = true; house.every("wet", HIGH + .02); _close(1.0); jam.visible = true; jam.transform = _jammed(1.0); flood.drop_in("limb", Vector2(-1.55, -2.3)); flood.drop_in("picture", Vector2(.55, -1.6))
 func _bare() -> void:
 	pull.gone = true; pull.visible = false; house.parts.peg.visible = false; house.door.visible = false; house.den.visible = false; house.shaft.visible = false; twist.visible = true; twist.orbit(false); for k in house.bits.size(): if k != Twister.EDGE: house.bits[k].visible = false; house.bits[k].set_meta("off", true)
-	house.parts.beam.visible = false; house.parts.bulb.visible = false; sky_light = 1.0; gloom = 1.8; pale = .24; _telly_up()
+	house.parts.beam.visible = false; house.parts.bulb.visible = false; jam.visible = false; _close(0.0); sky_light = 1.0; gloom = 1.8; pale = .24; _telly_up()
 
 # ---------------------------------------------------------------- sounds that go on
 func _loop(id: String, at = null, db := 0.0, sec := 2.0, ref := 1.5) -> void:
@@ -193,14 +196,18 @@ func _flood() -> void:
 	tween(21.0, func(u: float): slit.set_shader_parameter("full", .93 * u)); _loop("st_fill_loop", PANE, -4.0, 6.0); await wait(3.6); await _say("x7", .4); tween(5.0, func(u: float): flood.puddle = lerpf(1.9, 6.0, u)); tween(3.0, func(u: float): pull.wind = lerpf(.7, 2.0, u)); _to("st_howl_loop", -3.0, 3.0); await wait(3.0)
 	# the nail, and with it the door, and with that the water
 	pull.nail = false; pull.on_nail = false; Snd.play("st_nail", Pull.NAIL, 4.0, "World", .8); _nail_v = Vector3(.5, 1.6, 2.2); tween(.5, func(u: float): pull.slip = .62 * u); pull._va = 3.2; await wait(.45); Snd.play("st_slam0", house.knob(), 3.0, "World", 2.5)
-	flood.stairs = .9; tween(2.4, func(u: float): flood.front = 6.2 * u, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); _loop("st_stairs_loop", Vector3(-.15, 1.0, -2.0), 1.0, 1.2, 1.8); await wait(2.2); flood.puddle = 99.0; _loop("st_pour_loop", Vector3(-.15, .2, -1.0), -1.0, .5, 1.6); flood.chop = .55; Snd.play("st_slosh3", Vector3(-.15, .1, -.9), 2.0)
-	_rises(.30, 8.5); await wait(3.0); _bolt(.7); await wait(1.5); Snd.play("st_near0", null, -8.0); Snd.play("st_groan3", PANE, 0.0, "World", 2.0); await wait(2.6)
-	slit_pane.visible = false; house.parts.frame.visible = false; Snd.play("st_burst", PANE, 5.0, "World", 2.2); _off("st_fill_loop", .3); flood.jet = 1.0; tween(.4, func(u: float): flood.jet = u, .2, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT); flood.chop = 1.0; flood.drop_in("limb", Vector2(.35, -2.15)); _shake(.3); _to("st_pour_loop", 3.0, .4); _rises(.62, 8.0); await wait(5.2)
-	Snd.play("st_groan2", Vector3(1.1, 1.2, -3.6), 2.0, "World", 2.0); await wait(1.3); Snd.play("st_wall_go", Vector3(1.1, 1.0, -3.6), 4.0, "World", 2.2); _shake(.5); var b: Node3D = house.parts.bulge; tween(.35, func(u: float): b.position.z = .07 * u; b.rotation.x = .03 * u, 0.0, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT); tween(.6, func(u: float): flood.leaks = u); flood.drop_in("picture", Vector2(-.10, -1.5)); _rises(HIGH, 17.0); await wait(7.0)
-	_bolt(1.0); await wait(.8); Snd.play("st_mid2", null, -5.0); await wait(6.0); _radio_at.on = true; await wait(3.6)
+	flood.stairs = .9; flood.begin("stairs"); _loop("st_stairs_loop", Vector3(-.15, 2.4, -3.2), -6.0, .8, 1.8); await wait(1.0); _loops.st_stairs_loop.pos = Vector3(-.15, 1.0, -2.0); _to("st_stairs_loop", 1.0, 1.6); await wait(1.7)
+	Snd.play("st_slosh3", Vector3(-.15, .1, -.9), 3.0); _loop("st_pour_loop", Vector3(-.15, .2, -1.0), -1.0, .5, 1.6); flood.chop = .30; tween(3.4, func(u: float): flood.surge = 6.6 * u, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_OUT); await wait(1.2); Snd.play("st_slosh1", Vector3(0, .1, .2), 0.0); p.breathing = true; p.pulse = 92.0
+	_rises(.30, 8.5); tween(3.0, func(u: float): flood.chop = lerpf(.30, .55, u)); await wait(2.4); flood.puddle = 99.0; flood.surge = -1.0; _bolt(.7); await wait(1.5); Snd.play("st_near0", null, -8.0); Snd.play("st_groan3", PANE, 0.0, "World", 2.0); await wait(2.0)
+	slit_pane.visible = false; house.parts.frame.visible = false; Snd.play("st_burst", PANE, 5.0, "World", 2.2); _off("st_fill_loop", .3); flood.jet = 1.0; flood.begin("jet"); tween(1.0, func(u: float): flood.chop = lerpf(.55, 1.0, u)); flood.drop_in("limb", Vector2(.35, -2.15)); _shake(.3); _to("st_pour_loop", 3.0, .4); _rises(.62, 9.0); p.pulse = 104.0; await wait(2.8)
+	# the sofa you were sitting on comes down after you, and that is the way out gone
+	_closer(.35, .7); await wait(1.7); jam.visible = true; Snd.play("st_groan2", house.knob(), 3.0, "World", 2.0, .7); tween(1.15, func(u: float): jam.transform = _jammed(u); flood.stairs = lerpf(.9, .55, u), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); for k in 5: get_tree().create_timer(.30 + .17 * k).timeout.connect(func(): Snd.play("st_slam%d" % (randi() % 2), jam, -5.0, "World", 1.8, .7))
+	await wait(1.15); Snd.play("st_wall_go", Vector3(-.15, 1.6, -2.0), 1.0, "World", 1.8, .8); Snd.play("st_slam0", jam, 5.0, "World", 1.8, .6); _shake(.7); flood.ring(Vector2(-.15, -1.0), 3.0); await wait(1.6)
+	Snd.play("st_groan2", Vector3(1.1, 1.2, -3.6), 2.0, "World", 2.0); await wait(1.3); Snd.play("st_wall_go", Vector3(1.1, 1.0, -3.6), 4.0, "World", 2.2); _shake(.5); var b: Node3D = house.parts.bulge; tween(.35, func(u: float): b.position.z = .07 * u; b.rotation.x = .03 * u, 0.0, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT); flood.begin("leaks"); tween(.6, func(u: float): flood.leaks = u); flood.drop_in("picture", Vector2(-.10, -1.5)); _rises(HIGH, 17.0); await wait(2.6); _closer(.70, .6); p.pulse = 116.0; await wait(4.4)
+	_bolt(1.0); await wait(.8); Snd.play("st_mid2", null, -5.0); await wait(2.2); _closer(1.0, .5); Snd.play("st_rip1", Vector3(.1, 2.0, 0), -2.0, "World", .8, .8); await wait(3.8); _radio_at.on = true; await wait(3.6)
 	# and there it stops
-	tween(2.6, func(u: float): flood.stairs = .9 * (1.0 - u); flood.jet = 1.0 - u; flood.leaks = 1.0 - u); for k in ["st_stairs_loop", "st_pour_loop", "st_seep_loop"]: _off(k, 2.4)
-	_to("st_rain_loop", -60.0, 3.0); _to("st_howl_loop", -60.0, 3.0); _to("st_gale_loop", -60.0, 3.0); tween(9.0, func(u: float): flood.chop = lerpf(1.0, .10, u), 0.0, 1.0, Tween.TRANS_SINE, Tween.EASE_OUT); tween(3.0, func(u: float): pull.wind = lerpf(2.0, .12, u)); await wait(3.0)
+	tween(2.6, func(u: float): flood.stairs = .55 * (1.0 - u); flood.jet = 1.0 - u; flood.leaks = 1.0 - u); for k in ["st_stairs_loop", "st_pour_loop", "st_seep_loop"]: _off(k, 2.4)
+	_to("st_rain_loop", -60.0, 3.0); _to("st_howl_loop", -60.0, 3.0); _to("st_gale_loop", -60.0, 3.0); tween(9.0, func(u: float): flood.chop = lerpf(1.0, .10, u), 0.0, 1.0, Tween.TRANS_SINE, Tween.EASE_OUT); tween(3.0, func(u: float): pull.wind = lerpf(2.0, .12, u)); await wait(3.0); tween(8.0, func(u: float): p.pulse = lerpf(116.0, 84.0, u))
 
 func _rises(to: float, sec: float) -> void: var a := flood.level; tween(sec, func(u: float): flood.level = lerpf(a, to, u); house.every("wet", maxf(flood.level, 0.0) + .015), 0.0, 1.0, Tween.TRANS_LINEAR)
 
@@ -217,21 +224,28 @@ func _still() -> void:
 # ---------------------------------------------------------------- the twister
 func _twister() -> void:
 	if from == "twister": p.tween_dark(1.0, 0.0, 1.0); _loop("st_still_loop", null, -8.0, 1.0)
-	_loop("ears_loop", null, -16.0, 4.0); tween(4.0, func(u: float): _press = u); _to("st_still_loop", -60.0, 4.0); tween(12.0, func(u: float): flood.shiver = u); await wait(4.5); await _say("x15", 1.2); _loop("st_train_loop", null, -30.0, .5); _to("st_train_loop", -9.0, 17.0); _storm_grip = true; await _say("x10", .4)
+	_loop("ears_loop", null, -16.0, 4.0); tween(4.0, func(u: float): _press = lerpf(.42, 1.0, u)); p.pulse = 120.0; _to("st_still_loop", -60.0, 4.0); tween(12.0, func(u: float): flood.shiver = u); await wait(4.5); await _say("x15", 1.2); _loop("st_train_loop", null, -30.0, .5); _to("st_train_loop", -9.0, 17.0); _storm_grip = true; await _say("x10", .4)
 	_loop("st_howl_loop", house.knob(), 0.0, 5.0, 2.5); tween(9.0, func(u: float): pull.wind = lerpf(.2, 3.0, u); twist.shudder = u; flood.chop = lerpf(.10, .5, u)); tween(3.0, func(u: float): _press = 1.0 - .75 * u); Snd.play("st_groan0", null, -5.0); await wait(3.0); _jars(1.0); _shake(.3); _bolt(.8); await wait(2.6); _loop("st_scream_loop", null, -12.0, 4.0); Snd.play("st_groan4", null, -2.0); _shake(.4); await wait(2.8)
 	# the door, and what is behind it now
 	Snd.play("st_hinges_go", house.knob(), 6.0, "World", 2.5); for h in p.hands: if _has.get(h, "") == "peg": h.buzz(1.0, .5); _drop(h)
-	pull.tear(); _bolt(1.8); twist.lift(house.door, .05); twist.visible = true; house.den.visible = false; tween(4.0, func(u: float): gloom = lerpf(gloom, 1.8, u); pale = .24 * u); twist.turn = 1.0; tween(1.0, func(u: float): sky_light = .35 * u); _shake(.8); await wait(2.3)
+	pull.tear(); _bolt(1.8); twist.lift(house.door, .05); twist.visible = true; house.den.visible = false; tween(4.0, func(u: float): gloom = lerpf(gloom, 1.8, u); pale = .24 * u); twist.turn = 1.0; tween(1.0, func(u: float): sky_light = .35 * u); tween(2.0, func(u: float): near = 1.0 - u; flood.crowd = 1.0 - u); p.limits = AABB(Vector3(-.95, .45, -.95), Vector3(1.75, 1.70, 1.8)); _shake(.8); await wait(2.3)
 	twist.rip(12, .8); Snd.play("st_rip0", Vector3(-.1, 2.3, .2), 5.0, "World", 1.8); tween(1.5, func(u: float): sky_light = lerpf(.35, .7, u)); await wait(2.0); _bolt(1.2); Snd.play("st_near2", null, -5.0)
 	for k in [7, 4, 13]: twist.rip(k, .5); Snd.play("st_rip%d" % (1 + k % 3), house.bits[k].position, 5.0, "World", 1.8); await wait(.55)
 	await wait(.9); Snd.play("st_house_go", null, 1.0); _to("st_train_loop", -3.0, 1.5); _to("st_scream_loop", -5.0, 1.5); _shake(1.0); _bolt(1.6); var k := 0
 	for q in [8, 1, 10, 3, 5, 9, 0, 2, 11]: get_tree().create_timer(.07 * k).timeout.connect(twist.rip.bind(q, .35)); k += 1
-	twist.lift(house.shaft, .3); twist.lift(house.parts.beam, .3); twist.lift(house.parts.bulb, .2); sky_light = 1.0; _telly_up(); _storm = true; dust.set_shader_parameter("up", 1.0); dust.set_shader_parameter("much", 1.0); tween(3.0, func(u: float): flood.suck = u); flood.spray.set_shader_parameter("up", Vector3(0, 6, 0)); _loop("st_horn_loop", twist.car, 3.0, 2.0, 5.0); await wait(2.6)
+	twist.lift(house.shaft, .3); twist.lift(jam, .15); twist.lift(house.parts.beam, .3); twist.lift(house.parts.bulb, .2); sky_light = 1.0; _telly_up(); _storm = true; dust.set_shader_parameter("up", 1.0); dust.set_shader_parameter("much", 1.0); tween(3.0, func(u: float): flood.suck = u); flood.spray.set_shader_parameter("up", Vector3(0, 6, 0)); _loop("st_horn_loop", twist.car, 3.0, 2.0, 5.0); await wait(2.6)
 	for id in ["sheet", "carton", "basket", "picture", "ball", "tin"]:
 		for f in flood.floats: if f.node == house.parts["f_" + id]: f.fly = 0.0
 		if id in ["carton", "ball"]: _bolt(randf_range(.8, 1.6)); Snd.play("st_near%d" % (randi() % 3), null, -7.0)
 		await wait(1.25)
 	_bolt(1.5); Snd.play("st_near1", null, -5.0); await wait(3.5)
+
+## It gets smaller: the ceiling comes down, the light goes, everything that floats comes to you, and it all sounds as if it were in here with you.
+func _close(u: float) -> void: near = u; twist.sag = u; flood.crowd = u; _press = .42 * u; p.limits = AABB(Vector3(-.95, .45, -.95), Vector3(1.75, 1.70 - .05 * u, 1.8))
+func _closer(to: float, sec: float) -> void: var a := near; tween(sec, func(u: float): _close(lerpf(a, to, u)), 0.0, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT); Snd.play("st_groan%d" % (randi() % 5), Vector3(.2, 2.1, -.3), 3.0, "World", .8, .8); Snd.play("st_dust", Vector3(0, 2.0, -.3), -4.0, "World", .8); _shake(.35)
+## Your sofa, on its way down the stairs, end first. It gets as far as the middle of them.
+func _jammed(u: float) -> Transform3D:
+	var a := atan2(2.45 / 11.0, .235); var along := Vector3(0, -sin(a), cos(a)); var b := Basis(along, Vector3(1, 0, 0), along.cross(Vector3(1, 0, 0))); var v := lerpf(-2.3, 0.0, u); return Transform3D(b.scaled(Vector3.ONE * .90) * Basis(Vector3(0, 1, 0), .05 * u) * Basis(Vector3(1, 0, 0), .07 * u), Vector3(-.15, 1.84, -2.10) + along * v)
 
 ## The television has stayed, on the last of the floor, with its feet over the edge.
 func _telly_up() -> void:
@@ -239,7 +253,7 @@ func _telly_up() -> void:
 
 func _eye() -> void:
 	if from == "eye": p.tween_dark(1.0, 0.0, 1.0)
-	_storm = false; tween(3.2, func(u: float): fair = u); tween(4.0, func(u: float): twist.turn = lerpf(1.0, .08, u); flood.suck = 1.0 - u; flood.chop = lerpf(.5, .03, u); flood.shiver = 1.0 - u; _press = .25 * (1.0 - u)); dust.set_shader_parameter("much", 0.0); for k in ["st_train_loop", "st_scream_loop", "st_howl_loop", "ears_loop", "st_horn_loop"]: _off(k, 2.2)
+	_storm = false; p.pulse = 78.0; tween(3.2, func(u: float): fair = u); tween(4.0, func(u: float): twist.turn = lerpf(1.0, .08, u); flood.suck = 1.0 - u; flood.chop = lerpf(.5, .03, u); flood.shiver = 1.0 - u; _press = .25 * (1.0 - u)); dust.set_shader_parameter("much", 0.0); for k in ["st_train_loop", "st_scream_loop", "st_howl_loop", "ears_loop", "st_horn_loop"]: _off(k, 2.2)
 	await wait(2.0); twist.orbit(false); _loop("st_eye_loop", null, -8.0, 4.0); twist.paper(flood.level); await wait(9.0); await _say("x11", 9.0)
 
 # ---------------------------------------------------------------- the other side of it
@@ -282,12 +296,12 @@ func _taken() -> void:
 	tween(2.6, func(u: float): _press = .80 * u); _to("st_train_loop", -10.0, 2.6); _to("st_scream_loop", -20.0, 2.6); _to("st_gale_loop", -24.0, 2.0)
 	# the car goes by. There is nobody in it
 	var hub: Node3D = twist.car; twist.hold_car = true; var from_ := hub.global_transform; var g := -p.cam.global_basis.z; g.y = 0.0; g = g.normalized(); var side := g.cross(Vector3.UP); if _pinned_by == p.hands[1]: side = -side
-	var e := p.eye() + Vector3(0, 2.0, 0); var a := e + g * 17.0 + side * 3.4 + Vector3(0, 3.4, 0); tween(.95, func(u: float): hub.global_transform = Transform3D(Basis(Vector3(.3, .9, .2).normalized(), u * 1.6) * from_.basis, from_.origin.lerp(a, u) + Vector3(0, 3.0 * sin(u * PI), 0)))
-	await wait(1.0); var turned := hub.global_basis.orthonormalized(); var horn: Snd.Voice = _loops["st_horn_loop"]; horn.vol = 9.0; var b := e - g * 15.0 + side * 2.6 - Vector3(0, 4.0, 0); var d := (b - a).normalized(); var face := Basis.looking_at(d if twist.ahead < 0.0 else -d, Vector3.UP); var by := false; var t := 0.0
+	var e := p.eye() + Vector3(0, 2.0, 0); var a := e + g * 17.0 + side * 2.6 + Vector3(0, 3.0, 0); tween(.95, func(u: float): hub.global_transform = Transform3D(Basis(Vector3(.3, .9, .2).normalized(), u * 1.6) * from_.basis, from_.origin.lerp(a, u) + Vector3(0, 3.0 * sin(u * PI), 0)))
+	await wait(1.0); var turned := hub.global_basis.orthonormalized(); var horn: Snd.Voice = _loops["st_horn_loop"]; horn.vol = 9.0; var b := e - g * 15.0 + side * 2.2 - Vector3(0, 3.4, 0); var d := (b - a).normalized(); var face := Basis.looking_at(d if twist.ahead < 0.0 else -d, Vector3.UP); var by := false; var t := 0.0
 	while t < 1.0:
 		await get_tree().process_frame; t += get_process_delta_time() / 1.45; var u := clampf(t, 0.0, 1.0); var k := u * (.55 + .45 * u); var at := a.lerp(b, k); hub.global_transform = Transform3D(Basis(d, 2.4 * u) * turned.slerp(face, smoothstep(0.0, .5, u)), at); var near_ := (p.eye() - at).dot(g); _beam = smoothstep(0.0, .4, u) * float(near_ < -1.0)
 		if near_ > -3.0 and not by: by = true; horn.player.pitch_scale = .84; Snd.play("gust2", hub, 8.0, "World", 2.0, 1.25); for h in p.hands: h.buzz(.8, .2)
-	_beam = 0.0; p.beam(Vector3.ZERO, 0.0); _off("st_horn_loop", .1); Snd.play("st_smash", b, 0.0, "World", 4.0); await wait(1.05)
+	_beam = 0.0; p.beam(Vector3.ZERO, 0.0); _off("st_horn_loop", .1); Snd.play("st_smash", b, 0.0, "World", 4.0); await wait(1.5)
 	await _thrown(g, side)
 
 ## Up and round once, so fast that you only just see which way it goes, and then the ground.
@@ -301,7 +315,7 @@ func _thrown(g: Vector3, side: Vector3) -> void:
 		await get_tree().process_frame; t += get_process_delta_time(); var u := clampf(t / .50, 0.0, 1.0); var v := clampf((t - .50) / .46, 0.0, 1.0); var up := 1.0 - (1.0 - u) * (1.0 - u); var q := Quaternion.IDENTITY.slerp(q1, up).slerp(q2, smoothstep(0.0, .62, v)); var at := eye0.lerp(top, up).lerp(hit, v * v)
 		p.global_basis = Basis(q) * start.basis; p.global_position = at - p.global_basis * mine
 		if v >= 1.0: break
-	p.dark(1.0); p.glare(0.0); p.pulse = 0.0; Snd.stop_all(); Snd.play("st_crack", null, 3.0); for h in p.hands: h.buzz(1.0, .35); h.hurt(false); h.raw = 0.0
+	p.dark(1.0); p.glare(0.0); p.pulse = 0.0; p.breathing = false; Snd.stop_all(); Snd.play("st_crack", null, 3.0); for h in p.hands: h.buzz(1.0, .35); h.hurt(false); h.raw = 0.0
 	_loops.clear(); stage = "gone"; await wait(2.8)
 var _calm := false                       # for a moment it lets you hang there
 var _beam := 0.0
@@ -410,14 +424,14 @@ func _light(dt: float) -> void:
 		env.ambient_light_color = Color(.30, .31, .32).lerp(Color(.16, .20, .11), g).lerp(Color(.045, .055, .055), k) + Color(.10, .12, .15) * _flash
 	elif stage != "gone":
 		var over := sky_light; var bright := fair; house.set_meta("up", true); house.lift((day * 1.1 + Color(.55, .40, .22) * power + Color(1.2, 1.4, 1.7) * _flash) * smoothstep(.0, .25, pull.a))
-		if over < .5: sun.look_at_from_position(Vector3(-.15, 4.45, -5.6), Vector3(-.10, .2, -.9)); sun.spot_angle = 27.0; sun.light_color = Color(.70, .80, .80).lerp(Color(1, .82, .60), power * .7).lerp(Color(.78, .87, 1), minf(_flash, 1.0)); sun.light_energy = lerpf(4.2, 2.6, k) + 1.6 * power + 11.0 * _flash
+		if over < .5: sun.look_at_from_position(Vector3(-.15, 4.45, -5.6), Vector3(-.10, .2, -.9)); sun.spot_angle = 27.0; sun.light_color = Color(.70, .80, .80).lerp(Color(1, .82, .60), power * .7).lerp(Color(.78, .87, 1), minf(_flash, 1.0)); sun.light_energy = (lerpf(4.2, 2.6, k) + 1.6 * power) * (1.0 - .45 * near) + 11.0 * _flash; sun.light_energy *= smoothstep(.02, .22, pull.a)
 		else: sun.look_at_from_position(Vector3(-3.6, 8.2, 3.2), Vector3(-.2, .8, -1.0)); sun.spot_angle = 26.0; sun.light_color = Color(.62, .68, .64).lerp(Color(1, .93, .78), bright).lerp(Color(.80, .88, 1), minf(_flash, 1.0) * (1.0 - bright)); sun.light_energy = lerpf(1.5 + 2.6 * pale, 7.5, bright) + 10.0 * _flash * (1.0 - bright)
-		fill.position = Vector3(1.66, 1.78, -1.90) if over < .5 else Vector3(-.2, 3.6, -1.0); fill.omni_range = 4.6 if over < .5 else 7.0; fill.light_color = day.lerp(Color(.75, .85, 1), minf(_flash, 1.0)).lerp(Color(.60, .76, 1), bright); var shut: float = slit.get_shader_parameter("full") if slit.get_shader_parameter("full") != null else 0.0; fill.light_energy = (.85 * (1.0 - .75 * shut) + 3.0 * _flash) if over < .5 else lerpf(.7 + 1.0 * pale, 1.6, bright) + 2.2 * _flash
+		fill.position = Vector3(1.66, 1.78, -1.90) if over < .5 else Vector3(-.2, 3.6, -1.0); fill.omni_range = 4.6 if over < .5 else 7.0; fill.light_color = day.lerp(Color(.75, .85, 1), minf(_flash, 1.0)).lerp(Color(.60, .76, 1), bright); var shut: float = slit.get_shader_parameter("full") if slit.get_shader_parameter("full") != null else 0.0; fill.light_energy = (.85 * (1.0 - .75 * shut) * (1.0 - .5 * near) + 3.0 * _flash) if over < .5 else lerpf(.7 + 1.0 * pale, 1.6, bright) + 2.2 * _flash
 		lamp.position = Vector3(.62, 1.86, -1.10); lamp.omni_range = 5.0; lamp.light_color = Color(1, .74, .46); lamp.light_energy = 1.25 * bulb; house.bulb.set_shader_parameter("through", 5.0 * bulb)
-		var talk := 1.0 if _said <= 0.0 else .85 + .25 * sin(_now * 23.0); dial.position = house.parts.radio.global_transform * Vector3(.02, .20, .10); dial.omni_range = 3.4; dial.light_color = Color(1, .82, .58); dial.light_energy = (.15 + 1.25 * juice) * talk; house.parts.dome_mat.set_shader_parameter("through", 1.2 + 4.0 * juice)
+		var talk := 1.0 if _said <= 0.0 else .85 + .25 * sin(_now * 23.0); dial.position = house.parts.radio.global_transform * Vector3(.02, .20, .10); dial.omni_range = 3.4 - .9 * near; dial.light_color = Color(1, .82, .58); dial.light_energy = (.15 + 1.25 * juice) * talk; house.parts.dome_mat.set_shader_parameter("through", 1.2 + 4.0 * juice)
 		if show > 0 and over > .5: lamp.position = house.parts.tv.global_transform * Vector3(-.05, .3, .5); lamp.light_color = film * 1.5; lamp.light_energy = 1.0 * picture; lamp.omni_range = 3.0
-		env.ambient_light_color = Color(.052, .060, .058).lerp(Color(.10, .11, .10), over * (1.0 - bright)).lerp(Color(.34, .42, .52), bright) + Color(.13, .15, .11) * pale + Color(.07, .08, .10) * _flash + Color(.03, .02, .01) * (bulb + power * .5)
-		flood.bright = .02 + .25 * _flash + .25 * over; flood.top.set_shader_parameter("door", sun.light_color * (1.1 * smoothstep(0.0, .5, pull.a) + 6.0 * _flash) if over < .3 else Color.BLACK); flood.top.set_shader_parameter("open", over); if over > 0.0: flood.top.set_shader_parameter("open", 1.0 + bright if bright > .5 else over); flood.top.set_shader_parameter("above", Vector3(.16, .34, .70))
+		env.ambient_light_color = (Color(.052, .060, .058) * (1.0 - .5 * near)).lerp(Color(.10, .11, .10), over * (1.0 - bright)).lerp(Color(.34, .42, .52), bright) + Color(.13, .15, .11) * pale + Color(.07, .08, .10) * _flash + Color(.03, .02, .01) * (bulb + power * .5)
+		flood.bright = .02 + .25 * _flash + .25 * over; var dl := sun.light_color * sun.light_energy * .30; flood.door = Vector3(dl.r, dl.g, dl.b); flood.top.set_shader_parameter("lamp", 1.0 - .55 * near + 2.0 * _flash + 1.5 * over); flood.top.set_shader_parameter("door", sun.light_color * (1.1 * smoothstep(0.0, .5, pull.a) + 6.0 * _flash) if over < .3 else Color.BLACK); flood.top.set_shader_parameter("open", over); if over > 0.0: flood.top.set_shader_parameter("open", 1.0 + bright if bright > .5 else over); flood.top.set_shader_parameter("above", Vector3(.16, .34, .70))
 		var spill := float(pull.a > .02 or over > .3); house.den.visible = spill > .5 and not twist.visible
 	if _beam > 0.0: var c: Vector3 = twist.car.global_position; sun.look_at_from_position(c, p.eye()); sun.spot_angle = 40.0; sun.light_color = Color(1, .95, .85); sun.light_energy = 3.0 + 7.0 * _beam; p.beam(c, .35 * _beam)
 

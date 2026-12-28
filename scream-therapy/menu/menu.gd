@@ -20,7 +20,7 @@ const TALL := 2.78
 const SIGN := 2.215                      # the middle of the name above each window
 const TOP := 2.42                        # the picture of the title hangs from here
 const ORDER: Array[int] = [11, 0, 10, 1, 9, 2, 8, 3, 7, 4, 6, 5]     # window number to wall, nearest the title first
-const LATER: Array[String] = ["w_clowns_loop", "w_snakes_loop", "w_spiders_loop", "w_watched_loop"]
+const LATER: Array[String] = ["w_clowns_loop", "w_snakes_loop", "w_spiders_loop"]
 
 var p: Player
 var episodes: Array = []
@@ -36,6 +36,7 @@ var _tell: Array[Callable] = []          # called each frame with (how awake 0..
 var _glass: Array[ShaderMaterial] = []   # what is behind each window
 var _signs: Array[ShaderMaterial] = []
 var _spills := {}
+var tempest := {}                        # the weather behind the ninth window
 var nest: ShaderMaterial                 # what somebody has filled the seventh window with
 var surgeon: Surgeon                     # behind the curtain of the window with the needles
 var _looking := -1
@@ -334,6 +335,17 @@ func _window(i: int) -> void:
 				if burning and not lit: Snd.play("blow", at, -12.0, "World", 1.0, .95)
 				is_["fire"] = move_toward(is_["fire"], 1.0 if lit else 0.0, dt * (1.6 if lit else 9.0)); m.set_shader_parameter("fire", is_["fire"]); m.set_shader_parameter("nigh", NIGH[is_["n"]]); m.set_shader_parameter("there", 0.0 if is_["n"] == 4 else 1.0); m.set_shader_parameter("awake", k); low.set_shader_parameter("fog", (.55 + .3 * sin(t * 1.6)) * is_["fire"] if is_["n"] == 3 else 0.0)
 				l8.light_energy = _up * is_["fire"] * (.35 + .22 * is_["n"]) * (1.0 + .08 * sin(t * 13.0)))
+
+		"storm":
+			var m := ShaderMaterial.new(); m.shader = load("res://menu/storm_window.gdshader"); m.set_shader_parameter("to_window", inv); m.set_shader_parameter("cloud", load("res://art/cloud.png")); m.set_shader_parameter("sunward", Vector3(.45, .62, -.64))
+			Build.panel(n, Vector3(0, SILL + H * .5, -.135), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m)
+			_glass.append(m); var l9 := Build.soft_light(n, Vector3(0, SILL + .72, .30), Color(.80, .90, 1.0), .5, 3.4); var g9 := glow(n, Vector3(0, SILL + .80, .02), 2.1, Color(.56, .70, .86), .10); var sky := {"gloom": 0.0, "flash": 0.0, "next": 2.0, "was": 0.0, "blow": 0.0}; tempest = sky
+			_tell.append(func(k: float, t: float):
+				var dt: float = clampf(t - sky.was, 0.0, .1); sky.was = t; if opened: k = 1.0 if _looking == i else 0.0
+				sky.gloom = move_toward(sky.gloom, 1.72 if k > .5 else 0.0, dt * (.42 if k > .5 else .30)); sky.blow += dt * (.006 + .05 * sky.gloom); sky.flash = maxf(sky.flash - dt * (2.2 + 3.0 * float(sky.flash)), 0.0); sky.next -= dt
+				if sky.gloom > 1.05 and sky.next < 0.0 and not opened and _up > .5: sky.next = _r.randf_range(3.2, 6.0); sky.flash = _r.randf_range(.6, 1.0); m.set_shader_parameter("bolt", Vector3(PI * .5 + _r.randf_range(-.30, .30), 1.0, _r.randf() * 40.0)); get_tree().create_timer(_r.randf_range(.5, 1.2)).timeout.connect(func(): Snd.play("m_far%d" % (_r.randi() % 2), n.global_transform * Vector3(0, SILL + .8, -.4), -4.0, "World", 1.8, _r.randf_range(.9, 1.1)))
+				var fl: float = sky.flash * (.55 + .45 * signf(sin(t * 67.0))); var b: Vector3 = m.get_shader_parameter("bolt") if m.get_shader_parameter("bolt") != null else Vector3.ZERO; b.y = fl; m.set_shader_parameter("bolt", b); m.set_shader_parameter("flash", fl * .5); m.set_shader_parameter("gloom", sky.gloom); m.set_shader_parameter("blow", sky.blow); m.set_shader_parameter("awake", k)
+				var g: float = sky.gloom; l9.light_color = Color(.80, .90, 1.0).lerp(Color(.70, .92, .50), clampf(g, 0.0, 1.0)).lerp(Color(.62, .74, .80), clampf(g - 1.0, 0.0, 1.0)); l9.light_energy = _up * (lerpf(1.35, .42, clampf(g / 1.7, 0.0, 1.0)) + 5.0 * fl); g9.visible = _up > .5 and g < .7)
 
 func _shuttered(i: int, pale: Material, trim: Material) -> void:
 	var n := _walls[ORDER[i]]; var r := RandomNumberGenerator.new(); r.seed = 40 + i; var s := Node3D.new(); n.add_child(s)

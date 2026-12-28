@@ -3,7 +3,7 @@ extends Node3D
 ## What comes in when you open a window. A taste of the thing, and no more than that. Everything is in the window's own measure: x along the sill, y up from the floor, z into the room.
 
 const DROP := preload("res://menu/blow.gdshader")
-const LASTS := {"sea": 4.7, "neon": 4.7, "height": 4.5, "feather": 4.6, "brick": 5.2, "needle": 4.9, "holes": 5.0, "match": 5.3}
+const LASTS := {"sea": 4.7, "neon": 4.7, "height": 4.5, "feather": 4.6, "brick": 5.2, "needle": 4.9, "holes": 5.0, "match": 5.3, "storm": 5.4}
 
 var room: WindowRoom
 var kind := ""
@@ -25,11 +25,12 @@ func setup(of: WindowRoom, what: String) -> void:
 		"needle": _needles()
 		"holes": _holes()
 		"match": _matches()
+		"storm": _tempest()
 	visible = false; set_process(false)
 
 func go() -> void:
 	age = 0.0; visible = true; set_process(true)
-	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles", "holes": "spill_holes", "match": "spill_dark"}[kind], global_transform * Vector3(0, sill + .3, .1), 3.0 if kind == "needle" else -1.0, "World", 1.7)
+	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles", "holes": "spill_holes", "match": "spill_dark", "storm": "spill_storm"}[kind], global_transform * Vector3(0, sill + .3, .1), 3.0 if kind == "needle" else -1.0, "World", 1.7)
 	for h in room.p.hands: h.buzz(.5, .25)
 
 func _process(dt: float) -> void:
@@ -252,6 +253,27 @@ func _matches() -> void:
 	_move.append(func(t: float, _dt: float):
 		if not _step_at.is_empty() and t > _step_at[0][0]: var q: Array = _step_at.pop_front(); Snd.play("sock%d" % (_step_at.size() % 4), global_transform * Vector3(q[1], .05, q[2]), 0.0, "World", 1.0))
 var _step_at: Array = []
+
+# ---------------------------------------------------------------- the weather
+
+## It holds its breath, it strikes, the lights go, and then it hails into the room.
+func _tempest() -> void:
+	_drops(0, 90, .55, 3.6, Color(.72, .78, .84), 1.0); _drops(2, 40, .8, 3.4, Color(.70, .76, .80), .8); var l := Build.soft_light(self, Vector3(0, sill + .6, .35), Color(.74, .84, 1.0), 0.0, 5.5); const COUNT := 90; const STRIKES := [[.38, 1.0], [.50, .7], [.66, .9], [2.35, .55], [2.46, .8], [3.7, .4]]
+	var ball := SphereMesh.new(); ball.radius = .5; ball.height = 1.0; ball.radial_segments = 9; ball.rings = 5; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = ball; mm.instance_count = COUNT; var ice := StandardMaterial3D.new(); ice.albedo_color = Color(.80, .85, .86); ice.roughness = .16; ice.emission_enabled = true; ice.emission = Color(.05, .06, .065)
+	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = ice; o.custom_aabb = AABB(Vector3(-3, -.2, -1), Vector3(6, 4, 6)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); var stones := []
+	for i in COUNT: mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * .001), Vector3(0, -5, 0))); var big := _r.randf(); stones.append({"p": Vector3(_r.randf_range(-.33, .33), sill + _r.randf_range(.10, .56), -.04), "v": Vector3(_r.randf_range(-.9, .9), _r.randf_range(-1.0, .6), _r.randf_range(1.3, 4.4)), "go": .62 + 2.7 * pow(float(i) / COUNT, .85) + _r.randf() * .12, "big": .011 + .022 * big * big, "n": 0})
+	_move.append(func(t: float, dt: float):
+		var fl := 0.0; for q: Array in STRIKES: if t > q[0]: fl = maxf(fl, float(q[1]) * exp(-(t - float(q[0])) * 9.0))
+		l.light_energy = 9.0 * fl; if not room.tempest.is_empty(): room.tempest.flash = maxf(room.tempest.flash, fl); room.tempest.gloom = maxf(room.tempest.gloom, 1.5)
+		var out := smoothstep(.62, .66, t) * (1.0 - .5 * smoothstep(3.55, 3.6, t) * smoothstep(3.75, 3.7, t)) * smoothstep(4.75, 4.5, t); room.dim(1.0 - .97 * out); room.swing(1.5 * smoothstep(.45, .8, t) * smoothstep(4.4, 2.8, t))
+		for i in COUNT:
+			var b: Dictionary = stones[i]; if t < b.go or b.n > 40: continue
+			var q: Vector3 = b.p; var v: Vector3 = b.v; var rad: float = b.big; v.y -= 9.8 * dt; q += v * dt
+			if q.z < .13 and absf(q.x) < .46 and q.y < sill + .036 + rad and q.y > sill - .1 and v.y < 0.0: q.y = sill + .036 + rad; v.y *= -.45
+			if q.y < rad and v.y < 0.0:
+				if v.y < -1.4 and _r.randf() < .30: Snd.play("m_stone%d" % (_r.randi() % 3), global_transform * q, -13.0 + minf(-v.y, 5.0), "World", .8, _r.randf_range(.85, 1.35))
+				q.y = rad; v = Vector3(v.x * .74, -v.y * .44, v.z * .70); if v.y < .35: v = Vector3(v.x * exp(-dt * 3.5), 0, v.z * exp(-dt * 3.5))
+			b.p = q; b.v = v; mm.set_instance_transform(i, Transform3D(Basis(Vector3(.3, .8, .5).normalized(), i * 1.3 + q.x * 30.0 + q.z * 22.0).scaled(Vector3(1.0, .82, .93) * rad * 2.0), q)))
 
 # ---------------------------------------------------------------- the cold, and the walls
 

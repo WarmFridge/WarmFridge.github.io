@@ -30,6 +30,7 @@ def walls():
     k0, k1 = -2.6, .3; de(*P_, (KL, 0, k0), Z, Y, k1 - k0, DH, (1, 0, 0)); de(*P_, (KL, 0, k0), X, Y, DL - .12 - KL, DH, (0, 0, 1)); de(*P_, (KL, 0, k1), X, Y, DL - .12 - KL, DH, (0, 0, -1)); de(*L2, (KL, 0, k0), X, Z, DL - KL, k1 - k0, (0, 1, 0)); de(*P_, (KL, DH, k0), X, Z, DL - KL, k1 - k0, (0, -1, 0)); return r
 def tris(r): o, u, v, w, h = r[3:8]; o, u, v = V(*o), V(*u) * w, V(*v) * h; return [(o, o + u, o + u + v), (o, o + u + v, o + v)]
 def shell(*parts): return np.array([t for r in walls() if r[0] in parts for t in tris(r)])
+def lerp(a, b, t): return a + (b - a) * t
 def old(tone=(.235, .165, .105), wear=.6): return wood(tone, tuple(np.array(tone) * .42), wear=wear, gloss=.8, crack=.5, fine=.8)
 def brass_(t, r=.10): return iron(t, r)
 def fnt(s, bold=True, kind='Sans'): return letters(s, bold, kind)
@@ -339,8 +340,6 @@ def den():
         sc([(330, 560), (330, 340), (600, 340), (600, 560), (330, 560)], (190, 40, 36)); sc([(300, 345), (465, 210), (630, 345)], (190, 40, 36)); sc([(430, 560), (430, 450), (500, 450), (500, 560)], (90, 60, 40)); [sc([(x, 380), (x + 50, 380), (x + 50, 425), (x, 425), (x, 380)], (50, 90, 170), 6) for x in (355, 525)]; [sc([(x, 600), (x + 8, 560), (x + 14, 600)], (60, 140, 60), 7) for x in range(20, W_ - 20, 26)]; t = np.linspace(0, 90, 420); sc([(790 + (110 + 20 * np.sin(q * .9)) * np.cos(q) * (.4 + .6 * abs(np.sin(q * .37))), 130 + 74 * np.sin(q) * (.4 + .6 * abs(np.sin(q * .31)))) for q in t], (40, 40, 46), 8)
     def guide(im, d): W_, H_ = im.size; d.rectangle((0, 0, W_, H_), fill=(190, 40, 36)); d.text((W_ / 2, 62), 'WHAT\'S ON', fill=(250, 244, 220), font=fnt(58), anchor='mm'); d.rectangle((26, 120, W_ - 26, H_ - 110), fill=(120, 176, 206)); d.ellipse((W_ * .3, H_ * .32, W_ * .7, H_ * .6), fill=(250, 208, 70)); d.text((W_ / 2, H_ - 58), 'THIS WEEK: SUN!', fill=(250, 244, 220), font=fnt(34), anchor='mm')
     def vcr(im, d): im.paste((6, 10, 10), (0, 0, *im.size)); d.text((im.size[0] / 2, im.size[1] / 2), '4:07', fill=(70, 230, 200), font=fnt(66), anchor='mm')
-    def plaid(g):
-        p = _o(g); q = g.q / .092; a, b = q[:, 0] % 1, q[:, 2] % 1; C = np.tile(V(.300, .190, .095), (len(q), 1)); f = lambda t, c, w: step(w, w * .8, np.abs(t - c)); C = mix(C, V(.420, .300, .150), f(a, .30, .10) * .6); C = mix(C, V(.420, .300, .150), f(b, .30, .10) * .6); C = mix(C, V(.110, .055, .030), f(a, .62, .05) * .75); C = mix(C, V(.110, .055, .030), f(b, .62, .05) * .75); C = mix(C, V(.430, .130, .045), f(a, .84, .018) * .9); C = mix(C, V(.430, .130, .045), f(b, .84, .018) * .9); C = C * (.80 + .24 * fbm(p * 420, 2) + .16 * (fbm(p * 9, 3) - .4))[:, None]; C = mix(C, C * 1.35 + .02, step(.5, .95, g.edge) * .3); C, r = _grime(g, C, np.full(len(p), .95), .7); return C, r, np.zeros(len(p))
     def spines(tone): return paint(tone, .15, (.5, .47, .40), 0, .6, .1, .5, 0)
     tape = lambda c, t: image((60, 420, lambda im, d: (d.rectangle((0, 0, *im.size), fill=c), d.rectangle((6, 60, 54, 330), fill=(236, 230, 210)), im.paste((40, 40, 90), (8, 90), (lambda t_: t_)(Image.fromarray(np.asarray((lambda L: (ImageDraw.Draw(L).text((110, 22), t, fill=255, font=hand_font(44), anchor='mm'), L)[1])(Image.new('L', (220, 44)))).T[::-1]))))), .4, .3)
     mats = dict(trim=gloss((.56, .52, .42), .10, (.36, .30, .22), (.50, .47, .40)), dark=flat((.030, .020, .014), .9), walnut=wood((.270, .150, .075), (.110, .055, .028), wear=.3, gloss=.42, crack=.15, fine=1.), curtain=cloth((.52, .34, .12), 700.), clay=stone((.36, .17, .10), 0., .5), soil=flat((.035, .025, .018), .95), leaf=flat((.095, .175, .050), .5, 0, .3), marble=flat((.16, .28, .34), .10, 0, .3), black=flat((.020, .020, .022), .45), gap=flat((.006, .006, .006), .95, 0, 0), grey=flat((.20, .20, .20), .5), clockface=image((220, 60, vcr), .15, 0),
@@ -413,6 +412,25 @@ def yard():
         k.tube([V(0, 0, 0), V(.02, 4., .01), V(0, 8.6, 0)], [.15, .13, .105], 'grey_wood', 14); k.box((0, 7.9, .12), (2.3, .12, .10), 'grey_wood', .01, 0); k.box((0, 7.1, .12), (1.7, .11, .10), 'grey_wood', .01, 0); [k.lathe([(.0, .13), (.035, .125), (.045, .06), (.03, .05), (.045, .02), (.02, 0)], 'glass', 12) or k.parts[-1].__setitem__('v', k.parts[-1]['v'] + V(x, y + .06, .12)) for x, y in ((-1.05, 7.9), (-.6, 7.9), (.6, 7.9), (1.05, 7.9), (-.75, 7.1), (.75, 7.1))]; k.rod((.32, 6.1, .05), (.32, 6.95, .05), .21, 'tin', 18)
     mats = dict(found=stone((.40, .39, .36), .2), siding=paint((.56, .55, .50), .15, (.30, .24, .16), .1, .7, .3, .9, 0), glass=pane((.050, .060, .070), .4), trim=paint((.62, .61, .57), .25, (.33, .28, .20), .1, .6, .2, .8, 0), shutter=paint((.09, .16, .13), .2, (.3, .25, .17), .1, .6, .2, .7, 0), drape=flat((.40, .36, .28), .9), door=paint((.36, .06, .045), .1, (.3, .2, .1), 0, .5, .1, .6, 0), deck=wood((.34, .29, .22), (.15, .12, .09), grey=.6), roof=shingle((.150, .130, .120), .30, .15), brick=stone((.30, .135, .095), .1), clay=stone((.36, .17, .10), 0.), bush=flat((.055, .105, .030), .95, 0, 1.4, 0, .02), tin=tin((.44, .44, .44), .3), red=flat((.45, .04, .03), .5))
     k.bake('storm_yard', 1024, mats, 36, .10, far=3., eyes=[(x, 1.8, z) for x in (-6, 0, 6) for z in (9, 24)], away=.12, loose=('fence', 'box', 'pole'), floor=0.)
+
+def plaid(g):
+    p = _o(g); q = g.q / .092; a, b = q[:, 0] % 1, q[:, 2] % 1; C = np.tile(V(.300, .190, .095), (len(q), 1)); f = lambda t, c, w: step(w, w * .8, np.abs(t - c)); C = mix(C, V(.420, .300, .150), f(a, .30, .10) * .6); C = mix(C, V(.420, .300, .150), f(b, .30, .10) * .6); C = mix(C, V(.110, .055, .030), f(a, .62, .05) * .75); C = mix(C, V(.110, .055, .030), f(b, .62, .05) * .75); C = mix(C, V(.430, .130, .045), f(a, .84, .018) * .9); C = mix(C, V(.430, .130, .045), f(b, .84, .018) * .9); C = C * (.80 + .24 * fbm(p * 420, 2) + .16 * (fbm(p * 9, 3) - .4))[:, None]; C = mix(C, C * 1.35 + .02, step(.5, .95, g.edge) * .3); C, r = _grime(g, C, np.full(len(p), .95), .7); return C, r, np.zeros(len(p))
+# the same sofa once more, whole: it comes down the stairs after you, underside first
+def sofa():
+    k = Kit(); rs = np.random.RandomState(21); s_l, s_r = -1.36, .66; k.pivot['sofa'] = V(0, 0, 0); m = T(.35, -.45, -.07); w = (s_r - s_l - .42) / 3
+    with k.node('sofa'), k.at(m):
+        k.box(((s_l + s_r) / 2, .215, .12), (s_r - s_l - .06, .17, .80), 'plaid', .03, 0); [tufted(w - .006, .165, .66, 'plaid', k, (s_l + .21 + w * (i + .5), .375, -.02), .040, .018) for i in range(3)]
+        for x in (s_l + .105, s_r - .105):
+            P = [[V(x + a, y, z) for a, y in ((-.095, .10), (-.095, .50), (-.105, .57), (-.080, .625), (-.030, .645), (.030, .645), (.080, .625), (.105, .57), (.095, .50), (.095, .10))][::-1] for z in (-.375, -.36, .40, .46)]; k.loft(P, 'plaid', (True, True), 50, grain=2)
+        for i in range(3): xx = s_l + .21 + w * (i + .5); P = [[V(xx + a * (1 - .06 * abs(t - .5)), .44 + .46 * t, .30 + .13 * t + b * (.4 + .6 * np.sin(np.pi * np.clip(t * .92 + .04, 0, 1)) ** .5)) for a, b in rrect(w - .008, .20, .05, 5)][::-1] for t in np.linspace(0, 1, 9)]; k.loft(P, 'plaid', (True, True), 60, grain=0)
+        k.box(((s_l + s_r) / 2, .47, .515), (s_r - s_l - .40, .70, .03), 'plaid', .012, 0)                                             # the back of the back
+        [k.rod((x, -.005, z), (x, .13, z), .022, 'walnut', 10) for x in (s_l + .10, s_r - .10) for z in (-.26, .40)]
+        # underneath: a frame of rough wood, black cloth stapled to it that hangs through and has come off in one corner, and the springs behind it
+        x0, x1, z0, z1 = s_l + .03, s_r - .03, -.27, .51; [k.box(((x0 + x1) / 2, .118, z), (x1 - x0, .040, .055), 'old', .004, 0) for z in (z0 + .03, z1 - .03)]; [k.box((x, .118, (z0 + z1) / 2), (.055, .040, z1 - z0 - .11), 'old', .004, 2) for x in (x0 + .03, x0 + .66, x1 - .66, x1 - .03)]
+        for a, b, tear in ((x0 + .06, x0 + .63, 0), (x0 + .69, x1 - .69, .8), (x1 - .63, x1 - .06, 0)):
+            n = 12; k.grid([[V(lerp(a, b, u), .100 - .060 * np.sin(np.pi * u) * np.sin(np.pi * v) - tear * .16 * max(u + v - 1.35, 0) * (1 + .3 * np.sin(9 * u)), lerp(z0 + .06, z1 - .06, v)) for u in np.linspace(0, 1, n)] for v in np.linspace(0, 1, n)], 'gauze', 50); q = k.parts[-1]; k.parts.append({**q, 't': q['t'][:, ::-1], 'v': q['v'] - V(0, .002, 0)})
+        [k.tube([V(cx + .032 * np.cos(a) * (1 - .25 * np.sin(a / 8)), .175 - a * .0052 - .02 * hang * a / 25, cz + .032 * np.sin(a)) for a in np.linspace(0, 25, 60)], .0022, 'steel', 5) for cx, cz, hang in ((x1 - .80, z1 - .16, 1.6), (x1 - .93, z1 - .14, .6), (x1 - .80, z1 - .32, .2))]
+    k.bake('storm_sofa', 1024, dict(plaid=(plaid, None), walnut=wood((.150, .080, .040), (.060, .030, .016), wear=.4, gloss=.35, crack=.2, fine=1.), old=old((.330, .240, .150), .5), gauze=cloth((.045, .042, .040), 500.), steel=iron((.24, .22, .20), .5)), 40, .014, loose=('sofa',), eyes=[(0, 0, 0)])
 
 # ---------------------------------------------------------------- what floats, and what flies. Each on its own origin, at the height of the water
 def adrift():
@@ -525,4 +543,4 @@ def shade():
     os.makedirs(os.path.join(HERE, '..', 'episodes', 'it_never_rains'), exist_ok=True); json.dump(dict(span=span, walls=[[w[0], w[1], w[2], *[list(map(float, q)) for q in w[3:6]], w[6], w[7], list(map(float, w[8])), *at[i]] for i, w in enumerate(W)]), open(os.path.join(HERE, '..', 'episodes', 'it_never_rains', 'rooms.json'), 'w')); print('shade', span, im[got].min(), im[got].mean())
 
 if __name__ == '__main__':
-    for k_ in sys.argv[1:] or ['cellar', 'floor', 'den', 'tele', 'yard', 'adrift', 'rim', 'shade']: globals()[k_]()
+    for k_ in sys.argv[1:] or ['cellar', 'floor', 'den', 'tele', 'yard', 'sofa', 'adrift', 'rim', 'shade']: globals()[k_]()

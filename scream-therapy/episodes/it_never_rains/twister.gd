@@ -45,10 +45,15 @@ func rip(i: int, loose := .7) -> void:
 func lift(n: Node3D, loose := .3) -> void: _up.append({"n": n, "from": n.transform, "t": 0.0, "loose": loose, "axis": Vector3(1, 0, .3).normalized(), "v": Vector3(-1.0, 4.0, -2.0), "far": 0.0, "w": Vector3(.6, .3, -.5)})
 func gone() -> bool: return _up.is_empty()
 
+const HANG := [[.10, .02, -.03], [.12, .03, .02], [.10, -.02, .02], [.09, .02, .03], [.16, -.03, -.03], [.15, .02, -.04], [.10, .02, -.02], [.17, .03, .04], [.16, -.03, .03], [.08, .01, .02], [.12, -.02, .02], [.11, .02, .01], [.25, .035, .025], [.17, -.04, .02]]
+var sag := 0.0                           # how far the ceiling has come down on you
+var _sagged := 0.0
 var shudder := 0.0                       # the whole floor over your head, before it goes
 func update(dt: float) -> void:
 	now += dt * maxf(turn, .06); over.set_shader_parameter("now", now)
-	if shudder > 0.0: for i in house.bits.size(): if not house.bits[i].has_meta("off"): house.bits[i].position.y = 2.25 + shudder * .007 * maxf(sin(now * (31.0 + i) + i * 2.0), 0.0)
+	if shudder > 0.0 or sag != _sagged:
+		_sagged = sag; for i in house.bits.size(): if not house.bits[i].has_meta("off"): var b := house.bits[i]; b.position.y = 2.25 - sag * HANG[i][0] + shudder * .007 * maxf(sin(now * (31.0 + i) + i * 2.0), 0.0); b.rotation = Vector3(HANG[i][1], 0, HANG[i][2]) * sag
+		for k in ["beam", "bulb"]: if not house.parts[k].has_meta("off"): house.parts[k].position.y = (1.955 if k == "bulb" else 0.0) - .13 * sag
 	for i in range(_up.size() - 1, -1, -1):
 		var q: Dictionary = _up[i]; q.t += dt; q.n.set_meta("off", true); var u: float = clampf(q.t / q.loose, 0.0, 1.0); var f: Transform3D = q.from
 		if u < 1.0: q.n.transform = Transform3D(Basis(q.axis, .22 * u * u + .02 * u * sin(q.t * 60.0)) * f.basis, f.origin + Vector3(0, .16 * u * u + .01 * u * sin(q.t * 47.0), 0))
