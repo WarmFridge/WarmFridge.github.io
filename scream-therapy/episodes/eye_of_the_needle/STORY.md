@@ -2,7 +2,7 @@
 
 Sitting down. An eye clinic, the last appointment of the day. It is the worst case of everybody who cannot stand injections: a hand strapped flat, a man who cannot find the vein, and nobody who listens.
 
-**What it is about.** Not the prick. The wait for it, seeing it come, being told to hold still, being hurt by somebody who is ever so polite about it, and not being able to look away. Your eyelids do the last part: you can blink at the start, and later you cannot.
+**What it is about.** Not the prick. The wait for it, seeing it come, being told to hold still, being hurt by somebody who is ever so polite about it, not being able to look away, and what is left when it goes wrong. Your eyelids do the last part: you can blink at the start, and later you cannot.
 
 **What is wrong.** The man in the mask is not Dr. Amory. He was this morning's first patient. He said that he could feel it, all the way through, and the doctor said "hold still". When it was over he sat the doctor down and did his. Then the door opened, and it was you, and the nurse called him doctor. The real Dr. Amory is strapped to the chair next door with a bandage round his head, and the only thing he can still do is press the button.
 
@@ -17,10 +17,11 @@ Sitting down. An eye clinic, the last appointment of the day. It is the worst ca
 | It bursts | The line comes off, and nobody has a thumb on it. |
 | One, or two? | The mask of lenses swings in front of your face. "Better with one, or with two?" Every click shows a little more laid out on the tray. The nurse goes home. |
 | The rest | "Chin on the rest for me." You lean in yourself. The band closes behind your head. Cold drops, then two clips, and from here on you do not blink. |
-| The needle | It is the one from this morning, with a little left in it. It comes from the side that you cannot turn to, and it touches your cheek first. |
+| The needle | It is the one from this morning, with a little left in it. The room behind it goes dark. It comes straight at you, so near that you can see down the inside of it, and the stuff gathers on the point, hangs there, and drips. |
 | This morning | He tells you, with his face right up to yours, who he is. "It isn't difficult. You only have to not listen." |
 | Which eye | "Left. It says left. Well. Not to worry. We'll do them both." |
-| Tomorrow | You are on the stool. You can see half of nothing, there is a syringe in your hand, and somebody is strapped into the chair. The door opens. "Good morning, doctor." |
+| The light | The other eye goes milky, and then it goes. He holds up a little torch: "You tell me when you see it." You do. He holds it up again. "No. No, I thought not. You do get used to it. I did." You hear him take off his gloves and feel his way along the wall. "I'll turn out the light, then. You won't be needing it." |
+| Nobody | The clock, the bag that somebody has to stop when it is full, and your own heart, slower. The button is still in your hand. When you press it, somebody next door presses his. |
 
 **You do:** read letters if you like, press the button, hold still, lean into the chin rest. Pulling your head back does not end it: he only waits. Covering your eyes still leaves, as everywhere.
 

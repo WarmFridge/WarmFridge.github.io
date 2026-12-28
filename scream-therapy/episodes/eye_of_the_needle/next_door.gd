@@ -65,7 +65,7 @@ func _sit(dt: float) -> void:
 	var tug := wake * wake; _pulls = _pulls.lerp(Vector2(sin(_t * 9.0), sin(_t * 7.3 + 1.0)) * tug, 1.0 - exp(-dt * 10.0))
 	for s: float in [-1.0, 1.0]:
 		var k: float = _pulls.x if s > 0.0 else _pulls.y; var at := _seat * Vector3(.325 * s - .006 * k, ARM + .029 + .006 * absf(k), -.146 + .010 * k); var g := Person.grip(global_transform * at, _seat.basis * Vector3(.10 * k, -.10 - .16 * absf(k), -1), Vector3.DOWN)
-		if s > 0.0: man.hand_l = g
+		if s < 0.0: man.hand_l = g                       # he sits the other way round
 		else: man.hand_r = g
 	man.curl_l = .30 + .55 * tug; man.curl_r = .30 + .55 * tug
 	var lap := _seat * Vector3(.10 + .03 * sin(_t * .5), .55, -.62); man.look = global_transform * lap.lerp(toward + Vector3(.05 * sin(_t * 1.1), .10 * sin(_t * .8), 0), smoothstep(0.0, .4, wake)); man.lean = .16 - .20 * smoothstep(0.0, .4, wake)

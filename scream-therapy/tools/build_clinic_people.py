@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The faces at the eye clinic that are not behind a mask. Usage: python3 tools/build_clinic_people.py [amory wrap patient pell]
-amory: the man in the photograph on the wall, and in the chair next door. wrap: what is round his eyes now. patient: whoever comes tomorrow. pell: Dr. Pell of the skin clinic.
+"""The faces at the eye clinic that are not behind a mask. Usage: python3 tools/build_clinic_people.py [amory wrap pell]
+amory: the man in the photograph on the wall, and in the chair next door. wrap: what is round his eyes now. pell: Dr. Pell of the skin clinic.
 Colour sheets: amory_head_a is him today; amory_clean_a is him in the photograph, and is only used to take it."""
 import sys
 import numpy as np
@@ -72,21 +72,6 @@ def wrap():
         c = mix(c, [.62, .49, .23], step(.036, .018, d) * front * .75); c = mix(c, [.36, .10, .045], step(.0265, .0185, d) * front * .85); c = mix(c, np.array([.150, .012, .008]) * (.7 + .6 * noise(q * 240))[:, None], step(.0195, .0120, d) * front * .95); c = mix(c, [.36, .30, .20], step(.50, .74, fbm(q * 22 + 11, 4)) * .5)
         c = mix(c, [.10, .035, .02], clamp((.80 - cav) * 2, 0, .75) * .8); wet = step(.017, .010, d) * front; return c * (.24 + .76 * ao)[:, None], .93 - .55 * wet
     bake('amory_wrap', sh, 1024, paint, fine, ao_scale=.6, detail=.8)
-# ---------------------------------------------------------------- tomorrow's patient
-def patient_sdf(p):
-    q = abx(p); s = p * V(1.045, .985, 1.005); d = face_sdf(s, False); d = smin(d, ellipsoid(q, (.0400, -.0560, .0520), (.0200, .0300, .0250)), .018); return smin(d, dome(p), .010)
-def bob_sdf(p):
-    q = abx(p); y, z = p[..., 1], p[..., 2]; d = smin(ellipsoid(p, (0, .046, -.020), (.0850, .0960, .1110)), ellipsoid(p, (0, -.045, -.022), (.0900, .0950, .0900)), .030); d = d - strands(p, (260, 40, 200), .0060) - .0030 * np.sin(np.arctan2(p[..., 0], z + .02) * 46 + 4 * noise(p * 24))
-    edge = np.interp(y, (-.13, -.08, -.02, .03, .056, .068, .09, .14), (.020, .030, .034, .044, .058, .086, .110, .120)) + .004 * noise(p * V(200, 40, 60)); d = smax(d, z - edge, .006); return smax(d, -.098 - y - .010 * noise(p * V(300, 20, 300)), .008)
-def patient():
-    sh = shells(((0, patient_sdf, (-.100, -.205, -.13), (.100, .140, .134), .0017, 7800, (bob_sdf, .010)), (1, teeth_sdf, (-.036, -.090, .036), (.036, -.044, .092), .0011, 900, (patient_sdf, .004)), (2, bob_sdf, (-.112, -.115, -.145), (.112, .152, .110), .0024, 3600, (patient_sdf, .004))))
-    def fine(p, k): q = p / BIG; return skin_fine(q) if k == 0 else (noise(q * V(900, 260, 900)) - .5) * .00006 if k == 1 else (noise(q * V(1500, 160, 1100)) - .5) * .0010
-    def paint(p, n, ao, cav, s):
-        P = p / BIG; N = n * BIG; N /= length(N)[:, None]; c = np.zeros((len(p), 3)); r = np.full(len(p), .62); k = s == 0; q = P[k]; a, m, ins = skin_paint(q, N[k], patient_sdf, 21.0); a = mix(a, a * V(.80, .70, .62), np.full(len(q), .8))
-        e = abx(q); st = np.minimum(line(e, (.0110, .0345, .0960), (.0330, .0435, .0900)), line(e, (.0330, .0435, .0900), (.0560, .0290, .0680))); a = mix(a, [.060, .036, .026], step(.0044, .0022, st + .0016 * noise(q * V(700, 300, 500))) * .85); c[k] = a * (.26 + .74 * ao[k])[:, None]; r[k] = .50 - .18 * m - .3 * ins
-        k = s == 1; c[k], r[k] = teeth(P[k], cav[k], ao[k]); k = s == 2; c[k] = hairs(P[k], [.115, .062, .038], 1.2) * (.22 + .78 * ao[k])[:, None]; r[k] = .46; return c, r, np.zeros(len(p))
-    bake('patient_head', sh, 1024, paint, fine, ao_scale=.8, detail=.9)
-
 # ---------------------------------------------------------------- Dr. Pell, next door: sixty-six, a grey bun, a mask that has been washed a lot. Her eyes and lids are the game's, as with the surgeons
 def pell_sdf(p):
     import build_morgue_models as M
@@ -134,4 +119,4 @@ def pell():
     bake('pell_head', sh, 2048, paint, fine, ao_scale=.8, detail=.85)
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['amory', 'wrap', 'patient', 'pell']: globals()[k]()
+    for k in sys.argv[1:] or ['amory', 'wrap', 'pell']: globals()[k]()

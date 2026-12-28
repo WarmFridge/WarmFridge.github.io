@@ -155,22 +155,22 @@ def leather(g):
 
 # ---------------------------------------------------------------- the mask of lenses. The origin is between the two holes, your eyes are on the +z side
 def mask():
-    k = Kit(); HOLE, X = .0190, .0320; k.pivot = {'lens_l': V(-X, .060, -.004), 'lens_r': V(X, .060, -.004)}
+    """Two eyepieces, one for each eye, wide and thin, with your nose between them. Your eyes are .026 in front of it (+z)."""
+    k = Kit(); HOLE, X, OUT = .0225, .0365, .0295; k.pivot = {'lens_l': V(-.0391, .074, -.015), 'lens_r': V(.0391, .074, -.015)}
     for s in (-1, 1):
         with k.at(T(s * X, 0, 0)):
-            O = lambda q, z: [V(s * (.040 + (.062 - q) * np.cos(a)) if False else s * .036 + (.074 - q) * np.cos(a) * 1.0, .012 + (.088 - q) * np.sin(a), z) for a in np.arange(56) / 56 * tau]
-            I = lambda q, z: [V((HOLE + q) * np.cos(a), (HOLE + q) * np.sin(a), z) for a in np.arange(56) / 56 * tau]
-            # the housing goes round the hole: over the back, out to the rim, over the front and back in
-            k.loft([I(.0, -.034), I(.0, .000), I(.001, .002), I(.012, .003), O(.012, .003), O(.002, .000), O(.0, -.003), O(.0, -.030), O(.003, -.034), I(.013, -.0345), I(.0, -.034)], 'crackle', (False, False), 40)
-            turned(k, [(HOLE + .0005, -.002), (HOLE + .0005, .006), (HOLE + .002, .0085), (HOLE + .0045, .0085), (HOLE + .008, .005), (HOLE + .010, .002)], 'rubber', 40, 60)
-            turned(k, [(HOLE - .0005, -.030), (HOLE - .0005, -.036), (HOLE + .002, -.038), (HOLE + .006, -.038), (HOLE + .007, -.034)][::-1], 'chrome', 40, 40)
-            for a, q, m in ((2.35 if s > 0 else .79, .060, 'scale'), (-.35 if s > 0 else np.pi + .35, .066, 'scale2')):                  # engraved plates that turn behind slots
-                with k.at(T(s * .036 + q * np.cos(a) * .55, .012 + q * np.sin(a) * .62, .0032)), k.fine(2.): k.prism([(x, y) for x, y in rrect(.030, .013, .003, 3)], .0012, m, 0, 50, 1)
-            for x, y, q in ((s * .098, .044, .015), (s * .100, -.022, .018), (s * .036, .088, .012), (s * .020, -.070, .010)):
-                with k.at(T(x, y, .012)): knurl(k, q, .012, 'chrome', int(q * 1700)); k.to(T(0, 0, .0002)); k.rod((0, 0, 0), (0, 0, .002), q * .55, 'crackle', 20, .0005)
-            for a in np.arange(6) / 6 * tau + .3: k.bolt((s * .036 + .064 * np.cos(a), .012 + .078 * np.sin(a), .0012), (0, 0, 1), .0021, 'chrome')
-        with k.node('lens_' + ('l' if s < 0 else 'r')), k.at(T(s * X, 0, -.012)):
-            turned(k, [(.0165, -.001), (.0165, .001), (.0172, .0018), (.0186, .0018), (.0188, .0), (.0186, -.0018), (.0172, -.0018), (.0165, -.001)], 'chrome', 32, 50); k.rod((0, .0185, 0), (0, .066, .004), .0014, 'chrome', 8)
+            O = lambda q, z: [V(s * OUT + (.074 - q) * np.cos(a), .012 + (.088 - q) * np.sin(a), z) for a in np.arange(64) / 64 * tau]
+            I = lambda q, z: [V((HOLE + q) * np.cos(a), (HOLE + q) * np.sin(a), z) for a in np.arange(64) / 64 * tau]
+            # the housing goes round the hole: over the back, out to the rim, over the front and back in. The hole opens away from you, so that you never see down the side of it
+            k.loft([I(.0100, -.0080), I(.0005, .000), I(.001, .0015), I(.006, .002), O(.012, .002), O(.002, .000), O(.0, -.002), O(.0, -.009), O(.002, -.011), I(.016, -.011), I(.0100, -.0080)], 'crackle', (False, False), 40)
+            turned(k, [(HOLE + .0004, -.0015), (HOLE - .0004, .0014), (HOLE + .0004, .0034), (HOLE + .0022, .0040), (HOLE + .0050, .0030), (HOLE + .0066, .0012)], 'rubber', 48, 60)
+            for x, y, m in ((s * OUT - s * .024, .046, 'scale'), (s * .062, -.004, 'scale2')):                                          # engraved plates that turn behind slots
+                with k.at(T(x, y, .0022)), k.fine(2.): k.prism([(x, y) for x, y in rrect(.030, .013, .003, 3)], .0012, m, 0, 50, 1)
+            for x, y, q in ((s * .0915, .044, .015), (s * .0935, -.026, .018), (s * .0295, .086, .012), (s * .0135, -.066, .010)):
+                with k.at(T(x, y, .011)): knurl(k, q, .012, 'chrome', int(q * 1700)); k.to(T(0, 0, .0002)); k.rod((0, 0, 0), (0, 0, .002), q * .55, 'crackle', 20, .0005)
+            for a in np.arange(6) / 6 * tau + .3: k.bolt((s * OUT + .064 * np.cos(a), .012 + .078 * np.sin(a), .0004), (0, 0, 1), .0021, 'chrome')
+        with k.node('lens_' + ('l' if s < 0 else 'r')), k.at(T(s * .0391, 0, -.015)):
+            turned(k, [(.0345, -.0012), (.0345, .0012), (.0353, .0020), (.0372, .0020), (.0375, .0), (.0372, -.0020), (.0353, -.0020), (.0345, -.0012)], 'chrome', 44, 50); k.rod((0, .037, 0), (0, .080, .002), .0014, 'chrome', 8)
     k.box((0, .066, -.016), (.050, .012, .016), 'chrome', .003, 0); k.rod((-.060, .080, -.018), (.060, .080, -.018), .0045, 'chrome', 12); k.box((0, .092, -.018), (.030, .030, .020), 'crackle', .004, 1); k.tube(curve([V(0, .10, -.018), V(0, .20, -.020), V(.05, .27, -.022), V(.20, .29, -.02), V(.46, .29, .04)], 4), .0095, 'chrome', 12)
     with k.at(T(0, .036, .001)): k.prism([(.0075 * np.cos(a), .0135 * np.sin(a)) for a in np.arange(24) / 24 * tau], .004, 'chrome', .001); k.to(T(0, 0, .0022)); k.prism([(.0050 * np.cos(a), .0105 * np.sin(a)) for a in np.arange(24) / 24 * tau], .0004, 'level', 0)
     num = lambda n0: (lambda im, d: (d.rectangle((0, 0, *im.size), fill=(206, 200, 180)), [d.text((40 + i * 58, 42), str(n0 + i), fill=(24, 22, 20), font=letters(44), anchor='mm') for i in range(4)], [d.line((12 + i * 14, 74, 12 + i * 14, 88 if i % 4 else 80 - 8), fill=(24, 22, 20), width=2) for i in range(17)]))

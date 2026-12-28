@@ -244,7 +244,7 @@ func _first_one() -> void:
 	await _rise(); _look_to(phone.global_position); walk(Vector3(.40, 0, -1.72), PI, 1.6); await wait(1.8)
 	Snd.play("phone_up", phone, -4.0); _take_phone(_at_her_ear, .8); await wait(1.2)
 	for i in 3: Snd.play("e_click%d" % i, Vector3(.405, 1.42, -2.40), -10.0); await wait(.24)
-	await wait(1.0); turn(PI * .28, 1.2); _gaze = "you"; tween(8.0, func(v): _seep(0, v)); say("s31"); await wait(2.2); _scratches(true); await wait(maxf(Snd.length("s31") - 2.0, 1.0)); await wait(.5)
+	await wait(1.0); turn(-.30, 1.7); _gaze = "you"; tween(8.0, func(v): _seep(0, v)); say("s31"); await wait(2.2); _scratches(true); await wait(maxf(Snd.length("s31") - 2.0, 1.0)); await wait(.5)
 	_scr = false; tween(.4, func(v): pell.curl_l = v, .8, .35); move_hand(true, _side_hand(true), .45); await wait(.45); _look_to(_phone_home.origin); turn(PI * .95, .9); await wait(.55); Snd.play("phone_up", phone, -8.0); _put_back_phone(); await wait(1.4); _look_to(Vector3(0, TOP, -.33)); walk(pell.position, PI * .10, 1.2); await wait(1.3); _gaze = "you"; await say("s32"); await wait(.8)
 	for i in 4: tween(5.0, func(v): _seep(i + 1, v)); await wait(.55)
 	await wait(1.4)
@@ -289,7 +289,7 @@ func _rise() -> void: Snd.play("e_stool0", SEAT + Vector3(0, .6, 0), -6.0); hand
 func _low() -> bool: return pell.position.y < -.1
 func _side_hand(left: bool) -> Transform3D:
 	var g := pell.global_transform; var s := 1.0 if left else -1.0
-	return Person.grip(g * Vector3(.13 * s, .86, .24), g.basis * Vector3(-.4 * s, -.3, 1.0), Vector3.DOWN) if _low() else Person.grip(g * Vector3(.24 * s, .98, .20), g.basis * Vector3(-.2 * s, -.7, .5), g.basis * Vector3(-s, 0, 0))
+	return Person.grip(g * Vector3(.13 * s, .86, .24), g.basis * Vector3(-.4 * s, -.3, 1.0), Vector3.DOWN) if _low() else Person.grip(g * Vector3(.255 * s, .925, .040), g.basis * Vector3(-.08 * s, -1.0, .22), g.basis * Vector3(-s, -.05, -.25))
 func hands_down(sec: float) -> void: for left in [true, false]: move_hand(left, _side_hand(left), sec)
 func _on_table(left: bool, at: Vector3, across := .55) -> Transform3D: var s := 1.0 if left else -1.0; return Person.grip(Vector3(at.x, TOP + .034, at.z), Vector3(-across * s, -.10, 1.0), Vector3(0, -1, .12))
 func hands_rest(sec: float) -> void: for left in [true, false]: move_hand(left, _on_table(left, Vector3(.13 if left else -.13, 0, -.70)), sec)
@@ -440,8 +440,8 @@ var EAR_WAY := _ear_way()
 func _ear_way() -> Basis: var y := Vector3(-.16, .82, -.55).normalized(); var z := (Vector3.LEFT - y * Vector3.LEFT.dot(y)).normalized(); return Basis(y.cross(z), y, z)
 func _at_her_ear() -> Transform3D: return pell._head.global_transform * Transform3D(EAR_WAY, EAR - EAR_WAY * Vector3(0, .090, -.013))
 func _take_phone(to: Callable, sec: float) -> void:
-	hold(phone, false, Vector3.ZERO, Vector3.FORWARD, Vector3.DOWN, to, sec, true); var g := Person.grip(Vector3.ZERO, EAR_WAY.inverse() * Vector3(.15, .68, .72), EAR_WAY.inverse() * Vector3(1, 0, -.1)); g.origin = Vector3(0, -.012, .027) - g.basis * Vector3(.082, -.034, 0); _held[phone].grip = g
-func _put_back_phone() -> void: _take_phone(func(): return _phone_home, .7); await wait(.75); drop(phone); phone.global_transform = _phone_home; hands_down(.7)
+	hold(phone, false, Vector3.ZERO, Vector3.FORWARD, Vector3.DOWN, to, sec, true); var g := Person.grip(Vector3.ZERO, EAR_WAY.inverse() * Vector3(.02, .96, .28), EAR_WAY.inverse() * Vector3(1, 0, -.25)); g.origin = Vector3(0, -.012, .027) - g.basis * Vector3(.082, -.034, 0); _held[phone].grip = g; pell.nudge.R = Vector3(-.14, -.72, .68) * 1.6
+func _put_back_phone() -> void: _take_phone(func(): return _phone_home, .7); await wait(.75); drop(phone); pell.nudge.R = Vector3.ZERO; phone.global_transform = _phone_home; hands_down(.7)
 var _scr := false
 var _scr_t := 0.0
 func _scratches(on: bool) -> void:
@@ -450,14 +450,15 @@ func _scratches(on: bool) -> void:
 	if not on: hands_down(.5); var k: String = "curl_l" if _held.has(phone) else "curl_r"; tween(.4, func(v): pell.set(k, v), pell.get(k), .35)
 func _back_of_hers() -> Transform3D: var g := pell.global_transform; var y := .92 if not _low() else 1.075; return Person.grip(g * Vector3(.03, y, .30), g.basis * Vector3(-1, -.1, .15), g.basis * Vector3(0, -1, -.2))
 func _her_scratching(dt: float) -> void:
-	if not _scr: pell.across.L = move_toward(pell.across.L, 0.0, dt * 2.5); return
+	if not _scr: pell.across.L = move_toward(pell.across.L, 0.0, dt * 2.5); pell.nudge.L = Vector3.ZERO; return
 	_scr_t += dt; var up := pell.hand_r if _held.has(phone) else pell.hand_l
 	if _scr_t < .6: return
 	var b := up.basis.orthonormalized(); var s := 1.0 if _held.has(phone) else -1.0; var on := up.origin + b * Vector3(.055 + .018 * sin(_now * 15.0), .024, 0)             # on the back of the other one
 	var g := _grip(_held.has(phone), on, b * Vector3(-.3, -.35, s), b * Vector3(-.1, -1, -.2 * s)); g.origin += g.basis * Vector3(-.014, 0, 0)
-	if _held.has(phone):                                    # round the front of her, to the back of it
-		var B := pell.global_basis.orthonormalized(); g = _grip(true, up.origin + b * Vector3(.060 + .020 * sin(_now * 15.0), .020, 0), B * Vector3(-.10, .50, -.85), B * Vector3(1, .0, -.15))
-	if _held.has(phone): pell.across.L = move_toward(pell.across.L, 1.0, dt * 2.5); pell.hand_l = pell.hand_l.interpolate_with(g, 1.0 - exp(-dt * 14.0)); pell.curl_l = .8
+	if _held.has(phone):                                    # low across the front of her, to the arm that holds the telephone
+		var B := pell.global_basis.orthonormalized(); var at := up.origin.lerp(pell.global_transform * (pell.elbow_at.R as Vector3), .70 + .10 * sin(_now * 15.0)); var f := B * Vector3(-.95, .22, -.22)
+		g = _grip(true, at + B * Vector3(.02, .0, .050), f, B * Vector3(-.25, .0, -1.0)); pell.nudge.L = Vector3(.30, -.72, .62) * 1.2
+		pell.across.L = move_toward(pell.across.L, 1.0, dt * 2.5); pell.hand_l = pell.hand_l.interpolate_with(g, 1.0 - exp(-dt * 14.0)); pell.curl_l = .8
 	else: pell.hand_r = pell.hand_r.interpolate_with(g, 1.0 - exp(-dt * 14.0)); pell.curl_r = .8
 	if fmod(_scr_t, .42) < dt: Snd.play("h_scratch%d" % (randi() % 4), up.origin, -7.0, "World", .7, 1.05)
 

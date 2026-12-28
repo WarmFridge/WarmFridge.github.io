@@ -7,6 +7,7 @@ uniform vec2 cup = vec2(0.0);            // a black cup slid over it from the ou
 uniform float faint = 0.0;               // you have lost too much blood
 uniform float night = 0.0;               // behind the milk it is getting dark
 uniform vec4 glow = vec4(0.0);           // a little lamp held right up to it: where, how wide, how strong
+uniform vec3 him = vec3(0.0);            // through the milk he is only something darker that moves: where, how much of him
 uniform float flecks = 0.0;              // somebody's blood, much too near to be sharp
 uniform float lit = 1.0;                 // how light it is where you are
 uniform vec3 tint : source_color = vec3(0.92, 0.95, 0.90);
@@ -27,6 +28,7 @@ void fragment() {
 	// It comes out of the point like cream into coffee.
 	vec2 s = q - vec2(side * 0.10, -0.06); float turn = 1.4 * n(q * 1.6 + 3.0) + t * 0.10; s = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * s; float curl = n(s * 3.0 + vec2(t * 0.12, 0.0)) * 0.6 + n(s * 7.0 - vec2(0.0, t * 0.2)) * 0.4;
 	float full = smoothstep(0.0, 0.45, m * 2.3 - length(q - vec2(side * 0.10, -0.06)) - 0.55 * curl * (1.0 - 0.6 * m)); vec3 cream = mix(vec3(0.55, 0.53, 0.44), vec3(0.86, 0.85, 0.77), curl); 
+	if (him.z > 0.0) { vec2 b = q - him.xy + 0.05 * vec2(a - 0.5, curl - 0.5); float is = max(smoothstep(0.30, 0.06, length(b * vec2(1.0, 0.76))), smoothstep(0.62, 0.20, length((b + vec2(0.0, 0.62)) * vec2(0.74, 1.1)))); cream *= 1.0 - 0.72 * is * him.z; }
 	col = mix(col, cream * mix(0.42, 1.0, lit), full); al = mix(al, 0.985, full);
 	float dim = smoothstep(1.25 - 0.95 * faint, 1.85 - 1.05 * faint, length(q) + 0.10 * n(q * 2.0 + t * 0.2)) * min(faint * 3.0, 1.0); col = mix(col, vec3(0.006, 0.004, 0.005), dim / max(dim + al * (1.0 - dim), 0.001)); al = dim + al * (1.0 - dim);
 	if (night > 0.0 && r < 0.5) {            // it goes from the outside in, and it does not go evenly
