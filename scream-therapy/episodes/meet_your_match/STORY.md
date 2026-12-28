@@ -1,4 +1,4 @@
-# Meet Your Match (the dark, about six minutes, sitting up in bed)
+# Snuffed Out (the dark, about six minutes, sitting up in bed)
 
 A wet evening. You are in bed with the lamp on. Then the power goes. Ruth from across the road rings: it is only your house. Have you got a candle, dear? You light a candle, and stay in bed.
 

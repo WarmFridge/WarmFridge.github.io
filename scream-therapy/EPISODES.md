@@ -14,7 +14,7 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 | 8 | Birds | **Birds of a Feather...** Standing in for a scarecrow, arms out, in a field at dusk. Then a stone hut with two windows. See below. | No |
 | 9 | Trypophobia | **Hole in One.** The skin clinic, the room next to the eye clinic. A magnifier, tweezers, and your own hand. See below. | No |
 | 10 | Thalassophobia | **Out of Your Depth.** A rowing boat, a flat blue sea, and a friend on the radio. See below. | No |
-| 11 | Nyctophobia | **Meet Your Match.** The power is out. You have one candle, and you stay in bed. Every time the flame goes down something has moved. See below. | No |
+| 11 | Nyctophobia | **Snuffed Out.** The power is out. You have one candle, and you stay in bed. Every time the flame goes down something has moved. See below. | No |
 | 13 | Storms | **It Never Rains...** A thunderstorm, a flood and a hurricane, one growing out of the other. After 4, 9 and 11. See below. | Undecided |
 | 14 | Dolls | Asked for, no story picked yet. Several ideas go to the player to choose from first. After 13. | Undecided |
 | 12 | Being watched | **Make Yourself at Home.** See below. Last on purpose. | Yes |

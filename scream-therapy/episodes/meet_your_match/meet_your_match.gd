@@ -1,5 +1,5 @@
 extends Episode
-## MEET YOUR MATCH. Nyctophobia, about five and a half minutes, sitting up in your own bed.
+## SNUFFED OUT. Nyctophobia, about five and a half minutes, sitting up in your own bed.
 ##
 ## The power goes. Ruth from across the road says to light a candle and stay in bed. You have one candle and the last match, and you never leave the bed.
 ## Every time the flame nearly goes out, something is not where it was. It gets shorter all night. Then it goes out. And then somebody lights it again.

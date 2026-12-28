@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The surfaces in "Meet Your Match": an ordinary bedroom, lived in and looked after. Usage: python3 tools/build_dark_textures.py [bedpaper quilt drape walnut matchbox print carpet cellar_brick cellar_flags]"""
+"""The surfaces in "Snuffed Out": an ordinary bedroom, lived in and looked after. Usage: python3 tools/build_dark_textures.py [bedpaper quilt drape walnut matchbox print carpet cellar_brick cellar_flags]"""
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter

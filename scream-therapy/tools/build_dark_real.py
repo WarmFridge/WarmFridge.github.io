@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every sound in "Meet Your Match" that is not a voice: matches, rain, a wooden house at night, and somebody walking about in it.
+"""Every sound in "Snuffed Out" that is not a voice: matches, rain, a wooden house at night, and somebody walking about in it.
 Usage: python3 tools/build_dark_real.py [matches night stairs room him stir bed]"""
 import sys
 import numpy as np

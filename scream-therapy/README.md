@@ -11,7 +11,7 @@ You start in a room full of windows, one for each fear. They stay latched until 
 - **Birds of a Feather...** (ornithophobia, about nine minutes, standing up). A farmer needs somebody to be a scarecrow for an afternoon.
 - **The Eye of the Needle** (trypanophobia, about nine minutes, sitting down). The last appointment of the day. Just the one injection. Needles and blood, close up.
 - **Hole in One** (trypophobia, about six minutes, sitting down). The room next door. Something is the matter with the back of your hand. Holes, skin and blood, under a magnifier.
-- **Meet Your Match** (nyctophobia, about six minutes, sitting up in bed). The power is out. Light a candle, dear, and stay in bed.
+- **Snuffed Out** (nyctophobia, about six minutes, sitting up in bed). The power is out. Light a candle, dear, and stay in bed.
 
 ## Install
 

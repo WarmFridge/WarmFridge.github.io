@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Whoever is in the house ("Meet Your Match"), and the dressing gown he is in. Usage: python3 tools/build_dark_people.py [head hung stand sit lean]
+"""Whoever is in the house ("Snuffed Out"), and the dressing gown he is in. Usage: python3 tools/build_dark_people.py [head hung stand sit lean]
 He never moves while anybody can see him, so every pose is sculpted by itself: hung (nobody in it), stand, sit (on the end of the bed), lean (bent over you, with your candle).
 They face +z. The origin of hung and stand is on the floor, of sit where he sits. The hands are the game's own, put into the sleeves by episodes/meet_your_match/him.gd."""
 import sys

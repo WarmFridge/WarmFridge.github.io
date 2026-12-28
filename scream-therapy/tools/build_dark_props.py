@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The bedroom in "Meet Your Match": python3 tools/build_dark_props.py [room table box bed quilt shade]
+"""The bedroom in "Snuffed Out": python3 tools/build_dark_props.py [room table box bed quilt shade]
 You sit up in bed at the origin and look along -z at the chest of drawers, with the door on the right of it and the wardrobe on the left. The window is in the left wall, the bedside table on your right.
 Put in place by episodes/meet_your_match/. The wallpaper and the other surfaces come from tools/build_dark_textures.py."""
 import json, os, sys
