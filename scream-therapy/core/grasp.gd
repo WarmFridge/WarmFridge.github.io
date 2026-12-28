@@ -21,6 +21,7 @@ static func hold(kind: String, left: bool) -> Transform3D:
 		"clapper": return _lay(Basis(Vector3(0, s, 0), Vector3(-s, 0, 0), Vector3(0, 0, 1)), "clapper", Vector3(0, -.050, 0))                           # like a hammer: the boards past your thumb, and they open the way you swing
 		"torch": return _lay(Basis(Vector3(0, -s, 0), Vector3(0, 0, 1), Vector3(-s, 0, 0)), "torch", Vector3(0, 0, .032))                                 # the light past your thumb, the switch on top
 		"syringe": return _lay(Basis(Vector3(0, -s, 0), Vector3(0, 0, 1), Vector3(-s, 0, 0)), "syringe", Vector3(0, 0, .118))                             # the needle past your thumb
+		"candle": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "candle", Vector3(0, .075, 0))                              # upright in your fist, the flame past your thumb
 		"phone": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "phone", Vector3(0, 0, -.0318))                               # the ear end by your thumb, both cups looking out of the hand
 	return Transform3D(Basis.IDENTITY, BAR)
 static func _lay(b: Basis, kind: String, at: Vector3) -> Transform3D: return Transform3D(b, middle(STICKS[kind][0], STICKS[kind][1]) - b * at)
@@ -50,7 +51,7 @@ static func round_a(high: float, wide: float, corner: float) -> PackedVector3Arr
 static func middle(high: float, wide: float) -> Vector3: return Vector3(0, -.018 - high, -.095 + wide)
 
 ## The sticks there are: [half as high, half as wide, corner].
-const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007], "syringe": [.0078, .0078, .0078]}
+const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007], "syringe": [.0078, .0078, .0078], "candle": [.0122, .0122, .0122]}
 static func fingers(kind: String) -> PackedVector3Array: return SHAPE[kind] if SHAPE.has(kind) else round_a(STICKS[kind][0], STICKS[kind][1], STICKS[kind][2])
 
 ## So that it does not jump into your hand but settles there. Call taken() once, and then this on every frame.
@@ -64,6 +65,7 @@ static func sample(kind: String, at: Node3D) -> Node3D:
 	match kind:
 		"clapper": Build.box(n, Vector3(0, -.055, 0), Vector3(.028, .13, .018), m); Build.box(n, Vector3(0, -.19, 0), Vector3(.078, .14, .03), m)
 		"phone": Build.model(n, "handset", m)
+		"candle": Build.tube(n, Vector3(0, .0, 0), Vector3(0, .13, 0), .0118, m, 14); Build.tube(n, Vector3.ZERO, Vector3(0, .01, 0), .05, m, 20); Build.tube(n, Vector3(0, .13, 0), Vector3(0, .137, 0), .033, m, 20)
 		"torch": Build.model(n, "torch", m)
 		"plank", "flat plank": Build.box(n, Vector3.ZERO, Vector3(.40, .068, .040) if kind == "plank" else Vector3(.40, .040, .068), m)
 		"radio": m.albedo_color = Color(.12, .12, .12); Build.box(n, Vector3(0, .06, -.0165), Vector3(.062, .124, .032), m); Build.tube(n, Vector3(.020, .12, -.016), Vector3(.020, .215, -.016), .0060, m, 10)

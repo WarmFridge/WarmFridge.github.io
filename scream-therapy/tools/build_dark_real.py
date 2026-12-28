@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every sound in "Meet Your Match" that is not a voice: matches, rain, a wooden house at night, and somebody walking about in it.
-Usage: python3 tools/build_dark_real.py [matches night stairs room breaker him stir]"""
+Usage: python3 tools/build_dark_real.py [matches night stairs room him stir bed]"""
 import sys
 import numpy as np
 from real import *
@@ -42,25 +42,12 @@ def room():
     x = zeros(1.); add(x, cut(361154, .61, .28, .9), 0, 1.); add(x, cut(269379, 1.05, .24, .9), .05, .8); save('cord_pulled', x, 0.)
     x = zeros(.5); add(x, bp(cut(269379, 1.05, .24), 330, 3300), .02, 1.); save('extension', x, 0.); save('lamp_flick', cut(84526, 0, .15, 1.1, a=.0004), -4.)
 
-def breaker():
-    """The box in the basement: a big handle, china fuses, and what happens when it is made to hold."""
-    x = zeros(1.4); add(x, cut(128178, 3.87, .28, .70, a=.0008), .02, 1.); add(x, cut(249931, 1.51, .26, .62, a=.0008), 0, .8); add(x, cut(94131, .02, .5, .8, a=.002), .03, .35); add(x, low(82, .05), .02, .5); save('lever_up', wet(lp(x, 5200, 1), .7, .20), 0.)
-    x = zeros(1.4); add(x, cut(94131, .02, .5, .9, a=.002), 0, .6); add(x, cut(249931, .69, .16, .7, a=.0008), .10, .9); add(x, cut(249931, .69, .16, .85, a=.0008), .19, .45); add(x, low(95, .04), .10, .4); save('lever_falls', wet(lp(x, 5200, 1), .7, .20), 0.)
-    x = zeros(.7); add(x, cut(35837, 0., .36, .8, a=.004), 0, .8); add(x, cut(249931, .69, .12, 1.3, a=.0005), .20, .5); save('fuse_out', wet(x, .4, .10), 0.)
-    x = zeros(.8); add(x, cut(35837, 0., .30, .9, a=.004), 0, .6); add(x, cut(214192, .34, .20, .8, a=.0006), .20, .7); add(x, cut(249931, .69, .14, .95, a=.0005), .21, .8); save('fuse_in', wet(x, .4, .10), 0.)
-    x = zeros(.8); add(x, cut(214192, .74, .16, .75, a=.0008), 0, 1.); add(x, cut(249931, .69, .12, .6, a=.001), .004, .4); save('fuse_down', wet(x, .5, .14), 0.)
-    x = zeros(4.); add(x, cut(262510, .54, 3.0, .85, tidy=True, a=.01, d=.5), 0, .9); t = T(4.); add(x, (np.sin(2 * np.pi * 50 * t) + .7 * np.sin(2 * np.pi * 100 * t + 1) + .3 * np.sin(2 * np.pi * 200 * t) + .15 * np.sign(np.sin(2 * np.pi * 100 * t))) * .10 * np.minimum(t / .5, 1), 0, 1.); save('breaker_hum', x, -3.)
-    x = zeros(2.6); add(x, cut(171378, 13.0, 1.2, .8, a=.0004, d=.3), .0, .9); add(x, cut(396240, .12, 1.0, .75, a=.0004, d=.4), 0, 1.); add(x, cut(249931, 1.51, .26, .5, a=.0004), 0, 1.); add(x, low(58, .12, .6), 0, 1.); save('breaker_blows', wet(x, 1.1, .30, 3000), 3.)
-    x = zeros(3.); add(x, cut(262510, 8.78, .3, .9, a=.0006), 0, .5); add(x, cut(262510, .54, 2.2, 1., tidy=True, a=.02, d=.6), .05, .8); save('light_on', x, -3.)
-    x = zeros(3.6); add(x, cut(188204, 3.42, 1.9, .8, tidy=True, a=.03, d=.2), 0, 1.); add(x, cut(128178, 1.27, .24, .8, a=.001), 1.95, .5); save('chair_drawn', wet(x, .9, .24), 0.); x = zeros(2.4); add(x, cut(159645, .60, 1.2, .8, tidy=True, a=.03, d=.3), .1, .9); add(x, cut(188204, 20.26, .4, .85, tidy=True), 0, .5); save('chair_sat', wet(x, .8, .2), 0.)
-
 def him():
     for i, (a, d) in enumerate(((.97, .8), (4.95, .5), (5.53, .5), (2.11, .24))): x = zeros(1.1); add(x, cut(369835, a, d, .82, tidy=True, a=.006, d=.06), 0, 1.); add(x, cut(97167, 3.86, .5, .85, tidy=True, a=.05), 0, .18); save(f'sock{i}', wet(x, .3, .10), 0.)
     for i, (k, a, d) in enumerate(((97171, 4.05, 2.2), (97167, 3.86, 2.1))): save(f'robe{i}', cut(k, a, d, .85, tidy=True, a=.2, d=.4), -2.)
     x = zeros(2.6); add(x, cut(159645, .60, 1.36, .62, tidy=True, a=.05, d=.3), 0, .8); add(x, cut(159645, 4.2, 1.16, .55, tidy=True, a=.05, d=.3), .25, .5); add(x, cut(97171, 11.72, 1.6, .7, tidy=True, a=.1, d=.3), 0, .7); add(x, low(48, .20, .8), .05, .6); save('mattress', x, 0.)
     save('man_in', cut(394732, .3, 1.7, .72, tidy=True, a=.2, d=.3), 0.); save('man_out', cut(398944, .2, 1.45, .70, tidy=True, a=.1, d=.5), 0.)
     x = zeros(4.6); add(x, cut(202606, .5, 1.6, .9, tidy=True, a=.2, d=.3), 0, .7); add(x, cut(202606, 2.36, 2.2, .9, tidy=True, a=.2, d=.6), 2.0, 1.); save('man_line', bp(x, 330, 3300), 0.)
-    save('shush', cut(240381, .03, 1.1, .86, a=.05, d=.25), 0.)
 
 def stir():
     """Somebody is about. Everything called far_ comes through a floor or two; the rest is in the room with you."""
@@ -77,16 +64,20 @@ def stir():
     for i, (a, d) in enumerate(((.45, 2.05), (6.38, 2.25))): x = zeros(3.0); add(x, cut(369834, a, d, 1.02, tidy=True, a=.01, d=.1), 0, 1.); add(x, cut(97171, 4.05, 1.9, 1., tidy=True, a=.1, d=.4), 0, .3); save(f'scurry{i}', wet(x, .6, .18), 0.)
     for i, by in enumerate((.62, .50)): x = zeros(4.); add(x, cut(188204, 3.42, 1.9, by, tidy=True, a=.04, d=.3), 0, 1.); save(f'drags{i}', wet(lp(x, 4200, 1), .8, .22), 0.)
     for i, (k, a, d, by) in enumerate(((206153, .10, .24, .9), (206153, 1.16, .8, .9), (214192, .74, .16, .9), (235602, .70, .55, .85), (321479, .56, .42, .8))): x = zeros(1.6); add(x, cut(k, a, d, by, tidy=True, a=.002, d=.1), 0, 1.); save(f'small{i}', wet(x, .6, .18), -2.)
-    for i, q in enumerate(((.0, .34, .70), (.0, .20), (.0, .42, .60, .78))): x = zeros(1.9); [add(x, cut(421478, .055, .5, .62 + .03 * j, a=.0008, d=.25), t, .7 + .15 * j) for j, t in enumerate(q)]; save(f'pipe{i}', wet(lp(x, 3600, 1), .9, .26), -1.)            # knuckles along the pipe
     for i, (a, by) in enumerate(((1.36, .34), (1.60, .28))): x = zeros(2.6); y = lp(cut(189299, a, .55, by, a=.05, d=.2), 3400); add(x, y * np.interp(np.linspace(0, 1, len(y)), (0, .3, .75, 1), (.2, 1., .7, 0)), 0, 1.); save(f'bricks{i}', wet(x, .5, .16), -2.)                 # nails along the bricks
-    x = zeros(4.2); add(x, cut(367448, .48, 1.6, 1., a=.0006, d=.4), 0, 1.); add(x, cut(194682, .40, .75, .95, a=.001, d=.3), .16, .9); add(x, cut(407431, .0, .55, .9, a=.001, d=.2), .30, .7); add(x, cut(376463, 1.78, 1.5, 1., tidy=True, a=.02, d=.5), .75, .30); add(x, cut(365569, .70, .65, 1.35, a=.002, d=.2), .95, .30); save('jars_fall', wet(x, .7, .18), 2.)
-    for i, (k, a, d) in enumerate(((331927, .38, .22), (331927, .62, .14), (194698, 1.06, .14))): x = zeros(.7); add(x, cut(k, a, d, .8, a=.004, d=.06), 0, 1.); add(x, cut(376463, .54, .16, .9, a=.004), .05, .5); save(f'on_glass{i}', wet(x, .4, .12), -1.)
-    y = cut(235605, 1.25, 2.5, .62, tidy=True, a=.05, d=.05, lo=120); save('tin_roll_loop', ring(y, 2.6, .9), -4.); x = zeros(.7); add(x, cut(214192, .74, .16, .8, a=.0008), 0, .8); add(x, cut(235602, .70, .3, .7, a=.001, d=.1), 0, .7); save('tin_stops', wet(x, .5, .14), -3.)
-    d = 7.; x = zeros(d); add(x, cut(248258, .07, 1.05, .55, tidy=True, a=.02, d=.1), 0, .55)
-    for k, a, l, by, at, g in ((104003, .18, 1.3, .72, .62, 1.), (149899, .33, .95, .62, .64, 1.), (215473, .96, .55, .60, .70, .9), (50048, 2.42, 1.6, .80, .74, .9), (367448, .48, 1.6, .85, .80, .8), (380840, 5.36, 1.0, .9, 1.02, .6), (365569, .04, 1.3, .7, 1.25, .5), (215472, 2.40, .5, .7, 1.45, .5), (50048, 2.50, 1.3, 1.05, 1.75, .45), (365569, .70, .7, .9, 2.35, .35), (376463, 7.16, .9, .9, 2.0, .3)): add(x, cut(k, a, l, by, a=.001, d=.3), at, g)
-    for at, by, g in ((1.5, .60, .30), (2.4, .72, .24), (3.3, .55, .20)): add(x, cut(235605, .62, 3.1, by, tidy=True, a=.003, d=1.), at, g)
-    add(x, low(41, .30, 1.2), .64, .8); save('shelf_falls', wet(x, 1.1, .26), 4.)
+
+def bed():
+    """Somebody sits down on it, gets up from it, pushes from below. And the quilt."""
+    def springs(x, at, g, by): add(x, cut(10546, .0, .9, by, a=.002, d=.5, hi=2600), at, g); add(x, cut(159645, .60, 1.36, by * 1.1, tidy=True, a=.05, d=.3), at, g * .8)
+    x = zeros(3.0); add(x, lp(cut(405705, .0, .5, .62, a=.004, d=.25), 1600, 1), .05, .9); springs(x, .02, .55, .60); springs(x, .55, .28, .74); add(x, cut(97171, 11.72, 1.6, .8, tidy=True, a=.1, d=.3), 0, .45); add(x, low(46, .20, .8), .05, .5); save('bed_down', wet(x, .3, .08), 1.)
+    x = zeros(2.6); springs(x, .0, .45, .82); springs(x, .42, .22, .98); add(x, cut(97167, 3.86, 1.5, .9, tidy=True, a=.1, d=.4), .1, .35); add(x, cut(159645, 4.2, 1.16, .60, tidy=True, a=.05, d=.3), .3, .45); save('bed_up', wet(x, .3, .08), 0.)
+    for i, (by, g) in enumerate(((.70, .8), (.62, 1.), (.55, 1.))): x = zeros(1.6); add(x, lp(cut(405705, .0, .5, by, a=.002, d=.2), 1900, 1), 0, 1.); springs(x, .015, .5 * g, by + .12); add(x, low(52, .10, .5), 0, .5 * g); save(f'bed_bump{i}', wet(x, .3, .10), 1.)
+    for i, (a, d, by) in enumerate(((4.00, .75, .80), (4.85, .70, .85), (5.55, .80, .75))): x = zeros(1.3); add(x, cut(97171, a, d, by, tidy=True, a=.08, d=.2), 0, 1.); save(f'quilt_tug{i}', wet(x, .3, .08), -1.)
+    x = zeros(2.8); add(x, cut(97171, 4.00, 1.3, 1.15, tidy=True, a=.02, d=.2), 0, 1.); add(x, cut(97167, 3.86, 1.6, .95, tidy=True, a=.03, d=.3), .05, .9); add(x, cut(97171, 11.72, 1.5, .85, tidy=True, a=.04, d=.4), .55, 1.); add(x, lp(cut(405705, .0, .5, .5, a=.01, d=.3), 900, 1), .98, .7); add(x, low(44, .25, .9), .98, .4); save('quilt_off', wet(x, .5, .12), 3.)
+    x = zeros(3.0); add(x, cut(97167, 3.86, 2.0, .70, tidy=True, a=.3, d=.6), 0, .9); add(x, cut(97171, 11.72, 1.6, .62, tidy=True, a=.3, d=.6), .5, .8); save('quilt_up', wet(x, .3, .08), 0.)
+    # And there is a light again: a match, held right in front of your face.
+    x = zeros(3.4); add(x, cut(424383, 1.68, 1.6, .74, a=.0004, d=.5), 0, 1.); add(x, cut(189299, 1.36, 1.9, .80, a=.0004, d=.6), .0, .9); add(x, low(38, .55, 1.6), .015, 1.); add(x, low(57, .30, 1.1), .015, .6); add(x, lp(cut(405705, .0, .5, .45, a=.001, d=.3), 700, 1), .01, .8); add(x, cut(204531, 2.7, 1.2, .55, a=.05, d=.6), .25, .3); save('there_he_is', wet(x, 1.4, .20, 2600), 4.)
 
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('matches', 'night', 'stairs', 'room', 'breaker', 'him', 'stir'): globals()[f]()
+    for f in sys.argv[1:] or ('matches', 'night', 'stairs', 'room', 'him', 'stir', 'bed'): globals()[f]()
     credits()

@@ -18,6 +18,7 @@ var may := false                                 # nobody is on the move: the ne
 var want := false                                # it is dark and somebody ought to do something about it
 var brittle := false                             # the last one breaks
 var empty := false                               # nothing left in there
+var lost := false                                # it has gone to the floor with the quilt
 var held_up := false                             # no matches for the moment, your hands are wanted elsewhere
 var fire := 0.0                                  # how big the flame is, 0 for none
 var tip := Vector3(.02, 1.05, -.42)              # where it is
@@ -96,7 +97,7 @@ func ground(x: float, z: float) -> float:
 	var u := clampf((x - lap.x0) / lap.step, 0.0, lap.w - 1.001); var v := clampf((z - lap.z0) / lap.step, 0.0, lap.h - 1.001); var i := int(u); var j := int(v); var w := int(lap.w); var y: Array = lap.y
 	return lerpf(lerpf(y[j * w + i], y[j * w + i + 1], u - i), lerpf(y[(j + 1) * w + i], y[(j + 1) * w + i + 1], u - i), v - j)
 func _on_lap(at: Vector3) -> Transform3D:
-	var x := clampf(at.x, bench.position.x, bench.end.x) if bench.has_volume() else clampf(at.x, -.46, .40); var z := clampf(at.z, bench.position.z, bench.end.z) if bench.has_volume() else clampf(at.z, -.85, -.24); var y := ground(x, z); var n := Vector3(ground(x - .02, z) - ground(x + .02, z), .04, ground(x, z - .02) - ground(x, z + .02)).normalized()
+	var x := clampf(at.x, bench.position.x, bench.end.x) if bench.has_volume() else clampf(at.x, -.46, .40); var z := clampf(at.z, bench.position.z, bench.end.z) if bench.has_volume() else clampf(at.z, -.85, -.24); var y := ground(x, z); var n := Vector3(ground(x - .02, z) - ground(x + .02, z), .04, ground(x, z - .02) - ground(x, z + .02)); n = Vector3(n.x, 0, n.z).limit_length(.022) + Vector3(0, .04, 0); n = n.normalized()
 	var f := Vector3(sin(_yaw), 0, cos(_yaw)); f = (f - n * f.dot(n)).normalized(); return Transform3D(Basis(n.cross(f), n, f), Vector3(x, y, z) + n * .0085)
 
 # ---------------------------------------------------------------- the box
@@ -106,6 +107,8 @@ func _box_in(h: Hand) -> Transform3D:
 func take_box(h: Hand, given := false) -> void:
 	bh = h; _given = given; _lying = false; h.clasp = Grasp.round_a(BOX[0], BOX[1], BOX[2]); h.buzz(.4, .05); Snd.play("box_one" if empty else ("box_few" if few.visible else "box_up"), box, -4.0, "World", .6); _off = _box_in(h).affine_inverse() * box.global_transform.orthonormalized(); _near = -.2
 ## You have it with you, wherever you have got to.
+## What it was lying on has gone. Unless you have it in your hand, so has the box.
+func lose() -> void: lost = true; box.visible = bh != null
 func bring() -> void:
 	if bh: return
 	for h in [p.hands[0], p.hands[1]]: if h.seen and h != mh and not busy.call(h): take_box(h, true); return
@@ -118,8 +121,11 @@ func _box_now(dt: float) -> void:
 	if bh:
 		if not bh.seen and p.xr: return
 		if _given and bh.holding(): _given = false
-		if not _given and not sticky and not bh.holding(): drop_box(); return
+		if not _given and not sticky and not bh.holding():
+			drop_box(); if lost: Snd.play("box_one", box, -4.0, "World", .8); box.visible = false
+			return
 		_off = _off.interpolate_with(Transform3D.IDENTITY, 1.0 - exp(-dt * 13.0)); box.global_transform = _box_in(bh) * _off; return
+	if lost: return
 	if not _lying:
 		_drop_v.y -= 9.8 * dt; box.global_position += _drop_v * dt; var to := _on_lap(box.global_position); box.global_basis = Basis(box.global_basis.orthonormalized().get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), 1.0 - exp(-dt * 12.0)))
 		box.global_position.x = lerpf(box.global_position.x, to.origin.x, 1.0 - exp(-dt * 8.0)); box.global_position.z = lerpf(box.global_position.z, to.origin.z, 1.0 - exp(-dt * 8.0))
@@ -156,8 +162,8 @@ func _match_now(dt: float) -> void:
 	if _tip_was == Vector3.INF: _tip_was = top; _box_was = box.global_transform
 	var v := (top - _tip_was) / maxf(dt, .001); _wind = _wind.lerp(v, 1.0 - exp(-dt * 12.0))
 	if fire > 0.0:
-		tip = top; _shake = _shake + dt if v.length() > 2.3 else maxf(_shake - dt, 0.0)
-		if _shake > .10: _die("match_out"); let_go()
+		tip = top; _shake = _shake + dt if v.length() > 2.3 and _age * life > .9 else maxf(_shake - dt, 0.0)            # the stroke that lit it does not put it out again
+		if _shake > .16: _die("match_out"); let_go()
 	else: _stroke(top, dt)
 	_tip_was = top; _box_was = box.global_transform
 

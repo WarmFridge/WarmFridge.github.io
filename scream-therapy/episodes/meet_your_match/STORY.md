@@ -1,23 +1,23 @@
-# Meet Your Match (the dark, about six minutes, standing or sitting)
+# Meet Your Match (the dark, about six minutes, sitting up in bed)
 
-A wet evening. You are in bed with the lamp on. Then the power goes. Ruth from across the road rings: it is only your house. It'll be the breaker, down in the basement. Take some matches with you.
+A wet evening. You are in bed with the lamp on. Then the power goes. Ruth from across the road rings: it is only your house. Have you got a candle, dear? You light a candle, and stay in bed.
 
-**The rule:** he only moves while your match is out. Nobody says so. And neither do you: every time a match dies you feel your way on in the dark, and the next one shows you where you have got to.
+**The rule:** you never leave the bed. There is one candle, it gets shorter all night, and every time the flame nearly goes out something is not where it was. Nobody says so.
 
-**Matches.** Box in one hand, a match in the other, and strike it along the box. It burns for a quarter of a minute, down to your fingers. The box has got damp: while he is on the move the match only spits, and every spark shows you the place for an eye-blink, with him wherever he is at that moment. As soon as he stands still, the next stroke catches.
+**What you can do.** Strike the last match and hold it to the wick. Take the candle by its stick and hold it up to look round: the shadows go with it. Pick up the telephone. Take hold of the quilt and hang on to it. Everything else is done to you.
 
-**The breaker box.** A lid, a big handle, four fuses. One fuse is black. Pull it out, push a new one in, push the handle up. Whatever you have not managed by the time your match is out, he does for you in the dark. He is very helpful.
+**The noises.** You hear him from the moment the lamp goes out until the end, and always a little nearer: the yard, the kitchen, the stairs, the landing, the floor of your own room, under the bed, the bed. The candle does not stop him.
 
-**The noises.** You hear him from beginning to end, and only in the dark: a match stops him in the middle of a step. It starts with something in the yard that could be the wind, a pane of glass while Ruth is talking, a drawer in the kitchen. Then furniture and plates overhead, a hand along the bricks, socks on the stone. By the end it comes from all sides. The longer you leave it dark, the bolder he gets. What has broken is there by the next light: the jars on the bench and the floor, a tin that rolls up to your foot, the shelves flat on their face behind you.
+| | What happens |
+|---|---|
+| 1 | Your own bedroom. Rain, the clock. The dressing gown and the hat on the wardrobe look like a man, and are not. The lamp flickers twice, and the house runs down. |
+| 2 | In the dark the telephone rings: Ruth. She stays on the line until you have a light. She thought she saw somebody go round the back. It will only be the breaker, says Walter, and that keeps till morning. |
+| 3 | Drawers downstairs. The telephone again. You pick it up, and somebody downstairs has picked it up as well. "It's all right, Ruth. I'm home now." |
+| 4 | Eight steps up the stairs. The board on the landing. Nothing, for a while. The knob turns, the door comes open a hand's width, and the draught gets to the candle first. By the light that comes back there are four fingers round the edge of the door. They go one after the other. |
+| 5 | The flame goes down four times. The dressing gown has turned round. The hook is empty, and the clock has stopped. He is standing in the corner with his face to the wall. He is not there any more, and the door is shut. The key turns, on the inside. |
+| 6 | Under the bed. Something pushes up between your knees. Two hands come over the end of the bed and pull at the quilt, a little at a time. Hang on to it if you like. Then it goes all at once, and there you are in your pyjamas. |
+| 7 | Ruth again. Walter says you live on your own. The mattress gives: he is sitting on the end of your bed with his back to you. "He says, who was that I was talking to?" His head begins to turn, and that was the end of the candle. |
+| 8 | The dark. The bed comes up again. Socks, past the strip of light from the street. Something is taken from your bedside table. Somebody's matchbox rattles. Two of them only spit, and each time he is nearer. "Here. Let me." |
+| 9 | And there is a light again. He holds your candle under his face, a hand's breadth from yours, and he is very pleased to see you. "There you are. Shh. Go back to sleep." He blows it out. |
 
-| | In the dark | By the light |
-|---|---|---|
-| 1 | The house runs down. Rain, the clock. | Your bedroom. The dressing gown and the hat on the wardrobe look like a man, and are not. The telephone rings: Ruth. She thought she saw somebody go round the back. |
-| 2 | Your own feet on the landing. The basement door. | The top of the basement stairs. A draught comes up them and takes the match. |
-| 3 | Eight steps down. You stop. Then there is one more step, and a shuffle. | The breaker box. The handle will not stay up, and one of the fuses is black. |
-| 4 | The telephone on the basement wall. You pick it up, and somebody upstairs has picked it up as well. "It's all right, Ruth. I'm home now." Feet overhead, the door, "Only me!", the stairs. | Between the ceiling and the stairs: a pair of wet socks, and the hem of the dressing gown that was hanging on your wardrobe. You pull the black fuse out. The tin with the spare ones is empty. |
-| 5 | Down the rest of the stairs. The jars on the shelf come down. Glass under a sock. Then right up to you. "You'll be wanting one of these." Something is put down. A chair is moved. | There is a new fuse on the shelf, next to your matches. He sits on a chair in the middle of the basement, with his back to you. A tin comes rolling out of the dark, slower and slower, and stops at your foot. |
-| 6 | Ruth again. Walter says you live on your own. Who was that she was talking to? "Shh", at your other ear. The line goes dead. | He is looking round the corner of the wall, an arm's length away. Push the handle up. It holds, it hums, and it blows. |
-| 7 | One blue flash, with his hand on the handle. Feet, something heavy being dragged, and then a whole set of shelves comes down behind you. The last match breaks. The box is empty. Somebody else's box rattles. "Here. Let me." | His match, his face, a hand's breadth away and very pleased to see you. He blows it out. "There you are." The handle goes up, and stays up. |
-
-**The end:** Ruth's window, on the other side of the wet street. The lights in your house come on, one after the other, and a man in a dressing gown is standing in your bedroom window. "There, you see, Walter? The lights are back on. Oh, and look, he's waving. Wave back."
+**The end:** the quilt comes up to your chin again. The mattress gives, on your left. "Move over."

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Whoever is in the house ("Meet Your Match"), and the dressing gown he is in. Usage: python3 tools/build_dark_people.py [head hung stand sit reach wave]
-He never moves while anybody can see him, so every pose is sculpted by itself: hung (nobody in it), stand, sit (on a chair, his back to you), reach (holding a match out to you), wave.
+"""Whoever is in the house ("Meet Your Match"), and the dressing gown he is in. Usage: python3 tools/build_dark_people.py [head hung stand sit lean]
+He never moves while anybody can see him, so every pose is sculpted by itself: hung (nobody in it), stand, sit (on the end of the bed), lean (bent over you, with your candle).
 They face +z. The origin of hung and stand is on the floor, of sit where he sits. The hands are the game's own, put into the sleeves by episodes/meet_your_match/him.gd."""
 import sys
 import numpy as np
@@ -15,7 +15,7 @@ def smiling(p):
     x, y, z = p[..., 0], p[..., 1], p[..., 2]; w = np.exp(-((y - MOUTH) / .030) ** 2) * step(.015, .060, z); q = p.copy(); q[..., 0] = x / (1 + .36 * w); q[..., 1] = y - 11.5 * np.minimum(x * x, .0021) * w; return q
 def grin(q): h = .0066 * clamp(1 - (q[..., 0] / .0262) ** 2, 0, 1) ** .7; return np.maximum(np.abs(q[..., 1] - MOUTH - .0004) - h, .066 - q[..., 2])
 def him_sdf(p):
-    a = abx(p); q = smiling(p); d = face_sdf(q); d = smin(d, ellipsoid(a, (.0455, -.0270, .0700), (.0190, .0135, .0150)), .012); d = smin(d, ellipsoid(a, (.0480, -.0750, .0350), (.0200, .0290, .0300)), .020); d = smax(d, -grin(q), .0016)
+    a = abx(p); q = smiling(p); d = smin(face_sdf(q, cords=False), ellipsoid(p, (0, -.1340, .0160), (.0100, .0150, .0130)), .016); d = smin(d, ellipsoid(a, (.0455, -.0270, .0700), (.0190, .0135, .0150)), .012); d = smin(d, ellipsoid(a, (.0480, -.0750, .0350), (.0200, .0290, .0300)), .020); d = smax(d, -grin(q), .0016)
     d = d + .0030 * bump(line(a, (.0205, -.0270, .0985), (.0400, -.0440, .0810)), .0030) + .0024 * bump(line(a, (.0400, -.0440, .0810), (.0420, -.0700, .0720)), .0030); d = smin(d, dome(p), .012); return smin(d, ear(a), .006)
 def him_teeth(p): return teeth_sdf(smiling(p))
 def sides_sdf(p):
@@ -50,13 +50,22 @@ def head():
 # ---------------------------------------------------------------- the dressing gown: wool, dark red, corded round every edge, and too good for a stranger
 def seg(p, a, b): a, b = np.asarray(a, float), np.asarray(b, float); u = b - a; L = np.linalg.norm(u); u = u / L; r = p - a; h = clamp(r @ u, 0, L); return r - h[..., None] * u, h, L, u
 def rx(p, a): c, s = np.cos(a), np.sin(a); return np.stack([p[..., 0], c * p[..., 1] - s * p[..., 2], s * p[..., 1] + c * p[..., 2]], -1)
+HIP, BENT = .78, .32
+def bent(a, y, z):
+    """Where a point of somebody upright gets to when he bends over by a."""
+    R = BENT / a; t = y - HIP - BENT; c, s = np.cos(a), np.sin(a); return HIP + R * s + t * c - z * s, R * (1 - c) + t * s + z * c
+def elbow(S_, W_, pole, l1=.281, l2=.237):
+    S_, W_ = V(*S_), V(*W_); d = W_ - S_; L = min(np.linalg.norm(d), (l1 + l2) * .995); u = d / np.linalg.norm(d); x = (l1 * l1 - l2 * l2 + L * L) / (2 * L); q = V(*pole); q = q - u * (q @ u); q /= np.linalg.norm(q); return tuple(S_ + u * x + q * np.sqrt(max(l1 * l1 - x * x, 0)))
 WAIST = 1.045; OPEN = ((1.05, 1.20, 1.36, 1.49), (.006, .026, .050, .066)); WIDE = ((1.05, 1.16, 1.32, 1.46, 1.52), (.016, .044, .064, .060, .050))
 FULL = ((.30, .60, .86, 1.045, 1.12, 1.30, 1.405, 1.455, 1.50), (.248, .226, .206, .176, .190, .212, .196, .125, .078), (.176, .156, .136, .116, .124, .130, .110, .086, .072))
 FLAT = ((.30, .60, .86, 1.045, 1.12, 1.30, 1.405, 1.455, 1.50), (.232, .214, .196, .184, .186, .186, .168, .100, .040), (.068, .062, .056, .050, .052, .056, .050, .042, .030))
 class Gown:
     """arms: shoulder, elbow, wrist for each. knees: where the lap goes, if he sits. bend: how far he leans, from the hips. The trunk is worked out in the frame of someone who stands."""
-    def __init__(s, arms, prof=FULL, knees=None, bend=0., slump=0., ymin=.30, body=True): s.arms, s.prof, s.knees, s.bend, s.slump, s.ymin, s.body = [[V(*j) for j in a] for a in arms], prof, knees, bend, slump, ymin, body
+    def __init__(s, arms, prof=FULL, knees=None, bend=0., slump=0., ymin=.30, body=True, lean=0.): s.lean = lean; s.arms, s.prof, s.knees, s.bend, s.slump, s.ymin, s.body = [[V(*j) for j in a] for a in arms], prof, knees, bend, slump, ymin, body
     def up(s, p):
+        if s.lean:                                                                                        # bent over from the hips: straight, then a piece of a circle, then straight again
+            y, z = p[..., 1], p[..., 2]; R = BENT / s.lean; a = np.arctan2(y - HIP, R - z); c, sn = np.cos(s.lean), np.sin(s.lean); ey, ez = HIP + R * sn, R * (1 - c); on = (a > 0) & (a < s.lean) & (z < R); over = ~on & ((y - ey) * c + (z - ez) * sn > 0) & (y > HIP); q = p.copy()
+            q[..., 1] = np.where(on, HIP + a * R, np.where(over, HIP + BENT + (y - ey) * c + (z - ez) * sn, y)); q[..., 2] = np.where(on, R - np.hypot(y - HIP, R - z), np.where(over, (z - ez) * c - (y - ey) * sn, z)); return q
         if s.knees is None: return p
         q = rx(p, -s.bend); h = clamp(q[..., 1] / .55, 0, 1.4); q = q.copy(); q[..., 2] = q[..., 2] - s.slump * (h * h - .25 * h); q[..., 1] = q[..., 1] + FOOT; return q
     def trunk(s, q, plain=False):
@@ -148,13 +157,12 @@ HANG = Gown([((.150, 1.415, .0), (.196, 1.120, .010), (.206, .840, .012)), ((-.1
 SIT = Gown([((.196, .465, .030), (.262, .200, .090), (.150, .175, .315)), ((-.196, .465, .030), (-.262, .200, .090), (-.150, .175, .315))], knees=(.135, .075, .47), slump=.075, bend=.06)
 def stand(): gown('him_stand', STAND, (-.40, -.005, -.24), (.40, 1.54, .26), 11000)
 def sit(): gown('him_sit', SIT, (-.42, -.52, -.26), (.42, .62, .64), 10000)
-REACH = Gown([REST[0], ((-.196, 1.405, -.012), (-.268, 1.150, .060), (-.120, 1.235, .335))])
-WAVE = Gown([REST[0], ((-.196, 1.405, -.012), (-.400, 1.250, .085), (-.350, 1.500, .185))])
-def reach(): gown('him_reach', REACH, (-.40, -.005, -.24), (.40, 1.54, .46), 11500)
-def wave(): gown('him_wave', WAVE, (-.52, -.005, -.24), (.40, 1.60, .30), 8000)
+LEAN = 1.0; _y, _z = bent(LEAN, 1.405, -.012); _S = [(.196, _y, _z), (-.196, _y, _z)]; _W = [(.130, 1.010, .600), (-.165, 1.075, .640)]          # his left with the candle, his right with the match: the same as in episodes/meet_your_match/him.gd
+BEND = Gown([(_S[0], elbow(_S[0], _W[0], (.75, -.6, -.35)), _W[0]), (_S[1], elbow(_S[1], _W[1], (-.8, -.5, -.3)), _W[1])], lean=LEAN)
+def lean(): gown('him_lean', BEND, (-.44, -.005, -.28), (.44, 1.40, .72), 11500, size=2048)
 def hung():
     hat = lambda p: grown(hat_sdf)(rx(p - V(0, 1.600, -.010), -.62)); bar = lambda p: np.minimum(smin(capsule(abx(p), (0, 1.462, .0), (.155, 1.420, .0), .0085), capsule(p, (0, 1.46, 0), (0, 1.52, 0), .003), .004), np.abs(np.hypot(np.hypot(p[..., 0], p[..., 1] - 1.545) - .024, p[..., 2])) - .0022)
     gown('him_hung', HANG, (-.32, .27, -.13), (.32, 1.54, .16), 7500, more=((2, hat, (-.23, 1.44, -.26), (.23, 1.84, .24), .0034, 3200), (3, bar, (-.17, 1.40, -.02), (.17, 1.59, .02), .0022, 700)))
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['head', 'hung', 'stand', 'sit', 'reach', 'wave']: globals()[k]()
+    for k in sys.argv[1:] or ['head', 'hung', 'stand', 'sit', 'lean']: globals()[k]()

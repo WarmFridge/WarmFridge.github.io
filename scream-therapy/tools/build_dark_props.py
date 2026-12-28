@@ -157,12 +157,12 @@ def table():
         for x in (-.075, .075):
             for z in (-.052, .052): k.rod((x, -.004, z), (x, .002, z), .008, 'gap', 9)
     with k.node('handset'), k.at(T(*at['handset'])): receiver(k, 'bake', 'gap')
-    with k.node('stick'), k.at(T(*at['stick'])):                                                             # an enamel chamberstick with a ring to carry it by
-        k.lathe([(.0, .0060), (.034, .0060), (.050, .0100), (.0610, .0190), (.0625, .0190), (.0615, .0165), (.050, .0050), (.036, .0), (.0, .0)], 'enamel', 34, 50); k.lathe([(.0125, .030), (.0145, .031), (.0145, .012), (.018, .0065)], 'enamel', 22, 50); k.tube([V(.069 + .0135 * np.cos(q), .016 + .0135 * np.sin(q), 0) for q in np.arange(16) / 16 * tau], .0026, 'enamel', 8, closed=True)
-    with k.node('wax'), k.at(T(*at['wax'])):                                                                 # an inch of candle: the flame stands on (0, .0545, 0)
-        g = np.random.RandomState(3); k.lathe([(.0, .0405), (.0060, .0400), (.0095, .0420), (.0110, .0440), (.0118, .0425), (.0118, .020)], 'wax', 22, 60, wob=lambda p: p + V(0, .0016, 0) * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 2 + 1)[:, None] * step(.039, .042, p[:, 1])[:, None])
-        for q, l in ((.4, .016), (2.0, .024), (3.4, .012), (5.0, .020)): k.tube([V(.0118 * np.cos(q), .0425, .0118 * np.sin(q)), V(.0128 * np.cos(q), .0425 - l * .6, .0128 * np.sin(q)), V(.0130 * np.cos(q), .0425 - l, .0130 * np.sin(q))], [.0016, .0018, .0028], 'wax', 7)
-        k.lathe([(.0125, .0110), (.0230, .0080), (.0250, .0065)], 'wax', 18, 60, wob=lambda p: p * (1 + .18 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 3))[:, None] * V(1, 0, 1) + p * V(0, 1, 0)); k.tube([V(0, .040, 0), V(.0004, .046, .0003), V(.0014, .0510, .0008)], [.0009, .0009, .0007], 'gap', 5)
+    with k.node('stick'), k.at(T(*at['stick'])):                                                             # brass, for your fist: the candle stands at (0, .150, 0)
+        k.lathe([(.0, .0045), (.0400, .0030), (.0405, .0), (.0480, .0), (.0500, .0030), (.0490, .0070), (.0420, .0095), (.0380, .0140), (.0350, .0150), (.0240, .0190), (.0150, .0265), (.0120, .0330), (.0150, .0370), (.0165, .0400), (.0150, .0430), (.0112, .0470), (.0108, .0560), (.0118, .0760), (.0126, .0930), (.0118, .1060), (.0104, .1130), (.0140, .1170), (.0150, .1195), (.0135, .1220), (.0160, .1260), (.0240, .1300), (.0320, .1330), (.0332, .1350), (.0320, .1362), (.0190, .1345), (.0158, .1360), (.0154, .1490), (.0166, .1515), (.0150, .1530), (.0134, .1520), (.0134, .1360)][::-1], 'brass', 40, 50)
+    with k.node('wax'), k.at(T(*at['wax'])):                                                                 # the last of it: the rest is put in between by night.gdshader. The flame stands on (0, .0365, 0)
+        k.lathe([(.0, .0205), (.0060, .0200), (.0095, .0220), (.0112, .0242), (.0122, .0225), (.0122, .014), (.0122, .010), (.0122, .006), (.0122, .0), (.0122, -.012)], 'wax', 24, 60, wob=lambda p: p + V(0, .0016, 0) * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 2 + 1)[:, None] * step(.019, .022, p[:, 1])[:, None])
+        for q, l, w_ in ((.4, .012, 1.), (1.3, .021, .8), (2.0, .019, 1.2), (3.4, .009, .9), (4.3, .022, .7), (5.0, .017, 1.1)): k.tube([V(rr * np.cos(q + .1 * np.sin(j)), .0232 - l * j / 6, rr * np.sin(q + .1 * np.sin(j))) for j, rr in enumerate((.0110, .0124, .0127, .0128, .0129, .0130, .0130))], [.0014 * w_, .0017 * w_, .0016 * w_, .0017 * w_, .0020 * w_, .0030 * w_, .0022 * w_], 'wax', 8)
+        k.tube([V(0, .020, 0), V(.0004, .027, .0003), V(.0014, .0330, .0008)], [.0009, .0009, .0007], 'gap', 5)
     with k.node('clock'), k.at(T(*at['clock'])):                                                             # its face is put in by the script, at (0, .066, .0225)
         with k.at(T(0, .066, 0) @ R('x', np.pi / 2)): k.lathe([(.0480, .0225), (.0530, .0245), (.0565, .0235), (.0580, .0190), (.0580, -.014), (.0540, -.020), (.0, -.022)], 'green', 40, 45); k.lathe([(.0475, .0205), (.0480, .0232), (.0505, .0250)][::-1], 'chrome', 40, 45)
         for x in (-1, 1): k.rod((x * .034, .022, .0), (x * .043, .0, .002), .0045, 'chrome', 9, .001, .0055)
@@ -171,8 +171,8 @@ def table():
     def numbers(im, d_):
         W, H_ = im.size; d_.rectangle((0, 0, W, H_), fill=(212, 204, 176))
         for i, t in enumerate('1234567890'): d_.text((W / 2 + W * .318 * np.cos(np.radians(62 + 30 * i)), H_ / 2 - H_ * .318 * np.sin(np.radians(62 + 30 * i))), t, fill=(26, 24, 22), font=letters(38, True, 'Sans'), anchor='mm')
-    ena = enamel((.215, .330, .400), .45); k.bake('dark_table', 1024, dict(walnut=walnut(), burr=walnut((.300, .165, .085), .30), bake=bakelite(), gap=flat((.010, .009, .008), .8, 0, .3), chrome=plated(.35), numbers=image((300, 300, numbers), .5, .3), card=image((80, 80, lambda im, d_: (d_.rectangle((0, 0, 80, 80), fill=(214, 206, 180)), [d_.text((40, 28 + 24 * i), t, fill=(40, 34, 28), font=letters(17, True, 'Sans'), anchor='mm') for i, t in enumerate(('HILL', '274'))])), .4, .4),
-        glaze=china((.165, .250, .225), .7), shade=shade_stuff(), braid=cloth((.50, .36, .20), 1400.), bulb=china((.80, .78, .70), .1), enamel=ena, wax=wax(), green=paint((.110, .175, .150), .35, (.45, .42, .36), .2, .30, .1, .8), pages=cloth((.66, .60, .46), 2600.), cover=cloth((.150, .165, .240), 900.), cover2=cloth((.260, .075, .060), 900.), ribbon=flat((.42, .10, .08), .6)), 44, .006, .10, away=1., loose=tuple(at))
+    k.bake('dark_table', 1024, dict(walnut=walnut(), burr=walnut((.300, .165, .085), .30), bake=bakelite(), gap=flat((.010, .009, .008), .8, 0, .3), chrome=plated(.35), numbers=image((300, 300, numbers), .5, .3), card=image((80, 80, lambda im, d_: (d_.rectangle((0, 0, 80, 80), fill=(214, 206, 180)), [d_.text((40, 28 + 24 * i), t, fill=(40, 34, 28), font=letters(17, True, 'Sans'), anchor='mm') for i, t in enumerate(('HILL', '274'))])), .4, .4),
+        glaze=china((.165, .250, .225), .7), shade=shade_stuff(), braid=cloth((.50, .36, .20), 1400.), bulb=china((.80, .78, .70), .1), wax=wax(), green=paint((.110, .175, .150), .35, (.45, .42, .36), .2, .30, .1, .8), pages=cloth((.66, .60, .46), 2600.), cover=cloth((.150, .165, .240), 900.), cover2=cloth((.260, .075, .060), 900.), ribbon=flat((.42, .10, .08), .6)), 44, .006, .10, away=1., loose=tuple(at))
 
 def box():
     """The matchbox, 56 x 15 x 37 mm, label up, and what is in it. A match by itself is made by episodes/meet_your_match/matches.gd."""
@@ -192,6 +192,7 @@ def box():
 # ---------------------------------------------------------------- the bed, with you in it: a quilt over your legs and up to your chest, two pillows, a sheet
 from sculpt import mesh_region, orient, ellipsoid, capsule, smin, smax, length
 import sculpt
+def bump(d, w): return np.exp(-(d / w) ** 2)
 HIPS, KNEES, FEET = (.105, .600, -.02), (.125, .655, -.52), (.120, .600, -1.00)
 def under_(p):
     """What the quilt lies on."""
@@ -206,26 +207,64 @@ def sheet_(p):
     """Its white edge, turned back over the quilt."""
     x, y, z = p[..., 0], p[..., 1], p[..., 2]; u = under_(p) - .047 - .007 * np.sin(x * 26 + 4 * noise(p * 6)) - .010 * (fbm(p * 8, 3) - .4); band = np.maximum(.885 + .010 * np.sin(x * 13) - y, y - .995) * step(.30, .22, np.abs(x)) + (1 - step(.30, .22, np.abs(x))) * np.maximum(-.10 + .015 * np.sin(x * 9) - z, z - .085); return smax(smax(np.abs(u) - .0045, band, .004), z - .085, .004)
 def base_(p):
-    x0, x1, z0, z1, top = BED; mx, hw = (x0 + x1) / 2, (x1 - x0) / 2; d = smax(smax(np.abs(p[..., 0] - mx) - hw + .008, np.abs(p[..., 1] - top + .10) - .10 + .004, .035), np.maximum(z0 + .008 - p[..., 2], p[..., 2] - z1), .03); return d + .004 * np.sin(p[..., 0] * 40 + 5 * noise(p * 6)) * step(.45, .5, p[..., 1]) * (fbm(p * 5, 2))
+    """The mattress, with a sheet on it that has been lain on."""
+    x, z = p[..., 0], p[..., 2]; x0, x1, z0, z1, top = BED; mx, hw = (x0 + x1) / 2, (x1 - x0) / 2; d = smax(smax(np.abs(x - mx) - hw + .008, np.abs(p[..., 1] - top + .10) - .10 + .004, .035), np.maximum(z0 + .008 - z, z - z1), .03)
+    near = np.exp(-((np.abs(x) - .12) / .16) ** 2) * step(-1.35, -1.0, z); a = np.arctan2(z + .05, x); r = np.hypot(x, z + .05); on = step(.47, .51, p[..., 1])
+    return d + on * (.0050 * np.sin(z * 34 + 3 * np.abs(x) * 9 + 6 * noise(p * 5)) * near + .0055 * np.sin(a * 13 + 4 * noise(p * 4)) * np.exp(-((r - .34) / .22) ** 2) + .010 * (fbm(p * 4.5, 3) - .45)) + .004 * np.sin(x * 40 + 5 * noise(p * 6)) * (1 - on) * fbm(p * 5, 2)
 def pillow_(p):
     out = 9.
     for cx, cy, cz, a, t in ((-.36, .74, .165, -.20, .1), (.17, .75, .170, -.18, -.08)):
         q = p - V(cx, cy, cz); c, s = np.cos(a), np.sin(a); q = np.stack([q[..., 0] + t * q[..., 1], c * q[..., 1] - s * q[..., 2], s * q[..., 1] + c * q[..., 2]], -1); u, v = q[..., 0] / .315, q[..., 1] / .215; e = np.maximum(np.abs(u), np.abs(v)); th = .085 * np.sqrt(np.maximum(1 - u ** 4, 0) * np.maximum(1 - v ** 4, 0) + .0005); w = np.abs(q[..., 2]) - th * .85 - .010 * (fbm(q * 9 + cx, 3) - .4) - .005 * np.sin(np.arctan2(u, v) * 11 + 4 * noise(q * 7)) * step(.45, .95, e); out = np.minimum(out, smax(w * .8, (e - 1) * .215, .010))
     return out
-def bed():
-    sh = []; hide = lambda p: ellipsoid(p, (0, .72, .03), (.15, .23, .09))
-    for k, F_, a, b, s_, m in ((0, quilt_, (-.84, .19, -1.92), (.64, 1.03, .11), .0085, 17000), (1, sheet_, (-.80, .50, -.16), (.60, 1.03, .11), .0050, 5200), (2, base_, (-.75, .28, -1.84), (.55, .56, .29), .010, 900), (3, pillow_, (-.72, .48, .02), (.52, 1.02, .32), .0062, 4200)): v, t = mesh_region(F_, a, b, s_, m); t, nn = orient(F_, v, t); sh.append((k, F_, v, t, nn))
+# you, in pyjamas, for when there is no quilt any more. Nobody has a head down there: that is yours
+CUFF = -.935; BUTTONS = (.955, .865, .775, .685)
+def legs_(p):
+    q = p.copy(); q[..., 0] = np.abs(q[..., 0]); z = p[..., 2]; d = smin(capsule(q, HIPS, KNEES, .092, .068), capsule(q, KNEES, (.120, .592, -.96), .066, .054), .045); d = smin(d, ellipsoid(p, (0, .60, -.01), (.190, .095, .125)), .06)
+    sd = np.sign(p[..., 0]); th = np.arctan2(q[..., 0] - .118, p[..., 1] - .60); kn = np.exp(-((z + .52) / .09) ** 2); hip = np.exp(-((z + .10) / .10) ** 2); ank = step(-.76, -.92, z)
+    d = d + .0068 * np.sin(z * 62 + 1.6 * th * sd + 5 * noise(p * 8)) * kn + .0072 * np.sin(z * 44 + 2.6 * th + 4 * noise(p * 7)) * hip + .0050 * np.sin(z * 78 + 2 * th + 6 * noise(p * 9)) * ank + .0060 * np.sin(th * 3 + z * 13 + 4 * noise(p * 5)) * (1 - kn) + .006 * (fbm(p * 10, 3) - .45) - .0035 * bump(z - CUFF - .022, .0022)
+    return smax(d, CUFF - z, .004)
+def feet_(p):
+    """Bed socks, with the toes up."""
+    q = p.copy(); sd = np.sign(q[..., 0]); q[..., 0] = np.abs(q[..., 0]); a = q - V(.120, .575, -1.052); c, s = np.cos(.30), np.sin(.30); a = np.stack([c * a[..., 0] - s * a[..., 1], s * a[..., 0] + c * a[..., 1], a[..., 2]], -1); l = np.stack([a[..., 0], a[..., 2] + .042, a[..., 1]], -1)
+    c, s = np.cos(-.30), np.sin(-.30); l = np.stack([l[..., 0], c * l[..., 1] - s * l[..., 2], s * l[..., 1] + c * l[..., 2]], -1)
+    d = smin(ellipsoid(l, (.004, .038, .072), (.0440, .0390, .0960)), ellipsoid(l, (0, .046, -.010), (.0360, .0440, .0420)), .02); d = smin(d, capsule(l, (0, .05, -.012), (0, .20, -.020), .040), .022); d = d + .0022 * np.sin(l[..., 1] * 190 + 5 * noise(l * 26)) * bump(l[..., 2] - .020, .030) + .004 * (fbm(l * 24, 3) - .45); return smax(d, p[..., 2] + .90, .004)
+def jacket_(p):
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]; q = p.copy(); q[..., 0] = np.abs(x); d = smin(ellipsoid(p, (0, .66, -.01), (.200, .19, .128)), ellipsoid(p, (0, .82, .055), (.190, .165, .100)), .06); d = smin(d, smin(capsule(q, HIPS, KNEES, .099, .075), ellipsoid(p, (0, .60, -.01), (.198, .103, .133)), .05), .045); d = smin(d, capsule(q, (.10, .965, .095), (.165, .930, .110), .062), .05)
+    a = np.arctan2(x, .25 - z); d = d + .0072 * np.sin(y * 52 + 5 * np.abs(x) * 6 + 5 * noise(p * 7)) * np.exp(-((y - .72) / .07) ** 2) + .0050 * np.sin(a * 16 + 3 * noise(p * 6) + y * 6) + .010 * (fbm(p * 9, 3) - .45)
+    front = step(.10, .04, z); d = d - .0022 * step(.0170, .0150, np.abs(x - .006)) * front + .0016 * bump(np.abs(x - .006) - .0125, .0012) * front; px = np.maximum(np.abs(x + .098) - .040, np.abs(y - .862) - .046); d = d - (.0024 * step(.0012, -.0012, px) - .0014 * bump(px + .004, .0012)) * front
+    for b in BUTTONS: d = d - .0020 * step(.0072, .0060, np.hypot(x - .006, y - b)) * front
+    hem = z + .185 + .012 * np.sin(x * 14 + 1) + .25 * np.maximum(np.abs(x) - .15, 0); d = smax(d, -hem, .004); return smax(d, y - 1.000, .012)
+def paint_cloth():
     A = pic('quilt_a')
-    def fine(p, k): return (noise(p * 340) - .5) * .0006 + (fbm(p * 26, 3) - .5) * (.0030 if k == 0 else .0022) + (0 if k else .0010 * np.sin(p[..., 0] * 700) * np.sin(p[..., 2] * 700) * .3)
-    def paint(p, n, ao, cav, s):
-        c = np.zeros((len(p), 3)); x, y, z = p.T; k = s == 0; out = np.abs(x + .10) - .60; u = x + np.sign(x + .10) * np.where(out > -.01, np.maximum(.55 - y, 0), 0); u = np.where((z < -1.79), x, u); front = step(.10, .02, z) * 0; xx, yy = ((u * .92) % 1.) * A.shape[1] - .5, ((z + np.maximum(y - .62, 0)) % 1.) * A.shape[0] - .5
-        C = np.stack([map_coordinates(A[..., q], [yy, xx], order=1, mode='wrap') for q in range(3)], -1); c[k] = C[k]; c[s == 1] = V(.74, .73, .68); c[s == 2] = V(.62, .60, .53); c[s == 3] = V(.70, .69, .64) * (1 - .10 * (np.sin(x[s == 3] * 230) > .6))[:, None]; st = (s == 1) & (np.abs(np.where(np.abs(x) < .25, y - .905, z + .085)) < .0016); c[st] *= .70
-        c = c * (.86 + .22 * fbm(p * 24, 3))[:, None]; return c * (.34 + .66 * np.maximum(ao, 0) ** .9)[:, None] * clamp(.72 + .30 * cav, .5, 1.1)[:, None], np.full(len(p), .95), np.zeros(len(p))
-    sculpt.bake('dark_bed', sh, 2048, paint, fine, ao_scale=2.2, detail=1.0)
-    # how high it is, for whatever is dropped on it
-    X, Z = np.meshgrid(np.arange(-.80, .605, .04), np.arange(-1.84, .121, .04)); H = np.zeros(X.shape)
-    for y in np.arange(.30, 1.03, .004): q = np.stack([X, np.full(X.shape, y), Z], -1); H = np.where(np.minimum(quilt_(q), sheet_(q)) < 0, y, H)
-    json.dump(dict(x0=-.80, z0=-1.84, step=.04, w=X.shape[1], h=X.shape[0], y=[round(float(v), 3) for v in H.ravel()]), open(os.path.join(OUT, '..', 'episodes', 'meet_your_match', 'lap.json'), 'w'))
+    def fine(p, k): return (noise(p * 340) - .5) * .0006 + (fbm(p * 26, 3) - .5) * (.0030 if k == 0 else .0022) + (.0010 * np.sin(p[..., 0] * 700) * np.sin(p[..., 2] * 700) * .3 if k in (1, 2, 3) else 0) + (.0011 * np.abs(np.sin(p[..., 0] * 520)) if k == 6 else 0)
+    def paint(ids):
+        def f(p, n, ao, cav, s):
+            s = ids[s]; c = np.zeros((len(p), 3)); x, y, z = p.T; k = s == 0; out = np.abs(x + .10) - .60; u = x + np.sign(x + .10) * np.where(out > -.01, np.maximum(.55 - y, 0), 0); u = np.where((z < -1.79), x, u); xx, yy = ((u * .92) % 1.) * A.shape[1] - .5, ((z + np.maximum(y - .62, 0)) % 1.) * A.shape[0] - .5
+            C = np.stack([map_coordinates(A[..., q], [yy, xx], order=1, mode='wrap') for q in range(3)], -1); c[k] = C[k]; c[s == 1] = V(.74, .73, .68); c[s == 2] = V(.62, .60, .53); c[s == 3] = V(.70, .69, .64) * (1 - .10 * (np.sin(x[s == 3] * 230) > .6))[:, None]; st = (s == 1) & (np.abs(np.where(np.abs(x) < .25, y - .905, z + .085)) < .0016); c[st] *= .70
+            # striped flannel, with a dark cord down the front
+            for i in (4, 5):
+                k = s == i; X = np.abs(x[k]); w = np.arctan2(X - .119, y[k] - .590) * .072 if i == 4 else (lambda q: np.arctan2(x[k], .060 - z[k]) * .165 * (1 - q) + x[k] * q)(step(-.09, -.17, z[k])); t = (w + 2.) % .0230; a = np.tile(V(.52, .56, .60), (k.sum(), 1)); a = mix(a, [.105, .150, .245], step(.0010, .0, np.abs(t - .0075) - .0036)); a = mix(a, [.400, .110, .090], step(.0008, .0, np.abs(t - .0175) - .0008)); c[k] = a * (.84 + .3 * fbm(p[k] * 60, 3))[:, None]
+            k = s == 5; P = p[k]; a = c[k]; pf = P[:, 2] < .08; px = np.maximum(np.abs(P[:, 0] + .098) - .040, np.abs(P[:, 1] - .862) - .046); cord = np.maximum(bump(np.abs(P[:, 0] - .006) - .0160, .0014), np.maximum(bump(px, .0016), bump(P[:, 1] - .895, .0014) * (px < 0))) * pf; a = mix(a, [.090, .110, .190], cord)
+            for b in BUTTONS: r = np.hypot(P[:, 0] - .006, P[:, 1] - b); a = mix(a, V(.70, .67, .58) * (1 - .6 * step(.0011, .0007, np.abs(r - .0018)))[:, None], step(.0070, .0062, r) * pf)
+            c[k] = a; k = s == 6; c[k] = V(.30, .27, .22) * (.62 + .42 * np.abs(np.sin(x[k] * 520)) + .2 * noise(p[k] * 420))[:, None]
+            c = c * (.86 + .22 * fbm(p * 24, 3))[:, None]; return c * (.34 + .66 * np.maximum(ao, 0) ** .9)[:, None] * clamp(.72 + .30 * cav, .5, 1.1)[:, None], np.full(len(p), .95), np.zeros(len(p))
+        return f
+    return fine, paint
+def made_of(name, parts):
+    sh = []
+    for k, F_, a, b, s_, m in parts: v, t = mesh_region(F_, a, b, s_, m); t, nn = orient(F_, v, t); sh.append((k, F_, v, t, nn))
+    fine, paint = paint_cloth(); sculpt.bake(name, sh, 2048, paint(np.array([q[0] for q in sh])), fine, ao_scale=2.2, detail=1.0)
+def bed():
+    made_of('dark_bed', ((2, base_, (-.75, .28, -1.84), (.55, .56, .29), .0075, 5200), (3, pillow_, (-.72, .48, .02), (.52, 1.02, .32), .0062, 4200), (4, legs_, (-.25, .47, -.97), (.25, .74, .14), .0048, 7000), (5, jacket_, (-.27, .48, -.24), (.27, 1.02, .20), .0048, 6000), (6, feet_, (-.24, .48, -1.14), (.24, .74, -.88), .0040, 3000)))
+def quilt():
+    """It is in one piece, so that somebody can pull it off you: episodes/meet_your_match/quilt.gdshader."""
+    made_of('dark_quilt', ((0, quilt_, (-.84, .19, -1.92), (.64, 1.03, .11), .0085, 17000), (1, sheet_, (-.80, .50, -.16), (.60, 1.03, .11), .0050, 5200)))
+    # how high it is, for whatever is dropped on it, and how high you are, for the quilt when it is on the move
+    X, Z = np.meshgrid(np.arange(-.80, .605, .04), np.arange(-1.84, .121, .04)); H = np.zeros(X.shape); U = np.full(X.shape, .52)
+    for y in np.arange(.30, 1.03, .004): q = np.stack([X, np.full(X.shape, y), Z], -1); H = np.where(np.minimum(quilt_(q), sheet_(q)) < 0, y, H); U = np.where(under_(q) < 0, np.maximum(U, y), U)
+    from scipy.ndimage import maximum_filter, gaussian_filter as soft
+    O = np.maximum(soft(maximum_filter(U, 5), 1.3), U)                                                      # and pulled tight across
+    json.dump(dict(x0=-.80, z0=-1.84, step=.04, w=X.shape[1], h=X.shape[0], y=[round(float(v), 3) for v in H.ravel()], under=[round(float(v), 3) for v in U.ravel()], over=[round(float(v), 3) for v in O.ravel()]), open(os.path.join(OUT, '..', 'episodes', 'meet_your_match', 'lap.json'), 'w'))
 
 # ---------------------------------------------------------------- the shade in the corners, as in the clinics
 SPAN = 10.
