@@ -86,6 +86,7 @@ func run() -> void:
 
 var _begin := func() -> void: pass
 
+var _wounds := [preload("res://core/hand_hurt.gdshader"), preload("res://art/hurt_a.png"), preload("res://art/hurt_b.png"), preload("res://art/spat.png")]      # for the nail, so that nothing has to be fetched then
 func _build() -> void:
 	var we := WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; we.environment = env; add_child(we)
 	add_child(house); house.setup(); add_child(flood); flood.setup(house); add_child(twist); twist.setup(house); add_child(breaks); breaks.setup(house); add_child(hail); hail.setup(flood); add_child(pull); house.parts.peg.reparent(self); pull.setup(house, house.parts.peg)

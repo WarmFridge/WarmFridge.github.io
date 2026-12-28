@@ -15,7 +15,7 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 | 9 | Trypophobia | **Hole in One.** The skin clinic, the room next to the eye clinic. A magnifier, tweezers, and your own hand. See below. | No |
 | 10 | Thalassophobia | **Out of Your Depth.** A rowing boat, a flat blue sea, and a friend on the radio. See below. | No |
 | 11 | Nyctophobia | **Snuffed Out.** The power is out. You have one candle, and you stay in bed. Every time the flame goes down something has moved. See below. | No |
-| 13 | Storms | **It Never Rains...** A thunderstorm, a flood and a hurricane, one growing out of the other. After 4, 9 and 11. See below. | Undecided |
+| 13 | Storms | **It Never Rains...** A thunderstorm, hail, a flood and a twister, from the basement you were told to go to. See below. | No |
 | 14 | Dolls | Asked for, no story picked yet. Several ideas go to the player to choose from first. After 13. | Undecided |
 | 12 | Being watched | **Make Yourself at Home.** See below. Last on purpose. | Yes |
 
@@ -37,14 +37,14 @@ Finished so far: numbers 1, 2, 4, 6, 8, 9 and 10. Next is 11.
 
 **11, the dark.** What people fear about the dark is lying in bed in it and not knowing what is in the room. So that is the whole episode: your own bed, one candle, and a friendly neighbour on the telephone who thinks she saw somebody go round the back. You never leave the bed. You can pick the candle up and look round with it, and hang on to your quilt. Every time the flame nearly goes out, something is not where it was. You hear him the whole way through, a little nearer all the time: the yard, the kitchen, the stairs, the door, under the bed. Then the candle goes out, and then somebody lights it again. Everything in order in [its story](episodes/meet_your_match/STORY.md).
 
-**13, storms.** What sets this fear off, from what is written about it, and what it means for the episode:
+**13, storms.** Cartoons on a sunny afternoon, a power cut, and a machine on the television that says to go to the basement. Then thunder, hail, a flood and a twister, and a calm in the middle, and nobody will say which is next. Everything in order in [its story](episodes/it_never_rains/STORY.md). What sets this fear off, from what is written about it, and what became of it:
 
-- It starts before the storm. People dread the forecast, watch weather reports and check the sky over and over. So the first minutes are a clear evening and a forecast that keeps getting worse, and you can go and check it.
-- Not knowing is the worst of it. Being unable to bear uncertainty predicts fear of storms. So thunder never comes when you have worked out that it will, and nobody can say when it ends.
-- Thunder and lightning are the core of it, and it is worse alone. Company goes away early: a voice on the phone that is cut off.
-- People hide under the bed, in a cupboard, in the bathroom, and cover their ears. So hiding is something you do with your hands, covering your ears really makes it quieter, and then water comes in where you are hiding.
+- It starts before the storm. People dread the forecast, watch weather reports and check the sky over and over. So it starts with a television, a window and a remote control, and later there is a radio you have to wind yourself.
+- Not knowing is the worst of it. Being unable to bear uncertainty predicts fear of storms. So thunder never comes when you have worked out that it will, and every warning is only ever "replaced".
+- Thunder and lightning are the core of it, and it is worse alone. Nobody is there. Even the voice is a machine.
+- People hide under the bed, in a cupboard, in the bathroom, and cover their ears. So covering your ears really makes it quieter, and the place you were told to hide in is the one that fills with water.
 - Helplessness and a pounding heart are what people report most. In a hurricane: the roar, the walls being hit, water rising indoors, and the calm eye that is not the end.
 
 None of the studies found ranks the triggers. Read: Cleveland Clinic and Wikipedia on astraphobia; summaries only of the Storm Fear Questionnaire study, the study of uncertainty and storm fear (shareok.org/handle/11244/335615) and the severe weather phobia surveys.
 
-**The menu** is a round room with a window for each fear. The first time, all of them are latched, and there is a clipboard with a pen: it says what you are about to do and who should not, and nothing opens until you have signed your name with your own hand. Then something copies your signature underneath, as a witness. You see something true through each one, never what is going to happen. The ones that are not ready are shuttered. When you open one, a little of it comes in: cold air and dust from the bricked-up one, sea water and two fish, a gust of rain, cockroaches, feathers and two crows, a steel dish and all the needles that were in it, seven lit matches, one after the other. Then the light goes.
+**The menu** is a round room with a window for each fear. The first time, all of them are latched, and there is a clipboard with a pen: it says what you are about to do and who should not, and nothing opens until you have signed your name with your own hand. Then something copies your signature underneath, as a witness. You see something true through each one, never what is going to happen. The ones that are not ready are shuttered. When you open one, a little of it comes in: cold air and dust from the bricked-up one, sea water and two fish, a gust of rain, cockroaches, feathers and two crows, a steel dish and all the needles that were in it, seven lit matches one after the other, and hail from a sunny field. Then the light goes. Being watched has no window for now: there are twelve, and the storm took the last one.

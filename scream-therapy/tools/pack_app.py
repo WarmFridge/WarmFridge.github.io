@@ -18,8 +18,8 @@ def thrifty(name, d):
     """The same picture in the same format, with blocks that repeat each other where nobody can tell. See tools/thrift.py."""
     import numpy as np, thrift
     form = struct.unpack('<I', d[48:52])[0]; x = np.frombuffer(d[52:], np.uint8); near = CLOSE.match(name) is not None
-    if form == 35: y = thrift.astc(x, 26. if near else 60., 2048)[0]
-    elif form == 28: y = thrift.eac(x, 24. if near else 48., 4096)[0]
+    if form == 35: y = thrift.astc(x, 45. if near else 90., 2048)[0]
+    elif form == 28: y = thrift.eac(x, 48. if near else 80., 4096)[0]
     else: return d
     return d[:52] + y.tobytes()
 def squeeze(name):
