@@ -84,7 +84,8 @@ func place(eye: Vector3, gaze: Vector3, crown: Vector3) -> void:
 func slide_by(v: Vector3) -> void: global_position += v; _eye += v; limits.position += v
 func eye() -> Vector3: return cam.global_position
 func lids(v: float) -> void: _lids.set_shader_parameter("open", clampf(v, 0.0, 1.0))
-func dark(v: float) -> void: _lids.set_shader_parameter("dark", clampf(v, 0.0, 1.0))
+var darkness := 0.0
+func dark(v: float) -> void: darkness = clampf(v, 0.0, 1.0); _lids.set_shader_parameter("dark", darkness)
 ## Take the sight of one eye away (0 left, 1 right), or give both back.
 var _lost := Vector2.ZERO
 func lose_eye(i: int, sec: float) -> void: _lids.set_shader_parameter("one_view", not xr); create_tween().tween_method(func(v): _lost[i] = v; _lids.set_shader_parameter("lost", _lost), 0.0, 1.0, sec)

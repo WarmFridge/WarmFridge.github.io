@@ -145,7 +145,7 @@ func _leave() -> void:
 func _end(sec: float) -> void:
 	if episode == null: return
 	var e := episode; episode = null
-	p.tween_dark(0.0, 1.0, minf(sec, .35)); p.pulse = 0.0; p.breathing = false
+	p.tween_dark(p.darkness, 1.0, minf(sec, .35)); p.pulse = 0.0; p.breathing = false
 	Snd.stop_all(sec); Needs.fetch("menu")
 	await get_tree().create_timer(sec + .4).timeout
 	for h in p.hands: h.reset()
