@@ -2,7 +2,7 @@ class_name Hail
 extends MultiMeshInstance3D
 ## Hailstones that come in through the window, bounce about and lie there.
 
-const COUNT := 70
+const COUNT := 200                       # as many as come in: none of them goes away while you look at it
 var rate := 0.0                          # a second
 var flood: Flood
 var _p := PackedVector3Array()
@@ -23,12 +23,13 @@ func update(dt: float) -> void:
 	if _still <= 0.0 and flood.level < 0.0 or _p[0].y < -4.0 and rate <= 0.0: return
 	for i in COUNT:
 		var q := _p[i]; if q.y < -4.0: continue
-		var v := _v[i]; var r := _s[i] * .5; v.y -= 9.8 * dt; q += v * dt; var low := .0; if q.x > 1.16 and q.z > -2.46 and q.z < -1.12: low = .93
+		var v := _v[i]; if v.length_squared() < 1e-5 and flood.puddle <= 5.0: continue              # it lies there
+		var r := _s[i] * .5; v.y -= 9.8 * dt; q += v * dt; var low := .0; if q.x > 1.16 and q.z > -2.46 and q.z < -1.12: low = .93
 		elif q.x > .54 and q.x < 1.02 and q.z > -.66 and q.z < -.16: low = .92
 		var w := flood.height(Vector2(q.x, q.z)) - r * .6 if flood.puddle > 5.0 else -1.0
 		if q.y < low + r and v.y < 0.0:
 			if v.y < -1.6 and randf() < .35: _which = (_which + 1 + randi() % 5) % 6; Snd.play("st_stone%d" % _which, q, -14.0 + minf(-v.y, 5.0), "World", 1.0, randf_range(.88, 1.14))
-			q.y = low + r; v = Vector3(v.x * .72, -v.y * .42, v.z * .72); if absf(v.y) < .3: v = Vector3(v.x * exp(-dt * 4.0), 0, v.z * exp(-dt * 4.0))
+			q.y = low + r; v = Vector3(v.x * .72, -v.y * .42, v.z * .72); if absf(v.y) < .3: v = Vector3(v.x * exp(-dt * 4.0), 0, v.z * exp(-dt * 4.0)); if v.length_squared() < 4e-4: v = Vector3.ZERO
 		if q.y < w: q.y = lerpf(q.y, w, 1.0 - exp(-dt * 8.0)); v = Vector3(v.x * .96, 0, v.z * .96)
 		if q.x < -2.36: q.x = -2.36; v.x = -v.x * .4
 		if q.z > 1.46: q.z = 1.46; v.z = -v.z * .4

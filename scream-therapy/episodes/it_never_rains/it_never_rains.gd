@@ -156,7 +156,7 @@ func _jars(much: float) -> void:
 
 # ---------------------------------------------------------------- the living room
 func _den(i: int) -> void:
-	_loop("st_cartoon_loop", house.DEN * StormHouse.SCREEN, -7.0, .3); _film = 0.0; _loop("st_fan_loop", house.DEN * Vector3(0, 2.1, -1.4), -10.0); _loop("fridge_loop", house.DEN * Vector3(-3.7, .8, -1.3), -8.0); _loop("st_yard_loop", house.DEN * Vector3(1.5, 1.4, -3.4), -9.0)
+	_loop("st_cartoon_loop", house.DEN * StormHouse.SCREEN, -7.0, .3); _film = 0.0; _loop("st_fan_loop", house.DEN * Vector3(0, 2.1, -1.4), -10.0); _loop("fridge_loop", house.DEN * Vector3(-3.7, .8, -1.3), -14.0); _loop("st_yard_loop", house.DEN * Vector3(1.5, 1.4, -3.4), -9.0)
 	p.tween_dark(1.0, 0.0, 2.2); await wait(20.0 if i == 0 else 2.0)
 	tween(9.0, func(u: float): gloom = .42 * u); _to("st_yard_loop", -60.0, 9.0); await wait(7.0); Snd.play("gust0", house.DEN * Vector3(1.5, 1.4, -3.6), -15.0, "World", 2.0); await wait(5.5)
 	for q in [[.35, .10], [1.0, .55], [.15, .14], [1.0, .30], [.5, .10], [1.0, 1.1]]: power = q[0]; torn = (1.0 - q[0]) * .9; if q[0] < 1.0: Snd.play("tube_tick", house.DEN * StormHouse.SCREEN, -8.0)
