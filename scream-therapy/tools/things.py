@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Things you see from close by: what hard.py makes of bevelled parts, with what use and bad weather do to it.
 Shop is a Kit that can print on what it makes. Boards that broke, sheets with a thickness, turned legs, cloth in folds, leaves, nails. Wood with rings and knots, cardboard, bark, plastic, the line the water left."""
-import json, os, sys
+import json, os, struct, sys, zlib
 import numpy as np
+from numba import njit
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from hard import *
 from hard import OUT, _grime, _o
@@ -64,7 +65,7 @@ class Shop(Kit):
     def shares(s, top=30):
         """Who takes up the texture, and who the triangles."""
         L = {}; [L.__setitem__(q, L.get(q, 0) + np.linalg.norm(np.cross(p['v'][p['t'][:, 1]] - p['v'][p['t'][:, 0]], p['v'][p['t'][:, 2]] - p['v'][p['t'][:, 0]]), axis=1).sum() / 2 * p['den'] ** 2) for p in s.parts for q in [(p['node'], p['mat'].split('~')[0])]]; a = sum(L.values()); N = {}; [N.__setitem__((p['node'], p['mat'].split('~')[0]), N.get((p['node'], p['mat'].split('~')[0]), 0) + len(p['t'])) for p in s.parts]; print('triangles, before the hidden ones go:', sum(N.values()), '  '.join(f'{n}/{m} {t}' for (n, m), t in sorted(N.items(), key=lambda q: -q[1])[:top])); print('  '.join(f'{n}/{m} {100 * x / a:.1f}%' for (n, m), x in sorted(L.items(), key=lambda q: -q[1])[:top]), f'of {a:.2f}')
-    def bake(s, name, size=1024, mats=None, *a, fine_n=3, **k):
+    def bake(s, name, size=1024, mats=None, *a, fine_n=2, **k):
         if 'SHARES' in os.environ: s.shares(); return
         import xatlas
         s.parts = chop(s.parts); was, xatlas.Atlas = xatlas.Atlas, _Tight
@@ -86,12 +87,39 @@ class _Tight:
             if a.atlas_count == 1 and v > best: s.a, best = a, v
         print('sheet', s.a.width, 'by', s.a.height, s.a.chart_count, 'charts', f'filled {s.a.utilization:.2f}', f'{1000 / best:.2f} mm a texel, before what is finer or coarser')
 
-def pack(name, n=3):
-    """The last bits of a texture are noise that nobody sees, not even the graphics chip: without them the files are little more than half as big. The third number of a normal map is not used at all."""
-    for k, st in (('a', 2), ('n', n), ('r', 4)):
-        f = os.path.join(OUT, f'{name}_{k}.png'); A = np.asarray(Image.open(f)).astype(int); A = clamp(np.round((A - 128) / st) * st + 128 if k == 'n' else np.round(A / st) * st, 0, 255).astype(np.uint8)
-        if k == 'n': A[..., 2] = 255
-        Image.fromarray(A).save(f, optimize=True)
+def slim(name):
+    """The same model in little more than half the space: which way a corner looks and where it is on the texture need no more than 16 bits."""
+    f = os.path.join(OUT, name + '.glb'); b = open(f, 'rb').read(); L = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + L]); d = b[28 + L:]; out, views = b'', []; want = {}
+    if 'extensionsUsed' in j: return
+    for m in j['meshes']:
+        for p in m['primitives']: want.update({p['attributes'][k]: k for k in p['attributes']})
+    for i, a in enumerate(j['accessors']):
+        v = j['bufferViews'][a['bufferView']]; c = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4)[a['type']]; k = want.get(i); o = v.get('byteOffset', 0) + a.get('byteOffset', 0); new = dict(buffer=0, target=v['target'])
+        if a['componentType'] != 5126 or k == 'POSITION': raw = d[o:o + a['count'] * c * {5126: 4, 5125: 4, 5123: 2}[a['componentType']]]
+        else:
+            q = np.frombuffer(d, '<f4', a['count'] * c, o).reshape(-1, c); t, code, top = dict(NORMAL=('<i2', 5122, 32767), TANGENT=('i1', 5120, 127), TEXCOORD_0=('<u2', 5123, 65535))[k]; q = np.round(np.clip(q, 0 if t == '<u2' else -1, 1) * top).astype(t); q = np.c_[q, np.zeros(len(q), t)] if c == 3 else q; raw = np.ascontiguousarray(q).tobytes(); a.update(componentType=code, normalized=True); new.update(byteStride=q.shape[1] * q.itemsize) if c == 3 else None
+        raw += b'\0' * (-len(raw) % 4); a.pop('byteOffset', None); a['bufferView'] = len(views); views.append({**new, 'byteOffset': len(out), 'byteLength': len(raw)}); out += raw
+    j['bufferViews'] = views; j['buffers'] = [dict(byteLength=len(out))]; j['extensionsUsed'] = ['KHR_mesh_quantization']; js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
+    with open(f, 'wb') as h: h.write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(out)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(out), b'BIN\0') + out)
+@njit(cache=False)
+def near(A, T):
+    """Every number is what its neighbours foretell, or a whole number of steps beside that, and never more than T off. What is left over packs very small."""
+    H, W, C = A.shape; O = np.zeros((H, W, C), np.uint8); R = np.zeros((H, W, C), np.uint8)
+    for y in range(H):
+        for x in range(W):
+            for c in range(C):
+                a = int(O[y, x - 1, c]) if x else 0; b = int(O[y - 1, x, c]) if y else 0; e = int(O[y - 1, x - 1, c]) if x and y else 0; p = a + b - e; pa, pb, pc = abs(p - a), abs(p - b), abs(p - e); q = a if pa <= pb and pa <= pc else (b if pb <= pc else e)
+                s = 2 * T[c] + 1; d = int(A[y, x, c]) - q; k = (abs(d) + T[c]) // s; v = min(max(q + (k * s if d > 0 else -k * s), 0), 255); O[y, x, c] = v; R[y, x, c] = (v - q) & 255
+    return R
+def pack(name, n=2):
+    """The last bits of a texture are noise that nobody sees, not even the graphics chip: without them the files are half as big. The third number of a normal map is not used at all."""
+    for k, st in (('a', 1), ('n', n), ('r', 4)):
+        f = os.path.join(OUT, f'{name}_{k}.png'); A = np.asarray(Image.open(f).convert('RGB')).copy(); T = [st] * 3
+        if k == 'n': A[..., 2] = 255; T[2] = 0
+        R = near(A, np.array(T)); H, W, C = R.shape; B = np.full((H, W * C + 1), 4, np.uint8); B[:, 1:] = R.reshape(H, -1); z = min(((lambda c: c.compress(B.tobytes()) + c.flush())(zlib.compressobj(9, 8, 15, 9, s)) for s in (0, 1)), key=len)
+        part = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+        with open(f, 'wb') as h: h.write(b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 2, 0, 0, 0)) + part(b'IDAT', z) + part(b'IEND', b''))
+    slim(name)
 
 # ---------------------------------------------------------------- shapes
 def board(k, L, w, t, mat, raw, ends=(.05, .05), split=(.35, .10), n=9, m=7, seed=0, bow=.006, b=.003):
