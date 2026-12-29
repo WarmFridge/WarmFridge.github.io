@@ -13,8 +13,10 @@ static func fetch(which: String) -> void:
 ## Returns when all of it is in. The picture goes on meanwhile.
 static func ready(tree: SceneTree) -> void:
 	var paced := DisplayServer.get_name() != "headless"          # tests without a screen run faster than the clock: there it just waits
+	var far := []; var done := 0; Loading.at = maxf(Loading.at, .02)
 	for f in _asked:
-		while paced and ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await tree.process_frame
+		while paced and ResourceLoader.load_threaded_get_status(f, far) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await tree.process_frame
+		done += 1; Loading.at = Loading.FILES * done / _asked.size()
 		var r := ResourceLoader.load_threaded_get(f); if r: _kept.append(r)
 	_asked.clear()
 

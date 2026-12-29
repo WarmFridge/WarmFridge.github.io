@@ -238,11 +238,17 @@ def _small(a): a = np.asarray(a); n = a.shape[0] // 2; return a.reshape(n, 2, n,
 
 def _seen(sc, p, eyes):
     """For each triangle: can it be seen from outside at all, and can one of the eyes see it?"""
-    t = p['T']; n = len(t); out, near = np.zeros(n, bool), np.zeros(n, bool); f32 = lambda q: np.ascontiguousarray(q, np.float32); W = np.array([(1/3, 1/3, 1/3), (.86, .07, .07), (.07, .86, .07), (.07, .07, .86), (.48, .48, .04), (.04, .48, .48), (.48, .04, .48)])
+    few = np.array([(1/3, 1/3, 1/3), (.86, .07, .07), (.07, .86, .07), (.07, .07, .86), (.48, .48, .04), (.04, .48, .48), (.48, .04, .48)]); out, near = _peek(sc, p, eyes, few, np.arange(len(p['T'])), 48)
+    # a big one may show only a narrow strip between two other things (the front of a chest behind its drawers): look at it in many more places before it goes
+    A = p['V'][p['T']]; big = np.linalg.norm(A - np.roll(A, 1, 1), axis=2).max(1) > .12; left = np.flatnonzero(big & ~(out & near))
+    if len(left): m = 16; many = np.array([(i + 1/3, j + 1/3, m - i - j - 2/3) for i in range(m) for j in range(m - i)]) / m; o, e = _peek(sc, p, eyes, many, left, 20); out[left] |= o; near[left] |= e
+    return out, near
+def _peek(sc, p, eyes, W, which, rays):
+    t = p['T'][which]; n = len(t); out, near = np.zeros(n, bool), np.zeros(n, bool); f32 = lambda q: np.ascontiguousarray(q, np.float32)
     for x in p['xf']:
         v = put(x, p['V']); A = v[t]; N = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * np.sign(np.linalg.det(x[:3, :3])); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-14)[:, None]; P = np.einsum('ki,nij->nkj', W, A).reshape(-1, 3) + np.repeat(N, len(W), 0) * 1.5e-3; M = np.repeat(N, len(W), 0); X = np.cross(M, np.where(np.abs(M[:, :1]) < .8, V(1, 0, 0), V(0, 1, 0))); X /= np.linalg.norm(X, axis=1)[:, None]; Y = np.cross(M, X); ph = np.random.RandomState(2).rand(len(P)) * 6.283
         go = lambda O, D, L: np.asarray(sc.run(f32(O), f32(D), dists=np.full(len(O), L, np.float32), query='DISTANCE'))
-        for i in range(48): u = (i + .5) / 48; w = ph + i * 2.39996; r = np.sqrt(u) * .995; D = X * (r * np.cos(w))[:, None] + Y * (r * np.sin(w))[:, None] + M * np.sqrt(1 - r * r); out |= (go(P, D, 500.) > 499).reshape(n, -1).any(1)
+        for i in range(rays): u = (i + .5) / rays; w = ph + i * 2.39996; r = np.sqrt(u) * .995; D = X * (r * np.cos(w))[:, None] + Y * (r * np.sin(w))[:, None] + M * np.sqrt(1 - r * r); out |= (go(P, D, 500.) > 499).reshape(n, -1).any(1)
         if eyes is None: near[:] = True
         else:
             for e in np.asarray(eyes, float): D = e - P; L = np.linalg.norm(D, axis=1); D /= L[:, None]; k = (D * M).sum(1) > .01; o = np.zeros(len(P), bool); o[k] = np.asarray(sc.run(f32(P[k]), f32(D[k]), dists=np.full(k.sum(), 1e4, np.float32), query='DISTANCE')) > L[k] * .999 if k.any() else False; near |= o.reshape(n, -1).any(1)

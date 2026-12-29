@@ -1,5 +1,5 @@
 {
-  "about": "Snuffed Out. Ruth lives across the road and watches her neighbours' windows, kindly. He is never explained. He is pleased with everything, and helpful. The line about living on her own is Walter's.",
+  "about": "Snuffed Out. Ruth lives across the road and watches her neighbours' windows, kindly. She sees a man go in at the back and takes him for your other half. He lets her think so, and says he is on his way up to bed. It is Walter who knows that you live on your own. He is never explained. He is pleased with everything, and helpful.",
   "speakers": {
     "ruth": {
       "like": "bf_alice",
@@ -9,18 +9,18 @@
       "room": "phone"
     },
     "him_line": {
-      "like": "bm_fable",
-      "speed": 0.88,
-      "feel": 0.42,
-      "hold": 0.5,
+      "like": "bm_lewis",
+      "speed": 0.8,
+      "feel": 0.28,
+      "hold": 0.62,
       "room": "phone"
     },
     "him": {
-      "like": "bm_fable",
-      "speed": 0.84,
-      "feel": 0.36,
-      "hold": 0.55,
-      "room": "bed"
+      "like": "bm_lewis",
+      "speed": 0.76,
+      "feel": 0.26,
+      "hold": 0.66,
+      "room": "near"
     }
   },
   "lines": {
@@ -38,23 +38,23 @@
     ],
     "r_4": [
       "ruth",
-      "And I thought I saw somebody go round the back. I said to Walter, it's late for visitors."
+      "I saw a man go in round the back of yours just now. I thought, that'll be your other half, home late."
     ],
     "r_5": [
       "ruth",
-      "Hello? Is that you, dear?"
+      "Hello? It's only Ruth. Did you find the breaker?"
     ],
     "h_1": [
       "him_line",
-      "It's all right, Ruth. I'm home now."
+      "Not yet, Ruth. I'm just on my way up to bed."
     ],
     "r_6": [
       "ruth",
-      "Oh! Oh, that is a relief. I didn't like to think of you on your own in there."
+      "Oh, that is a relief. Night night, then."
     ],
-    "r_7": [
-      "ruth",
-      "Night night, then. Both of you."
+    "h_2": [
+      "him_line",
+      "You can put the phone down now."
     ],
     "r_8": [
       "ruth",
@@ -66,7 +66,7 @@
     ],
     "r_10": [
       "ruth",
-      "He says, who was that I was talking to?"
+      "So who was that who picked up your telephone?"
     ],
     "r_11": [
       "ruth",
@@ -84,9 +84,13 @@
       "ruth",
       "Have you got a candle, dear? You light a candle."
     ],
+    "r_16": [
+      "ruth",
+      "You keep a lighter by the bed, don't you, dear? Next to the telephone."
+    ],
     "r_15": [
       "ruth",
-      "Walter says it'll only be the breaker. It'll keep till morning, he says. You stay in bed."
+      "He'll see to the breaker, then. You stay in bed, dear."
     ],
     "h_7": [
       "him",

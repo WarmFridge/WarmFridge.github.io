@@ -6,8 +6,11 @@ uniform sampler2D sea : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float now = 0.0;
 uniform float level = 0.0;
 uniform float chop = 0.0;
-uniform float puddle = 99.0;             // while it is only a puddle: how far it has come from the drain
-uniform float surge = -1.0;              // and how far what came down the stairs has run
+uniform float puddle = 99.0;             // how much of the floor has been reached by what comes up the drain and in at the joints: 0 to 1, and more than that once it is no longer the floor
+uniform float surge = 0.0;               // the same for what comes down the stairs
+uniform float well = 0.0;                // how hard it comes up out of the drain
+uniform sampler2D flow : repeat_disable, filter_linear;      // when each gets where, how high the floor is there, how far it is to something solid
+uniform sampler2D slab : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float shiver = 0.0;              // something heavy is coming
 uniform float suck = 0.0;                // and draws at it from above
 uniform vec4 rings[4];                   // your hands and what falls in: x, z, how strong, since when
@@ -18,24 +21,40 @@ uniform float open = 0.0;                // and the sky, once there is one
 uniform vec3 above = vec3(0.2, 0.4, 0.8);
 uniform vec3 mud = vec3(0.085, 0.066, 0.038);
 varying vec3 at;
-float wave(vec2 p) { return chop * (0.030 * sin(p.y * 3.1 - now * 3.3 + p.x * 1.3) + 0.022 * sin(p.x * 4.3 + now * 3.9 + p.y * 1.1) + 0.012 * sin(p.y * 7.7 + now * 6.1 - p.x * 4.7)) + 0.0025 * sin(p.x * 5.0 + now * 1.1) * sin(p.y * 4.0 - now * 0.9); }
+const vec2 SINK = vec2(0.78, -1.32);
+float wave(vec2 p) { return chop * clamp(level / 0.14, 0.0, 1.0) * (0.030 * sin(p.y * 3.1 - now * 3.3 + p.x * 1.3) + 0.022 * sin(p.x * 4.3 + now * 3.9 + p.y * 1.1) + 0.012 * sin(p.y * 7.7 + now * 6.1 - p.x * 4.7)) + 0.0025 * clamp(level / 0.05, 0.0, 1.0) * sin(p.x * 5.0 + now * 1.1) * sin(p.y * 4.0 - now * 0.9); }
+vec4 floor_(vec2 p) { return textureLod(flow, (p - vec2(-2.40, -3.70)) / vec2(4.25, 5.20), 0.0); }
+// how far inside the edge of the water this is: 0 at the edge, 1 where it is as deep as a film of water gets
+float inside(vec4 q) { return max(max((puddle - q.r) * 55.0, (surge - q.g) * 45.0), (level - q.b) / 0.0035); }
 float ring(vec2 p) { float s = 0.0; for (int i = 0; i < 4; i++) { float r = length(p - rings[i].xy), t = now - rings[i].w; s += rings[i].z * 0.010 * sin(r * 46.0 - t * 15.0) * exp(-abs(r - t * 0.33) * 9.0) * exp(-t * 1.3); } return s; }
 float top(vec2 p) {
-	float y = wave(p) + ring(p); for (int i = 0; i < 2; i++) { float r = length(p - pours[i].xy); y += pours[i].w * 0.030 * sin(r * 13.0 - now * 13.0) * exp(-r * 1.7); }
-	float r = length(p - vec2(0.0, -0.9)); y += suck * (0.16 * exp(-r * r * 1.6) + 0.035 * sin(atan(p.y + 0.9, p.x) * 3.0 - now * 7.0 + r * 6.0) * smoothstep(0.0, 0.6, r)); if (surge > 0.0) { float q = surge - length(p - vec2(-0.15, -0.72)) - 0.35 * (textureLod(cloud, p * 0.35, 0.0).r - 0.5); y += 0.055 * exp(-q * q * 26.0) * smoothstep(5.2, 1.0, surge) + 0.012 * step(0.0, q) * sin(q * 17.0) * exp(-q * 1.4); } return y + shiver * 0.0022 * sin(p.x * 60.0) * sin(p.y * 60.0) * sin(now * 70.0);
+	float deep = clamp(level / 0.14, 0.0, 1.0), y = wave(p) + ring(p) * mix(0.35, 1.0, deep); for (int i = 0; i < 2; i++) { float r = length(p - pours[i].xy); y += pours[i].w * 0.030 * sin(r * 13.0 - now * 13.0) * exp(-r * 1.7) * mix(0.15, 1.0, deep); }
+	if (suck > 0.0) { float r = length(p - vec2(0.0, -0.9)); y += suck * (0.16 * exp(-r * r * 1.6) + 0.035 * sin(atan(p.y + 0.9, p.x) * 3.0 - now * 7.0 + r * 6.0) * smoothstep(0.0, 0.6, r)); }
+	if (well > 0.0) { float r = length(p - SINK); y += well * (0.030 * exp(-r * r / 0.0060) * (1.0 + 0.28 * sin(now * 11.0 + p.x * 40.0) + 0.17 * sin(now * 17.3 - p.y * 55.0)) + 0.0034 * sin(r * 62.0 - now * 15.0) * exp(-r * 7.0)); }
+	if (surge > 0.0 && surge < 1.3) { float k = surge - floor_(p).g; y += 0.046 * exp(-pow((k - 0.035) * 19.0, 2.0)) * smoothstep(1.15, 0.5, surge) + 0.005 * step(0.0, k) * sin(k * 80.0 - now * 6.0) * exp(-k * 9.0); }
+	return y + shiver * 0.0022 * sin(p.x * 60.0) * sin(p.y * 60.0) * sin(now * 70.0);
 }
-void vertex() { at = vec3(VERTEX.x, level + top(VERTEX.xz), VERTEX.z); VERTEX = at; }
+void vertex() { at = vec3(VERTEX.x, max(level, 0.003) + max(top(VERTEX.xz), -max(level, 0.001)), VERTEX.z); VERTEX = at; }
 void fragment() {
 	vec2 p = at.xz; float e = 0.02; vec2 s = vec2(top(p + vec2(e, 0.0)) - top(p - vec2(e, 0.0)), top(p + vec2(0.0, e)) - top(p - vec2(0.0, e))) / (2.0 * e);
 	vec4 a = texture(sea, p * 0.42 + now * vec2(0.021, 0.013)), b = texture(sea, p.yx * 1.25 - now * vec2(0.037, 0.026)), c = texture(sea, p * 3.4 + now * vec2(0.031, -0.047)); float live = 0.25 + chop * 0.8 + suck; s += ((a.rg - 0.5) * 0.18 + (b.rg - 0.5) * 0.22 + (c.rg - 0.5) * 0.14) * live;
 	float rim = min(min(p.x + 2.40, 1.85 - p.x), min(p.y + 3.70, 1.50 - p.y)), post = abs(length(p - vec2(-0.42, -0.46)) - 0.046); rim = min(rim, post);
-	if (puddle < 20.0) { float far = length(p - vec2(0.78, -1.32)) + 0.55 * (texture(cloud, p * 0.21).r - 0.5) + 0.12 * (texture(cloud, p * 0.9).r - 0.5); float ran = surge - length(p - vec2(-0.15, -0.72)) - 0.35 * (texture(cloud, p * 0.35).r - 0.5) - 0.10 * (texture(cloud, p * 1.3).r - 0.5), in_ = max(puddle - far, ran); rim = min(rim, in_); if (in_ < 0.0) discard; }
+	vec4 fl = floor_(p); rim = min(rim, max(fl.a, 0.0)); float depth = 9.0, damp = 0.0, scum = 0.0;
+	if (puddle < 20.0) {
+		// a film of it, finding its way: a rounded edge that creeps over the dry concrete, ripples that run where it runs, and what it picked up on the way in front of it
+		float k = inside(fl); if (k < -0.10) discard;
+		vec2 h = vec2(0.012, 0.0), up = vec2(inside(floor_(p + h.xy)), inside(floor_(p + h.yx))) - k; up /= max(length(up), 0.02); depth = max(level - fl.b, 0.0045 * clamp(k, 0.0, 1.0)); damp = step(k, 0.0); float film = smoothstep(0.050, 0.012, depth), ph = fract(now * 0.55), pi = fract(ph + 0.5);
+		vec4 run = mix(texture(sea, p * 2.3 + up * ph * 0.55), texture(sea, p * 2.3 + 0.37 + up * pi * 0.55), abs(ph * 2.0 - 1.0)); s = s * mix(1.0, 0.45, film) + (run.rg - 0.5) * 0.55 * film + up * 0.75 * smoothstep(0.9, 0.0, k); s *= 1.0 - damp;
+		scum = smoothstep(0.0, 0.15, k) * smoothstep(1.5, 0.3, k) * smoothstep(0.46, 0.66, run.b * 0.6 + c.g * 0.4) * 0.55 + film * smoothstep(0.66, 0.80, run.b) * 0.25; rim = max(rim, 0.03 * film);
+	}
 	vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET, d = normalize(at - eye), r = reflect(d, n); r.y = abs(r.y); float f = 0.03 + 0.97 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
 	// foam: churned up where it lands, carried outwards from there, in patches that thin out
 	float hit = 0.0, boil = 0.0; for (int i = 0; i < 2; i++) { vec2 q = p - pours[i].xy; float r = length(q), g = atan(q.y, q.x) * 0.31831; boil += pours[i].w * smoothstep(pours[i].z * 2.0, pours[i].z * 0.4, r); hit += pours[i].w * exp(-r * 1.25) * smoothstep(0.36, 0.66, texture(sea, vec2(g, r * 0.75 - now * 0.42)).b * 0.6 + texture(sea, vec2(g * 3.0, r * 1.9 - now * 0.75)).a * 0.4); }
+	if (well > 0.0) boil += well * 0.8 * smoothstep(0.13, 0.03, length(p - SINK));
 	float grain = texture(sea, p * 7.5 + now * vec2(0.05, -0.03)).g, patch_ = smoothstep(0.54, 0.76, a.b * 0.55 + b.b * 0.45) * smoothstep(0.38, 0.62, c.b * 0.6 + grain * 0.4);
-	float froth = clamp(patch_ * (0.10 + 0.55 * chop + 0.4 * suck) + hit * (0.35 + 0.9 * smoothstep(0.35, 0.65, grain)) + boil * (0.45 + 0.6 * grain) + smoothstep(0.030, 0.004, rim) * (0.20 + 0.5 * c.g) * (0.35 + chop), 0.0, 1.0);
+	float froth = clamp(patch_ * (0.10 + 0.55 * chop + 0.4 * suck) + scum + hit * (0.35 + 0.9 * smoothstep(0.35, 0.65, grain)) + boil * (0.45 + 0.6 * grain) + smoothstep(0.030, 0.004, rim) * (0.20 + 0.5 * c.g) * (0.35 + chop), 0.0, 1.0);
 	float t = (-3.44 - at.z) / min(r.z, -0.001); vec3 q = at + r * t; float lit = step(0.0, t) * smoothstep(-0.60, -0.50, q.x) * smoothstep(0.30, 0.20, q.x) * smoothstep(2.40, 2.52, q.y) * smoothstep(4.46, 4.34, q.y);
-	vec3 u = open > 0.0 ? mix(sky(r), above, step(1.5, open)) : vec3(0.0); ALBEDO = mix(mud * (0.7 + 0.6 * a.b), vec3(0.40, 0.36, 0.28), froth * 0.75); ROUGHNESS = mix(0.055, 0.7, froth); SPECULAR = 0.5; METALLIC = 0.0;
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); EMISSION = (door * lit + u * min(open, 1.0)) * f * (1.0 - froth) + mud * u * 0.35 + ALBEDO * 0.07 + vec3(0.40, 0.36, 0.28) * froth * (0.10 + 0.30 * min(hit, 1.0) + 0.45 * min(boil, 1.0)) * lamp;
+	vec3 u = open > 0.0 ? mix(sky(r), above, step(1.5, open)) : vec3(0.0); float thick = smoothstep(0.002, 0.045, depth); vec3 body = mud * (0.7 + 0.6 * a.b); if (depth < 1.0) body = mix(texture(slab, p * 0.5).rgb * vec3(0.74, 0.65, 0.53), body, thick);
+	ALBEDO = mix(body, vec3(0.40, 0.36, 0.28), froth * 0.75); ROUGHNESS = mix(mix(0.055, 0.7, froth), 0.42, damp); SPECULAR = 0.5; METALLIC = 0.0;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); EMISSION = (door * lit + u * min(open, 1.0)) * f * (1.0 - froth) + mud * u * 0.35 + ALBEDO * 0.07 * thick + vec3(0.40, 0.36, 0.28) * froth * (0.10 + 0.30 * min(hit, 1.0) + 0.45 * min(boil, 1.0)) * lamp;
 }

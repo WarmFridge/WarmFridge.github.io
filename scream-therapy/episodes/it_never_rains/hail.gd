@@ -11,6 +11,7 @@ var _s := PackedFloat32Array()
 var _next := 0
 var _owe := 0.0
 var _still := 0.0
+var _which := 0                         # never the same one twice running
 
 func setup(f: Flood) -> void:
 	flood = f; var m := SphereMesh.new(); m.radius = .5; m.height = 1.0; m.radial_segments = 9; m.rings = 5; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = COUNT; multimesh = mm; var g := StandardMaterial3D.new(); g.albedo_color = Color(.80, .85, .86); g.roughness = .18; material_override = g; custom_aabb = AABB(Vector3(-3, 0, -4), Vector3(6, 3, 6)); cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -26,7 +27,7 @@ func update(dt: float) -> void:
 		elif q.x > .54 and q.x < 1.02 and q.z > -.66 and q.z < -.16: low = .92
 		var w := flood.height(Vector2(q.x, q.z)) - r * .6 if flood.puddle > 5.0 else -1.0
 		if q.y < low + r and v.y < 0.0:
-			if v.y < -1.6 and randf() < .35: Snd.play("st_stone%d" % (randi() % 4), q, -15.0 + minf(-v.y, 5.0), "World", 1.0, randf_range(.9, 1.3))
+			if v.y < -1.6 and randf() < .35: _which = (_which + 1 + randi() % 5) % 6; Snd.play("st_stone%d" % _which, q, -14.0 + minf(-v.y, 5.0), "World", 1.0, randf_range(.88, 1.14))
 			q.y = low + r; v = Vector3(v.x * .72, -v.y * .42, v.z * .72); if absf(v.y) < .3: v = Vector3(v.x * exp(-dt * 4.0), 0, v.z * exp(-dt * 4.0))
 		if q.y < w: q.y = lerpf(q.y, w, 1.0 - exp(-dt * 8.0)); v = Vector3(v.x * .96, 0, v.z * .96)
 		if q.x < -2.36: q.x = -2.36; v.x = -v.x * .4

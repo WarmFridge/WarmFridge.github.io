@@ -31,6 +31,7 @@ static func scene(root: Node3D, p: Player) -> void:
 	var kinds: Array = lamps.keys()
 	if Snd.trace: print("TO WARM %d kinds, lamps %s" % [one.size(), kinds])
 	var turns := _mixes(kinds); if both.size() > 0: turns.append([]); turns.append_array(_mixes(kinds))
+	Loading.at = Loading.BUILT
 	for q in turns.size():
 		var mix: Array = turns[q]
 		if both.size() > 0 and q == _mixes(kinds).size():
@@ -39,6 +40,7 @@ static func scene(root: Node3D, p: Player) -> void:
 		for k in kinds:
 			for l in lamps[k]: if is_instance_valid(l): _reach(l, k in mix)
 		for i in range(0, one.size(), AT_ONCE):
+			Loading.at = lerpf(Loading.BUILT, 1.0, (q + float(i) / one.size()) / turns.size())
 			for j in range(maxi(i - AT_ONCE, 0), one.size()):
 				if is_instance_valid(one[j]): RS.instance_set_visible(one[j].get_instance(), j >= i and j < i + AT_ONCE)
 			await tree.process_frame

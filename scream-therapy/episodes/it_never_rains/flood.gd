@@ -4,14 +4,18 @@ extends Node3D
 
 const STAIR := Vector3(-.15, 0, -.86)
 const PANE := Vector3(1.05, 0, -1.90)
+const DRAIN := Vector3(.78, 0, -1.32)
+const BODY := .20                        # half of you, across
 var house: StormHouse
 var level := -.05
 var chop := 0.0
-var puddle := 0.0
+var puddle := 0.0                        # how much of the floor has been reached from the drain, 0 to 1. 99 once it is all under water
 var shiver := 0.0
 var suck := 0.0
 var stairs := 0.0                        # how much comes down the stairs, 0 to 1
-var surge := -1.0                        # how far the first of it has run over the floor, from the foot of the stairs
+var surge := 0.0                         # how much of the floor the first of that has reached, 0 to 1, and past it
+var well := 0.0                          # how hard it comes up out of the drain
+var seep := 0.0                          # how far it has run down the walls
 var crowd := 0.0                         # everything that floats comes to you
 var _since := {"stairs": INF, "jet": INF, "leaks": INF}
 var jet := 0.0                           # through the window
@@ -26,6 +30,12 @@ var floats := []
 var _down: ShaderMaterial
 var _jet: ShaderMaterial
 var _leak: ShaderMaterial
+var _solid: Image                        # how far it is from anywhere on the water to something that does not move
+var _walls: Array[ShaderMaterial] = []
+var _you := Vector2.ZERO
+var _you_v := Vector2.ZERO
+var _palm := [Vector3.ZERO, Vector3.ZERO]
+var _palm_v := [Vector2.ZERO, Vector2.ZERO]
 var _rings := [Vector4(0, 0, 0, -99), Vector4(0, 0, 0, -99), Vector4(0, 0, 0, -99), Vector4(0, 0, 0, -99)]
 var _next := 0
 var _wet := [false, false]
@@ -38,22 +48,33 @@ static func _shader(id: String) -> ShaderMaterial: var q := ShaderMaterial.new()
 func _quiet(m: GeometryInstance3D) -> GeometryInstance3D: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-4, -1, -5), Vector3(8, 10, 8)); return m
 
 func setup(h: StormHouse) -> void:
-	house = h; var sea := load("res://art/sea.png"); top = _shader("flood"); top.set_shader_parameter("sea", sea); top.set_shader_parameter("cloud", load("res://art/cloud.png")); house.skies.append(top)
-	var pm := PlaneMesh.new(); pm.size = Vector2(4.26, 5.22); pm.center_offset = Vector3(-.275, 0, -1.10); pm.subdivide_width = 44; pm.subdivide_depth = 54; plane = _quiet(Build.mesh(self, pm, Vector3.ZERO, top))
+	house = h; var sea := load("res://art/sea.png"); top = _shader("flood"); top.set_shader_parameter("sea", sea); top.set_shader_parameter("cloud", load("res://art/cloud.png")); house.skies.append(top); top.set_shader_parameter("flow", load("res://art/storm_flow.res")); top.set_shader_parameter("slab", load("res://art/storm_slab_a.png")); _solid = load("res://art/storm_solid.res")
+	for n: MeshInstance3D in house.cellar.get_children(): if n.has_meta("wall") and n.get_meta("wall") == "block": _walls.append(n.material_override)
+	var pm := PlaneMesh.new(); pm.size = Vector2(4.26, 5.22); pm.center_offset = Vector3(-.275, 0, -1.10); pm.subdivide_width = 44; pm.subdivide_depth = 54; plane = _quiet(Build.mesh(self, pm, Vector3.ZERO, top)); _quiet(Build.mesh(plane, _dish(.30, 14, 36), Vector3.ZERO, top))
 	_down = _shader("fall"); _quiet(Build.mesh(self, _cascade(), Vector3.ZERO, _down)); _jet = _shader("jet"); _quiet(Build.mesh(self, _tubes([[Vector3(1.90, 1.80, -1.90), .43, .17, 1.0]], 26, 30), Vector3.ZERO, _jet)); _jet.set_shader_parameter("hard", 3.0)
 	_leak = _shader("jet"); _leak.set_shader_parameter("aim", Vector3(0, 0, 1)); _leak.set_shader_parameter("hard", 2.1); var w := StormHouse.WALL + .03
 	_quiet(Build.mesh(self, _tubes([[Vector3(.755, 1.62, w), .040, .014, .8], [Vector3(.97, 1.40, w), .034, .012, 1.1], [Vector3(1.10, 1.18, w), .055, .016, .7], [Vector3(1.245, .96, w), .028, .016, 1.25], [Vector3(.685, 1.02, w), .026, .012, .6], [Vector3(1.42, 1.78, w), .044, .012, .95]], 10, 18), Vector3.ZERO, _leak))
 	for m in [_down, _jet, _leak]: m.set_shader_parameter("sea", sea)
 	spray = _shader("spray"); _drops = _many(self, 620, spray); mist = _shader("mist"); mist.set_shader_parameter("sea", sea); _cloud = _many(self, 26, mist)
 	var all: Node3D = load("res://art/storm_adrift.glb").instantiate(); var m := house._mat("storm_adrift")
-	for q in [["ball", 1.32, -.72, .30], ["plank0", -1.55, .62, .5], ["plank1", -1.95, -.30, 1.9], ["basket", 1.30, .42, .4], ["jug", -1.42, -1.05, .9], ["tin", -1.62, -.58, .2], ["carton", -1.98, .42, .3], ["chair", -1.20, -2.95, 2.2], ["sheet", .92, -2.62, .6], ["limb", 0, 0, 0], ["picture", 0, 0, 0]]:
-		var n := house._take(all, q[0], m, self, "f_" + q[0]); var box: AABB = n.mesh.get_aabb(); var f := {"node": n, "at": Vector2(q[1], q[2]), "v": Vector2.ZERO, "yaw": q[3], "spin": 0.0, "rest": -box.position.y + .002, "wide": clampf(maxf(box.size.x, box.size.z) * .42, .08, .42), "tilt": Vector2.ZERO, "up": false, "fly": -1.0}
+	for q in [["ball", 1.32, -.72, .30], ["plank0", -1.55, .62, .5], ["plank1", -1.95, -.30, 1.9], ["basket", 1.30, .42, .4], ["jug", -1.42, -1.05, .9], ["tin", -1.62, -.58, .2], ["carton", -1.98, .42, .3], ["chair", -1.20, -2.95, 2.2], ["sheet", -1.45, -1.95, 1.5], ["limb", 0, 0, 0], ["picture", 0, 0, 0]]:
+		var n := house._take(all, q[0], m, self, "f_" + q[0]); var box: AABB = n.mesh.get_aabb(); var f := {"node": n, "at": Vector2(q[1], q[2]), "v": Vector2.ZERO, "yaw": q[3], "spin": 0.0, "rest": -box.position.y + .002, "tilt": Vector2.ZERO, "up": false, "fly": -1.0}
+		if q[0] == "limb": n.set_meta("size", .52); box = AABB(box.position * .52, box.size * .52)
+		_shape(f, Vector2(box.size.x, box.size.z) * .5, Vector2(box.get_center().x, box.get_center().z))
 		n.set_meta("box", box); if q[0] in ["limb", "picture"]: f.rest = -9.0; n.visible = false
 		floats.append(f)
 	# and more of the same: it is somebody's whole basement
 	for q in [[1, 1.0, .9, 2.0], [2, .3, 1.1, .4], [6, -1.0, -2.1, 1.1], [3, -1.1, 1.0, 2.6], [4, .7, -2.9, .2], [2, -.2, -2.5, 1.7], [6, 1.45, 1.05, .8], [0, -1.7, -1.8, 0.0]]:
 		var o: Dictionary = floats[q[0]]; var n: Node3D = (o.node as Node3D).duplicate(); add_child(n); var f: Dictionary = o.duplicate(); f.node = n; f.at = Vector2(q[1], q[2]); f.yaw = q[3]; floats.append(f)
+	for f in floats: for k in 60: f.at = _clear(f)
 	house._take(all, "stake", m, self, "f_stake"); house.parts.page = all.find_child("page", true, false).mesh; all.free(); set_level(-.05)
+
+## The same water with more corners in it, where it comes up out of the drain.
+func _dish(wide: float, rings: int, ways: int) -> Mesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in rings + 1: for i in ways + 1: var r := wide * j / rings; var a := TAU * i / ways; st.add_vertex(Vector3(DRAIN.x + cos(a) * r, 0, DRAIN.z + sin(a) * r))
+	for j in rings: for i in ways: var q := j * (ways + 1) + i; for k in [q, q + ways + 2, q + 1, q, q + ways + 1, q + ways + 2]: st.add_index(k)
+	st.generate_normals(); return st.commit()
 
 func _many(to: Node3D, count: int, m: ShaderMaterial) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var q := QuadMesh.new(); q.size = Vector2(1, 1); mm.mesh = q; mm.instance_count = count; var r := RandomNumberGenerator.new(); r.seed = 5
@@ -84,49 +105,93 @@ func begin(what: String) -> void: _since[what] = now
 
 func set_level(v: float) -> void: level = v
 ## The same waves as in the shader.
-func height(q: Vector2) -> float: return level + chop * (.030 * sin(q.y * 3.1 - now * 3.3 + q.x * 1.3) + .022 * sin(q.x * 4.3 + now * 3.9 + q.y * 1.1) + .012 * sin(q.y * 7.7 + now * 6.1 - q.x * 4.7)) + .0025 * sin(q.x * 5.0 + now * 1.1) * sin(q.y * 4.0 - now * .9)
+func height(q: Vector2) -> float: return level + chop * clampf(level / .14, 0.0, 1.0) * (.030 * sin(q.y * 3.1 - now * 3.3 + q.x * 1.3) + .022 * sin(q.x * 4.3 + now * 3.9 + q.y * 1.1) + .012 * sin(q.y * 7.7 + now * 6.1 - q.x * 4.7)) + .0025 * sin(q.x * 5.0 + now * 1.1) * sin(q.y * 4.0 - now * .9)
 func ring(q: Vector2, power: float) -> void: _rings[_next] = Vector4(q.x, q.y, power, now); _next = (_next + 1) % 4
 
 ## Puts something else on the water, the radio for one.
-func float_it(n: Node3D, q: Vector2, wide: float, yaw: float, stay := true) -> Dictionary: var f := {"node": n, "at": q, "v": Vector2.ZERO, "yaw": yaw, "spin": 0.0, "rest": -9.0, "wide": wide, "tilt": Vector2.ZERO, "up": true, "home": q if stay else null, "fly": -1.0}; floats.append(f); return f
-func drop_in(id: String, q: Vector2) -> void: for f in floats: if f.node == house.parts["f_" + id]: f.at = q; f.node.visible = true; ring(q, 2.0)
+func float_it(n: Node3D, q: Vector2, wide: float, yaw: float, stay := true) -> Dictionary: var f := {"node": n, "at": q, "v": Vector2.ZERO, "yaw": yaw, "spin": 0.0, "rest": -9.0, "tilt": Vector2.ZERO, "up": true, "home": q if stay else null, "fly": -1.0}; _shape(f, Vector2(wide, wide * .5), Vector2.ZERO); floats.append(f); return f
+## Something else comes in: from up there, through the air, and into the water.
+func drop_in(id: String, q: Vector2, from := Vector3.INF, yaw := 0.0) -> void:
+	for f in floats: if f.node == house.parts["f_" + id]: f.at = q; f.yaw = yaw; f.node.visible = true; f.up = true; if from != Vector3.INF: f.drop = 0.0; f.from = from
 
-func update(dt: float, hands: Array[Hand], held: Array) -> void:
-	now += dt; visible = true; plane.visible = puddle > .02; top.set_shader_parameter("now", now); top.set_shader_parameter("level", level); top.set_shader_parameter("chop", chop); top.set_shader_parameter("puddle", puddle); top.set_shader_parameter("shiver", shiver); top.set_shader_parameter("suck", suck)
+## What it is like to bump into: a rounded bar, so many metres long and so many across, whichever way it lies.
+func _shape(f: Dictionary, half: Vector2, mid: Vector2) -> void:
+	var r := clampf(minf(half.x, half.y) * .92, .045, .30); var l := maxf(maxf(half.x, half.y) - r, 0.0); f.r = r; f.l = l; f.along = Vector2(1, 0) if half.x >= half.y else Vector2(0, 1); f.mid = mid; f.n = 1 if l < .05 else mini(ceili(2.0 * l / (r * 1.7)) + 1, 6); f.heavy = maxf(l * l + r * r, .012) * .45
+static func _turned(v: Vector2, yaw: float) -> Vector2: return Vector2(v.x * cos(yaw) + v.y * sin(yaw), -v.x * sin(yaw) + v.y * cos(yaw))
+func _points(f: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array(); var n: int = f.n; var a := _turned(f.along, f.yaw); var c := _turned(f.mid, f.yaw); for i in n: out.append(c + a * (0.0 if n == 1 else lerpf(-f.l, f.l, i / float(n - 1))))
+	return out
+func _gap(q: Vector2) -> float: var x := clampi(int((q.x + 2.40) * 20.0), 0, 84); var y := clampi(int((q.y + 3.70) * 20.0), 0, 103); var d := _solid.get_pixel(x, y).r; return d - (Vector2(maxf(maxf(-2.40 - q.x, q.x - 1.85), 0.0), maxf(maxf(-3.70 - q.y, q.y - 1.50), 0.0)).length())
+func _away(q: Vector2) -> Vector2: var d := Vector2(_gap(q + Vector2(.05, 0)) - _gap(q - Vector2(.05, 0)), _gap(q + Vector2(0, .05)) - _gap(q - Vector2(0, .05))); return d.normalized() if d.length() > .001 else Vector2(0, 1)
+func _clear(f: Dictionary) -> Vector2:
+	var q: Vector2 = f.at; for o in _points(f): var g := _gap(q + o); if g < f.r: q += _away(q + o) * minf(f.r - g, .05)
+	return q
+
+func update(dt: float, hands: Array[Hand], held: Array, eye: Vector3) -> void:
+	now += dt; var you := Vector2(eye.x, eye.z); _you_v = _you_v.lerp((you - _you) / maxf(dt, .001), 1.0 - exp(-dt * 12.0)).limit_length(1.5); _you = you if eye.y < level + 1.75 else Vector2(99, 99); visible = true; plane.visible = puddle > .02; top.set_shader_parameter("now", now); top.set_shader_parameter("level", level); top.set_shader_parameter("chop", chop); top.set_shader_parameter("puddle", puddle); top.set_shader_parameter("well", well); for m in _walls: m.set_shader_parameter("seep", seep)
+	top.set_shader_parameter("shiver", shiver); top.set_shader_parameter("suck", suck)
 	var foot := Vector2(STAIR.x, -.98 - .235 * clampf(level / (2.45 / 11.0), 0.0, 9.0) + .10); var fell := sqrt(maxf(1.80 - level, .05) / 4.905); var land := 3.0 * (.35 + .65 * jet) * .667 * fell; top.set_shader_parameter("pours", [Vector4(foot.x, foot.y + .08, .34, stairs * float(now - _since.stairs > 2.8)), Vector4(1.90 - land, PANE.z, .34, jet * float(now - _since.jet > fell))]); top.set_shader_parameter("surge", surge)
 	for i in 2:
-		var h := hands[i]; if not h.seen: continue
-		var q := h.palm(); var w := height(Vector2(q.x, q.z)); var under := q.y < w and puddle > 5.0 and h.pinned == null
+		var h := hands[i]; if not h.seen: _palm[i] = Vector3(0, 99, 0); continue
+		var q := h.palm(); _palm_v[i] = (_palm_v[i] as Vector2).lerp(Vector2(q.x - _palm[i].x, q.z - _palm[i].z) / maxf(dt, .001), 1.0 - exp(-dt * 20.0)).limit_length(3.0); _palm[i] = q; var w := height(Vector2(q.x, q.z)); var under := q.y < w and puddle > 5.0 and h.pinned == null
 		if under != _wet[i]: _wet[i] = under; ring(Vector2(q.x, q.z), 1.0 + minf(h.speed, 2.0)); Snd.play(("st_slosh%d" % (randi() % 5)) if h.speed > .9 else ("st_dip%d" % (randi() % 4)), Vector3(q.x, w, q.z), -8.0 + minf(h.speed, 2.0) * 3.0, "World", .7, randf_range(.9, 1.1)); h.buzz(.25, .05)
 		elif absf(q.y - w) < .06 and h.speed > .35 and now - _rings[(_next + 3) % 4].w > .22 and puddle > 5.0: ring(Vector2(q.x, q.z), minf(h.speed, 1.5) * .8)
 	top.set_shader_parameter("rings", _rings)
 	var y := maxf(level, .0); var n := 0
 	for m in [_down, _jet, _leak]: var id: String = ["stairs", "jet", "leaks"][n]; n += 1; m.set_shader_parameter("now", now); m.set_shader_parameter("bright", bright); m.set_shader_parameter("door", door); m.set_shader_parameter("level", level if puddle > 5.0 else 0.0); m.set_shader_parameter("amount", get(id)); m.set_shader_parameter("front", (now - _since[id]) * (1.32 if id == "stairs" else 1.0))
-	spray.set_shader_parameter("now", now); spray.set_shader_parameter("at", [Vector4(foot.x, y + .02, foot.y + .08, .38), Vector4(1.90 - land, maxf(y, .02), PANE.z, .30), Vector4(1.02, y + .01, StormHouse.WALL + .62, .35), Vector4(-.15, 0, 0, (now - _since.stairs) * 1.1), Vector4(1.86, 1.80, PANE.z, .40)])
-	spray.set_shader_parameter("how", [Vector4(stairs * float(now - _since.stairs > 2.8), 1.7, .9, .012), Vector4(jet * float(now - _since.jet > fell), 2.6, 1.3, .015), Vector4(leaks * .7, 1.1, .7, .008), Vector4(stairs, 0, 0, .011), Vector4(jet, 3.0 * (.35 + .65 * jet) * .667, 0, .013)]); _drops.visible = stairs + jet + leaks > .01; _cloud.visible = stairs + jet > .01; spray.set_shader_parameter("bright", .10 + bright)
+	spray.set_shader_parameter("now", now); spray.set_shader_parameter("at", [Vector4(foot.x, y + .02, foot.y + .08, .38), Vector4(1.90 - land, maxf(y, .02), PANE.z, .30), Vector4(1.02, y + .01, StormHouse.WALL + .62, .35) if leaks > .01 else Vector4(DRAIN.x, y + .03, DRAIN.z, .05), Vector4(-.15, 0, 0, (now - _since.stairs) * 1.1), Vector4(1.86, 1.80, PANE.z, .40)])
+	spray.set_shader_parameter("how", [Vector4(stairs * float(now - _since.stairs > 2.8), 1.7, .9, .012), Vector4(jet * float(now - _since.jet > fell), 2.6, 1.3, .015), Vector4(leaks * .7, 1.1, .7, .008) if leaks > .01 else Vector4(well * .30, 1.0, .22, .006), Vector4(stairs, 0, 0, .011), Vector4(jet, 3.0 * (.35 + .65 * jet) * .667, 0, .013)]); _drops.visible = stairs + jet + leaks + well > .01; _cloud.visible = stairs + jet > .01; spray.set_shader_parameter("bright", .10 + bright)
 	mist.set_shader_parameter("now", now); mist.set_shader_parameter("at", [Vector4(foot.x, y, foot.y + .10, stairs * float(now - _since.stairs > 2.8)), Vector4(1.90 - land, y, PANE.z, jet * float(now - _since.jet > fell))]); mist.set_shader_parameter("tone", Vector3(.10, .095, .080) * (1.9 + 3.0 * bright) + door * .035)
-	_drift(dt, held, foot)
+	_drift(dt, held, foot, hands)
 
-func _drift(dt: float, held: Array, foot: Vector2) -> void:
-	_knock -= dt
+## Everything that floats has a shape, and nothing goes through anything: not through the stairs, not through each other, and not through you.
+func _drift(dt: float, held: Array, foot: Vector2, hands: Array[Hand]) -> void:
+	_knock -= dt; _bump -= dt; var pts := []; var live := []
 	for i in floats.size():
-		var f: Dictionary = floats[i]; if f.node in held or not f.node.visible: continue
+		var f: Dictionary = floats[i]; pts.append(null); if f.node in held or not f.node.visible: continue
 		if f.fly >= 0.0: _fly(f, dt); continue
+		if f.has("drop"): _drop(f, dt); continue
 		var q: Vector2 = f.at; var w := height(q); var rest: float = f.rest; var afloat: bool = w > rest or f.up; if f.has("home") and f.home != null: afloat = f.get("on", false)
 		if not afloat:
 			if not f.has("home"): f.node.global_transform = Transform3D(Basis(Vector3.UP, f.yaw), Vector3(q.x, rest, q.y))
 			continue
 		if not f.up: f.up = true; ring(q, .8)
-		var v: Vector2 = f.v; var flow := Vector2(sin(q.y * 2.1 + now * .23 + i), cos(q.x * 1.9 - now * .19 + i * 2.0)) * (.025 + .16 * chop); var push := q - foot; flow += push.normalized() * stairs * .55 * exp(-push.length() * .9); push = q - Vector2(1.90 - 1.1, PANE.z); flow += push.normalized() * jet * .6 * exp(-push.length() * 1.0); flow += (Vector2(-q.y - .9, q.x) * .5 - (q - Vector2(0, -.9)) * .15) * suck
-		if crowd > 0.0 and not f.has("home"): var far_: float = q.length() - (.50 + f.wide); flow -= q.normalized() * clampf(far_, 0.0, .6) * .42 * crowd
+		pts[i] = _points(f); live.append(i)
+	for i: int in live:
+		var f: Dictionary = floats[i]; var q: Vector2 = f.at; var v: Vector2 = f.v; var spin: float = f.spin; var r: float = f.r; var heavy: float = f.heavy
+		var flow := Vector2(sin(q.y * 2.1 + now * .23 + i), cos(q.x * 1.9 - now * .19 + i * 2.0)) * (.025 + .16 * chop); var push := q - foot; flow += push.normalized() * stairs * .55 * exp(-push.length() * .9); push = q - Vector2(1.90 - 1.1, PANE.z); flow += push.normalized() * jet * .6 * exp(-push.length() * 1.0); flow += (Vector2(-q.y - .9, q.x) * .5 - (q - Vector2(0, -.9)) * .15) * suck
+		if crowd > 0.0 and not f.has("home") and _you.x < 50.0: var to := _you - q; flow += to.normalized() * clampf(to.length() - BODY - r * .5, 0.0, .6) * (.42 + .16 * sin(now * .7 + i * 1.7)) * crowd
 		if f.get("home") != null: flow += ((f.home as Vector2) - q) * .8
-		v += (flow - v) * dt * 1.1; var r: float = f.wide; var hit := false
-		for o in [[Vector2.ZERO, .30], [Vector2(-.42, -.46), .05]]: var d: Vector2 = q - o[0]; var need: float = o[1] + r; if d.length() < need: v += d.normalized() * (need - d.length()) * dt * 9.0; hit = hit or v.dot(d) < -.03
-		for j in floats.size(): if j != i and floats[j].node.visible and floats[j].up: var d: Vector2 = q - floats[j].at; var need: float = (floats[j].wide + r) * .85; if d.length() < need and d.length() > .001: v += d.normalized() * (need - d.length()) * dt * 5.0; if v.length() > .10 and randf() < dt: hit = true
-		q += v * dt; var lo := Vector2(-2.36 + r, -3.62 + r); var hi := Vector2(1.80 - r, 1.44 - r); if q != q.clamp(lo, hi): v = -v * .3; q = q.clamp(lo, hi); hit = true
-		if hit and _knock <= 0.0 and v.length() > .02: _knock = randf_range(1.2, 3.5); Snd.play("st_knock%d" % (randi() % 3), Vector3(q.x, level, q.y), -16.0 + 12.0 * minf(v.length() * 3.0, 1.0), "World", 1.0, randf_range(.85, 1.15))
-		f.at = q; f.v = v; f.spin += ((v.x * 2.0 + sin(now * .3 + i) * .12) - f.spin) * dt; f.yaw += f.spin * dt; var e := .10; var tilt := Vector2(height(q + Vector2(e, 0)) - height(q - Vector2(e, 0)), height(q + Vector2(0, e)) - height(q - Vector2(0, e))) / (2.0 * e); f.tilt = (f.tilt as Vector2).lerp(tilt * .8 + Vector2(sin(now * 1.3 + i), cos(now * 1.1 + i)) * .03, 1.0 - exp(-dt * 3.0))
-		f.node.global_transform = Transform3D(Basis(Vector3(0, 0, 1), f.tilt.x) * Basis(Vector3(1, 0, 0), -f.tilt.y) * Basis(Vector3.UP, f.yaw), Vector3(q.x, w + .006 * sin(now * 1.7 + i), q.y))
+		v += (flow - v) * dt * 1.1; spin += (v.x * .5 + sin(now * .3 + i) * .12 - spin) * dt * .8; var hit := 0.0; var by := -1
+		for o: Vector2 in pts[i]:
+			var c := q + o; var g := _gap(c); var hits := []
+			if g < r: hits.append([_away(c), r - g, Vector2.ZERO, 1.0, -1])
+			var d := c - _you; var need := BODY + r; if d.length() < need: hits.append([d.normalized(), need - d.length(), _you_v, 1.0, 2])
+			for k in 2:
+				var palm: Vector3 = _palm[k]; if palm.y > level + .16 or palm.y < level - .30 or hands[k].pinned != null: continue
+				d = c - Vector2(palm.x, palm.z); need = .055 + r; if d.length() < need: hits.append([d.normalized(), need - d.length(), _palm_v[k], .9, k])
+			for j: int in live:
+				if j == i: continue
+				var z: Dictionary = floats[j]; var reach: float = r + z.r + z.l; d = c - (z.at as Vector2); if absf(d.x) > reach + .3 or absf(d.y) > reach + .3: continue
+				for u: Vector2 in pts[j]: d = c - (z.at as Vector2) - u; need = r + z.r; if d.length() < need and d.length() > .0001: hits.append([d.normalized(), need - d.length(), z.v, .45, -1])
+			for z: Array in hits:
+				var n: Vector2 = z[0]; var arm := o.y * n.x - o.x * n.y; var close := (v + Vector2(o.y, -o.x) * spin - (z[2] as Vector2)).dot(n); var much := minf(z[1], .06)
+				q += n * much * minf(dt * 14.0, 1.0) * z[3]; f.yaw += arm * much / (heavy + arm * arm) * minf(dt * 10.0, 1.0) * z[3]
+				if close < 0.0: var jolt: float = -1.25 * close / (1.0 + arm * arm / heavy) * z[3]; v += n * jolt; spin += arm / heavy * jolt; f.tilt = (f.tilt as Vector2) + n * clampf(-close, 0.0, .8) * .10; if -close > hit: hit = -close; by = z[4]
+		v = v.limit_length(1.6); spin = clampf(spin, -2.5, 2.5); q += v * dt; f.at = q; f.v = v; f.spin = spin; f.yaw += spin * dt
+		if by >= 0 and hit > .05 and _bump <= 0.0:
+			_bump = .28; ring(q.lerp(_you, .5) if by == 2 else q, .5 + hit); Snd.play("st_knock%d" % (randi() % 3), Vector3(q.x, level, q.y), -13.0 + 12.0 * minf(hit * 1.6, 1.0), "World", .7, randf_range(.80, 1.1))
+			for k in 2: if by == 2 or by == k: hands[k].buzz(clampf(.18 + hit * .8, 0.0, .8) * (.6 if by == 2 else 1.0), .07)
+		elif hit > .07 and _knock <= 0.0: _knock = randf_range(.9, 2.6); Snd.play("st_knock%d" % (randi() % 3), Vector3(q.x, level, q.y), -16.0 + 12.0 * minf(hit * 2.0, 1.0), "World", 1.0, randf_range(.85, 1.15))
+		var e := maxf(.10, f.l * .7); var tilt := Vector2(height(q + Vector2(e, 0)) - height(q - Vector2(e, 0)), height(q + Vector2(0, e)) - height(q - Vector2(0, e))) / (2.0 * e); f.tilt = (f.tilt as Vector2).lerp(tilt * .8 + Vector2(sin(now * 1.3 + i), cos(now * 1.1 + i)) * .03, 1.0 - exp(-dt * 3.0)); _lay(f, height(q) + .006 * sin(now * 1.7 + i))
+var _bump := 0.0
+func _lay(f: Dictionary, y: float) -> void:
+	var b := Basis(Vector3(0, 0, 1), f.tilt.x) * Basis(Vector3(1, 0, 0), -f.tilt.y) * Basis(Vector3.UP, f.yaw); if f.node.has_meta("size"): b = b.scaled(Vector3.ONE * float(f.node.get_meta("size")))
+	f.node.global_transform = Transform3D(b, Vector3(f.at.x, y, f.at.y))
+func _drop(f: Dictionary, dt: float) -> void:
+	f.drop += dt; var from: Vector3 = f.from; var y := height(f.at); var long := sqrt(maxf(from.y - y, .05) / 4.905); var u: float = f.drop / long
+	if u >= 1.0: f.erase("drop"); f.v = (f.at - Vector2(from.x, from.z)) * .5 / long; f.tilt = Vector2(.35, .2); ring(f.at, 2.4); Snd.play("st_slosh%d" % (randi() % 5), Vector3(f.at.x, y, f.at.y), 2.0, "World", 1.2); return
+	f.tilt = Vector2(.9, .5) * (1.0 - u) + Vector2(.35, .2) * u; var at: Vector2 = f.at; f.at = Vector2(from.x, from.z).lerp(at, u); _lay(f, lerpf(from.y, y, u * u)); f.at = at
 
 func _fly(f: Dictionary, dt: float) -> void:
 	f.fly += dt; var t: float = f.fly; var c := Vector2(0, -.9); var d: Vector2 = f.at - c; f.at = c + d.rotated(dt * (1.5 + t * 2.5)) * (1.0 - dt * .10); f.y = f.get("y", level) + dt * (t * t * 7.0 + .3); f.node.global_transform = Transform3D(Basis(Vector3(.6, .7, .3).normalized(), t * t * 2.2) * f.node.global_basis.orthonormalized().slerp(f.node.global_basis.orthonormalized(), 1.0), Vector3(f.at.x, f.y, f.at.y))

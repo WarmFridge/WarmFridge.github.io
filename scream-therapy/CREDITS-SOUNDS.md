@@ -355,6 +355,8 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [12pop.wav](https://freesound.org/s/379407/) | an2netto |
 | [Water_Flood_enhanced.mp3](https://freesound.org/s/379906/) | KevinT1001 |
 | [Open & Close Car Door in Large Shed.wav](https://freesound.org/s/379916/) | theneedle.tv |
+| [Ice Cubes Drop Glass 04.wav](https://freesound.org/s/380273/) | Glitchedtones |
+| [Ice Cubes Glass Drop Sink 03.wav](https://freesound.org/s/380279/) | Glitchedtones |
 | [Thump 6.wav](https://freesound.org/s/380642/) | jameswrowles |
 | [Thump 5.wav](https://freesound.org/s/380643/) | jameswrowles |
 | [Glass bottels falling.](https://freesound.org/s/380840/) | Getos |
@@ -449,6 +451,10 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [found matress hit.wav](https://freesound.org/s/405705/) | apinasaundi |
 | [metal bowl - spinning - upside down 04.wav](https://freesound.org/s/405761/) | Anthousai |
 | [Waterfall (Whangarei Falls, New Zealand).mp3](https://freesound.org/s/406065/) | laughatlantic |
+| [water - ice - cooler - dropping a chunk of ice into cooler 03.wav](https://freesound.org/s/406071/) | Anthousai |
+| [water - ice - cooler - dropping a chunk of ice into cooler 01.wav](https://freesound.org/s/406073/) | Anthousai |
+| [water - ice - cooler - dropping a chunk of ice into cooler 08.wav](https://freesound.org/s/406074/) | Anthousai |
+| [water - ice - cooler - dropping a chunk of ice into cooler 06.wav](https://freesound.org/s/406076/) | Anthousai |
 | [Loud Female Scream.wav](https://freesound.org/s/406088/) | Yin_Yang_Jake007 |
 | [Hissing Sound.wav](https://freesound.org/s/406089/) | Yin_Yang_Jake007 |
 | [Slow Snapping Sound.wav](https://freesound.org/s/406093/) | Yin_Yang_Jake007 |

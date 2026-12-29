@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Every sound in "It Never Rains..." that is not the machine's voice or the cartoon: a house, thunder, hail, water where it should not be, and the wind that takes the floor off.
 Usage: python3 tools/build_storm_real.py [day thunder house hail flood still twister eye ending radio]"""
-import sys
+import os, sys
 import numpy as np
 from real import *
 from scipy.ndimage import gaussian_filter1d
+from scipy.signal import resample_poly
 def swell(x, pts): t = np.arange(len(x)) / SR; return x * np.interp(t, *zip(*pts))
 def rough(s, lo, hi, slow=.5, deep=.6, seed=1):
     """Air: hiss between two pitches that comes and goes."""
@@ -40,13 +41,17 @@ def house():
     for i, (k, a, d, by) in enumerate(((128178, 3.87, .28, .5), (128178, 3.87, .28, .43))): x = zeros(1.6); add(x, cut(k, a, d, by, a=.0008), 0, 1.); add(x, low(66 - 8 * i, .09, .4), .0, 1.1); add(x, cut(249931, 1.51, .26, .6, a=.0008), .012, .5); save(f'st_slam{i}', wet(lp(x, 2600, 1), 1.1, .38, 2000), 3.)
     x = zeros(1.6); add(x, cut(328760, 9.3, .5, .8, tidy=True, a=.01, d=.1), 0, .3); add(x, cut(249931, .69, .16, .8, a=.0006), .30, .8); save('st_unlatch', x, -5.)
 
+ICE = ((406071, .0, .28), (406073, .0, .24), (406074, .0, .36), (406076, .0, .36), (380279, .175, .13), (380273, .0, .30))      # real lumps of ice, let go of over something hard
 def hail():
-    a = ring(cut(232288, .5, 15.5, .86, a=.3, d=.3), 12, 2.); r = np.random.RandomState(9); x = lp(a, 5200, 1) * .8
-    for _ in range(190): at_loop(x, cut(174787 if r.rand() < .0 else 248236, .61, .07, r.uniform(.42, .85), a=.0006, d=.03), r.uniform(0, 12), r.uniform(.15, .9))
-    for _ in range(60): at_loop(x, low(r.uniform(90, 170), .03, .15), r.uniform(0, 12), r.uniform(.3, .9))
-    save('st_hail_loop', x, 0.)
-    for i in range(4): x = zeros(.7); add(x, cut(248236, .61, .10, .5 + .12 * i, a=.0005, d=.04), 0, 1.); add(x, cut(248236, .61, .06, .9 + .1 * i, a=.0005, d=.03), .12 + .03 * i, .4); add(x, cut(248236, .61, .05, 1.2, a=.0005, d=.03), .2 + .04 * i, .18); save(f'st_stone{i}', x, -4.)
-    x = zeros(1.2); add(x, cut(173591, 0., .25, 1.1, tidy=True, a=.0006, d=.1), 0, .8); add(x, cut(248236, .61, .1, .6, a=.0005), 0, .8); save('st_pane_crack', x, -2.)
+    """Hail on a roof, as it was recorded, three times over so that it is as thick as it gets; and out of the same storm and a bag of ice, the ones that hit close by. No two hits next to each other are the same one."""
+    s = 14; r = np.random.RandomState(9); a = cut(232288, .4, 16.8, 1., a=.2, d=.2); b = cut(232288, .4, 16.8, .84, a=.2, d=.2); c = cut(232288, .4, 16.8, 1.13, a=.2, d=.2)
+    x = ring(a, s, 1.2); x = x + .9 * np.roll(ring(b, s, 1.2), int(4.7 * SR)) + .6 * np.roll(ring(c, s, .8)[:len(x)], int(9.1 * SR)); x = hp(x, 90, 1); x /= np.std(x)
+    last = -1
+    for _ in range(150):
+        i = r.randint(len(ICE)); i = (i + 1) % len(ICE) if i == last else i; last = i; k, at, d = ICE[i]; y = cut(k, at, min(d, .16), r.uniform(.80, 1.25), a=.0004, d=.05); y = lp(y, r.uniform(2600, 9000), 1); at_loop(x, y / np.abs(y).max(), r.uniform(0, s), 1.2 + 5.5 * r.rand() ** 3)
+    save('st_hail_loop', np.tanh(x / 9) * 9, 1.)
+    for i, (k, at, d) in enumerate(ICE): x = zeros(.6); add(x, cut(k, at, d, 1. - .03 * i, a=.0003, d=.08), 0, 1.); save(f'st_stone{i}', x, -3.)
+    x = zeros(1.2); add(x, cut(173591, 0., .25, 1.1, tidy=True, a=.0006, d=.1), 0, .8); add(x, cut(406073, 0., .24, .8, a=.0003, d=.06), 0, .9); save('st_pane_crack', x, -2.)
     x = zeros(2.8); add(x, cut(163364, 3.72, 1.1, .92, tidy=True, a=.001, d=.3), 0, 1.); add(x, cut(173609, .2, 1.7, .95, tidy=True, a=.001, d=.4), .05, .7); save('st_pane_break', x, 2.)
 
 def flood():
@@ -89,10 +94,21 @@ def ending():
     x = zeros(1.2); add(x, cut(346299, 2.54, .85, .92, a=.0004, d=.25), 0, 1.4); add(x, cut(367624, .06, .6, .9, a=.0005, d=.2), .03, .8); add(x, low(44, .22, .7), 0, 2.6); add(x, cut(355052, .0, .6, .8, a=.001, d=.2), .02, .9); add(x, cut(403646, .0, .5, .6, a=.0006, d=.1), .04, .8); save('st_smash', x, 7.)
     x = zeros(1.6); add(x, cut(144159, .155, .42, .88, a=.0003, d=.12), 0, 1.5); add(x, cut(134025, .535, .56, .92, a=.0004, d=.15), .012, 1.1); add(x, cut(355052, .0, .6, .74, a=.0004, d=.2), .006, 1.1); add(x, cut(346695, .615, .5, .8, a=.0004, d=.3), .0, 1.5); add(x, cut(187136, .355, .5, .72, a=.0004, d=.3), .004, 1.); add(x, low(46, .20, .8), 0, 2.4); add(x, cut(160828, 6.84, .3, .8, a=.002, d=.15), .19, .5); save('st_crack', x, 7.)                      # you, and the ground
 
+def forecast():
+    """The other channel: a man who is pleased about the weather, and a tune under him that never gets anywhere."""
+    from scipy.io import wavfile
+    s = 21.; x = zeros(s); at = .5
+    for k in ('st_fc1', 'st_fc2', 'st_fc3'): r, v = wavfile.read(os.path.join(os.environ['SPOKEN'], k + '.wav')); v = v.astype(float) / (32768 if v.dtype == np.int16 else 1); v = resample_poly(v, SR, r); v = v / np.abs(v).max(); add(x, v, at, 1.); at += len(v) / SR + .55
+    n = int((at + .6) * SR); x = x[:n]; t = np.arange(n) / SR; bar = 1.72; tune = zeros(n / SR + 3)
+    def bell(f, sec): q = np.arange(int(sec * SR)) / SR; return (np.sin(2 * np.pi * f * q) + .35 * np.sin(4 * np.pi * f * q) * np.exp(-q * 3) + .10 * np.sin(6 * np.pi * f * q) * np.exp(-q * 6)) * np.exp(-q * 1.5) * (1 + .25 * np.sin(2 * np.pi * 5.2 * q)) * np.minimum(1, q / .004)
+    for i in range(int(n / SR / bar) + 1):
+        for j, m in enumerate(((0, 4, 7, 11), (9, 12, 16, 19), (2, 5, 9, 12), (7, 11, 14, 17))[i % 4]): add(tune, bell(220 * 2 ** (m / 12), 2.4), i * bar + j * bar / 4, .16); add(tune, bell(220 * 2 ** (m / 12) * 2, 1.2), i * bar + j * bar / 4 + bar / 8, .05)
+    y = x + .55 * tune[:n]; save('st_forecast_loop', bp(np.tanh(y * 1.4), 240, 4600), -6.)
+
 def radio():
     save('st_crank_loop', ring(cut(395042, .1, 6.4, 1.3, tidy=True, a=.02, d=.05), 4.2, .35) + .6 * ring(cut(328760, .6, 5.3, 1.1, tidy=True, a=.05, d=.05), 4.2, .4), -7.)
     s = 9; x = rough(s + 2, 500, 3600, .22, .45, 31) * .10; r = np.random.RandomState(5); [add(x, cut(232841, 3.1 + r.rand(), .04, 1.5, a=.0004, d=.01), r.uniform(0, s), r.uniform(.05, .3)) for _ in range(40)]; save('st_static_loop', ring(x, s, 1.), -13.)
     x = zeros(.6); add(x, cut(249931, .69, .14, 1.3, a=.0005), 0, 1.); add(x, rough(.4, 600, 4000, .1, .3, 5) * .1, .05, .5); save('st_radio_on', x, -6.)
-    x = zeros(.5); add(x, cut(249931, .69, .10, 1.9, a=.0005), 0, 1.); save('st_remote', x, -10.)
+    x = zeros(.5); add(x, cut(249931, .69, .10, 1.9, a=.0005), 0, 1.); add(x, cut(249931, .69, .05, 2.5, a=.0004, d=.02), .085, .6); save('st_remote', x, -2.)
 for f in sys.argv[1:] or ('day', 'thunder', 'house', 'hail', 'flood', 'still', 'twister', 'eye', 'ending', 'radio'): globals()[f]()
 credits()

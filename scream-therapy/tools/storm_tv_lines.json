@@ -1,0 +1,26 @@
+{
+  "about": "The other channel on the television in 'It Never Rains...', before the power goes. A forecast with nothing in it but sun.",
+  "speakers": {
+    "weatherman": {
+      "like": "am_michael",
+      "speed": 1.02,
+      "feel": 0.75,
+      "hold": 0.4,
+      "room": "tv"
+    }
+  },
+  "lines": {
+    "st_fc1": [
+      "weatherman",
+      "And it is looking like a beautiful week, folks. Sunshine on Monday, sunshine on Tuesday."
+    ],
+    "st_fc2": [
+      "weatherman",
+      "Sunshine on Wednesday, and would you look at that, sunshine on Thursday as well."
+    ],
+    "st_fc3": [
+      "weatherman",
+      "Not a cloud in sight. So go on, get outside, and leave that umbrella at home."
+    ]
+  }
+}
