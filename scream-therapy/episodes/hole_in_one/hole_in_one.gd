@@ -221,7 +221,7 @@ func _the_light() -> void:
 	for i in 5: Snd.play("step%d" % (i % 4), Vector3(1.7 - .18 * i, .1, -3.3), -14.0 + 1.6 * i); await wait(.5)
 	_stand(Vector3(.92, 0, -3.2), 0.0); pell.visible = true; _gaze = "you"; Snd.play("latch", Vector3(.62, 1.0, -2.42), -5.0); hall.light_energy = .42; tween(.9, _door, 0.0, 1.32); await wait(.5)
 	walk(Vector3(.80, 0, -2.26), 0.0, 1.4); say("s23"); _look_to(Vector3(1.6, 1.4, -2.0)); await wait(3.4); _gaze = "you"; await wait(maxf(Snd.length("s23") - 3.2, .3)); await wait(.9)
-	move_hand(true, Person.grip(SWITCH + Vector3(.03, 0, .035), Vector3(-.1, .25, -1), Vector3(0, -1, 0)), 1.0); await say("s24"); await wait(.25)
+	move_hand(false, Person.grip(SWITCH + Vector3(.03, 0, .035), Vector3(-.1, .25, -1), Vector3(0, -1, 0)), 1.0); await say("s24"); await wait(.25)
 	Snd.play("switch", SWITCH, 0.0); _lights(true); _see(); p.pulse = 118.0; Snd.fade(_loops.squirm, -60.0, .05, true); _loops.erase("squirm"); await wait(1.5)
 	if _pulled == 0 and not _th.gone: await _whole(); return
 	hands_up(); _gaze = "hand"; say("s25"); await wait(.9); walk(Vector3(.22, 0, -1.55), .12, 1.0); await wait(.9); walk(Vector3(SEAT.x, 0, SEAT.z), 0.0, .8); await wait(.9); await _sit(); await wait(.3)

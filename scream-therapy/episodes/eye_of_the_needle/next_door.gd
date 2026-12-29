@@ -37,7 +37,7 @@ func build(mats: Callable) -> void:
 	for e in man._eyes: e.visible = false
 	for c in man._head.get_children(): if c is MeshInstance3D: c.visible = false
 	Build.model(man._head, "amory_wrap", Mat.baked("amory_wrap")); man._skin.set_shader_parameter("spatter", .35)
-	var white := Color(.86, .84, .76); man.gown.material_override = bare(white, Color(.62, .50, .42)); man.dye(white); man.stain(.55, .7)
+	var white := Color(.86, .84, .76); var gown := bare(white, Color(.62, .50, .42)); gown.set_shader_parameter("bleach", 1.0); man.gown.material_override = gown; man.dye(white, true); man.stain(.55, .7)
 	var all: Node3D = load("res://art/clinic_draw.glb").instantiate(); var dm := Mat.baked("clinic_draw")
 	for s: float in [-1.0, 1.0]: var q: MeshInstance3D = all.find_child("mesh", true, false).duplicate(); q.material_override = dm; stood.add_child(q); q.transform = Transform3D(Basis.from_scale(Vector3(s, 1, 1)), Vector3(.325 * s, ARM + .010, -.150))
 	all.free()
