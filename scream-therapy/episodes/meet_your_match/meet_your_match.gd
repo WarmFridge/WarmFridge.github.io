@@ -61,7 +61,7 @@ func run() -> void:
 	_build()
 	p.wants_out.connect(func(): set_process(false))
 	p.place(EYE, Vector3.FORWARD, Vector3.UP); p.limits = AABB(); p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0); p.walls = solid.out          # nothing the matter with your heart until there is
-	for h in p.hands: h.tone("brown"); h._mesh.layers = 2; h.stick = .004; h.walls = solid.out
+	for h in p.hands: h.tone("brown"); h._mesh.layers = 2; h.stick = .004; h.walls = _solid; h.least(Color(.030, .027, .026))
 	_put_phone(PHONE, -PI * .5); far.position = Vector3(-.2, 1.5, -1.3)
 	if from != "": _jump_to()
 	await prepare()
@@ -237,8 +237,8 @@ var _at_door := false
 func _fingers_now() -> void:
 	if not _at_door: return
 	if _curl >= 1.0: _at_door = false; him.held.erase(0); return
-	var o := smoothstep(0.0, 1.0, _curl); him.fists[0] = Hand.closed(lerpf(1.18, .10, o), lerpf(1.09, .20, o), lerpf(.88, .10, o), Him.REST_THUMB); var g := door.global_transform.orthonormalized()
-	him.held[0] = Him.wrist(true, g * (EDGE + Vector3(.085 + .10 * o, 0, -.0335 - .03 * o)), g.basis * Vector3(-1, .12, .06), g.basis * Vector3(0, 0, -1))
+	var o := smoothstep(0.0, 1.0, _curl); him.elbows[0] = Vector3(.35, -.45, -1.0); him.fists[0] = Hand.closed(lerpf(1.18, .10, o), lerpf(1.09, .20, o), lerpf(.88, .10, o), Him.REST_THUMB); var g := door.global_transform.orthonormalized()
+	him.held[0] = Him.wrist(true, g * (EDGE + Vector3(.080 + .10 * o, 0, -.046 - .03 * o)), g.basis * Vector3(-1, .12, .06), g.basis * Vector3(0, 0, -1))
 
 # ---------------------------------------------------------------- the quilt
 
@@ -261,6 +261,12 @@ func _make_quilt() -> void:
 ## How high the quilt is, there.
 func _ground(x: float, z: float) -> float:
 	var u := clampf((x - _lap.x0) / _lap.step, 0.0, _lap.w - 1.001); var v := clampf((z - _lap.z0) / _lap.step, 0.0, _lap.h - 1.001); var i := int(u); var j := int(v); var w := int(_lap.w); var y: Array = _lap.y; return lerpf(lerpf(y[j * w + i], y[j * w + i + 1], u - i), lerpf(y[(j + 1) * w + i], y[(j + 1) * w + i + 1], u - i), v - j)
+## For your hands: the furniture, and the quilt with your legs in it, or your legs.
+func _solid(q: Vector3, near_: float) -> Vector3:
+	var push := solid.out(q, near_); if q.x < -.66 or q.x > .58 or q.z < -1.80 or q.z > .10 or _lap.is_empty(): return push
+	var y := _ground(q.x, clampf(q.z, -1.70, -.16)) + near_ - (0.0 if _covers.size() > 0 and _covers[0].visible and _pull < .4 else .045)
+	if q.y + push.y < y and q.y > y - .45: push.y = y - q.y
+	return push
 func _quilt_there(yes: bool) -> void: for n in _covers: n.visible = yes
 func _holding() -> int: return _grab.filter(func(h): return h != null).size()
 func _lets_go() -> void: for i in 2: if _grab[i]: (_grab[i] as Hand).clasp = PackedVector3Array(); _grab[i] = null; _torn[i] = true
@@ -276,7 +282,7 @@ func _quilt_now(dt: float) -> void:
 			_firm[i] = maxf(_firm[i] - dt * 4.0, 0.0); if not h.holding(): _torn[i] = false
 			if h.seen and h.holding() and not _torn[i] and _firm[i] <= 0.0 and _pull < 1.0 and _covers[0].visible and not _busy(h) and h.clasp.is_empty():
 				var g := h.grip(); var y := _ground(g.x, g.z)
-				if g.x > -.66 and g.x < .46 and g.z > -1.2 and g.z < -.02 and absf(g.y - y) < .075: _grab[i] = h; _where_[i] = Vector3(g.x, y, g.z); h.clasp = CLOTH; h.buzz(.25, .04); Snd.play("cloth%d" % i, g, -6.0, "World", .7)
+				if g.x > -.66 and g.x < .46 and g.z > -1.2 and g.z < -.02 and absf(g.y - y) < .10: _grab[i] = h; _where_[i] = Vector3(g.x, y, g.z); h.clasp = CLOTH; h.buzz(.25, .04); Snd.play("cloth%d" % i, g, -6.0, "World", .7)
 		quilt.set_shader_parameter("at%d" % i, Vector4(_where_[i].x, _where_[i].y, _where_[i].z, smoothstep(0.0, 1.0, _firm[i])))
 static var CLOTH: PackedVector3Array = Hand.closed(1.02, 1.55, .95, [Vector3(-.024, -.014, -.028), Vector3(-.036, -.040, -.046), Vector3(-.034, -.060, -.068), Vector3(-.022, -.068, -.088)])
 ## Something pushes from below.
@@ -294,7 +300,7 @@ var _reach := 0.0
 func _hands_now() -> void:
 	if not _at_end: return
 	if _pull > 1.2: _at_end = false; him.held.clear(); return
-	for i in 2: var s := 1.0 if i == 0 else -1.0; him.elbows[i] = Vector3(s * .8, -.6, -.3); him.fists[i] = Hand.closed(.34, 1.02, .50, Him.REST_THUMB); him.held[i] = Him.wrist(i == 0, Vector3(-.10 + .17 * s, lerpf(.36, .535, _reach), -1.895), Vector3(-.12 * s, .92, .40), Vector3(0, .40, -.92))
+	for i in 2: var s := 1.0 if i == 0 else -1.0; him.elbows[i] = Vector3(s * .8, -.6, -.3); him.fists[i] = Hand.closed(.34, 1.02, .50, Him.REST_THUMB); him.held[i] = Him.wrist(i == 0, Vector3(-.10 + .17 * s, lerpf(.36, .535, _reach), -1.895 - minf(_pull, .42)), Vector3(-.12 * s, .92, .40), Vector3(0, .40, -.92))
 
 # ---------------------------------------------------------------- the telephone. It is part of your head for as long as somebody is talking, so that you have both hands for the lighter
 
@@ -318,7 +324,10 @@ func _to_the_ear(h: Hand) -> void:
 	_stuck = .001; _back = 0.0; _stuck_from = cam.affine_inverse() * handset.global_transform.orthonormalized(); if h: h.clasp = PackedVector3Array()
 	_lifting = null
 func _hang_up() -> void: _stuck = 0.0; _back = .001; _back_from = handset.global_transform.orthonormalized()
+var phone_mat: ShaderMaterial
+var _seen := 0.0                                 # while it rings in the dark you can just make it out
 func _phone_now(dt: float) -> void:
+	_seen = move_toward(_seen, 1.0 if _ringing and _adapt > .0 else 0.0, dt / 2.0); phone_mat.set_shader_parameter("glint", _seen * (.85 + .30 * sin(_now * 3.0)))
 	if _back > 0.0:
 		_back += dt / .55; handset.global_transform = _back_from.interpolate_with(_cradle(), smoothstep(0.0, 1.0, minf(_back, 1.0))).translated(Vector3(0, .12 * sin(minf(_back, 1.0) * PI), 0))
 		if _back >= 1.0: _back = 0.0; handset.global_transform = _cradle(); Snd.play("phone_up", phone, -4.0, "World", .7, .9)
@@ -356,10 +365,11 @@ func _his_things() -> void:
 	candle.taken = null
 	if not _his_candle: return
 	var g := him.global_transform; him.fists[0] = Grasp.fingers("candle"); him.held[0] = g * Him.wrist(true, Vector3(.130, 1.010, .600), Vector3(-.62, .10, .55), Vector3(.55, .0, .62)); candle.taken = him.hands[0].carry() * Grasp.hold("candle", true)
-	var hold := Grasp.hold("lighter", false); var b := Him.wrist(false, Vector3.ZERO, Vector3(1.0, .05, .22), Vector3(-.15, .12, 1.0)).basis; var there := g.affine_inverse() * candle.tip() - b * (hold * (Lighter.WICK + Vector3(0, .004, 0))); var low := Vector3(-.30, .86, .46)
+	var hold := Grasp.hold("lighter", false); var b := Him.wrist(false, Vector3.ZERO, Vector3(.66, .02, .75), Vector3(-.74, .12, .66)).basis; var there := g.affine_inverse() * candle.tip() - b * (hold * (Lighter.WICK + Vector3(0, .004, 0))); var low := Vector3(-.30, .86, .46)
 	var at := low.lerp(there, smoothstep(0.0, 1.0, _his)); him.fists[1] = Grasp.fingers("lighter_down"); var t := Transform3D(b, at)
+	him.elbows[1] = Vector3(-1.0, -.35, .10).lerp(Vector3(-.30, -1.0, .45), smoothstep(0.0, 1.0, _hush)); him.twist = .38 * smoothstep(0.0, 1.0, _hush)          # out to the side, and then right under his hand, with that shoulder forward
 	if _hush > 0.0:
-		him.fists[1] = SHH; var q := Him.wrist(false, Vector3.ZERO, Vector3(.10, 1, -.06), Vector3(-.75, .05, .60)); var lips := g.affine_inverse() * (him.head.global_transform * Vector3(.004, -.066, .128)); t = Him._between(Transform3D(b, low), Transform3D(q.basis, lips - q.basis * (SHH[9] + Vector3(0, -.004, .012))), smoothstep(0.0, 1.0, _hush), false)
+		him.fists[1] = SHH; var q := Him.wrist(false, Vector3.ZERO, Vector3(.40, .88, .10), Vector3(-.62, .18, .76)); var lips := g.affine_inverse() * (him.head.global_transform * Vector3(.004, -.066, .128)); t = Him._between(Transform3D(b, low), Transform3D(q.basis, lips - q.basis * (SHH[9] + Vector3(0, -.004, .012))), smoothstep(0.0, 1.0, _hush), false)
 	him.held[1] = g * t; lighter.visible = _hush <= 0.0 and _his > .02; lighter.taken = him.hands[1].carry() * hold
 static var SHH: PackedVector3Array = Hand.bent([[.10, .06, .04], [1.25, 1.62, .85], [1.32, 1.62, .85], [1.36, 1.60, .85]], [Vector3(-.024, -.014, -.028), Vector3(-.036, -.040, -.046), Vector3(-.030, -.060, -.066), Vector3(-.014, -.068, -.082)])
 
@@ -367,13 +377,13 @@ static var SHH: PackedVector3Array = Hand.bent([[.10, .06, .04], [1.25, 1.62, .8
 func _lights(dt: float) -> void:
 	var at := LAMP + Vector3(0, .268, 0); var power := 2.7 * _lamp_on; var tint := Color(1.0, .76, .48); var hand_at := at; var hand_power := .55 * _lamp_on
 	var c := candle.bright(); var f := lighter.bright()
-	if c > 0.0: at = candle.tip() + Vector3(0, .030, 0); power = (.20 if _his_candle else .72) * c; hand_at = candle.tip() + Vector3(0, .05, .02); hand_power = (.10 if _his_candle else .20) * c; tint = Color(1.0, .60, .28)
+	if c > 0.0: at = candle.tip() + Vector3(0, .030, 0); power = (.20 if _his_candle else .72) * c; var stands := candle.hand == null and not _his_candle; hand_at = candle.tip() + Vector3(0, .32 if stands else .05, .02); hand_power = (.10 if _his_candle else (.62 if stands else .20)) * c; tint = Color(1.0, .60, .28)
 	elif f > 0.0: at = lighter.tip + Vector3(0, .030, 0); power = .42 * f; hand_at = lighter.tip + Vector3(0, .05, .02); hand_power = .16 * f; tint = Color(1.0, .60, .28)
 	elif lighter.flash > 0.0: var bit := lighter.flash * (.62 + .38 * sin(lighter.flash * 41.0)); at = lighter.flash_at; power = 1.45 * bit; hand_at = at; hand_power = .24 * bit; tint = Color(1.0, .87, .70)
 	lamp.visible = power > .002; lamp.position = at; lamp.light_energy = power; lamp.light_color = tint; near.visible = hand_power > .002; near.position = hand_at; near.light_energy = hand_power; near.light_color = tint; far.visible = power > .002; far.light_energy = (.16 if _his_candle else .020) * power; far.light_color = tint
 	if _his_candle: var d: Vector3 = p.eye() - at; d.y = 0.0; at += d.limit_length(.022); lamp.position = at                               # on his face, not under it
-	shade_mat.set_shader_parameter("through", .95 * _lamp_on)
-	var bright := clampf(power, 0.0, 1.5); _adapt = move_toward(_adapt, 1.0 if bright < .02 else 0.0, dt / (10.0 if bright < .02 else .5)); env.ambient_light_color = Color(.030, .034, .046).lerp(Color(.026, .019, .015), clampf(bright, 0.0, 1.0)); env.ambient_light_energy = lerpf(.30, .95, _adapt) if bright < .02 else 1.0
+	shade_mat.set_shader_parameter("through", 2.4 * _lamp_on)
+	var bright := clampf(power, 0.0, 1.5); _adapt = move_toward(_adapt, 1.0 if bright < .02 else 0.0, dt / (6.0 if bright < .02 else .5)); env.ambient_light_color = Color(.030, .034, .046).lerp(Color(.026, .019, .015), clampf(bright, 0.0, 1.0)); env.ambient_light_energy = lerpf(.60, 4.0, _adapt) if bright < .02 else 1.0
 	for s in slit_mats: s.set_shader_parameter("street", .55 if bright < .02 else .40)
 
 # ================================================================ building it
@@ -407,13 +417,13 @@ func _bedroom() -> void:
 	_wall(st, paper); st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); _side_of(st, "floor", Rect2(0, 0, w, d), 1.0); _wall(st, _in_bed("carpet", "dark_shade")); st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); _side_of(st, "ceiling", Rect2(0, 0, w, d), 2.0); _wall(st, _in_bed("clinic_plaster", "dark_shade", Vector3(1.0, .97, .90)))
 	var all: Node3D = load("res://art/dark_room.glb").instantiate(); var rm := _in_bed("dark_room"); for k in ["mesh", "door", "key"]: var q := _node(all, k, rm, bedroom); if k == "door": door = q
 	all.free(); Build.model(bedroom, "dark_bed", _in_bed("dark_bed")); _make_quilt(); hung = Build.model(bedroom, "him_hung", _in_bed("him_hung", "", Vector3.ONE * 1.5)); hung.position = HOOK
-	all = load("res://art/dark_table.glb").instantiate(); var tm := _in_bed("dark_table"); shade_mat = _in_bed("dark_table"); _node(all, "table", tm, bedroom).position = TABLE; _node(all, "lamp", tm, bedroom).position = LAMP; var sh := _node(all, "shade", shade_mat, bedroom); sh.position = LAMP; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	phone = _node(all, "phone", tm, self); handset = _node(all, "handset", tm, self); var c := _node(all, "clock", tm, bedroom); c.transform = Transform3D(Basis(Vector3.UP, .10), CLOCK); var b := _node(all, "book", tm, bedroom); b.transform = Transform3D(Basis(Vector3.UP, .22), Vector3(.930, TOP, .125))
+	all = load("res://art/dark_table.glb").instantiate(); var tm := _in_bed("dark_table"); shade_mat = _in_bed("dark_table"); _node(all, "table", tm, bedroom).position = TABLE; _node(all, "lamp", tm, bedroom).position = LAMP; var sh := _node(all, "shade", shade_mat, bedroom); var mid := sh.get_aabb().get_center(); sh.position = LAMP - Vector3(mid.x, 0, mid.z); sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	phone_mat = _in_bed("dark_table"); phone = _node(all, "phone", phone_mat, self); handset = _node(all, "handset", phone_mat, self); var c := _node(all, "clock", tm, bedroom); c.transform = Transform3D(Basis(Vector3.UP, .10), CLOCK); var b := _node(all, "book", tm, bedroom); b.transform = Transform3D(Basis(Vector3.UP, .22), Vector3(.930, TOP, .125))
 	candle = Candle.new(); add_child(candle); candle.setup(p, all, _mat("dark_table"), CANDLE); all.free()
 	dial = c; var dm := ShaderMaterial.new(); dm.shader = load("res://episodes/meet_your_match/dial.gdshader"); var q := QuadMesh.new(); q.size = Vector2(.096, .096); Build.mesh(c, q, Vector3(0, .066, .0225), dm)
 	var pm := ShaderMaterial.new(); pm.shader = load("res://episodes/meet_your_match/pane.gdshader"); var g := QuadMesh.new(); g.size = Vector2(WINDOW[1] - WINDOW[0], WINDOW[3] - WINDOW[2]); var pn := Build.mesh(bedroom, g, Vector3(ROOM[0] - .075, (y0 + y1) * .5, (WINDOW[0] + WINDOW[1]) * .5), pm); pn.rotation.y = PI * .5
 	cord = ShaderMaterial.new(); cord.shader = load("res://episodes/no_vacancy/cord.gdshader"); cord.set_shader_parameter("pts", PackedVector3Array()); var cm := Build.mesh(self, _coil(), Vector3.ZERO, cord); cm.top_level = true; cm.custom_aabb = AABB(Vector3(-9, -3, -9), Vector3(18, 12, 18))
-	solid.rooms = [AABB(Vector3(ROOM[0], 0, ROOM[2]), Vector3(w, TALL, d))]; solid.block(Vector3(-.72, 0, -1.80), Vector3(.52, .60, .36)); solid.block(Vector3(.60, 0, -.22), Vector3(1.02, TOP, .22))
+	solid.rooms = [AABB(Vector3(ROOM[0], 0, ROOM[2]), Vector3(w, TALL, d))]; solid.block(Vector3(-.72, 0, -1.80), Vector3(.52, .53, .36)); solid.block(Vector3(.60, 0, -.22), Vector3(1.02, TOP, .22))
 
 func _wall(st: SurfaceTool, mat: Material) -> void: st.generate_tangents(); Build.mesh(bedroom, st.commit(), Vector3.ZERO, mat)
 func _node(all: Node3D, id: String, mat: Material, to: Node3D) -> MeshInstance3D: var q: MeshInstance3D = all.find_child(id, true, false); q.get_parent().remove_child(q); q.owner = null; to.add_child(q); q.material_override = mat; return q

@@ -12,7 +12,7 @@ uniform float tall = 0.0;                 // and how much of the candle there is
 uniform float face = 0.0;                 // his head: the neck stays where it is while the rest turns, and the jaw drops
 uniform mat3 nape = mat3(1.0);
 uniform float jaw = 0.0;
-uniform float glint = 0.0;                // something that wants to be found
+uniform float glint = 0.0;                // something that wants to be found: even black things get an edge of light
 varying vec3 where; varying vec3 way; varying float top;
 #include "night.gdshaderinc"
 void vertex() {
@@ -31,6 +31,7 @@ void vertex() {
 void fragment() {
 	vec3 r = texture(tex_r, UV).rgb, c = texture(tex_a, UV).rgb * tint; float s = texture(shade, UV2).r;
 	ALBEDO = c; NORMAL_MAP = texture(tex_n, UV).xyz; NORMAL_MAP_DEPTH = depth; AO = r.r * s; AO_LIGHT_AFFECT = 0.45; ROUGHNESS = r.g; METALLIC = r.b;
-	EMISSION = c * lamplight(where, way) + c * vec3(1.0, 0.72, 0.40) * through + c * vec3(1.0, 0.50, 0.18) * warm * smoothstep(-0.036, 0.022, top) + c * vec3(0.75, 0.88, 1.0) * glint * pow(max(dot(normalize(NORMAL), normalize(VIEW)), 0.0), 3.0);
+	EMISSION = c * lamplight(where, way) + c * vec3(1.0, 0.72, 0.40) * through + c * vec3(1.0, 0.50, 0.18) * warm * smoothstep(-0.036, 0.022, top) + (c + 0.14) * vec3(0.75, 0.88, 1.0) * glint * (0.35 + 0.65 * pow(max(dot(normalize(NORMAL), normalize(VIEW)), 0.0), 3.0));
+	SPECULAR = mix(0.5, 0.10, smoothstep(0.55, 0.85, r.g));          // wool and hair do not shine when the light is behind them
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 }

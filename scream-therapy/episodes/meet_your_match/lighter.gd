@@ -87,7 +87,7 @@ func _process(dt: float) -> void:
 	if hand: var a := Grasp.fingers("lighter"); hand.clasp = Grasp.fingers("lighter_down") if _down > .25 or fire > 0.0 else a
 	tip = global_transform * WICK; var v := (tip - _was) / maxf(dt, .001) if _was != Vector3.INF else Vector3.ZERO; _was = tip; _v = _v.lerp(v.limit_length(3.0), 1.0 - exp(-dt * 10.0))
 	fire = move_toward(fire, 1.0, dt * 6.0) if fire > 0.0 else 0.0; flame.size = fire; flame.global_position = tip; flame.wind = _v; tip += Vector3(0, .012, 0)
-	_mat.set_shader_parameter("glint", (.10 + .10 * sin(idle * 4.0)) * smoothstep(1.0, 3.5, idle) if want and hand == null else 0.0)
+	_mat.set_shader_parameter("glint", (.55 + .35 * sin(idle * 3.0)) * smoothstep(.6, 2.5, idle) if want and hand == null else 0.0)
 	if _sparks.visible: var a: float = _sparks_mat.get_shader_parameter("age") + dt * 2.6; _sparks_mat.set_shader_parameter("age", a); _sparks.visible = a < 1.0
 
 func _held(dt: float) -> void:

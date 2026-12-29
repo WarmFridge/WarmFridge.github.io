@@ -24,7 +24,7 @@ static func hold(kind: String, left: bool) -> Transform3D:
 		"candle": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "candle", Vector3(0, .075, 0))                              # upright in your fist, the flame past your thumb
 		"phone": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "phone", Vector3(0, 0, -.0318))                               # the ear end by your thumb, both cups looking out of the hand
 		"remote", "remote_down": var k := sqrt(.5); return Transform3D(Basis(Vector3(k * s, 0, k), Vector3(0, -1, 0), Vector3(-k * s, 0, k)) * Basis(Vector3(0, 0, 1), -.55), Vector3(-s * REMOTE.x, REMOTE.y, REMOTE.z))          # slantwise in your fingers, pointing where you point, its buttons turned up to your thumb
-		"lighter", "lighter_down": return Transform3D(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), Vector3(s * ZIP.x, ZIP.y, ZIP.z))           # upright in your fingers, its wheel under your thumb
+		"lighter", "lighter_down": return Transform3D(Basis(Vector3(0, 0, 1), Vector3(s, 0, 0), Vector3(0, s, 0)), Vector3(s * ZIP.x, ZIP.y, ZIP.z))           # upright in your fingers, its wheel under your thumb
 	return Transform3D(Basis.IDENTITY, BAR)
 static func _lay(b: Basis, kind: String, at: Vector3) -> Transform3D: return Transform3D(b, middle(STICKS[kind][0], STICKS[kind][1]) - b * at)
 
