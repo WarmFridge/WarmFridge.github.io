@@ -437,9 +437,8 @@ func _click() -> void:
 	Snd.play("st_remote", house.parts.remote, 0.0, "World", .6); if power < .5 or show == 0 or show > 3: return
 	show = show % 3 + 1; torn = 1.0; tween(.25, func(u: float): torn = 1.0 - u); var tv := house.DEN * StormHouse.SCREEN; Snd.play("tube_tick", tv, -5.0)
 	var on: String = ["", "st_cartoon_loop", "st_forecast_loop", "st_static_loop"][show]                    # every channel has its own sound
-	for k in ["st_cartoon_loop", "st_forecast_loop", "st_static_loop"]: if _loops.has(k): _loops[k].gain = -60.0
-	if not _loops.has(on): _loop(on, tv, -60.0, .05)
-	_loops[on].gain = {"st_cartoon_loop": -7.0, "st_forecast_loop": -4.0, "st_static_loop": -10.0}[on]
+	for k in ["st_cartoon_loop", "st_forecast_loop", "st_static_loop"]: if k != on: _to(k, -60.0, .04)
+	_loop(on, tv, {"st_cartoon_loop": -7.0, "st_forecast_loop": -4.0, "st_static_loop": -10.0}[on], .05)
 
 func _hold(dt: float) -> void:
 	for h in p.hands:
