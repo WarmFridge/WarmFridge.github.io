@@ -13,14 +13,24 @@
       "speed": 0.8,
       "feel": 0.28,
       "hold": 0.62,
-      "room": "phone"
+      "room": "phone",
+      "down": 1.3
     },
     "him": {
       "like": "bm_lewis",
       "speed": 0.76,
       "feel": 0.26,
       "hold": 0.66,
-      "room": "near"
+      "room": "near",
+      "down": 1.8
+    },
+    "him_floor": {
+      "like": "bm_lewis",
+      "speed": 0.8,
+      "feel": 0.28,
+      "hold": 0.62,
+      "room": "wall",
+      "down": 1.3
     }
   },
   "lines": {
@@ -99,6 +109,14 @@
     "h_8": [
       "him",
       "Shh. Go back to sleep."
+    ],
+    "h_1f": [
+      "him_floor",
+      "Not yet, Ruth. I'm just on my way up to bed."
+    ],
+    "h_2f": [
+      "him_floor",
+      "You can put the phone down now."
     ]
   }
 }

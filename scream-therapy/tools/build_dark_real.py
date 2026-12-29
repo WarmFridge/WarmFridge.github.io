@@ -1,24 +1,27 @@
 #!/usr/bin/env python3
 """Every sound in "Snuffed Out" that is not a voice: matches, rain, a wooden house at night, and somebody walking about in it.
-Usage: python3 tools/build_dark_real.py [matches night stairs room him stir bed]"""
+Usage: python3 tools/build_dark_real.py [matches lighter night stairs room him stir bed mouth]"""
+import os
 import sys
 import numpy as np
 from real import *
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+
 def matches():
     for i, (k, a, d, by) in enumerate(((189299, 1.36, 1.9, 1.), (424383, 1.68, 1.4, 1.), (423809, .055, 1.1, .95), (424383, 3.05, 1.1, .95))):          # the scrape, the flare, and the first breath of the flame
         x = zeros(2.4); add(x, cut(k, a, d, by, a=.001, d=.4), 0, 1.); add(x, cut(237402, .1, 2., 1., a=.2, d=.8), .2, .10); save(f'match_light{i}', x, 1.)
-    for i, (k, a, d) in enumerate(((237391, 0, .16), (248236, .61, .16), (205096, .61, .14))): x = zeros(.4); add(x, cut(k, a, d, .95, a=.001), 0, 1.); add(x, cut(248241, .21, .16, 1., a=.002), .03, .4); save(f'match_miss{i}', x, -1.)
     s = 6; save('match_loop', ring(cut(237402, .1, 3.2, 1., lo=600), 2.4, .7), -14.)
     x = zeros(1.1); add(x, cut(237406, 0, .9, 1.1, a=.002, d=.4), 0, .8); add(x, cut(237391, .53, .10, .8), .02, .5); save('match_ends', x, -3.)                # it has reached your fingers
     x = zeros(1.5); add(x, cut(242867, .24, .30, .95, a=.01, d=.1), 0, 1.); add(x, cut(204531, 2.7, 1.2, 1., a=.05, d=.5), .18, .35); save('blow', x, 1.)
     x = zeros(1.0); add(x, cut(406645, 2.84, .36, 1., a=.01, d=.1, tidy=True), 0, 1.); add(x, cut(237406, .3, .5, 1.3, a=.01, d=.3), .16, .12); save('match_out', x, -5.)
-    x = zeros(.9); add(x, cut(245856, .33, .75, 1., a=.004), 0, 1.); save('box_full', x)
-    x = zeros(.9); add(x, cut(245856, 3.93, .80, 1., tidy=True, a=.004), 0, 1.); save('box_few', x, -2.)
-    x = zeros(.8); add(x, cut(288936, 2.97, .28, 1., tidy=True, a=.004), 0, 1.); add(x, cut(288936, 3.51, .22, 1.05, tidy=True, a=.004), .33, .8); save('box_one', x, -4.)
-    x = zeros(.7); add(x, cut(245856, 2.45, .50, 1.1, a=.004), 0, .8); add(x, cut(249931, .69, .15, .8), .28, .5); save('box_up', x, -2.)
     x = zeros(1.4); add(x, cut(370362, 0, .9, .9, a=.004, d=.4), 0, 1.); save('candle_on', x, -5.)
-    x = zeros(.5); add(x, cut(237391, .53, .10, .7, a=.0005), 0, 1.); add(x, cut(249931, 1.05, .12, 1.6, a=.0005), .0, .7); save('match_snaps', x, -2.)
+
+def lighter():
+    """An old steel lighter: the lid, the wheel, and when it catches."""
+    x = zeros(.7); add(x, cut(202748, 4.70, .34, 1., a=.002, d=.16), 0, 1.); save('zip_open', x, -5.); x = zeros(.7); add(x, cut(202748, 6.94, .40, .97, a=.002, d=.2), 0, 1.); save('zip_shut', x, -4.)
+    for i, a in enumerate((.24, .84, 1.68)): x = zeros(.7); add(x, cut(349364, a - .01, .42, 1., a=.002, d=.14), 0, 1.); save(f'zip_miss{i}', x, -3.)
+    for i, a in enumerate((2.42, 9.76)): x = zeros(1.8); add(x, cut(349364, a, .60, 1., a=.002, d=.25), 0, 1.); add(x, cut(237402, .1, 1.4, .9, a=.10, d=.8), .10, .30); save(f'zip_light{i}', x, -2.)
 
 def night():
     s = 18; save('window_rain_loop', ring(cut(54964, 0., 13., .72, a=.3, d=.3), s, 1.) * 1. + .8 * ring(cut(398741, 1., 21.8, 1.), s, 2.5), -5.)
@@ -46,8 +49,6 @@ def him():
     for i, (a, d) in enumerate(((.97, .8), (4.95, .5), (5.53, .5), (2.11, .24))): x = zeros(1.1); add(x, cut(369835, a, d, .82, tidy=True, a=.006, d=.06), 0, 1.); add(x, cut(97167, 3.86, .5, .85, tidy=True, a=.05), 0, .18); save(f'sock{i}', wet(x, .3, .10), 0.)
     for i, (k, a, d) in enumerate(((97171, 4.05, 2.2), (97167, 3.86, 2.1))): save(f'robe{i}', cut(k, a, d, .85, tidy=True, a=.2, d=.4), -2.)
     x = zeros(2.6); add(x, cut(159645, .60, 1.36, .62, tidy=True, a=.05, d=.3), 0, .8); add(x, cut(159645, 4.2, 1.16, .55, tidy=True, a=.05, d=.3), .25, .5); add(x, cut(97171, 11.72, 1.6, .7, tidy=True, a=.1, d=.3), 0, .7); add(x, low(48, .20, .8), .05, .6); save('mattress', x, 0.)
-    save('man_in', cut(394732, .3, 1.7, .72, tidy=True, a=.2, d=.3), 0.); save('man_out', cut(398944, .2, 1.45, .70, tidy=True, a=.1, d=.5), 0.)
-    x = zeros(4.6); add(x, cut(202606, .5, 1.6, .9, tidy=True, a=.2, d=.3), 0, .7); add(x, cut(202606, 2.36, 2.2, .9, tidy=True, a=.2, d=.6), 2.0, 1.); save('man_line', bp(x, 330, 3300), 0.)
 
 def stir():
     """Somebody is about. Everything called far_ comes through a floor or two; the rest is in the room with you."""
@@ -78,6 +79,14 @@ def bed():
     # And there is a light again: a match, held right in front of your face.
     x = zeros(3.4); add(x, cut(424383, 1.68, 1.6, .74, a=.0004, d=.5), 0, 1.); add(x, cut(189299, 1.36, 1.9, .80, a=.0004, d=.6), .0, .9); add(x, low(38, .55, 1.6), .015, 1.); add(x, low(57, .30, 1.1), .015, .6); add(x, lp(cut(405705, .0, .5, .45, a=.001, d=.3), 700, 1), .01, .8); add(x, cut(204531, 2.7, 1.2, .55, a=.05, d=.6), .25, .3); save('there_he_is', wet(x, 1.4, .20, 2600), 4.)
 
+def mouth():
+    """How far his mouth is open while he talks, thirty times a second: from the lines themselves."""
+    import json, subprocess
+    out = {}
+    for k in ('h_5', 'h_6', 'h_7', 'h_8'):
+        x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(HERE, '../audio', k + '.ogg'), '-ac', '1', '-ar', '24000', '-f', 'f32le', '-'], capture_output=True).stdout, np.float32); n = 800; e = np.sqrt((x[:len(x) // n * n].reshape(-1, n) ** 2).mean(1)); e = np.clip(e / np.percentile(e, 96), 0, 1) ** .7; e = np.convolve(np.pad(e, 1), [.25, .5, .25], 'same')[1:-1]; out[k] = [round(float(q), 2) for q in np.where(e < .12, 0, e)]
+    json.dump(out, open(os.path.join(HERE, '../episodes/meet_your_match/says.json'), 'w'))
+
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('matches', 'night', 'stairs', 'room', 'him', 'stir', 'bed'): globals()[f]()
+    for f in sys.argv[1:] or ('matches', 'lighter', 'night', 'stairs', 'room', 'him', 'stir', 'bed', 'mouth'): globals()[f]()
     credits()

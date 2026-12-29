@@ -24,6 +24,7 @@ static func hold(kind: String, left: bool) -> Transform3D:
 		"candle": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "candle", Vector3(0, .075, 0))                              # upright in your fist, the flame past your thumb
 		"phone": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "phone", Vector3(0, 0, -.0318))                               # the ear end by your thumb, both cups looking out of the hand
 		"remote", "remote_down": var k := sqrt(.5); return Transform3D(Basis(Vector3(k * s, 0, k), Vector3(0, -1, 0), Vector3(-k * s, 0, k)), Vector3(-s * REMOTE.x, REMOTE.y, REMOTE.z))          # slantwise over your palm, pointing where you point, its buttons under your thumb
+		"lighter", "lighter_down": return Transform3D(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), Vector3(s * ZIP.x, ZIP.y, ZIP.z))           # upright in your fingers, its wheel under your thumb
 	return Transform3D(Basis.IDENTITY, BAR)
 static func _lay(b: Basis, kind: String, at: Vector3) -> Transform3D: return Transform3D(b, middle(STICKS[kind][0], STICKS[kind][1]) - b * at)
 
@@ -57,12 +58,13 @@ static func round_box(kind: String, half: Vector3, thumb: Array) -> PackedVector
 		return true
 	var o := PackedVector3Array(Hand.REST); for i in 4: o[i + 1] = thumb[i]
 	for f in range(1, 5):
-		var first := 5 + (f - 1) * 5; var sum := 0.0; var most: Array = [[.30, .85, .55], [1.15, 1.45, .75], [1.25, 1.50, .80], [1.30, 1.45, .80]][f - 1]
+		var first := 5 + (f - 1) * 5; var sum := 0.0; var most: Array = [[.85, 1.45, .75] if kind.begins_with("lighter") else [.30, .85, .55], [1.15, 1.45, .75], [1.25, 1.50, .80], [1.30, 1.45, .80]][f - 1]
 		for i in range(2, 5):
 			var bone := Hand.REST[first + i] - Hand.REST[first + i - 1]; var bend := 0.0; var skin: float = [.0088, .0080, .0074][i - 2] * (.92 if f == 4 else 1.0); var y: Vector3 = o[first + i - 1]
 			while bend < most[i - 2] and free.call(y + Basis(Vector3.RIGHT, -sum - bend - .02) * bone * .35, y + Basis(Vector3.RIGHT, -sum - bend - .02) * bone, skin): bend += .02
 			sum += bend; o[first + i] = y + Basis(Vector3.RIGHT, -sum) * bone
 	_made[kind] = o; return o
+const ZIP := Vector3(.010, -.0246, -.0905)       # the foot of a lighter, in your right hand
 const REMOTE := Vector3(-.028, -.0305, -.088)  # the middle of it, in your right hand
 const FLAT := Vector3(.0235, .0105, .084)
 static func middle(high: float, wide: float) -> Vector3: return Vector3(0, -.018 - high, -.095 + wide)
@@ -72,6 +74,8 @@ const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], 
 static func fingers(kind: String) -> PackedVector3Array:
 	if kind == "remote": return round_box(kind, FLAT, [Vector3(-.024, -.014, -.028), Vector3(-.052, -.030, -.044), Vector3(-.053, -.054, -.068), Vector3(-.045, -.0545, -.094)])
 	if kind == "remote_down": return round_box(kind, FLAT, [Vector3(-.024, -.014, -.028), Vector3(-.052, -.030, -.044), Vector3(-.052, -.056, -.067), Vector3(-.045, -.0505, -.092)])          # the thumb on a button
+	if kind == "lighter": return round_box(kind, Vector3(.0182, .045, .0063), [Vector3(-.024, -.014, -.028), Vector3(-.051, -.018, -.049), Vector3(-.075, -.0200, -.0690), Vector3(-.0600, -.0246, -.0885)])
+	if kind == "lighter_down": return round_box(kind, Vector3(.0182, .045, .0063), [Vector3(-.024, -.014, -.028), Vector3(-.048, -.019, -.052), Vector3(-.067, -.0255, -.0760), Vector3(-.0500, -.0385, -.0880)])
 	return SHAPE[kind] if SHAPE.has(kind) else round_a(STICKS[kind][0], STICKS[kind][1], STICKS[kind][2])
 
 ## So that it does not jump into your hand but settles there. Call taken() once, and then this on every frame.
@@ -90,6 +94,7 @@ static func sample(kind: String, at: Node3D) -> Node3D:
 		"plank", "flat plank": Build.box(n, Vector3.ZERO, Vector3(.40, .068, .040) if kind == "plank" else Vector3(.40, .040, .068), m)
 		"radio": m.albedo_color = Color(.12, .12, .12); Build.box(n, Vector3(0, .06, -.0165), Vector3(.062, .124, .032), m); Build.tube(n, Vector3(.020, .12, -.016), Vector3(.020, .215, -.016), .0060, m, 10)
 		"bulb": Build.model(n, "lamp", m)
+		"lighter", "lighter_down": m.albedo_color = Color(.5, .5, .5); Build.box(n, Vector3(0, .0175, 0), Vector3(.0364, .035, .0126), m); Build.box(n, Vector3(0, .042, 0), Vector3(.0165, .014, .0094), m); Build.tube(n, Vector3(.0104, .0456, -.0027), Vector3(.0104, .0456, .0027), .004, m, 12); Build.box(n, Vector3(-.0364, .044, 0), Vector3(.021, .036, .0126), m)
 		"remote", "remote_down": m.albedo_color = Color(.10, .10, .11); Build.box(n, Vector3.ZERO, Vector3(.052, .022, .172), m); var red := StandardMaterial3D.new(); red.albedo_color = Color(.8, .1, .1); Build.box(n, Vector3(-.014, .0125, -.066), Vector3(.009, .005, .009), red); var pale := StandardMaterial3D.new(); pale.albedo_color = Color(.7, .7, .7); for i in 9: Build.box(n, Vector3(-.014 + .014 * (i % 3), .0122, -.044 + .014 * (i / 3)), Vector3(.009, .004, .008), pale)
 		"hook": Build.model(n, "hook", m).scale = Vector3.ONE * 1.35
 		"bar": Build.tube(n, Vector3(-.12, 0, 0), Vector3(.12, 0, 0), .017, m, 12)

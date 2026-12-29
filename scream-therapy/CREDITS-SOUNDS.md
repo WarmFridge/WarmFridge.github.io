@@ -169,6 +169,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Bees.wav](https://freesound.org/s/201613/) | peachmaster |
 | [breathing](https://freesound.org/s/202271/) | dragdark |
 | [Male breathing](https://freesound.org/s/202606/) | zogmachine |
+| [Zippo Lighter](https://freesound.org/s/202748/) | DapperDaniel |
 | [glass_shard_bounce_3.ogg](https://freesound.org/s/203380/) | C_Rogers |
 | [Candle flicker/ blown out x4](https://freesound.org/s/204531/) | peridactyloptrix |
 | [Matches.WAV](https://freesound.org/s/205096/) | jadend2 |
@@ -311,6 +312,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Close Waterfall 6](https://freesound.org/s/348820/) | Yoyodaman234 |
 | [Clatter wood_08.wav](https://freesound.org/s/349267/) | Adam_N |
 | [Clatter wood_07.wav](https://freesound.org/s/349268/) | Adam_N |
+| [Lighter.wav](https://freesound.org/s/349364/) | MaGs_007 |
 | [Cutting through rope](https://freesound.org/s/349847/) | simonjeffery13 |
 | [Water Drops.wav](https://freesound.org/s/351623/) | ReiyaManor |
 | [wind_gust.aif](https://freesound.org/s/352421/) | joseph.larralde |

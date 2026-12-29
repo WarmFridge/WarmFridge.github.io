@@ -203,6 +203,8 @@ def place(x, room, dry=1.):
         x = np.concatenate([x, np.zeros(int(.7 * SR))]); far = lp(x, 1500, 1); y = hp(lp(x, 5200, 1), 170, 1); add(y, far[:len(y) - int(.31 * SR)], .31, .075); add(y, far[:len(y) - int(.47 * SR)], .47, .035); x = y
     elif room in ('hut', 'huthush'): x = wet(lp(whisper(x, .6 * dry) if room == 'huthush' else x, 7000, 1), .42, .20, 3600)                                           # a small stone room with a low roof
     elif room == 'bed': x = wet(lp(whisper(x, .35 * dry), 7000, 1), .22, .10, 3000)                                                                                           # an arm's length away, in a bedroom full of cloth
+    elif room == 'near':                                                                         # a hand's breadth from your ear: no room at all, all chest, and nothing hurried
+        x = np.concatenate([x, np.zeros(int(.25 * SR))]); x = hp(x, 55, 1); x = x + 1.15 * lp(x, 210, 1) + .25 * bp(x, 2400, 5200) * .5; x = lp(x, 8200, 1); x = np.tanh(x / np.abs(x).max() * 1.5); x = wet(x, .06, .05, 2600)
     elif room == 'tile': x = wet(lp(x, 9000, 1), .50, .19, 4600)                                                                                                             # a small tiled room, no mask
     elif room == 'wall': x = np.concatenate([np.zeros(200), x]); x = wet(through(x, 640) + .10 * bp(x, 900, 1700), .9, .40, 1500)                                             # next door, through plaster
     elif room == 'next': x = np.tanh(x / np.abs(x).max() * 3); x = boxed(through(np.concatenate([np.zeros(200), x]), 820), .5)                       # shouting, through a steel wall
@@ -253,7 +255,7 @@ def spoken(lines, only=()):
     j = json.load(open(os.path.join(HERE, lines)))
     for k, (who, text) in j['lines'].items():
         if only and k not in only: continue
-        r, x = wavfile.read(os.path.join(os.environ['SPOKEN'], k + '.wav')); x = x.astype(float) / (32768 if x.dtype == np.int16 else 1); x = hp(resample_poly(x, SR, r), 80); save(k, place(x / np.abs(x).max(), j['speakers'][who]['room'], .5), .85)
+        r, x = wavfile.read(os.path.join(os.environ['SPOKEN'], k + '.wav')); x = x.astype(float) / (32768 if x.dtype == np.int16 else 1); x = hp(resample_poly(x, int(round(SR * 2 ** (j['speakers'][who].get('down', 0) / 12))), r), 60 if 'down' in j['speakers'][who] else 80); save(k, place(x / np.abs(x).max(), j['speakers'][who]['room'], .5), .85)
 
 if __name__ == '__main__':
     if sys.argv[1] == 'sfx': sfx(); metal()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The bedroom in "Snuffed Out": python3 tools/build_dark_props.py [room table box bed quilt shade]
+"""The bedroom in "Snuffed Out": python3 tools/build_dark_props.py [room table lighter bed quilt shade]
 You sit up in bed at the origin and look along -z at the chest of drawers, with the door on the right of it and the wardrobe on the left. The window is in the left wall, the bedside table on your right.
 Put in place by episodes/meet_your_match/. The wallpaper and the other surfaces come from tools/build_dark_textures.py."""
 import json, os, sys
@@ -174,20 +174,39 @@ def table():
     k.bake('dark_table', 1024, dict(walnut=walnut(), burr=walnut((.300, .165, .085), .30), bake=bakelite(), gap=flat((.010, .009, .008), .8, 0, .3), chrome=plated(.35), numbers=image((300, 300, numbers), .5, .3), card=image((80, 80, lambda im, d_: (d_.rectangle((0, 0, 80, 80), fill=(214, 206, 180)), [d_.text((40, 28 + 24 * i), t, fill=(40, 34, 28), font=letters(17, True, 'Sans'), anchor='mm') for i, t in enumerate(('HILL', '274'))])), .4, .4),
         glaze=china((.165, .250, .225), .7), shade=shade_stuff(), braid=cloth((.50, .36, .20), 1400.), bulb=china((.80, .78, .70), .1), wax=wax(), green=paint((.110, .175, .150), .35, (.45, .42, .36), .2, .30, .1, .8), pages=cloth((.66, .60, .46), 2600.), cover=cloth((.150, .165, .240), 900.), cover2=cloth((.260, .075, .060), 900.), ribbon=flat((.42, .10, .08), .6)), 44, .006, .10, away=1., loose=tuple(at))
 
-def box():
-    """The matchbox, 56 x 15 x 37 mm, label up, and what is in it. A match by itself is made by episodes/meet_your_match/matches.gd."""
-    k = Kit(); g = np.random.RandomState(6); at = dict(sleeve=V(0, 0, 0), tray=V(1, 0, 0), full=V(2, 0, 0), few=V(3, 0, 0)); k.pivot = at; X, Y, Z = .056, .015, .037; t = .0007
-    with k.node('sleeve'):
-        k.box((0, Y / 2, 0), (X, t, Z), 'front', .0002, 0); k.box((0, -Y / 2, 0), (X, t, Z), 'back', .0002, 0); [k.box((0, 0, s * Z / 2), (X, Y, t), 'strip', .0002, 0) for s in (-1, 1)]
-    with k.node('tray'), k.at(T(*at['tray'])):
-        x, y, z = X - .001, Y - .003, Z - .003; k.box((0, -y / 2, 0), (x, t, z), 'card', 0, 0); [k.box((0, 0, s * z / 2), (x, y, t), 'card', 0, 0) for s in (-1, 1)]; [k.box((s * x / 2, 0, 0), (t, y, z), 'card', 0, 2) for s in (-1, 1)]
-    for nm, n in (('full', 26), ('few', 5)):
-        with k.node(nm), k.at(T(*at[nm])):
-            for i in range(n): r = i // 9; q = V(g.uniform(-.0015, .0015), -.0045 + .0026 * r + g.uniform(0, .0004), (-.0135 + .0033 * (i % 9) if n > 9 else g.uniform(-.012, .012))); a = g.normal() * (.02 if n > 9 else .10); d = V(np.cos(a), 0, np.sin(a)) * .021; k.rod(q - d, q + d, .0011, 'wood', 4); k.add(*[w + (V(*(q + d)) if j == 0 else 0) for j, w in enumerate(ball(.0017, 6, 4))], 'head', 80)
-    def of(f):
-        def c(g_): A = pic('matchbox_a'); u, v = f(g_.w); px = [np.clip(v, 0, 1) * (A.shape[0] - 1), np.clip(u, 0, 1) * (A.shape[1] - 1)]; return np.stack([map_coordinates(A[..., i], px, order=1) for i in range(3)], -1), np.full(len(g_.w), .62), np.zeros(len(g_.w))
-        return c, None
-    k.bake('dark_match', 512, dict(front=of(lambda w: ((w[:, 0] / X + .5) * .75, (w[:, 2] / Z + .5) * .5)), back=of(lambda w: ((w[:, 0] / X + .5) * .75, .5 + (.5 - w[:, 2] / Z) * .5)), strip=of(lambda w: (.75 + (w[:, 1] / Y + .5) * .125, w[:, 0] / X + .5)), card=cloth((.52, .42, .28), 2600.), wood=flat((.60, .45, .26), .8, 0, .4), head=flat((.30, .045, .03), .6, 0, .3)), 40, .0008, .02, loose=tuple(at))
+def lighter():
+    """An old steel lighter with a lid, 36 x 56 x 12 mm, worn at the corners. It stands on its foot at the origin; the lid turns about its own origin, the wheel too."""
+    k = Kit(); X, Y, Z = .0364, .0560, .0126; cut = .0350; r = .0046; at = dict(case=V(0, 0, 0), lid=V(1 - X / 2, cut, 0), wheel=V(2 + .0104, cut + .0106, 0)); k.pivot = at          # modelled a metre apart, so that none hides another
+    def pill(x, z, r_, n=7):
+        out = []
+        for cx, cz, a0 in ((x / 2 - r_, z / 2 - r_, 0), (-x / 2 + r_, z / 2 - r_, 1), (-x / 2 + r_, -z / 2 + r_, 2), (x / 2 - r_, -z / 2 + r_, 3)): out += [(cx + r_ * np.cos((a0 + i / (n - 1)) * np.pi / 2), cz + r_ * np.sin((a0 + i / (n - 1)) * np.pi / 2)) for i in range(n)]
+        return out[::-1]
+    def shell_(y0, y1, mat, x=X, z=Z, r_=r, foot=0., crown=0., inside=None):
+        """Rings from the foot up. foot and crown: how far the edge there is rounded over."""
+        rings = []
+        for f in ((1., 0.), (.62, .12), (.3, .45), (0., 1.)) if foot else ((0., 0.),): rings.append([(a, y0 + foot * f[1], b) for a, b in pill(x - 2 * foot * f[0], z - 2 * foot * f[0], max(r_ - foot * f[0], .0006))])
+        for f in ((0., 1.), (.3, .45), (.62, .12), (1., 0.)) if crown else ((0., 0.),): rings.append([(a, y1 - crown * f[1], b) for a, b in pill(x - 2 * crown * f[0], z - 2 * crown * f[0], max(r_ - crown * f[0], .0006))])
+        k.loft([np.array(q) for q in rings], mat, caps=(True, True), angle=40)
+    with k.node('case'):
+        shell_(0, cut - .0002, 'steel', foot=.0016); k.box((-X / 2 - .0009, cut - .0055, 0), (.0022, .0075, .0062), 'steel', .0006, 1)                                       # and half the hinge
+        shell_(cut - .0004, cut + .0032, 'insert', X - .0017, Z - .0017, r - .0008)                                                               # what sits in it
+        shell_(cut + .0030, cut + .0150, 'insert', .0165, .0094, .0040, crown=.0005)                                                                # the chimney
+        for sz in (-1, 1):
+            for iy in range(2):
+                for ix in range(4): k.rod((-.0056 + .0036 * ix, cut + .0065 + .0042 * iy, sz * .00462), (-.0056 + .0036 * ix, cut + .0065 + .0042 * iy, sz * .00480), .00115, 'hole', 10, bev=.0001)
+        k.rod((-.0010, cut + .0100, 0), (-.0014, cut + .0168, 0), .0012, 'wick', 8); k.rod((.0110, cut + .0032, .0), (.0110, cut + .0085, .0), .0016, 'insert', 10)              # the wick, and the flint under the wheel
+        for sz in (-1, 1): k.box((.0098, cut + .0072, sz * .0036), (.0050, .0085, .0008), 'insert', .0002, 1)
+        k.box((-.0112, cut + .0068, 0), (.0040, .0072, .0052), 'insert', .0008, 1)                                                              # the cam that snaps the lid
+    with k.node('wheel'), k.at(T(*at['wheel'])):
+        n = 40; ring = lambda z, q: np.array([((q if i % 2 else q - .0004) * np.cos(tau * i / n), (q if i % 2 else q - .0004) * np.sin(tau * i / n), z) for i in range(n)]); k.loft([ring(-.0027, .0037), ring(-.0024, .0040), ring(.0024, .0040), ring(.0027, .0037)], 'wheel', caps=(True, True), angle=25)
+    with k.node('lid'), k.at(T(1, 0, 0)):
+        shell_(cut + .0002, Y, 'steel', crown=.0022); k.box((-X / 2 - .0009, cut + .0042, 0), (.0022, .0060, .0034), 'steel', .0006, 1); k.rod((-X / 2 - .0012, cut, -.0030), (-X / 2 - .0012, cut, .0030), .0011, 'steel', 10)
+    def worn(g):
+        p = g.w - V(1, 0, 0) * np.round(g.w[:, :1]); C = np.tile([.56, .55, .52], (len(p), 1)) * (.86 + .22 * fbm(p * 90, 3))[:, None]; s_ = np.zeros(len(p)); rs = np.random.RandomState(4)
+        for i in range(46): a = rs.uniform(0, np.pi); d = V(np.cos(a), np.sin(a)); o = V(rs.uniform(-.018, .018), rs.uniform(0, .056)); q = p[:, :2] - o; s_ = np.maximum(s_, np.exp(-((q @ V(-d[1], d[0])) / .00010) ** 2) * (np.abs(q @ d) < rs.uniform(.002, .013)) * rs.uniform(.3, 1.))
+        face = np.abs(p[:, 2]) > .0058; ring_ = np.abs(np.hypot(p[:, 0], p[:, 1] - .0185) - .0092); mono = np.exp(-(ring_ / .00035) ** 2) * (p[:, 2] > .0058); low = step(.35, .75, fbm(p * 60 + 3, 4) + .5 * (1 - g.cav)); C = mix(C, (.135, .115, .095), np.maximum(low * .55, mono * .8)); C = mix(C, (.74, .72, .68), np.maximum(s_ * .6 * face, step(.3, .8, g.edge) * .7))
+        return C, clamp(.36 + .28 * low - .10 * s_ + .1 * mono, .14, 1), clamp(.94 - .5 * low, 0, 1)
+    k.bake('dark_lighter', 512, dict(steel=(worn, lambda g: .00005 * fbm(g.q * 400, 2)), insert=plated(.45), hole=flat((.012, .011, .010), .9, 0, 0), wick=flat((.20, .17, .13), .95, 0, .6), wheel=flat((.15, .14, .13), .45, .85, .5)), 40, .0008, .02, loose=('lid', 'wheel'))
 
 # ---------------------------------------------------------------- the bed, with you in it: a quilt over your legs and up to your chest, two pillows, a sheet
 from sculpt import mesh_region, orient, ellipsoid, capsule, smin, smax, length
@@ -281,4 +300,4 @@ def shade():
     k_ = gaussian_filter(got.astype(float), 1.2); im = np.where(got, gaussian_filter(np.where(got, im, 0), 1.2) / np.maximum(k_, 1e-6), 1); Image.fromarray(np.round(im * 255).astype(np.uint8)).save(os.path.join(OUT, 'dark_shade.png'), optimize=True); print('shade', im.min(), im.mean())
 
 if __name__ == '__main__':
-    for k_ in sys.argv[1:] or ['room', 'table', 'box', 'bed', 'quilt', 'shade']: globals()[k_]()
+    for k_ in sys.argv[1:] or ['room', 'table', 'lighter', 'bed', 'quilt', 'shade']: globals()[k_]()

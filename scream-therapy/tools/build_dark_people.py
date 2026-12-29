@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Whoever is in the house ("Snuffed Out"), and the dressing gown he is in. Usage: python3 tools/build_dark_people.py [head hung stand sit lean]
-He never moves while anybody can see him, so every pose is sculpted by itself: hung (nobody in it), stand, sit (on the end of the bed), lean (bent over you, with your candle).
-They face +z. The origin of hung and stand is on the floor, of sit where he sits. The hands are the game's own, put into the sleeves by episodes/meet_your_match/him.gd."""
+"""Whoever is in the house ("Snuffed Out"), and the dressing gown he is in. Usage: python3 tools/build_dark_people.py [head hung body sit]
+The body has bones in it (`rig`), so that he can walk, bend, breathe and use his arms; sitting on the end of the bed is a sculpture of its own, because of what the gown does over his knees.
+They face +z. The origin of hung and body is on the floor, of sit where he sits. The hands are the game's own, put into the sleeves by episodes/meet_your_match/him.gd."""
 import sys
 import numpy as np
 from sculpt import *
@@ -9,29 +9,29 @@ from build_people import face_sdf, teeth_sdf, skin_fine, skin_paint, mix, step, 
 from build_clinic_people import BIG, shells, grown, ear, dome, strands, hairs, teeth
 FOOT = .93                                                            # how far the seat of his trousers is off the floor when he stands
 
-# ---------------------------------------------------------------- his face: an ordinary one, very pleased to see you
+# ---------------------------------------------------------------- his face: an ordinary one, a little hollow, and quite calm. That he is pleased you can only just see
 def smiling(p):
     """Where this bit of face would be if he were not smiling."""
-    x, y, z = p[..., 0], p[..., 1], p[..., 2]; w = np.exp(-((y - MOUTH) / .030) ** 2) * step(.015, .060, z); q = p.copy(); q[..., 0] = x / (1 + .36 * w); q[..., 1] = y - 11.5 * np.minimum(x * x, .0021) * w; return q
-def grin(q): h = .0066 * clamp(1 - (q[..., 0] / .0262) ** 2, 0, 1) ** .7; return np.maximum(np.abs(q[..., 1] - MOUTH - .0004) - h, .066 - q[..., 2])
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]; w = np.exp(-((y - MOUTH) / .030) ** 2) * step(.015, .060, z); q = p.copy(); q[..., 0] = x / (1 + .10 * w); q[..., 1] = y - 3.2 * np.minimum(x * x, .0021) * w; return q
+def grin(q): h = .0013 * clamp(1 - (q[..., 0] / .0250) ** 2, 0, 1) ** .7; return np.maximum(np.abs(q[..., 1] - MOUTH - .0004) - h, .066 - q[..., 2])
 def him_sdf(p):
-    a = abx(p); q = smiling(p); d = smin(face_sdf(q, cords=False), ellipsoid(p, (0, -.1340, .0160), (.0100, .0150, .0130)), .016); d = smin(d, ellipsoid(a, (.0455, -.0270, .0700), (.0190, .0135, .0150)), .012); d = smin(d, ellipsoid(a, (.0480, -.0750, .0350), (.0200, .0290, .0300)), .020); d = smax(d, -grin(q), .0016)
-    d = d + .0030 * bump(line(a, (.0205, -.0270, .0985), (.0400, -.0440, .0810)), .0030) + .0024 * bump(line(a, (.0400, -.0440, .0810), (.0420, -.0700, .0720)), .0030); d = smin(d, dome(p), .012); return smin(d, ear(a), .006)
+    a = abx(p); q = smiling(p); d = smin(face_sdf(q, cords=False), ellipsoid(p, (0, -.1340, .0160), (.0100, .0150, .0130)), .016); d = smin(d, ellipsoid(a, (.0440, -.0215, .0650), (.0165, .0105, .0150)), .020); d = smax(d, -ellipsoid(a, (.0690, -.0590, .0640), (.0170, .0240, .0240)), .026); d = smax(d, -ellipsoid(a, (.0330, -.0085, .1010), (.0150, .0060, .0100)), .010); d = smax(d, -grin(q), .0010)
+    d = d + .0022 * bump(line(a, (.0190, -.0290, .0985), (.0330, -.0520, .0870)), .0034); d = smin(d, dome(p), .012); return smin(d, ear(a), .006)
 def him_teeth(p): return teeth_sdf(smiling(p))
 def sides_sdf(p):
     """Wet hair, combed back over the ears; the rest is under the hat."""
-    q = abx(p); y, z = p[..., 1], p[..., 2]; low = -.052 - .20 * np.maximum(-z - .02, 0); d = np.minimum(him_sdf(p), dome(p)) - .0042 - .0007 * np.sin((y + .55 * z) * 640 + 5 * noise(p * 26)) - strands(rot(p, (0, 0, 0), 'x', .5), (420, 420, 60), .0013)
+    q = abx(p); y, z = p[..., 1], p[..., 2]; low = -.052 - .20 * np.maximum(-z - .02, 0); d = np.minimum(him_sdf(p), dome(p)) - .0030 - .0004 * np.sin((y + .55 * z) * 640 + 5 * noise(p * 26)) - strands(rot(p, (0, 0, 0), 'x', .5), (620, 620, 60), .0006)
     d = smax(d, y - .080, .010); d = smax(d, low - y, .008); d = smax(d, z - .022 - .30 * np.maximum(y - .02, 0) - .010 * noise(p * 60), .006); d = smax(d, .045 - np.maximum(q[..., 0], -z), .006); return smax(d, -ear(q) + .0015, .002)
-def brows_sdf(p): q = abx(p); return np.minimum(capsule(q, (.0120, .0370, .0960), (.0330, .0490, .0910), .0024, .0030), capsule(q, (.0330, .0490, .0910), (.0560, .0330, .0680), .0030, .0008)) - strands(rot(q, (.03, .04, .09), 'z', -.5), (420, 900, 420), .0018)
+def brows_sdf(p): q = abx(p); return np.minimum(capsule(q, (.0140, .0400, .0965), (.0340, .0435, .0905), .0018, .0024), capsule(q, (.0340, .0435, .0905), (.0550, .0340, .0690), .0024, .0007)) - strands(rot(q, (.03, .04, .09), 'z', -.5), (420, 900, 420), .0018)
 def hat_sdf(p):
     """A soft felt hat, pinched in front, that has been out in the rain. It sits low."""
-    x, y, z = p[..., 0], p[..., 1], p[..., 2]; q = abx(p); s = z + .016; y0 = .0585 + .012 * noise(p * V(9, 0, 9)) * 0
-    top = .1420 - .20 * np.maximum(s, 0) * .25 - .022 * np.exp(-(x / .024) ** 2) * step(.10, .06, np.abs(s)); r = np.hypot(x / .0835, s / .1045); taper = 1 - .15 * step(.060, .150, y); d = (r / taper - 1) * .080; d = smax(d, y - top, .016); d = smax(d, y0 - .012 - y, .003)
-    d = smax(d, -ellipsoid(q, (.0800, .1240, .0560), (.0300, .0290, .0400)), .014); d = d + .0016 * np.sin(np.arctan2(x, s) * 5 + 40 * y + 3 * noise(p * 12)) * step(.07, .10, y); band = np.abs(y - .0725) - .0115; d = d - .0016 * step(.0016, -.0008, band) - .0012 * bump(band, .0014)
-    a = np.arctan2(x, s); R_ = np.hypot(x / .1290, s / .1560); br = y0 - .002 + .026 * (np.abs(x) / .129) ** 2.2 * step(.10, -.02, s) + .016 * (np.maximum(-s, 0) / .156) ** 2 - .030 * (np.maximum(s, 0) / .156) ** 1.6 + .0022 * np.sin(a * 3 + 1.2)
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]; q = abx(p); s = z + .016; y0 = .0690 + .012 * noise(p * V(9, 0, 9)) * 0
+    top = .1600 - .20 * np.maximum(s, 0) * .25 - .015 * np.exp(-(x / .024) ** 2) * step(.10, .06, np.abs(s)); r = np.hypot(x / .0835, s / .1045); taper = 1 - .15 * step(.070, .168, y); d = (r / taper - 1) * .080; d = smax(d, y - top, .016); d = smax(d, y0 - .012 - y, .003)
+    d = smax(d, -ellipsoid(q, (.0830, .1400, .0560), (.0270, .0270, .0380)), .014); d = d + .0016 * np.sin(np.arctan2(x, s) * 5 + 40 * y + 3 * noise(p * 12)) * step(.08, .11, y); band = np.abs(y - .0830) - .0115; d = d - .0016 * step(.0016, -.0008, band) - .0012 * bump(band, .0014)
+    a = np.arctan2(x, s); R_ = np.hypot(x / .1290, s / .1560); br = y0 - .002 + .026 * (np.abs(x) / .129) ** 2.2 * step(.10, -.02, s) + .016 * (np.maximum(-s, 0) / .156) ** 2 - .021 * (np.maximum(s, 0) / .156) ** 1.6 + .0022 * np.sin(a * 3 + 1.2)
     b = np.abs(y - br) - .0017 - .0009 * step(.965, .985, R_); b = smax(b * .92, (R_ - 1) * .125, .0016); b = smax(b, (.60 - R_) * .1, .002); return smin(d, b, .005)
 def head():
-    sh = shells(((0, him_sdf, (-.105, -.205, -.13), (.105, .140, .134), .0015, 11000, (hat_sdf, .006)), (1, him_teeth, (-.046, -.092, .036), (.046, -.036, .096), .0009, 2200, (him_sdf, .004)), (2, sides_sdf, (-.112, -.075, -.140), (.112, .090, .060), .0018, 2400, (him_sdf, .004)), (3, brows_sdf, (-.066, .025, .055), (.066, .060, .110), .0011, 700, (him_sdf, .002)), (4, hat_sdf, (-.145, .020, -.190), (.145, .175, .160), .0019, 5200, None)))
+    sh = shells(((0, him_sdf, (-.105, -.205, -.13), (.105, .140, .134), .0015, 11000, (hat_sdf, .006)), (1, him_teeth, (-.046, -.092, .036), (.046, -.036, .096), .0009, 2200, (him_sdf, .004)), (2, sides_sdf, (-.112, -.075, -.140), (.112, .090, .060), .0018, 2400, (him_sdf, .004)), (3, brows_sdf, (-.066, .025, .055), (.066, .060, .110), .0011, 700, (him_sdf, .002)), (4, hat_sdf, (-.145, .020, -.190), (.145, .192, .160), .0019, 5200, None)))
     def fine(p, k):
         q = p / BIG
         if k == 0: return skin_fine(q) - .00010 * step(.76, .84, noise(q * 420)) * step(.4, .7, noise(q * 40))                                         # beads of rain
@@ -39,11 +39,12 @@ def head():
     def paint(p, n, ao, cav, s):
         P = p / BIG; N = n * BIG; N /= length(N)[:, None]; c = np.zeros((len(p), 3)); r = np.full(len(p), .8); k = s == 0; q = P[k]
         a, m, ins = skin_paint(smiling(q), N[k], him_sdf, 31.0); a = mix(a, a.mean(1, keepdims=True) * V(1.12, .97, .86), np.full(len(q), .42)); a = mix(a, [.47, .43, .42], step(.40, .62, noise(q * V(1300, 1300, 1300))) * step(-.040, -.070, q[:, 1]) * step(-.135, -.110, q[:, 1]) * step(.0, .03, q[:, 2]) * .30)
-        w = smiling(q); lip = step(.0066, .0030, np.abs(grin(w))) * step(.030, .024, np.abs(w[:, 0])) * step(.074, .082, q[:, 2]); a = mix(a, np.array([.56, .34, .29]) * (.7 + .5 * noise(q * 300))[:, None], lip * .55); a = mix(a, [.16, .035, .035], step(.0010, -.0008, grin(w)) * .95)
+        w = smiling(q); lip = step(.0060, .0026, np.abs(grin(w))) * step(.030, .024, np.abs(w[:, 0])) * step(.074, .082, q[:, 2]); a = mix(a, np.array([.50, .32, .29]) * (.7 + .5 * noise(q * 300))[:, None], lip * .55); a = mix(a, [.16, .035, .035], step(.0010, -.0008, grin(w)) * .95)
+        ring = np.exp(-((np.abs(q[:, 0]) - .032) / .017) ** 2 - ((q[:, 1] + .001) / .013) ** 2) * step(.05, .07, q[:, 2]); a = a * (1 - np.outer(ring, V(.30, .44, .40)))                    # he has not slept
         beads = np.maximum(step(.76, .84, noise(q * 420)) * step(.4, .7, noise(q * 40)), step(.60, .74, noise(q * V(120, 16, 120))) * .8); c[k] = mix(a, a.mean(0), np.full(len(q), .22)) * (.34 + .66 * ao[k])[:, None]; r[k] = np.clip(.46 + .16 * (fbm(q * 140, 3) - .45) - .10 * m - .2 * ins - .30 * beads, .08, 1)
         k = s == 1; q = smiling(P[k]); c[k], r[k] = teeth(q, cav[k], ao[k]); c[k] *= V(1.06, 1.05, 1.02)
         for i, tone in ((2, [.115, .090, .072]), (3, [.150, .112, .085])): k = s == i; c[k] = hairs(P[k], tone, 1.1) * (.22 + .78 * ao[k])[:, None]; r[k] = .34
-        k = s == 4; q = P[k]; band = step(.0016, -.0004, np.abs(q[:, 1] - .0725) - .0115) * step(1.32, 1.18, np.hypot(q[:, 0] / .0835, (q[:, 2] + .016) / .1045)); a = np.tile([.225, .175, .125], (len(q), 1)) * (.62 + .42 * fbm(q * 40, 4) + .30 * noise(q * 700))[:, None]; wet = step(.42, .62, fbm(q * 22 + 3, 3) + .12 * step(.10, .05, q[:, 1])); a = mix(a, a * .42, wet); a = mix(a, np.array([.060, .044, .036]) * (.8 + .3 * np.sin(q[:, 1] * 5200))[:, None], band)
+        k = s == 4; q = P[k]; band = step(.0016, -.0004, np.abs(q[:, 1] - .0830) - .0115) * step(1.32, 1.18, np.hypot(q[:, 0] / .0835, (q[:, 2] + .016) / .1045)); a = np.tile([.225, .175, .125], (len(q), 1)) * (.62 + .42 * fbm(q * 40, 4) + .30 * noise(q * 700))[:, None]; wet = step(.42, .62, fbm(q * 22 + 3, 3) + .12 * step(.10, .05, q[:, 1])); a = mix(a, a * .42, wet); a = mix(a, np.array([.060, .044, .036]) * (.8 + .3 * np.sin(q[:, 1] * 5200))[:, None], band)
         c[k] = a * (.22 + .78 * ao[k])[:, None]; r[k] = .92 - .30 * wet - .25 * band; return c, r, np.zeros(len(p))
     bake('him_head', sh, 2048, paint, fine, ao_scale=.8, detail=.9)
 
@@ -116,7 +117,7 @@ def under_sdf(g):
 def trousers(a, h, f): d = capsule(a, h, f, .072, .064); d = d + .0026 * np.sin(a[..., 1] * 74 + 20 * a[..., 0] + 7 * noise(a * 11)) * step(.30, .10, a[..., 1] - f[1]) + (fbm(a * 14, 3) - .45) * .008; return smax(d, f[1] - .005 - a[..., 1], .004)
 def sock(q): d = smin(ellipsoid(q, (.004, .038, .072), (.0440, .0400, .0980)), ellipsoid(q, (0, .044, -.012), (.0360, .0440, .0420)), .02); d = smin(d, capsule(q, (0, .05, -.012), (0, .13, -.012), .040), .02); d = d + .0022 * np.sin(q[..., 1] * 260 + 5 * noise(q * 30)) * bump(q[..., 2] - .025, .03); return smax(d, .001 - q[..., 1], .002)
 
-def gown(name, g, lo, hi, n, st=.0052, size=1024, more=(), tone=1.):
+def gown(name, g, lo, hi, n, st=.0052, size=1024, more=(), tone=1., **k_):
     sh = []; u = under_sdf(g); f = lambda p: g.sdf(p)
     for k, F_, a, b, s_, m, hide in ((0, f, lo, hi, st, n, None), (1, u, lo, hi, st, int(n * .30), (f, .004))):
         if k == 1 and not g.body: continue
@@ -149,20 +150,34 @@ def gown(name, g, lo, hi, n, st=.0052, size=1024, more=(), tone=1.):
             k = s == i; P = p[k]
             if k.any(): c[k] = np.tile(tone_, (k.sum(), 1)) * (.55 + .5 * fbm(P * 36, 4) + .25 * noise(P * 600))[:, None] * (.22 + .78 * ao[k])[:, None]; r[k] = .9 if i == 2 else .45
         return np.clip(c * tone * 1.35, 0, .95), r, np.zeros(len(p))
-    bake(name, sh, size, paint, fine, ao_scale=1.6, detail=1.0)
+    bake(name, sh, size, paint, fine, ao_scale=1.6, detail=1.0, **k_)
 
 REST = [((.196, 1.405, -.012), (.252, 1.130, -.030), (.262, .905, .045)), ((-.196, 1.405, -.012), (-.252, 1.130, -.030), (-.262, .905, .045))]
-STAND = Gown(REST)
+# The one that moves: his arms held away from him, so that they can go anywhere from there. The bones are put in by `rig`
+def _open(sx): S_ = V(.196 * sx, 1.405, -.012); E_ = S_ + .281 * V(sx * np.sin(.70), -np.cos(.70), -.03); W_ = E_ + .237 * V(sx * np.sin(.62), -np.cos(.62), .10); return (tuple(S_), tuple(E_), tuple(W_))
+OPEN_ARMS = [_open(1), _open(-1)]; BODY = Gown(OPEN_ARMS)
 HANG = Gown([((.150, 1.415, .0), (.196, 1.120, .010), (.206, .840, .012)), ((-.150, 1.415, .0), (-.192, 1.120, .012), (-.200, .846, .010))], FLAT, body=False)
 SIT = Gown([((.196, .465, .030), (.262, .200, .090), (.150, .175, .315)), ((-.196, .465, .030), (-.262, .200, .090), (-.150, .175, .315))], knees=(.135, .075, .47), slump=.075, bend=.06)
-def stand(): gown('him_stand', STAND, (-.40, -.005, -.24), (.40, 1.54, .26), 11000)
-def sit(): gown('him_sit', SIT, (-.42, -.52, -.26), (.42, .62, .64), 10000)
-LEAN = 1.0; _y, _z = bent(LEAN, 1.405, -.012); _S = [(.196, _y, _z), (-.196, _y, _z)]; _W = [(.130, 1.010, .600), (-.165, 1.075, .640)]          # his left with the candle, his right with the match: the same as in episodes/meet_your_match/him.gd
-BEND = Gown([(_S[0], elbow(_S[0], _W[0], (.75, -.6, -.35)), _W[0]), (_S[1], elbow(_S[1], _W[1], (-.8, -.5, -.3)), _W[1])], lean=LEAN)
-def lean(): gown('him_lean', BEND, (-.44, -.005, -.28), (.44, 1.40, .72), 11500, size=2048)
+BONES = [dict(n='hips', p=-1, a=(0, .80, -.010)), dict(n='spine', p=0, a=(0, .96, -.010)), dict(n='chest', p=1, a=(0, 1.14, -.012))]
+for _k, _sx in (('l', 1), ('r', -1)): _i = len(BONES); _q = _open(_sx); BONES += [dict(n='arm_' + _k, p=2, a=_q[0]), dict(n='fore_' + _k, p=_i, a=_q[1]), dict(n='cuff_' + _k, p=_i + 1, a=_q[1])]
+for _k, _sx in (('l', 1), ('r', -1)): _i = len(BONES); BONES += [dict(n='leg_' + _k, p=0, a=(.088 * _sx, .84, -.010)), dict(n='shin_' + _k, p=_i, a=(.090 * _sx, .48, -.010)), dict(n='foot_' + _k, p=_i + 1, a=(.092 * _sx, .09, -.018))]
+def rig(p, bones, sid):
+    """Which bones have hold of it. It only depends on where it is, so the seams of the texture stay closed."""
+    y = p[:, 1]; w = np.zeros((len(p), len(bones))); w[:, 2] = step(.95, 1.17, y); w[:, 0] = step(.99, .80, y); w[:, 1] = 1 - w[:, 2] - w[:, 0] * (1 - w[:, 2]); w[:, 0] *= 1 - w[:, 2]
+    for i, q in enumerate(OPEN_ARMS):
+        S_, E_, W_ = [V(*k) for k in q]; e1, h1, L1, u1 = seg(p, S_, E_); e2, h2, L2, u2 = seg(p, E_, W_); t = (p - S_) @ u1; e = np.minimum(length(e1), length(e2)); a = step(-.03, .10, t) * step(.142, .088, e); a[t > .20] = step(.150, .100, e)[t > .20]
+        m = (u1 + u2) / np.linalg.norm(u1 + u2); f = step(-.045, .045, (p - E_) @ m); c = step(.20, .85, (p - E_) @ u2 / L2); w *= (1 - a)[:, None]; b = 3 + 3 * i; w[:, b] = a * (1 - f); w[:, b + 1] = a * f * (1 - c); w[:, b + 2] = a * f * c
+    cloth = sid == 0; own = np.where(cloth, .80, 1.) * step(.88, .60, y) * w[:, 0]; side = np.where(cloth, step(-.060, .060, p[:, 0]), p[:, 0] > 0)
+    knee = step(.54, .42, y) * np.where(cloth, .45, 1.); ankle = step(.125, .075, y) * ~cloth; w[:, 0] -= own
+    for i, k in ((0, side), (1, 1 - side)): b = 9 + 3 * i; w[:, b] = own * k * (1 - knee); w[:, b + 1] = own * k * knee * (1 - ankle); w[:, b + 2] = own * k * knee * ankle
+    ix = np.argsort(-w, 1)[:, :4]; q = np.take_along_axis(w, ix, 1); return ix, q / q.sum(1, keepdims=True)
+def body(): gown('him_body', BODY, (-.70, -.005, -.26), (.70, 1.54, .28), 14000, size=2048, bones=BONES, weights=rig)
+SEAT = [dict(n='hips', p=-1, a=(0, .05, 0)), dict(n='chest', p=0, a=(0, .16, .005))]
+def seat(p, bones, sid): c = step(.10, .40, p[:, 1]) * step(.30, .16, p[:, 2]); z = np.zeros(len(p)); return np.tile([1, 0, 0, 0], (len(p), 1)), np.stack([c, 1 - c, z, z], 1)
+def sit(): gown('him_sit', SIT, (-.42, -.52, -.26), (.42, .62, .64), 10000, bones=SEAT, weights=seat)
 def hung():
     hat = lambda p: grown(hat_sdf)(rx(p - V(0, 1.600, -.010), -.62)); bar = lambda p: np.minimum(smin(capsule(abx(p), (0, 1.462, .0), (.155, 1.420, .0), .0085), capsule(p, (0, 1.46, 0), (0, 1.52, 0), .003), .004), np.abs(np.hypot(np.hypot(p[..., 0], p[..., 1] - 1.545) - .024, p[..., 2])) - .0022)
     gown('him_hung', HANG, (-.32, .27, -.13), (.32, 1.54, .16), 7500, more=((2, hat, (-.23, 1.44, -.26), (.23, 1.84, .24), .0034, 3200), (3, bar, (-.17, 1.40, -.02), (.17, 1.59, .02), .0022, 700)))
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['head', 'hung', 'stand', 'sit', 'lean']: globals()[k]()
+    for k in sys.argv[1:] or ['head', 'hung', 'body', 'sit']: globals()[k]()
