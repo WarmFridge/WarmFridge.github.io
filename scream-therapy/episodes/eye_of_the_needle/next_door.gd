@@ -4,7 +4,7 @@ extends Node3D
 
 const FROM := Vector3(1.99, 0, -2.6)
 const TO := Vector3(4.35, 2.70, .75)
-const CHAIR := Vector3(2.74, .30, -.90)
+const CHAIR := Vector3(2.95, .30, -.96)           # far enough from the window for the step of the chair to stay on that side of the wall
 const ARM := .771
 const ONLY := 2                                  # the layer
 
@@ -43,10 +43,10 @@ func build(mats: Callable) -> void:
 	all.free()
 	# the lamp, the red glass, the lining of the window
 	var kit: Node3D = load("res://art/clinic_next.glb").instantiate(); var km := Mat.baked("clinic_next"); var get := func(id: String, at: Vector3) -> MeshInstance3D: var q: MeshInstance3D = kit.find_child(id, true, false).duplicate(); q.material_override = km; add_child(q); q.position = at; return q
-	get.call("reveal", (kit.find_child("reveal", true, false) as Node3D).position); get.call("shade", Vector3(2.60, 2.06, -.76)); var sig: MeshInstance3D = get.call("signal", Vector3(TO.x, 1.72, -1.52)); sig.rotation.y = -PI * .5; kit.free()
-	_bulb = Mat.glow(Color(1.0, .86, .62), 0.0); var b := SphereMesh.new(); b.radius = .036; b.height = .078; Build.mesh(self, b, Vector3(2.60, 2.08, -.76), _bulb)
+	get.call("reveal", (kit.find_child("reveal", true, false) as Node3D).position); get.call("shade", Vector3(2.81, 2.06, -.82)); var sig: MeshInstance3D = get.call("signal", Vector3(TO.x, 1.72, -1.52)); sig.rotation.y = -PI * .5; kit.free()
+	_bulb = Mat.glow(Color(1.0, .86, .62), 0.0); var b := SphereMesh.new(); b.radius = .036; b.height = .078; Build.mesh(self, b, Vector3(2.81, 2.08, -.82), _bulb)
 	_jewel = Mat.glow(Color(1.0, .05, .02), 0.0); var j := SphereMesh.new(); j.radius = .029; j.height = .040; Build.mesh(self, j, Vector3(TO.x - .038, 1.72, -1.52), _jewel).rotation.z = PI * .5
-	_lamp = Build.soft_light(self, Vector3(2.44, 1.96, -.72), Color(1.0, .84, .60), 0.0, 3.6); _signal = Build.soft_light(self, Vector3(TO.x - .9, 1.60, -1.40), Color(1.0, .06, .025), 0.0, 3.4)
+	_lamp = Build.soft_light(self, Vector3(2.65, 1.96, -.78), Color(1.0, .84, .60), 0.0, 3.6); _signal = Build.soft_light(self, Vector3(TO.x - .9, 1.60, -1.40), Color(1.0, .06, .025), 0.0, 3.4)
 	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false): g.layers = ONLY; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for l: Light3D in [_lamp, _signal]: l.light_cull_mask = ONLY
 	_glass = StandardMaterial3D.new(); _glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _glass.albedo_color = Color(.006, .008, .009, .97); _glass.render_priority = 2

@@ -25,7 +25,7 @@ const PEN := [Vector3(-.33, .30, -.88), Vector3(-.28, -.93, -.22), Vector3(-.56,
 const HOOK := Vector3(-.62, 0, -.80)             # the stand for the bag, when it is your left hand
 const SHELF := .965                              # two rods on the stand, for the dish
 const GIVE := Vector3(-.49, .990, -.355)          # where she gives him things and he gives them back: above the arm of the chair, on the outside
-const HANGER := Vector3(1.866, 1.070, -1.22)     # the button at the end of its cable, on the wall by the window
+const HANGER := Vector3(1.866, .955, -1.22)      # the button at the end of its cable, on the wall under the rail
 const PLUG := Vector3(1.880, .560, -1.27)        # and where the cable goes into the wall
 const SPARKS := [Vector2(-14, 6), Vector2(19, -5), Vector2(-27, -9), Vector2(4, 15), Vector2(28, 9), Vector2(-7, -14), Vector2(-33, 8), Vector2(13, 4), Vector2(31, -12), Vector2(-19, 16), Vector2(2, -4)]
 
