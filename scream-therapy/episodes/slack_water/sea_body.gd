@@ -5,6 +5,7 @@ extends Node3D
 
 var p: Player
 var boat: Node3D                         # sitting in this, or null when you are in the water
+var seat := [Vector3(0, .33, .60), Vector3(.135, .445, .175), Vector3(.145, -.02, .10)]      # there: your hip, a knee and an ankle
 var pull := 0.0                          # how hard something has your right ankle
 var kick := 1.0
 var ground := INF                        # standing on a floor at this height
@@ -57,13 +58,13 @@ func _process(dt: float) -> void:
 	var f := Basis(Vector3.UP, _yaw); face = lean * f; var hip: Vector3; _head.transform = c
 	var top := c.origin + c.basis * Vector3(0, -.055, .075); var base := neck + Vector3(0, -.07, 0) + f.z * .02; var along := (top - base).normalized(); _aim(_nape, (top + base) * .5, along, f.z); _nape.scale.y = top.distance_to(base)
 	if ground != INF: _stand(f, dt); return
-	if boat: hip = boat.global_transform * Vector3(0, .33, .60)
+	if boat: hip = boat.global_transform * (seat[0] as Vector3)
 	else: hip = _neck + f * Vector3(sin(_t * .6) * .02, -.565, .02 + sin(_t * .43) * .03)
 	var up := (_neck - hip).normalized(); _aim(_torso, hip + up * .79, up, f.z)
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0; var h := hip + f * Vector3(s * .088, -.01, -.02); var k: Vector3; var a: Vector3; var toe := -f.z
 		if boat:
-			k = boat.global_transform * Vector3(s * .135, .445, .175); a = boat.global_transform * Vector3(s * .145, -.02, .10); toe = -boat.global_basis.z
+			k = boat.global_transform * (seat[1] * Vector3(s, 1, 1) as Vector3); a = boat.global_transform * (seat[2] * Vector3(s, 1, 1) as Vector3); toe = -boat.global_basis.z
 		else:
 			var w := sin(_t * 1.25 + i * 2.6) * kick; var t := (Vector3(s * .16, -1.0, -.62 - .30 * w)).normalized(); var q := (Vector3(s * .02, -1.0, .30 + .32 * sin(_t * 1.25 + i * 2.6 - .9) * kick)).normalized()
 			if i == 1: t = t.lerp(Vector3(.05, -1, -.04), pull).normalized(); q = q.lerp(Vector3(-.03, -1, .02), pull).normalized()

@@ -14,6 +14,8 @@ void vertex() {
 	if (over > 0.0) { float r = 0.0100 + 0.006 * peel, a = min(over / r, 2.5), rest = over - a * r; float h = VERTEX.y - MID.y; VERTEX += d * (sin(a) * (r - h) - over + cos(a) * rest) + vec3(0.0, (1.0 - cos(a)) * (r - h) + sin(a) * rest, 0.0); NORMAL = normalize(NORMAL * cos(a) - d * sin(a) * sign(NORMAL.y + 0.001)); }
 #ifdef LENS
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; really = (VIEW_MATRIX * vec4(w, 1.0)).xyz; vec4 g = bigger(w); below = g.w; VERTEX = (inverse(MODEL_MATRIX) * vec4(g.xyz, 1.0)).xyz;
+#else
+	vec3 eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz; VERTEX += normalize(eye - VERTEX) * 0.005;       // the skin under it bulges when you make a fist, and does not come through
 #endif
 }
 void fragment() {

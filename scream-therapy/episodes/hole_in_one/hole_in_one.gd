@@ -49,6 +49,7 @@ var box: Node3D
 var drawer: Node3D
 var bits: Array[Node3D] = []
 var dish: Node3D
+var body: SeaBody
 var roll: Node3D
 var pen: Node3D
 var cap: Node3D
@@ -200,7 +201,7 @@ func _alone() -> void:
 	for i in 4: await wait(.62); Snd.play("step%d" % (i % 4), Vector3(.9 - .35 * i, .1, -3.3), -11.0 - 2.2 * i)
 	var t := 0.0
 	var more := false; var tick := 5.0
-	while _pulled < 5 and t < 44.0:
+	while _pulled < 5 and t < (44.0 if _pulled > 0 or _has != "" else 27.0):          # who has not touched the tweezers by now is not going to
 		await wait(.25); t += .25
 		if _has == "" and _pulled == 0 and t > tick: tick += 8.0; Snd.play("e_steel3", tw, -10.0, "World", .8, 1.3); other.buzz(.25, .05); own.buzz(.5, .3)      # they shift a little where they lie
 		if not more and (_pulled >= 2 or t > 16.0 and _pulled == 1): more = true; say("s39", NEXT_DOOR + Vector3(0, 0, .5), 5.0)
@@ -210,7 +211,7 @@ func _the_long_one() -> void:
 	if _dark == false: _lights(false)
 	if not pits.there(LAST): pits.begin(LAST, 1.6); pits.pace[LAST] = .7
 	await wait(3.0); _th.on = true; thread.visible = true; pits.up[LAST] = Pits.NOBODY; pits.want[LAST] = Pits.NOBODY; tween(3.0, func(v): _th.out = v, .001, .010)
-	var t := 0.0; var most := 34.0
+	var t := 0.0; var most := 34.0 if _pulled > 0 or _has != "" else 20.0
 	while not _th.gone and t < most:
 		await wait(.25); t += .25
 		if _th.held or _catch >= 0: most = maxf(most, t + 14.0) if t < 80.0 else most
@@ -220,7 +221,7 @@ func _the_long_one() -> void:
 func _the_light() -> void:
 	for i in 5: Snd.play("step%d" % (i % 4), Vector3(1.7 - .18 * i, .1, -3.3), -14.0 + 1.6 * i); await wait(.5)
 	_stand(Vector3(.92, 0, -3.2), 0.0); pell.visible = true; _gaze = "you"; Snd.play("latch", Vector3(.62, 1.0, -2.42), -5.0); hall.light_energy = .42; tween(.9, _door, 0.0, 1.32); await wait(.5)
-	walk(Vector3(.80, 0, -2.26), 0.0, 1.4); say("s23"); _look_to(Vector3(1.6, 1.4, -2.0)); await wait(3.4); _gaze = "you"; await wait(maxf(Snd.length("s23") - 3.2, .3)); await wait(.9)
+	walk(Vector3(.80, 0, -2.26), 0.0, 1.4); say("s23", null, 8.5); _look_to(Vector3(1.6, 1.4, -2.0)); await wait(3.4); _gaze = "you"; await wait(maxf(Snd.length("s23") - 3.2, .3)); await wait(.9)
 	move_hand(false, Person.grip(SWITCH + Vector3(.03, 0, .035), Vector3(-.1, .25, -1), Vector3(0, -1, 0)), 1.0); await say("s24"); await wait(.25)
 	Snd.play("switch", SWITCH, 0.0); _lights(true); _see(); p.pulse = 118.0; Snd.fade(_loops.squirm, -60.0, .05, true); _loops.erase("squirm"); await wait(1.5)
 	if _pulled == 0 and not _th.gone: await _whole(); return
@@ -350,7 +351,7 @@ const SKIN := Color(.55, .395, .325)
 var hands_follow_ring := false
 func _over() -> Transform3D: return Glass.laid(OVER + Vector3(0, TOP, 0), TILT)
 func _aside() -> Transform3D: return Glass.laid(Vector3(.34, TOP + .30, -.60), .95, -.5)
-func _on_ring(left: bool) -> Transform3D: var s := 1.0 if left else -1.0; return _grip(left, glass.lay * Vector3(.098 * s, .02, -.004), Vector3(-.35 * s, -.25, 1.0), Vector3(-.7 * s, -.5, 0))
+func _on_ring(left: bool) -> Transform3D: var s := 1.0 if left else -1.0; return _grip(left, glass.lay * Vector3(.0885 * s, .012, -.004), Vector3(-.35 * s, -.25, 1.0), Vector3(-.7 * s, -.5, 0))
 func glide(to: Transform3D, sec: float) -> void: var a := glass.lay; tween(sec, func(k): glass.lay = a.interpolate_with(to, k).translated(Vector3(0, .05 * sin(k * PI), 0)))
 func _ring_on() -> void: for q in [[.0, .7], [.07, .15], [.16, 1.0]]: get_tree().create_timer(q[0] + .001).timeout.connect(func(): glass.on = q[1])
 func _glide_off(sec: float) -> void: move_hand(false, _on_ring(false), .5); await wait(.5); hands_follow_ring = true; glide(_aside(), sec); await wait(sec); hands_follow_ring = false
@@ -426,7 +427,21 @@ func _hand_middle() -> Transform3D: var f := own.frame(); return Transform3D(f.b
 func _roll_at() -> Transform3D:
 	var m := _hand_middle(); var a := -_round * TAU + .8; var z := .104 - minf(_round, 6.4) * .0165 - .052; var out_ := m.basis * Vector3(sin(a), cos(a), 0); var o := m * Vector3(sin(a) * .082, cos(a) * .050, -z); var x := m.basis.z; return Transform3D(Basis(x, out_, x.cross(out_)), o)
 ## Her hand round the roll: it turns half as far as the roll goes, and at the bottom it changes sides.
-func _on_roll() -> Transform3D: var a := wrapf(-_round * TAU + .8, -PI, PI) * .5; var out_ := _hand_middle().basis * Vector3(sin(a), cos(a), 0); return Person.grip(roll.global_position + out_ * .043, Vector3(-.15, -.12, 1.0), -out_)
+func _on_roll() -> Transform3D: var a := wrapf(-_round * TAU + .8, -PI, PI) * .5; var out_ := _hand_middle().basis * Vector3(sin(a), cos(a), 0); var u := smoothstep(.25, -.55, cos(-_round * TAU + .8)); return Person.grip(roll.global_position + out_ * .043, Vector3(-.15, -.12, 1.0).lerp((roll.global_position - ELBOW).normalized(), .7).lerp(Vector3(.94, .10, .32), u), -out_)          # over your hand she comes from the far side, under it from the left
+const ELBOW := Vector3(-.36, 1.0, -.72)          # about where hers is while she does it: the hand goes on from the forearm and is not bent off it
+## The strip of cloth from the roll to where it lies down on your hand.
+var _strip: MeshInstance3D
+func _unrolls() -> void:
+	if _strip == null:
+		_strip = MeshInstance3D.new(); _strip.mesh = ImmediateMesh.new(); _strip.top_level = true; add_child(_strip); var w := StandardMaterial3D.new(); w.albedo_color = Color(.74, .70, .60); w.roughness = .95; w.metallic_specular = .15; w.cull_mode = BaseMaterial3D.CULL_DISABLED; _strip.material_override = w
+	_strip.visible = _winding and roll.visible; if not _strip.visible: return
+	var m := _hand_middle(); var r := roll.global_transform; var axis := m.basis.z; var a := -_round * TAU + .8 + 1.15; var side := m.basis * Vector3(cos(a), -sin(a), 0); var down := m * Vector3(sin(a) * .044, cos(a) * .0215, 0); down += axis * (r.origin - down).dot(axis)          # where it touches: behind the roll on its way round
+	var d := r.origin - down; d -= axis * d.dot(axis); var out_ := axis.cross(d.normalized()); if out_.dot(down - m.origin) < 0.0: out_ = -out_
+	var up := r.origin + out_ * .0245; var g := _strip.mesh as ImmediateMesh; g.clear_surfaces(); g.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP); var n := (up - down).cross(axis).normalized(); if n.dot(out_) < 0.0: n = -n
+	for i in 7:
+		var k := i / 6.0; var q := down.lerp(up, k) - n * sin(PI * k) * .003 + side * 0.0
+		for s in [-1.0, 1.0]: g.surface_set_normal(n); g.surface_set_uv(Vector2(k * d.length() / .05, s * .5)); g.surface_add_vertex(q + axis * s * .0235)
+	g.surface_end()
 func _hold_hand() -> Transform3D: var m := _hand_middle(); return _grip(true, m * Vector3(.0, -.012, -.120), Vector3(-.5, .1, .8), Vector3(0, .35, .6))
 func _seep(i: int, v: float) -> void:
 	var q: PackedVector4Array = _seeps; var h: Array = pits.at[i]; var wide: float = [.0085, .0060, .0072, .0052, .0066][i]; q[i] = Vector4(h[0], h[1], maxf(wide * sqrt(v), .0002), smoothstep(0.0, .25, v)); _seeps = q; for m in wraps: m.set_shader_parameter("seeps", q)
@@ -475,9 +490,16 @@ func _height(x: float, z: float) -> float:
 	var q := Vector2i(int((x - pits.map[0]) / pits.map[2] * _heights.get_width()), int((z - pits.map[1]) / pits.map[3] * _heights.get_height()))
 	if q.x < 0 or q.y < 0 or q.x >= _heights.get_width() or q.y >= _heights.get_height(): return -INF
 	var c := _heights.get_pixelv(q); return -.040 + c.b * .064 if c.a > .5 else -INF
+## The rim of the dish and the bottom of it. Over the rim is the shortest way out of the metal.
+func _off_dish(q: Vector3, near: float) -> Vector3:
+	var l := dish.global_transform.affine_inverse() * q
+	if l.y > .034 + near or l.y < -.02: return Vector3.ZERO
+	var w := Vector2(l.x / (.094 + near), (l.z + .015) / (.056 + near)).length(); if w > 1.0: return Vector3.ZERO
+	var i := Vector2(l.x / (.082 - near), (l.z + .015) / (.044 - near)).length(); return Vector3.UP * (((.034 if i > 1.0 else .001) + near) - l.y) if i > 1.0 or l.y < .001 + near else Vector3.ZERO
 func _out(q: Vector3, near: float) -> Vector3:
 	var o := solid.out(q, near)
 	if not own.visible: return o
+	if dish: o += _off_dish(q + o, near)
 	var f := own.frame(); var l := f.affine_inverse() * (q + o); var y := _height(l.x, l.z)
 	if y > -.02 and l.y < y + near and l.y > y - .030: o += f.basis.y * (y + near - l.y)
 	return o
@@ -630,7 +652,20 @@ func _tweezing(dt: float) -> void:
 const REACH := .024
 var _self := false                               # they have hold of it without the trigger
 var _rested := 0.0
-func _over_dish(tip: Vector3) -> bool: var c := dish.global_position; return Vector2(tip.x - c.x, tip.z - c.z).length() < .105
+func _over_dish(tip: Vector3) -> bool: var q := dish.global_transform.affine_inverse() * tip; return Vector2(q.x / .080, (q.z + .012) / .046).length() < 1.0 and q.y > -.01
+## A free place on the bottom of the dish, the nearest one first. When all are taken the next ones lie on top.
+const BOTTOM := [Vector2(-.052, -.018), Vector2(-.026, -.030), Vector2(.002, -.036), Vector2(.028, -.028), Vector2(.054, -.016), Vector2(-.058, .006), Vector2(-.032, -.006), Vector2(-.006, -.013), Vector2(.020, -.005), Vector2(.044, .005), Vector2(.064, .010), Vector2(-.044, .016)]
+var _taken: Array[int] = []
+func _in_dish(tip: Vector3) -> Vector3:
+	var q := dish.global_transform.affine_inverse() * tip; var layer := _taken.size() / BOTTOM.size(); var best := -1
+	for i in BOTTOM.size():
+		if _taken.count(i) > layer: continue
+		if best < 0 or BOTTOM[i].distance_to(Vector2(q.x, q.z)) < BOTTOM[best].distance_to(Vector2(q.x, q.z)): best = i
+	_taken.append(best); return dish.global_transform * Vector3(BOTTOM[best].x, .0032 + .0034 * layer, BOTTOM[best].y)
+## Where it comes down if there is no dish under it: on the table, on the cloth, or past the edge of the table on the floor.
+func _under(tip: Vector3) -> Vector3:
+	if absf(tip.x) < .565 and tip.z > -.785 and tip.z < -.160: return Vector3(tip.x, TOP + (.0108 if absf(tip.x) < .2 and tip.z > -.49 else .0012), tip.z)
+	return Vector3(clampf(tip.x, -.9, .9), .0022, clampf(tip.z, -.135, .5) if tip.z > -.4 else tip.z)
 ## The nearest thing to take hold of: one of them, or the end of the thread.
 func _nearest_end(tip: Vector3) -> Vector3:
 	if _th.on and not _th.gone and tip.distance_to(_end_of_it()) < REACH: return _end_of_it()
@@ -659,7 +694,7 @@ func _opens(tip: Vector3) -> void:
 	if _catch >= 0: _catch_off(); _quiet_pull(); Snd.play("h_open0", own, -8.0, "World", .4); return
 	if _th.held: _th.held = false; _quiet_pull(); return
 	if _load == null: return
-	var g := _load; _load = null; var c := dish.global_position; var over := _over_dish(tip); var to := Vector3(clampf(tip.x, c.x - .045, c.x + .045), c.y + .0032, clampf(tip.z, c.z - .02, c.z + .012)) if over else Vector3(tip.x, TOP + (.0108 if absf(tip.x) < .2 and tip.z > -.49 else .0012), tip.z); var a := g.global_transform; var z := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized(); var b := Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), to)
+	var g := _load; _load = null; var over := _over_dish(tip); var to := _in_dish(tip) if over else _under(tip); var a := g.global_transform; var z := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized(); var b := Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), to)
 	tween(maxf(sqrt(maxf(tip.y - to.y, .002) / 4.9), .05), func(k): g.global_transform = a.interpolate_with(b, k), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN).finished.connect(func(): Snd.play("e_drip%d" % (randi() % 3) if over else "h_open1", to, -9.0, "World", .5); g.set_meta("lies", b))
 func _another(i: int) -> Node3D: var g: Node3D = grubs[0].duplicate(); add_child(g); g.visible = true; grubs.append(g); _dress_copy(g); i = i; return g
 
@@ -731,6 +766,7 @@ func _process(dt: float) -> void:
 	if hand_held: pell.hand_l = _hold_hand()
 	if on_drawer: pell.hand_r = _at_drawer()
 	if _winding: pell.hand_r = pell.hand_r.orthonormalized().interpolate_with(_on_roll().orthonormalized(), 1.0 - exp(-dt * 13.0)); pell.curl_r = .75
+	if _winding or _strip != null: _unrolls()
 	_blades()
 	if _low(): swivel.position = Vector3(pell.position.x, 0, pell.position.z); swivel.rotation.y = PI + pell.rotation.y        # the stool only turns under somebody who sits on it
 
@@ -817,6 +853,11 @@ func _walls() -> void:
 	# the corridor
 	var h := Mat.baked("skin_plaster").duplicate() as StandardMaterial3D; h.albedo_color = Color(.78, .82, .74); var f := Mat.baked("skin_lino"); var mx: float = (DOOR[0] + DOOR[1]) / 2; var z: float = ROOM[2] - .06
 	Build.panel(room, Vector3(mx, 0, z - .8), Vector2(3.2, 1.6), Vector3.UP, Vector3.FORWARD, f, Rect2(0, 0, 2.6, 1.3)); Build.panel(room, Vector3(mx, 1.3, z - 1.6), Vector2(3.2, 2.6), Vector3.BACK, Vector3.UP, h, Rect2(0, 0, 1.6, 1.3)); Build.panel(room, Vector3(mx, 2.6, z - .8), Vector2(3.2, 1.6), Vector3.DOWN, Vector3.FORWARD, h, Rect2(0, 0, 1.6, .8))
+	# what you see of yourself: a T-shirt, and your knees under the table
+	var lap := Node3D.new(); add_child(lap); body = SeaBody.new(); add_child(body); body.setup(p); body.boat = lap; body.seat = [Vector3(0, .535, .145), Vector3(.115, .525, -.30), Vector3(.120, .085, -.27)]
+	for q in [[body._torso, "tee"], [body._thigh[0], "joggers"], [body._thigh[1], "joggers"], [body._shin[0], "socks"], [body._shin[1], "socks"]]:
+		for o: MeshInstance3D in q[0].find_children("*", "MeshInstance3D", true, false): o.material_override = _flat(q[1]); (o.material_override as StandardMaterial3D).metallic_specular = .15; (o.material_override as StandardMaterial3D).roughness_texture = null; (o.material_override as StandardMaterial3D).roughness = .95; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body._head.visible = false; body._nape.visible = false
 	solid.rooms = [AABB(Vector3(ROOM[0], 0, ROOM[2]), Vector3(w, TALL, d))]; solid.block(Vector3(-.57, TOP - .06, -.79), Vector3(.57, TOP, -.155)); solid.block(Vector3(-1.5, 0, ROOM[2]), Vector3(.46, .878, ROOM[2] + .60))
 
 func _node(all: Node3D, id: String, mat: Material, to: Node3D) -> MeshInstance3D: var m: MeshInstance3D = all.find_child(id, true, false); m.get_parent().remove_child(m); m.owner = null; to.add_child(m); m.material_override = mat; return m

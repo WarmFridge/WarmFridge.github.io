@@ -18,7 +18,9 @@ var quick := 9.0                         # how fast her hands go where they are 
 var hips_by := Vector3.ZERO              # how far the hips are from standing
 var tip := 0.0                           # and how far they are tipped forward
 var side := 0.0                          # leaning over to one side
-var sat := 0.0                           # 1: on the floor with her legs out
+var sat := 0.0:                          # 1: on the floor with her legs out, and the coat in her lap (tools/build_farmer_lap.py)
+	set(v): sat = v; if _cloth != null and _cloth.get_blend_shape_count() > 0: _cloth.set_blend_shape_value(0, v)
+var _cloth: MeshInstance3D
 var limp := 0.0                          # 1: the head hangs, and nobody is looking
 var loll := Vector2(.35, .55)            # which way: over, forward
 var stance: Array[Vector2] = [Vector2(.115, .03), Vector2(-.115, -.02)]
@@ -66,7 +68,7 @@ static func skin_of(id: String) -> ShaderMaterial:
 
 func dress(who: String, lids: Color) -> void:
 	_mb = skin_of(who + "_body"); var b := Build.model(self, who + "_body", _mb); _s = b.find_children("*", "Skeleton3D", true, false)[0]
-	(b.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).custom_aabb = AABB(Vector3(-1.4, -.4, -1.4), Vector3(2.8, 2.8, 2.8))
+	_cloth = b.find_children("*", "MeshInstance3D", true, false)[0]; _cloth.custom_aabb = AABB(Vector3(-1.4, -.4, -1.4), Vector3(2.8, 2.8, 2.8))
 	for i in _s.get_bone_count(): _b[_s.get_bone_name(i)] = i; _rest[_s.get_bone_name(i)] = _s.get_bone_global_rest(i).origin
 	_head = Node3D.new(); add_child(_head); skull = Node3D.new(); _head.add_child(skull); skull.scale = HEAD; _mh = skin_of(who + "_head"); _mh.set_shader_parameter("head", true); Build.model(skull, who + "_head", _mh)
 	var hm := ShaderMaterial.new(); hm.shader = load("res://core/hair.gdshader"); _hair = Build.model(skull, who + "_hair", hm)
@@ -160,7 +162,7 @@ func _arms(dt: float, inv: Transform3D, chest: Transform3D) -> void:
 			REACH: var to := (inv * reach_for - sh).normalized(); w = Person.grip(sh + to * .47 + Vector3(.012 * sin(t * 11.0), .014 * sin(t * 9.0) - .03, 0), to + Vector3(0, .12, 0), Vector3(0, .8, .5)); c = .22 + .08 * sin(t * 5.0)
 			OUT: w = Person.grip(sh + Vector3(sx * .505, .015 + .01 * sin(t * 1.3), .035), Vector3(sx, 0, .06), Vector3(0, -1, 0)); c = .16
 			POINT: var to := (inv * reach_for - sh).normalized(); w = Person.grip(sh + to * .44 + Vector3(0, .012 * sin(t * 2.1), 0), to, Vector3(-sx, -.4, 0)); c = 1.05
-			LIMP: w = Person.grip(Vector3(.13, .285, .165) if i == 0 else Vector3(-.375, .052, .10), Vector3(-.75, -.12, .55) if i == 0 else Vector3(-.35, -.06, 1.0), Vector3(-.1, -1.0, -.1) if i == 0 else Vector3(-.25, 1.0, 0)); c = .55
+			LIMP: w = Person.grip(Vector3(.13, .372, .165) if i == 0 else Vector3(-.375, .052, .10), Vector3(-.75, -.34, .55) if i == 0 else Vector3(-.35, -.06, 1.0), Vector3(-.1, -1.0, -.1) if i == 0 else Vector3(-.25, 1.0, 0)); c = .55
 		var k := 1.0 - exp(-dt * quick) if _started else 1.0; _hold[i] = Transform3D(Basis(Quaternion(_hold[i].basis.orthonormalized()).slerp(Quaternion(w.basis.orthonormalized()), k)), _hold[i].origin.lerp(w.origin, k))
 		if i == 0: curl_l = lerpf(curl_l, c, k)
 		else: curl_r = lerpf(curl_r, c, k)

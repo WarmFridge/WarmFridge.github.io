@@ -253,11 +253,11 @@ func fresh() -> void: _rested.clear(); _push = {"L": Vector3.ZERO, "R": Vector3.
 ## The way somebody walks: they turn to where they are going, go there at an even pace, and turn to what they came for as they arrive. A step or two they take sideways. Moves the person; for a tween that runs evenly.
 ## round_by: how far they go out of the straight line on the way, to their right or (below 0) to their left, if there is something in it.
 func stroll(to: Vector3, yaw: float, round_by := 0.0) -> Callable:
-	var a := position; var ya := rotation.y; var d := (to - a) * Vector3(1, 0, 1); var far := d.length(); var head := atan2(d.x, d.z) if far > .01 else yaw; var side := Vector3(d.z, 0, -d.x).normalized(); var turns := smoothstep(.35, .80, far); var off := clampf(.24 + .11 * absf(wrapf(head - ya, -PI, PI)), .30, .54); var on := clampf(.24 + .11 * absf(wrapf(yaw - head, -PI, PI)), .30, .44)      # the further round, the longer they take over it
+	var a := position; var ya := rotation.y; var d := (to - a) * Vector3(1, 0, 1); var far := d.length(); var head := atan2(d.x, d.z) if far > .01 else yaw; var side := Vector3(d.z, 0, -d.x).normalized(); var turns := smoothstep(.35, .80, far); var off := clampf(.24 + .11 * absf(wrapf(head - ya, -PI, PI)), .30, .54); var on := clampf(.24 + .11 * absf(wrapf(yaw - head, -PI, PI)), .30, .44); var d0 := wrapf(yaw - ya, -PI, PI); var d1 := wrapf(head - ya, -PI, PI); var d2 := wrapf(yaw - head, -PI, PI); if absf(d1 + d2 - d0) > .1: turns = 1.0 if far > .55 else 0.0          # round the other way than the short way: then one of the two, and nothing in between      # the further round, the longer they take over it
 	return func(k: float) -> void:
 		var r := .24; var t := (k * k / (2.0 * r) if k < r else k - r * .5 if k < 1.0 - r else 1.0 - r - (1.0 - k) * (1.0 - k) / (2.0 * r)) / (1.0 - r); var busy := smoothstep(0.0, .12, t) * smoothstep(1.0, .88, t); var steps := far * t * 4.6
 		position = a.lerp(to, t) + side * (sin(steps) * .011 * busy - round_by * sin(PI * t)) + Vector3.UP * (-.013 * (.5 - .5 * cos(steps * 2.0)) * busy)
-		var straight := lerp_angle(ya, yaw, smooth(k)); var there := lerp_angle(lerp_angle(ya, head - atan(round_by * PI * cos(PI * t) / maxf(far, .1)), smooth(k / off)), yaw, smooth((k - 1.0 + on) / on)); rotation.y = lerp_angle(straight, there, turns)
+		var bend := atan(round_by * PI * cos(PI * t) / maxf(far, .1)); rotation.y = wrapf(ya + lerpf(d0 * smooth(k), (d1 - bend) * smooth(k / off) + (d2 + bend) * smooth((k - 1.0 + on) / on), turns), -PI, PI)
 
 ## How fast they are going, for the swing of the arms.
 func _walking(dt: float) -> void:

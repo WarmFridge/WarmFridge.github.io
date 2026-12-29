@@ -39,16 +39,20 @@ def canvas():
     B.R = np.random.RandomState(85); h = w = 256; y, x = np.mgrid[0:h, 0:w].astype(float); t = (np.sin(x / w * 2 * np.pi * 64) * np.sin(y / h * 2 * np.pi * 64)); a, f = fbm(h, w, 4, 4, 6), fbm(h, w, 60, 60, 3)
     c = col(.215, .225, .150) * (.75 + .2 * t + .3 * f)[..., None]; c = mix(c, col(.30, .29, .22), step(.3, .95, a) * .45); c = mix(c, col(.10, .095, .07), step(.5, 1., fbm(h, w, 7, 7, 5)) * .5); save('canvas', c, t * 2 + f * 2, .92, 0, None, .5)
 
-def walkie():
+def walkie(name='walkie', no='04', what='WINCH', whose='MAST 1'):
     """Front of the site radio. 256 x 512."""
     B.R = np.random.RandomState(86); W, H = 256, 512; im = Image.new('RGB', (W, H), (34, 34, 31)); d = ImageDraw.Draw(im); fnt = lambda s: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', s)
-    d.rounded_rectangle([26, 26, W - 26, 112], 10, fill=(10, 11, 10)); d.rounded_rectangle([38, 38, W - 38, 100], 4, fill=(112, 140, 88)); d.text((48, 40), '04', font=fnt(48), fill=(20, 30, 14)); d.text((128, 42), 'WINCH', font=fnt(20), fill=(26, 38, 18)); d.text((128, 70), 'TX OK', font=fnt(20), fill=(26, 38, 18))
+    d.rounded_rectangle([26, 26, W - 26, 112], 10, fill=(10, 11, 10)); d.rounded_rectangle([38, 38, W - 38, 100], 4, fill=(112, 140, 88)); d.text((48, 40), no, font=fnt(48), fill=(20, 30, 14)); d.text((128, 42), what, font=fnt(20), fill=(26, 38, 18)); d.text((128, 70), 'TX OK', font=fnt(20), fill=(26, 38, 18))
     for r in range(9): d.rounded_rectangle([40, 150 + r * 26, W - 40, 162 + r * 26], 6, fill=(8, 8, 8))
-    d.rounded_rectangle([60, 410, W - 60, 452], 8, fill=(196, 120, 20)); d.text((78, 414), 'MAST 1', font=fnt(26), fill=(20, 16, 8)); a = np.asarray(im, float) / 255; f, s = fbm(H, W, 80, 40, 3), scratches(H, W, 60, 10, 80, None, 1, .5)
-    c = mix(a * (.85 + .25 * f)[..., None], col(.42, .41, .38), cl(s) * .4); save('walkie', c, gaussian_filter(a.mean(-1), 1) * 8 + f * .5, cl(.55 + .2 * f), 0, None, .4)
+    d.rounded_rectangle([60, 410, W - 60, 452], 8, fill=(196, 120, 20)); d.text((78, 414), whose, font=fnt(26), fill=(20, 16, 8)); a = np.asarray(im, float) / 255; f, s = fbm(H, W, 80, 40, 3), scratches(H, W, 60, 10, 80, None, 1, .5)
+    c = mix(a * (.85 + .25 * f)[..., None], col(.42, .41, .38), cl(s) * .4)
+    if name != 'walkie': Image.fromarray((cl(c) * 255).astype(np.uint8)).save(os.path.join(ART, name + '_a.png')); return
+    save('walkie', c, gaussian_filter(a.mean(-1), 1) * 8 + f * .5, cl(.55 + .2 * f), 0, None, .4)
 
 # ---------------------------------------------------------------- the ground. x to the right, z down the picture. The sun is behind you and to the left.
 SHADE = np.array([.46, -.89])
+def walkie_farm(): walkie('walkie_farm', '02', 'YARD', 'HOUSE')
+
 def cast(m, reach):
     """The long shadow of everything in mask m."""
     o = np.zeros_like(m); y, x = np.mgrid[0:m.shape[0], 0:m.shape[1]].astype(float)

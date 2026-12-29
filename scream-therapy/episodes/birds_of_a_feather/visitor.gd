@@ -78,7 +78,7 @@ func _process(dt: float) -> void:
 		COMING:
 			var a: Transform3D = anchor.call(); var u := clampf(_t / _dur, 0.0, 1.0); var end := a.origin + Vector3(0, .17, 0); var mid := end + Vector3(0, .35, 0) + (_from - end) * Vector3(.35, .10, .35); var at := _from.lerp(mid, u).lerp(mid.lerp(end, u), u); var v := at - _last; _last = at
 			var brake := smoothstep(.62, .92, u); _put(at, v if v.length() > .0005 else -a.basis.z, sin(u * 5.0) * .3 * (1.0 - brake), brake * .75); _fm.set_shader_parameter("claws", brake); _fm.set_shader_parameter("rate", lerpf(5.5, 9.0, brake)); _fm.set_shader_parameter("glide", smoothstep(.2, .4, u) * (1.0 - brake) * .8)
-			if u >= 1.0: state = SITTING; _show(1); crouch = 1.0; create_tween().tween_property(self, "crouch", 0.0, .35)
+			if u >= 1.0: state = SITTING; _show(1); global_transform = Transform3D(a.basis.orthonormalized().scaled_local(Vector3.ONE * size), a.origin); crouch = 1.0; create_tween().tween_property(self, "crouch", 0.0, .35)
 		SITTING:
 			var a: Transform3D = anchor.call(); global_transform = Transform3D(a.basis.orthonormalized().scaled_local(Vector3.ONE * size), a.origin)
 			if carry != null: carry.global_position = beak()

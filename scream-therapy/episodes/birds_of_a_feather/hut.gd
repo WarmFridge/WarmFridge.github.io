@@ -195,14 +195,14 @@ func firm(q: Vector3, near: float, h: Hand, who: Figure) -> Vector3:
 		if o.length_squared() < r * r: push += global_basis.inverse() * (o.normalized() * (r - o.length()))
 	return global_basis * push
 
-func _lean() -> void: bar.transform = Transform3D(Basis(Vector3.BACK, 1.45) * Basis(Vector3.RIGHT, .16), Vector3(-.80, .425, Z0 + .13))
+func _lean() -> void: bar.transform = Transform3D(Basis(Vector3.BACK, 1.45) * Basis(Vector3.RIGHT, .16), Vector3(-.66, .425, Z0 + .14))
 ## Where the hooks on the two shutters hold it just now.
 func _hooked() -> Transform3D:
 	var a := leaf[0].transform * Vector3(.190, SLOT.y, SLOT.z - leaf[0].position.z); var b := leaf[1].transform * Vector3(-.190, SLOT.y, SLOT.z - leaf[1].position.z); var x := (b - a).normalized(); return Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)).orthonormalized(), (a + b) * .5)
-func bar_home() -> void:
+func bar_home(sec := .10) -> void:
 	if barred: return
 	if bar_hand: bar_hand.clasp = PackedVector3Array()
-	barred = true; bar_hand = null; bar_free = false; Snd.play("bar_in", global_position + SLOT, 5.0, "World", .8); _bar_was = bar.transform; _drop = 0.0; create_tween().tween_property(self, "_drop", 1.0, .10)
+	barred = true; bar_hand = null; bar_free = false; get_tree().create_timer(maxf(sec - .12, .001)).timeout.connect(func(): Snd.play("bar_in", global_position + SLOT, 5.0, "World", .8)); _bar_was = bar.transform; _drop = 0.0; create_tween().tween_property(self, "_drop", 1.0, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN if sec > .2 else Tween.EASE_IN_OUT)
 func bar_away() -> void:
 	if not barred: return
 	barred = false; bar_out = true; bar_free = false; bar_hand = null; Snd.play("bar_in", bar, 0.0); _fall()

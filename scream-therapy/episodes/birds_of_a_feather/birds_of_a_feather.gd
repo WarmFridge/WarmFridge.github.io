@@ -69,6 +69,8 @@ var _where: Array = []                   # and on what
 var _tick := 0.0
 var _pass := 0.0
 var _hit := 0.0
+var _back := 1.0                         # the clapper on its way back to its nail
+var _let := Transform3D.IDENTITY
 var _claps := 0                          # shakes of the clapper that were worth something
 var _burst: Array[float] = []
 var _taught := false
@@ -132,7 +134,7 @@ func _the_job() -> void:
 	if ok: await wait(1.6); await say("f_b4")
 	else: flock.scare(1.0, 40.0); Snd.play("off1", Vector3(-8, 1, -20), 12.0, "World", 4.0); await wait(.6); await say("f_b4b")
 	await wait(1.0); await say("f_b5"); await wait(.7); farmer.arms = Figure.POINT; farmer.point_with = 1; farmer.reach_for = HUT + Vector3(0, 1.5, 0); await say("f_b7"); farmer.arms = Figure.HANG; await wait(.6)
-	_stroll([Vector3(.57, 0, -1.72), Vector3(.98, 0, -2.6), Vector3(.92, 0, -6.4), Vector3(-.2, 0, -12.8), Vector3(-.75, 0, -19.8), Vector3(-.5, 0, -22.6), Vector3(-1.0, 0, -25.2)], 18.0); await wait(3.2); await say("f_b6", -1.0)
+	_stroll([Vector3(.57, 0, -1.72), Vector3(.98, 0, -2.6), Vector3(.92, 0, -6.4), Vector3(-.2, 0, -12.8), Vector3(-.75, 0, -19.8), Vector3(-.5, 0, -22.6), Vector3(-1.0, 0, -25.2)], 18.0); await wait(3.2); await say("f_b6", 7.0)
 	await wait(13.2); farmer.visible = false; Snd.play("truck_door", truck, 8.0, "World", 4.0); await wait(1.5); Snd.fade(_loops["idle"], -40.0, 1.0, true); Snd.play("truck_go", truck, 8.0, "World", 4.0)
 	_drive([[-2.6, -23.9, 90.0], [-16.0, -23.9, 90.0], [-80.0, -23.9, 90.0]], 9.0, .0); await wait(9.0); truck.visible = false
 
@@ -167,9 +169,9 @@ func _strike() -> void:
 	tween(17.0, func(v): flock.mob.set_shader_parameter("amount", v), 0.0, 1.0, Tween.TRANS_QUAD); _rage = tween(12.0, func(v): _fury = v); tween(26.0, func(v): _dusk = v, _dusk, .52, Tween.TRANS_LINEAR); _race = tween(12.0, func(v): p.pulse = v, 118.0, 140.0); await wait(3.4)
 	for k in 9: _at_face(k % 3); await wait([2.9, 2.6, 2.2, 1.9, 1.7, 1.5, 1.4, 1.3, 1.2][k])
 	# somebody is leaning on a horn
-	truck.visible = true; tween(1.0, func(v): _beam = v); Snd.play("truck_come", truck, 12.0, "World", 5.0); _drive([[62.0, -23.9, 90.0], [16.0, -23.9, 90.0], [3.6, -24.0, 92.0], [-1.2, -23.2, 140.0], [-2.3, -20.6, 180.0], [-2.5, -13.0, 180.0], [-2.3, -6.4, 178.0]], 6.4, .75); await wait(2.4); Snd.play("horn", truck, 15.0, "World", 7.0)
+	truck.visible = true; tween(1.0, func(v): _beam = v); Snd.play("truck_come", truck, 12.0, "World", 5.0); _drive([[62.0, -23.9, 90.0], [16.0, -23.9, 90.0], [3.6, -24.0, 92.0], [-1.2, -23.2, 140.0], [-2.3, -20.6, 180.0], [-2.5, -13.0, 180.0], [-2.3, -6.4, 178.0]], 6.4, .75); await wait(2.4); Snd.play("horn", truck, 9.0, "World", 7.0)
 	for k in 2: _at_face(k); await wait(1.0)
-	Snd.play("horn", truck, 13.0, "World", 5.0); await wait(1.3); say("f_c0", 9.0, truck); _at_face(2); await wait(1.9); say("f_c1", 7.0, truck); await wait(1.2)
+	Snd.play("horn", truck, 8.0, "World", 5.0); await wait(1.3); say("f_c0", 9.0, truck); _at_face(2); await wait(Snd.length("f_c0") + .15); say("f_c1", 7.0, truck); await wait(1.2)
 
 ## Black, running, and a door. When you can see again you are in the hut.
 func _inside() -> void:
@@ -194,7 +196,7 @@ func _siege() -> void:
 	_loop("fire", "fire_loop", 0.0, .5, HUT + Vector3(Hut.X0, .3, .14), 1.0); _loop("tin", "tin_loop", -3.0, 1.0, HUT + Vector3(.2, 2.75, .7), 1.4); _loop("mob", "mob_loop", -2.0, .4, HUT + Vector3(0, 1.4, -2.6), 2.2); _loop("idle", "truck_idle_loop", -4.0, .5, truck, 3.0); tween(118.0, func(v): _dusk = v, .50, .66, Tween.TRANS_LINEAR)
 	hut.angle = [1.30, 1.22]; hut.spin = [0.0, 0.0]; hut.push = 0.0; hut.barred = false; Snd.fade(_loops["mob"], 3.0, .1); p.tween_dark(1.0, 0.0, .45); await wait(.5); say("f_s0", 5.0); get_tree().create_timer(2.6).timeout.connect(_at_the_door); var tries := 0; var q := 0.0; var most := 15.0 if p.hands.any(func(h): return h.seen) else 3.6
 	while q < most and hut.angle.max() > .07:                                       # they can see you as long as it is open
-		await wait(.1); q += .1; if q > 1.4 + 2.6 * tries: tries += 1; _at_face(tries % 3, HUT + Vector3(randf_range(-.25, .25), 1.45, -9.0))
+		await wait(.1); q += .1; if q > 1.4 + 2.6 * tries: tries += 1; _at_face(tries % 3, HUT + Vector3(randf_range(-.6, .6), 2.6, -13.0))
 	if hut.angle.max() > .07: var a0: Array = hut.angle.duplicate(); tween(.55, func(v): for i in 2: hut.angle[i] = lerpf(a0[i], .012, v); hut.spin[i] = 0.0); await wait(.55)
 	hut.latched = true; for i in 2: hut.angle[i] = .012; hut.spin[i] = 0.0
 	Snd.play("shutter", HUT + Vector3(0, 1.4, Hut.Z0), 5.0); Snd.play("bar_in", HUT + Vector3(0, 1.4, Hut.Z0), -4.0, "World", 1.0, 1.35); for h in p.hands: h.buzz(.7, .08)
@@ -208,7 +210,7 @@ func _siege() -> void:
 		await wait([1.0, 1.7, 1.3, 1.9, 1.2, 1.6, 1.4, 1.1, 1.5][k]); hut.thump(randf_range(.7, 1.2)); farmer.jolt(randf_range(.5, 1.0)); hut.push = [1.0, 1.1, 1.0, 1.2, 1.0, 1.25, 1.0, 1.3, 1.1][k]
 		if k % 2 == 0: _peek(3 + (k / 2) % 2)
 		if k == 3: say("f_s2", 5.0)
-		if hut.angle.max() > .75 and not hut.held.has(true): _at_face(k % 2, HUT + Vector3(0, 1.45, -8.0))            # let go, and they are in your face
+		if hut.angle.max() > .75 and not hut.held.has(true): _at_face(k % 2, HUT + Vector3(0, 2.4, -13.0))            # let go, and they are in your face
 		if k in [2, 5, 7]: hut.rattle(); farmer.jolt(1.2)
 	# nothing
 	hut.push = 0.0; hut.assist = true; for k in ["mob", "tin"]: Snd.fade(_loops[k], -40.0, .35, true)
@@ -218,9 +220,9 @@ func _siege() -> void:
 	_loop("peck", "peck_loop", 1.0, 4.5, HUT + Vector3(.15, 1.45, Hut.Z0 - .1), 1.0); _loop("tin", "tin_loop", 0.0, 5.0, HUT + Vector3(.2, 2.75, .7), 1.4); tween(6.0, func(v): p.pulse = v, 96.0, 126.0); farmer.fear = .8; await wait(3.6)
 	_pokes = true; _on = HUT + Vector3(-.2, 1.5, Hut.Z0); hut.break_hole(0); await wait(1.0); say("f_s5", 5.0); await wait(1.2); hut.break_hole(1); await wait(1.4); _on = null; hut.break_hole(6); farmer.jolt(1.4); await wait(1.1); hut.break_hole(2); await wait(.9)
 	# the bar
-	hut.assist = false; hut.push = .75; hut.thump(1.0); hut.leaning = true; _at_the_shutters(); say("f_s6", 5.0); flock.mobs.visible = true; _loop("mob", "mob_loop", -5.0, .6, HUT + Vector3(0, 1.4, -2.6), 2.2); var t := 0.0
+	hut.assist = false; hut.push = .75; hut.thump(1.0); hut.leaning = true; _at_the_shutters(); say("f_s6", 5.0); _show_bar(); flock.mobs.visible = true; _loop("mob", "mob_loop", -5.0, .6, HUT + Vector3(0, 1.4, -2.6), 2.2); var t := 0.0
 	while t < 12.0 and not hut.barred: await wait(1.5); t += 1.5; if not hut.barred: hut.thump(.8); farmer.jolt(.8)
-	hut.bar_home(); hut.push = 0.0; hut.leaning = false; await wait(.5); farmer.ease_up(); _shift(HUT + Vector3(1.14, 0, .06), -1.3, 1.1); await wait(.6); hut.thump(1.1); hut.break_hole(3); await wait(1.0); hut.break_hole(9); Snd.play("glass_tap2", WINDOW, 4.0); await wait(1.1); hut.break_hole(4); hut.rattle(); await wait(.8); hut.break_hole(7); await wait(1.0)
+	hut.bar_home(.55); hut.push = 0.0; hut.leaning = false; await wait(.5); farmer.ease_up(); _shift(HUT + Vector3(1.14, 0, .06), -1.3, 1.1); await wait(.6); hut.thump(1.1); hut.break_hole(3); await wait(1.0); hut.break_hole(9); Snd.play("glass_tap2", WINDOW, 4.0); await wait(1.1); hut.break_hole(4); hut.rattle(); await wait(.8); hut.break_hole(7); await wait(1.0)
 
 ## Down the chimney. One, and then another one.
 func _getting_in() -> void:
@@ -325,13 +327,19 @@ func _round() -> void:
 
 func _left() -> void:
 	if from == "left": _after_it(); _dusk = 1.0; _wide(); _veil = 1.0; hut.moon = 0.0; hut.fire = 0.0; _stare = 1.0; _lights_on(van); van.visible = true; van.position = Vector3(-3.1, 0, -6.2); van.rotation.y = deg_to_rad(181); _beam = 1.0; flock.gather(["near", "ground", "room", "wire", "fence", "tree", "lane"], 1500, .06, true); _loop("roost", "roost_loop", -13.0, .2); _loop("idle", "truck_idle_loop", 0.0, .2, van, 3.0); p.pulse = 112.0; farmer.pluck(1)
-	p.breathing = true; await say("f_d1", 7.0, van); await wait(2.6); await say("f_d2", 7.0, van); await wait(2.0); Snd.play("claw1", HUT + Vector3(.9, 1.4, 2.0), 3.0); await wait(1.6); Snd.play("tok0", HUT + Vector3(-1.5, 1.2, .3), 0.0); await wait(1.2); await say("f_d3", 7.0, van); await wait(1.2)
+	p.breathing = true; await say("f_d1", 16.0, van); await wait(2.6); await say("f_d2", 7.0, van); await wait(2.0); Snd.play("claw1", HUT + Vector3(.9, 1.4, 2.0), 3.0); await wait(1.6); Snd.play("tok0", HUT + Vector3(-1.5, 1.2, .3), 0.0); await wait(1.2); await say("f_d3", 7.0, van); await wait(1.2)
 	Snd.fade(_loops["idle"], -30.0, 1.5, true); Snd.play("truck_creep", van, 4.0, "World", 4.0); _drive([[-3.1, -6.2, 181.0], [-3.0, -9.5, 181.0], [-2.6, -15.0, 180.0], [-2.2, -21.0, 180.0], [-1.2, -24.0, 142.0], [3.0, -24.2, 92.0], [16.0, -24.0, 90.0]], 15.0, .30, van)
 	await wait(3.0); await say("f_d4", 9.0, van); await wait(5.4)
 	# the last of the light goes with him, and the cloud leaves the moon
 	tween(6.5, func(v): _veil = v; hut.moon = 1.0 - v, 1.0, .05); await wait(1.4); _near = 0.0; crows[0].come(HUT + Vector3(-.6, 3.0, -14.0), func(): return Transform3D(Basis(Vector3.UP, PI), HUT + Vector3(.03, .985, lerpf(-.86, -.70, _near))), 2.6); await wait(2.6); Snd.play("claw3", crows[0], 4.0); p.pulse = 126.0; await wait(2.0)
 	crows[1].process_priority = 25; crows[1].come(WINDOW + Vector3(3.0, 1.2, .8), func(): var c := body._torso.global_transform; return Transform3D(Basis(Vector3.UP, body.face.get_euler().y + .35), c * Vector3(.172, -.234, .046)), 1.3); await wait(1.3); Snd.play("claw2", crows[1], 0.0, "World", .5); await wait(1.7); Snd.play("tok0", crows[1], -4.0, "World", .4); await wait(1.5)
 	for i in 3: tween(.30, func(v): _near = v, i / 3.0, (i + 1) / 3.0); Snd.play("claw%d" % i, crows[0], 0.0); await wait(1.0)
+
+## Where the bar is: she points at it, for as long as it stands there.
+func _show_bar() -> void:
+	await wait(.25); if hut.barred or hut.bar_hand != null: return
+	var were := farmer.arms; farmer.reach_for = hut.bar.global_position + Vector3(0, .25, 0); farmer.point_with = 1; farmer.arms = Figure.POINT
+	await _until(func(): return hut.barred or hut.bar_hand != null, 3.2); if farmer.arms == Figure.POINT: farmer.arms = were
 
 ## Up on to the front of your coat.
 func _coat() -> void:
@@ -434,7 +442,7 @@ func _radio_hand() -> void:
 	for h in p.hands: if h.seen and h.holding() and h.grip().distance_to(radio.global_position + Vector3(0, .07, 0)) < .13 and h.clasp.is_empty(): _radio_by = h; Grasp.taken(radio, h, "radio"); h.buzz(.5, .05); Snd.play("squelch", radio, -6.0, "World", .6); return
 
 func _make_radio() -> Node3D:
-	var n := Node3D.new(); add_child(n); var m := Mat.baked("walkie", .8).duplicate() as StandardMaterial3D; m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = .10; var k := Mat.plain(Color(.030, .030, .028), .6); var g := Node3D.new(); n.add_child(g)
+	var n := Node3D.new(); add_child(n); var m := Mat.baked("walkie", .8).duplicate() as StandardMaterial3D; m.albedo_texture = load("res://art/walkie_farm_a.png"); m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = .10; var k := Mat.plain(Color(.030, .030, .028), .6); var g := Node3D.new(); n.add_child(g)
 	Build.box(g, Vector3(0, .06, -.0165), Vector3(.062, .124, .032), k); Build.panel(g, Vector3(0, .06, .0002), Vector2(.060, .122), Vector3.BACK, Vector3.UP, m); Build.tube(g, Vector3(.020, .12, -.016), Vector3(.020, .215, -.016), .0060, k, 10); Build.tube(g, Vector3(-.014, .12, -.016), Vector3(-.014, .136, -.016), .0085, k, 12); Build.box(g, Vector3(-.033, .075, -.016), Vector3(.004, .034, .014), Mat.plain(Color(.45, .10, .03), .6)); Build.merge(g)
 	_led = glow(n, Vector3(-.002, .128, .002), .10, Color(1.0, .16, .06), 0.0); return n
 
@@ -546,7 +554,7 @@ func _creep(arm: int, by: float) -> void:
 
 func _at_face(c: int, start := Vector3.INF) -> void:
 	var b := crows[c]; if b.state != Visitor.OFF and b.state != Visitor.GOING: return
-	var a: float = [-.62, .58, .02][c] + randf_range(-.18, .18); b.hover(p.eye() + Vector3(sin(a) * 4.0, 1.6, -cos(a) * 4.0), Vector3(sin(a) * .50, [.02, -.04, .24][c] + randf_range(-.04, .04), -cos(a) * .50), randf_range(2.6, 3.8))
+	var a: float = [-.62, .58, .02][c] + randf_range(-.18, .18); b.hover(p.eye() + Vector3(sin(a) * 12.0, 4.6, -cos(a) * 12.0), Vector3(sin(a) * .50, [.02, -.04, .24][c] + randf_range(-.04, .04), -cos(a) * .50), randf_range(2.6, 3.8))
 	if _in: b.hover(HUT + ([Vector3(-.2, 1.7, -.4), Vector3(1.3, 1.5, .5), Vector3(-1.3, 1.3, .4)][c] as Vector3), Vector3(sin(a) * .46, [.02, -.04, .20][c], -cos(a) * .46), randf_range(2.0, 3.0))
 	if start != Vector3.INF: b.hover(start, Vector3(sin(a) * .40, [.02, -.04, .10][c], -cos(a) * .42), 1.9)
 	b.struck = func(_x): _hurt(); b.batted = func(_x, h: Hand): h.buzz(.8, .10); Snd.play("caw%d" % (randi() % 4), b, 4.0, "World", .7); Snd.play("cuff0", b, 4.0, "World", .6)
@@ -561,7 +569,7 @@ func _peek(c: int) -> void:
 	await wait(1.5); if b.state == Visitor.SITTING: b.off()
 
 func _tap_glass() -> void:
-	var b := crows[4]; b.sit_now(func(): return Transform3D(Basis(Vector3.UP, PI * .5 + .1), HUT + Vector3(Hut.X1 + .36, 1.14, .56)))
+	var b := crows[4]; b.come(HUT + Vector3(Hut.X1 + 13.0, 6.0, 4.0), func(): return Transform3D(Basis(Vector3.UP, PI * .5 + .1), HUT + Vector3(Hut.X1 + .36, 1.14, .56)), 1.5); await wait(1.6)
 	while b.state == Visitor.SITTING and hut.glass < 3: await wait(randf_range(1.2, 3.2)); if b.state == Visitor.SITTING and hut.glass < 3: b.peck(); Snd.play("glass_tap%d" % (randi() % 3), b, 2.0, "World", 1.0)
 
 ## Beaks, then whole heads, wherever there is a hole.
@@ -612,6 +620,7 @@ func _light() -> void:
 	sun.visible = sun.light_energy > .01; var amb := Color(.46, .50, .60).lerp(Color(.30, .29, .40), smoothstep(.1, .5, _dusk)).lerp(Color(.070, .088, .145), smoothstep(.5, 1.0, _dusk)); env.ambient_light_color = amb * (1.0 - .45 * _veil) * (.42 if _in else 1.0) + (Color(.105, .076, .050) * (.65 * minf(hut.lamp_on, 1.0) + .35 * hut.fire) + Color(.010, .012, .018) if _in else Color.BLACK)          # the lamp and the fire on all that stone: nothing in there is quite black
 	var fog := Color(.70, .60, .52).lerp(Color(.34, .24, .25), smoothstep(.1, .5, _dusk)).lerp(Color(.022, .027, .044), smoothstep(.5, 1.0, _dusk)); env.fog_light_color = fog; env.background_color = fog
 	sky.set_shader_parameter("dusk", _dusk); sky.set_shader_parameter("sun", Vector3(EVENING.x, sin(el), EVENING.z)); sky.set_shader_parameter("moon", MOON); sky.set_shader_parameter("haze", fog); sky.set_shader_parameter("now", _now); sky.set_shader_parameter("veil", _veil)
+	for h in p.hands: h.least(Color(.24, .20, .135) * (_beam if _in and lamp.visible else 0.0) + Color(.030, .032, .040))       # what comes back off the boards round about when there are only headlights in front of you
 	lamp.light_energy = (8.0 if _in else 22.0) * _beam; var car := lamp.get_parent() as Node3D; lamp.visible = _beam > .01 and car.visible; for b in beams: b.light(_beam if b.car == car else 0.0, p.eye())
 	(_led.material_override as ShaderMaterial).set_shader_parameter("power", _lit * (.85 + .15 * sin(_now * 21.0)))
 	for m: ShaderMaterial in flock.all_mats() + _crow_mats(): m.set_shader_parameter("air", Vector3(amb.r, amb.g, amb.b)); m.set_shader_parameter("sun", to); m.set_shader_parameter("day", day); m.set_shader_parameter("stare", _stare); m.set_shader_parameter("lamp", lamp.global_position); m.set_shader_parameter("beam", -lamp.global_basis.z); m.set_shader_parameter("power", _beam if lamp.visible else 0.0); m.set_shader_parameter("now", flock.now); m.set_shader_parameter("you", p.eye())
@@ -645,9 +654,9 @@ func _arm_things(dt: float) -> void:
 func _clapper(dt: float) -> void:
 	if _have == null:
 		for h in p.hands: if h.seen and h.holding() and h.grip().distance_to(clapper.global_position + Vector3(0, -.08, 0)) < .19: _have = h; Grasp.taken(clapper, h, "clapper"); h.buzz(.5, .05); Snd.play("claw0", clapper, 0.0); _was = clapper.global_position; break
-		if _have == null: clapper.global_transform = Transform3D(Basis(Vector3.BACK, sin(_now * 1.3) * .05), Vector3(.40, _bar - .09, .12)); string.basis = Basis.IDENTITY; _dangle = Vector3.UP; _swing(dt, 0.0); return
+		if _have == null: _back = minf(_back + dt / .35, 1.0); var nail := Transform3D(Basis(Vector3.BACK, sin(_now * 1.3) * .05), Vector3(.40, _bar - .09, .12)); clapper.global_transform = nail if _back >= 1.0 else _let.interpolate_with(nail, smoothstep(0.0, 1.0, _back)); string.basis = Basis.IDENTITY; _dangle = Vector3.UP; _swing(dt, 0.0); return
 	var h := _have; if not h.seen: return
-	if not h.holding() and not h.guessed: h.clasp = PackedVector3Array(); _have = null; return
+	if not h.holding() and not h.guessed: h.clasp = PackedVector3Array(); _have = null; _back = 0.0; _let = clapper.global_transform; return
 	Grasp.settle(clapper, h.carry() * Grasp.hold("clapper", h.left), dt); var tip := clapper.global_transform * Vector3(0, -.10, 0); var v := (tip - _was) / maxf(dt, .001) if _was.distance_to(tip) < .5 else Vector3.ZERO; _was = tip; _dangle = _dangle.lerp((Vector3(0, -1, 0) - v * .5).normalized(), 1.0 - exp(-dt * 9.0)); if _dangle.length() > .1: string.basis = Basis(Quaternion(Vector3.UP, (clapper.global_basis.orthonormalized().inverse() * _dangle).normalized()))
 	var old := _v; _v = _v.lerp(v, 1.0 - exp(-dt * 30.0)); _swing(dt, (_v - old).dot(clapper.global_basis.z) * 9.0)
 	if _v.length() > .75 and (_clap_way == Vector3.ZERO or _v.normalized().dot(_clap_way) < -.1):
