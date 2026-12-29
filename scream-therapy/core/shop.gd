@@ -30,7 +30,7 @@ var _store: Object                       # MetaPlatformSDK, once it has answered
 func _ready() -> void:
 	_app = str(ProjectSettings.get_setting("shop/meta_app_id", "")).strip_edges(); trial = _app == ""; _recall()
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--owned="): _own.clear(); for s in a.trim_prefix("--owned=").split(",", false): _own[ALL if s == "all" else s] = true          # when testing
+		if a.begins_with("--owned="): _forget = true; _own.clear(); for s in a.trim_prefix("--owned=").split(",", false): _own[ALL if s == "all" else s] = true          # when testing
 	if not trial: _wake_store()
 
 ## episode is the name of its folder.
@@ -100,4 +100,7 @@ func _ask_prices() -> void:
 func _recall() -> void:
 	var c := ConfigFile.new(); if c.load(KEPT) != OK or c.get_value("tickets", "app", "") != _app: return
 	for s in c.get_value("tickets", "own", []): _own[s] = true
-func _remember() -> void: var c := ConfigFile.new(); c.set_value("tickets", "app", _app); c.set_value("tickets", "own", _own.keys()); c.save(KEPT)
+var _forget := false                      # a test leaves nothing behind
+func _remember() -> void:
+	if _forget: return
+	var c := ConfigFile.new(); c.set_value("tickets", "app", _app); c.set_value("tickets", "own", _own.keys()); c.save(KEPT)

@@ -40,6 +40,9 @@ var tempest := {}                        # the weather behind the ninth window
 var nest: ShaderMaterial                 # what somebody has filled the seventh window with
 var night: NightSill                     # the candle behind the eighth
 var surgeon: Surgeon                     # behind the curtain of the window with the needles
+var tickets: Node3D                       # what comes down when you try a window that is nailed shut
+var _coming := {}                        # and those that are just coming off
+var _nailed := {}                        # window number to the boards on it
 var _looking := -1
 var _held := false
 var _grab_y := 0.0
@@ -83,18 +86,21 @@ func setup(player: Player, list: Array) -> void:
 
 ## The room, and the stand in front of you unless the hand is busy with what lies on it.
 func _solid_for(q: Vector3, near: float, h: Hand) -> Vector3:
-	var o := solid(q, near); return o if o != Vector3.ZERO or _form == null or _form.has(h) else _form.out(q, near)
+	var o := solid(q, near); if o != Vector3.ZERO: return o
+	if tickets.visible: return tickets.out(q, near)
+	return Vector3.ZERO if _form == null or _form.has(h) else _form.out(q, near)
 
 ## One after the other, all round you, the windows come off their catches.
 func _unlock() -> void:
 	var r := range(episodes.size()); r.sort_custom(func(a, b): return _out[ORDER[a]].x < _out[ORDER[b]].x)
-	for i: int in r:
-		Snd.play("latch%d" % (_r.randi() % 3), _walls[ORDER[i]].global_transform * Vector3(0, SILL + H * .5, .02), 0.0, "World", 1.6, _r.randf_range(.92, 1.08)); var t := create_tween()
-		t.tween_method(func(k: float): _set_sash(i, k), 0.0, .016, .07); t.tween_method(func(k: float): _set_sash(i, k), .016, .0, .16)
-		await get_tree().create_timer(_r.randf_range(.24, .40)).timeout
+	for i: int in r: if not _nailed.has(i): _click(i); await get_tree().create_timer(_r.randf_range(.24, .40)).timeout
+func _click(i: int) -> void:
+	Snd.play("latch%d" % (_r.randi() % 3), _walls[ORDER[i]].global_transform * Vector3(0, SILL + H * .5, .02), 0.0, "World", 1.6, _r.randf_range(.92, 1.08)); _jolt(i, .016)
+func _jolt(i: int, y: float) -> void: var t := create_tween(); t.tween_method(func(k: float): _set_sash(i, k), 0.0, y, .07); t.tween_method(func(k: float): _set_sash(i, k), y, .0, .16)
 
 func _exit_tree() -> void:
 	if _form: _form.let_go()
+	tickets.let_go(); Shop.changed.disconnect(_freed)
 	p.walls = Callable()
 	for h in p.hands: h.walls = Callable()
 
@@ -150,9 +156,21 @@ func _build() -> void:
 	Build.merge(still)
 	for i in episodes.size(): _window(i)
 	for i in range(episodes.size(), SIDES): _shuttered(i, pale, trim)
+	tickets = load("res://menu/tickets.gd").new(); add_child(tickets); tickets.setup(self, p, pale)
+	for i in episodes.size(): if Shop.locked(_folder(i)): var b: Node3D = load("res://menu/boards.gd").new(); _walls[ORDER[i]].add_child(b); b.setup(SILL, pale, i); _nailed[i] = b
+	Shop.changed.connect(_freed)
 	for i in SIDES: _sign(i, trim)
 	_lit.resize(SIDES); _lit.fill(0.0)
 	_light(); _sheets()
+
+func _folder(i: int) -> String: return (episodes[i]["script"] as String).get_base_dir().get_file()
+
+## Somebody has a ticket for these: the boards come off, and the window you are looking at first.
+func _freed(which: Array) -> void:
+	var r := range(episodes.size()).filter(func(i): return _nailed.has(i) and _folder(i) in which); r.sort_custom(func(a, b): return _off_by(a) < _off_by(b))
+	for i: int in r:
+		var b: Node3D = _nailed[i]; b.off(); _coming[i] = true; b.down.connect(func(): _nailed.erase(i); _coming.erase(i); _click(i)); await get_tree().create_timer(.75).timeout
+func _off_by(i: int) -> float: return -_out[ORDER[i]].dot(-p.cam.global_basis.z)
 
 ## An old lamp on a chain. It hangs from a beam, between you and the title, and it swings if you push it.
 func _light() -> void:
@@ -385,18 +403,24 @@ func _process(dt: float) -> void:
 	for w in SIDES:
 		var c := _walls[w].global_position - p.eye(); c.y = 0.0; var d := c.normalized().dot(z.normalized())
 		if d > most: most = d; best = ORDER.find(w)
-	if not _held and not opened: _look_at(best if _t > _ready_at - .6 and _up > .9 else -1)
+	if tickets.down:
+		_away = _away + dt if most_of(z) < .85 else 0.0
+		if _away > 1.0: tickets.lift()
+	elif not _held and not opened and not _trying: _look_at(best if _t > _ready_at - .6 and _up > .9 else -1)
 	for i in SIDES: _lit[i] = lerpf(_lit[i], 1.0 if i == _looking else 0.0, 1.0 - exp(-dt * 2.6)); _tell[i].call(_lit[i], _t); _signs[i].set_shader_parameter("awake", _lit[i])
 	_next_creak -= dt
 	if _next_creak < 0.0 and not opened:                 # an old house, and not an empty one
 		_next_creak = _r.randf_range(8.0, 21.0); var a := atan2(-p.cam.global_basis.z.x, p.cam.global_basis.z.z) + PI + _r.randf_range(-1.3, 1.3); Snd.play("m_creak%d" % (_r.randi() % 6), Vector3(sin(a) * 3.0, [.1, 3.2][_r.randi() % 2], -cos(a) * 3.0), -8.0, "World", 2.0, _r.randf_range(.88, 1.08))
 	for h in p.hands:
-		if _form and _form.has(h): _full[h] = true
+		if _form and _form.has(h) or tickets.has(h): _full[h] = true
 		elif not h.pinching(): _full.erase(h)             # not until you have let go of what you had
 	if opened or _t < _ready_at: return
 	_open(dt)
 var _full := {}                          # hands that hold something, or have only just put it down
 
+var _away := 0.0
+var _trying := false
+func most_of(z: Vector3) -> float: var c := _walls[ORDER[_looking]].global_position - p.eye(); c.y = 0.0; return c.normalized().dot(z.normalized())
 func _look_at(i: int) -> void:
 	if i == _looking: return
 	_looking = i
@@ -414,6 +438,12 @@ func _pincher() -> Hand:
 func _open(dt: float) -> void:
 	var h := _pincher(); var on := h != null or Input.is_key_pressed(KEY_SPACE)
 	if not on: _ready_at = 0.0
+	if tickets.down or _coming.has(_looking): return
+	if on and not _held and _nailed.has(_looking) and _ready_at == 0.0:                # it is not yours yet
+		_ready_at = 9e9; get_tree().create_timer(.7).timeout.connect(func(): _ready_at = 0.0); var n := _walls[ORDER[_looking]]; Snd.play("boards_rattle%d" % (_r.randi() % 2), n.global_transform * Vector3(0, SILL + .5, 0), 0.0, "World", 1.5, _r.randf_range(.94, 1.06))
+		_nailed[_looking].rattle(); _jolt(_looking, .010); if h: h.buzz(.45, .10)
+		_trying = true; await get_tree().create_timer(.35).timeout; _trying = false; _away = 0.0; if _nailed.has(_looking): tickets.offer(_folder(_looking), _out[ORDER[_looking]] * _far[ORDER[_looking]] - p.eye())
+		return
 	if on and not _held and _looking >= episodes.size() and _ready_at == 0.0:          # it is nailed shut
 		_ready_at = 9e9; get_tree().create_timer(.7).timeout.connect(func(): _ready_at = 0.0); Snd.play("shutter%d" % (_looking % 2), _walls[ORDER[_looking]].global_transform * Vector3(0, SILL + .5, 0), -5.0, "World", 1.3, _r.randf_range(.92, 1.08))
 		if h: h.buzz(.3, .08)

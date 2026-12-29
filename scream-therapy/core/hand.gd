@@ -312,7 +312,7 @@ func _squeezed() -> void:
 	_pinch = t > (.40 if _pinch else .60); _shut = maxf(t, g) > (.35 if _shut else .55)
 
 ## Thumb and first finger together, or the trigger.
-func pinching() -> bool: return _pinch
+func pinching() -> bool: return get_meta("hold") if has_meta("hold") else _pinch
 
 ## Closed round something: a pinch, a fist, or the grip button.
 func holding() -> bool: return get_meta("hold") if has_meta("hold") else _shut

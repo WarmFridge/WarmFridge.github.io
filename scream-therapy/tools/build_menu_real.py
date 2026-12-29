@@ -180,6 +180,19 @@ def trap():
     x = zeros(1.5); add(x, cut(364106, .05, .6, .55, a=.05, d=.2), .0, .7); add(x, lp(cut(28008, 2., 1.0, .62, tidy=True, a=.3, d=.2), 1800), .0, .5); put_out('trap_slide', wet(x, .5, .12), 60)
     x = zeros(1.6); add(x, cut(316956, .02, .5, .42, a=.001, d=.2), .0, 1.); add(x, cut(BOARDS[1], 0, .8, .6, a=.001, d=.3), .004, .9); add(x, cut(176227, 5.0, .8, .7, tidy=True, a=.001, d=.4), .055, .4); put_out('trap_shut', wet(x, .9, .22), 36)
 
+def locked():
+    """Boards nailed over a window: somebody tries it, the nails come out of the wood, the boards land on the floor. And the sign with the tickets, on its ropes."""
+    WOOD = (349273, 349266, 349271, 349263)
+    for k in (0, 1):
+        x = zeros(1.1); [add(x, cut(BOARDS[(k + j) % 5], 0, .35, by, tidy=True, a=.001, d=.2), at, g) for j, (at, by, g) in enumerate(((0., .74, 1.), (.105, .82, .75), (.19, .70, .85), (.31, .9, .35)))]; add(x, cut(214877, .75, .4, .9, tidy=True, a=.02, d=.2), .02, .16); put_out('boards_rattle%d' % k, wet(x, .6, .14), 60)
+    for k, (i, at, sec, by) in enumerate(((104094, .55, .45, .78), (104097, .60, .75, 1.25), (104094, 1.55, .40, .70))):
+        x = zeros(1.2); add(x, cut(i, at, sec, by, tidy=True, a=.004, d=.05), 0, .55); n = min(sec / by, .55); add(x, cut(354104, 2.28, .28, .9 + .1 * k, tidy=True, a=.001, d=.15), n - .02, .8); add(x, cut(BOARDS[k], 0, .3, .8, tidy=True, a=.001, d=.2), n, .5); put_out('plank_nail%d' % k, wet(x, .6, .16), 90)
+    for k, i in enumerate((349273, 349266, 349271)):
+        x = zeros(1.5); at = {349273: .38, 349266: .28, 349271: .50}[i]; add(x, cut(i, at, .9, .72, tidy=True, a=.001, d=.3), 0, 1.); add(x, lp(cut(BOARDS[k + 1], 0, .4, .5, a=.001, d=.25), 420), 0, .8); put_out('plank_fall%d' % k, wet(x, .7, .18), 45)
+    x = zeros(1.1); [add(x, cut(386173, .0, .62, .86 + .10 * j, a=.02, d=.12), .26 * j, .30 + .1 * j) for j in range(3)]; put_out('sign_run', lp(wet(x, .6, .16), 7000), 150)
+    x = zeros(1.3); add(x, cut(349263, .37, .5, .9, tidy=True, a=.001, d=.3), 0, .9); add(x, cut(BOARDS[2], 0, .4, .9, a=.001, d=.25), .0, .5); add(x, cut(214877, .75, .5, 1.25, tidy=True, a=.02, d=.2), .08, .28); add(x, cut(349266, .28, .4, 1.1, tidy=True, a=.001, d=.2), .26, .18); put_out('sign_catch', wet(x, .6, .14), 70)
+    x = zeros(1.4); [add(x, cut(386172, .0, .45, .84 + .06 * j, a=.02, d=.1), .24 * j, .55 - .09 * j) for j in range(4)]; put_out('sign_up', lp(wet(x, .6, .18), 6500), 150)
+
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'storm', 'snakes', 'desk', 'trap'): globals()[f]()
+    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'storm', 'snakes', 'desk', 'trap', 'locked'): globals()[f]()
     credits()

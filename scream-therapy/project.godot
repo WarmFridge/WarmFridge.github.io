@@ -15,6 +15,7 @@ config/icon="res://icon.png"
 [autoload]
 
 Snd="*res://core/sound.gd"
+Shop="*res://core/shop.gd"
 
 [audio]
 
