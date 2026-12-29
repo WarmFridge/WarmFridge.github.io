@@ -67,7 +67,7 @@ class Shop(Kit):
     def bake(s, name, size=1024, mats=None, *a, fine_n=3, **k):
         if 'SHARES' in os.environ: s.shares(); return
         import xatlas
-        was, xatlas.Atlas = xatlas.Atlas, _Tight
+        s.parts = chop(s.parts); was, xatlas.Atlas = xatlas.Atlas, _Tight
         try: super().bake(name, size, {**s.mats, **(mats or {})}, *a, **k)
         finally: xatlas.Atlas = was
         pack(name, fine_n)
@@ -153,6 +153,21 @@ def spun(path, r, k, mat, n=8, flat=1., up=(0, 1, 0), caps=True, turns=0.):
     """A rope or a sleeve: a tube whose own z runs along it."""
     path = np.asarray(path, float); p = k.tube(path, r, mat, n, caps, 70, up, flat); arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; r = np.broadcast_to(r, len(path)); p['q'] = np.array([[r[i] * np.cos(a), r[i] * np.sin(a), arc[i] - arc[-1] / 2] for i in range(len(path)) for a in np.arange(n) / n * tau]); p['half'] = V(r.max(), r.max(), arc[-1] / 2); p['bent'] = True; return p
 
+def decal(k, base, f, mat, n=(9, 5), den=4.):
+    """A piece of the surface of the part base, painted finer, for what is printed on it. f(u, v): where, a hair above it, u to the right and v up, from -.5 to .5."""
+    m = k.mats[mat]; g_ = lambda g: Spot(**{**g.__dict__, 'edge': 0 * g.edge, 'cav': 0 * g.cav + 1}); mat = k.mat((lambda g: m[0](g_(g)), (lambda g: m[1](g_(g))) if m[1] else None), mat.split('~')[0])                   # its rim is not an edge that anything wears off
+    with k.fine(den): p = k.grid([[V(*f(u, v)) for u in np.linspace(-.5, .5, n[0])] for v in np.linspace(.5, -.5, n[1])], mat, 60)
+    if base is not None: A = np.linalg.lstsq(np.c_[base['v'], np.ones(len(base['v']))], base['q'], rcond=None)[0]; p.update(q=np.c_[p['v'], np.ones(len(p['v']))] @ A, seed=base['seed'], half=base['half'])
+    return p
+def chop(parts, L=.40):
+    """Long strips in pieces, because a long bent one leaves holes in the texture that nothing fits into."""
+    out = []
+    for p in parts:
+        z = np.unique(np.round(p['q'][:, 2], 6)) if p.get('bent') else np.zeros(1); n = int(np.ceil((z[-1] - z[0]) / L))
+        if n < 2 or len(z) < n + 1: out.append(p); continue
+        c = z[np.round(np.linspace(0, len(z) - 1, n + 1)).astype(int)]; m = p['q'][p['t']][:, :, 2].mean(1); out += [{**p, 't': p['t'][w]} for a, b in zip(c, c[1:]) for w in [(m >= a - 1e-5) & (m <= b + 1e-5)] if w.any()]
+    return out
+
 # ---------------------------------------------------------------- breaking things
 def crisp(p, part):
     """Its vertices, each only once, and only those that are used."""
@@ -213,10 +228,10 @@ def timber(tone=(.30, .205, .125), dark=(.120, .070, .038), ring=.0055, grey=0.,
         late, wob, fib, kd, ck = grain(g); b = bare(g); y = (.00022 + .0005 * grey) * late + (.00035 + .0012 * b) * fib - .0024 * ck + .0006 * step(.012, .008, kd) - .0014 * dents * step(.60, .70, fbm(g.q * V(34, 34, 22) + _sh(g), 3)) - .0010 * step(.5, 1., g.edge) * fbm(g.q * V(70, 70, 30), 2) - .003 * hole(g)[0]
         return y + (saw * .00022 * np.sin(g.q[:, 2] / .0042 + 5 * wob) if saw else 0)
     return c, h
-def coated(tone, base, much=.45, first=None, gloss=.45, brush=1., bald=None, dirt=1.):
-    """Paint on something: brush lines, chips with an older coat at their rim, and bare where it was used. bald(w): how much it was rubbed there."""
+def coated(tone, base, much=.45, first=None, gloss=.45, brush=1., bald=None, dirt=1., size=1.):
+    """Paint on something: brush lines, chips with an older coat at their rim, and bare where it was used. bald(w): how much it was rubbed there. size: of the chips."""
     tone = np.asarray(tone, float); first = None if first is None else np.asarray(first, float)
-    def m(g): p = g.q * V(26, 26, 9) + _sh(g); return .60 * fbm(p, 4) + .22 * fbm(g.q * V(150, 150, 60) + _sh(g), 2) + .62 * g.edge * much + .20 * (much - .5) + (.30 * bald(g.w) if bald else 0)
+    def m(g): p = g.q * V(26, 26, 9) / size + _sh(g); return .60 * fbm(p, 4) + .22 * fbm(g.q * V(150, 150, 60) + _sh(g), 2) + .62 * g.edge * much + .20 * (much - .5) + (.30 * bald(g.w) if bald else 0)
     def c(g):
         C, r, z = base[0](g); k = m(g); f = fbm(g.q * V(300, 300, 7) + _sh(g), 2); D = tone * (.80 + .22 * f * brush + .26 * fbm(_o(g) * 5, 3))[:, None]; D = mix(D, D * V(.86, .74, .52), step(.45, .8, fbm(g.w * 6 + 2, 4)) * .5); D, r2 = _grime(g, D, gloss + .22 * (f - .4), dirt); w1, w2 = step(.500, .512, k), step(.535, .550, k); D = mix(D, D * .5, step(.482, .500, k) * (1 - w1) * .6)
         if first is not None: D = mix(D, first * (.8 + .3 * f)[:, None], w1)
