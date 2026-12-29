@@ -33,6 +33,7 @@ var _about := 0.0
 var _turned := 0.0
 var sway_arms := 0.0                     # how far the arms swing: walking
 var rest_later := false                  # let the arms hang
+var busy := {"L": false, "R": false}     # but not this one: it carries something, or it is on its way, and goes where it is told
 
 ## What they wear: the gown, and the two sleeves with the cloth that really folds.
 var gown: MeshInstance3D
@@ -58,6 +59,13 @@ var _went := Vector3.INF                   # where they stood a moment ago
 var _speed := 0.0
 var _stride := 0.0
 var _lead := Vector2.ZERO                # the body goes along with what the hands do: how far it turns, and how far it bends
+var _leads := Vector2.ZERO               # and how fast
+var _stoop := 0.0                        # whoever looks at something right below them bends for it: the neck does not do that alone
+var _turning := 0.0                      # how fast the head is going round
+var _face_to := INF                      # and how far round it is, on the shoulders
+var going := {"L": Vector3.ZERO, "R": Vector3.ZERO}      # how fast each hand is on its way, in metres a second
+var _hand_was := {}
+var _pose := {}                          # chest, neck and head as they are now, seen from the person: what a hand has to go round
 var _next_dart := 0.0
 
 ## The gown: its colour, and that of the gloves, or of the hands if there are none.
@@ -110,6 +118,7 @@ func _add_glasses() -> void:
 	Build.tube(_head, Vector3(-0.0115, 0.006, 0.106), Vector3(0.0115, 0.006, 0.106), 0.0012, metal, 8)
 
 func head_at() -> Vector3: return _head.global_position
+func shoulder(left: bool) -> Vector3: var o := Vector3(.185 if left else -.185, .195, -.010); return global_transform * ((_pose.chest * o) if not _pose.is_empty() else o + Vector3(0, 1.25, -.010))
 func wrist(left: bool) -> Vector3: return (hand_l if left else hand_r).origin
 
 ## A wrist target: where, which way the fingers point, which way the palm faces.
@@ -117,51 +126,64 @@ static func grip(at: Vector3, fingers: Vector3, palm: Vector3) -> Transform3D:
 	var f := fingers.normalized(); var up := -(palm - f * palm.dot(f)).normalized()
 	return Transform3D(Basis(f, up, f.cross(up)), at)
 
-var _rested := false                     # the hands sink to their sides from wherever they are
-var _rest_t := 1.0
-var _rest_from: Array[Transform3D] = [Transform3D(), Transform3D()]
+## How a hand takes hold of something there if nobody thinks about it: the elbow hangs, and the fingers go on where the forearm was going, so that the wrist stays straight. off: the place between thumb and finger, seen from the wrist (of a left hand; the right is its mirror).
+func easy(left: bool, at: Vector3, palm: Vector3, off: Vector3) -> Transform3D:
+	var sx := 1.0 if left else -1.0; var o := shoulder(left); var down := (global_basis * Vector3(.42 * sx, -.90, -.08)).normalized(); var h := off * Vector3(1, 1, sx); var up: float = _rest["armL"].distance_to(_rest["foreL"]); var fore: float = _rest["foreL"].distance_to(_rest["handL"]); var g := grip(at, at - o - down * .25, palm)
+	for i in 5: var v := at - g.basis * h - o; var l := clampf(v.length(), .14, .515); var d := v.normalized(); var ca := (up * up + l * l - fore * fore) / (2.0 * up * l); var e := d * up * ca + (down - d * down.dot(d)).normalized() * up * sqrt(maxf(1.0 - ca * ca, 0.0)); g = grip(at, d * l - e, palm)
+	g.origin = at - g.basis * h; return g
+
+var _rested := {}                        # a hand sinks to its side from wherever it is: since when, from where, and how long it takes
 var _stride_known := false
-func rest_hands() -> void:
-	for sx: float in [1.0, -1.0]:
-		var w := sin(_stride + (0.0 if sx > 0.0 else PI)) * sway_arms; var a := .42 * w; var up := .10 * maxf(w, 0.0)      # from the shoulder, and a little more bend in front than behind
-		var o := Vector3(.245 * sx, 1.43, -.02) + Basis(Vector3.RIGHT, -a) * Vector3(0, -.508, .052) + Vector3(0, up * .3, 0)
-		var gt := global_transform * Transform3D(Basis(Vector3.UP, _turned), Vector3.ZERO); var g := grip(gt * o, gt.basis * (Basis(Vector3.RIGHT, -a * 1.2) * Vector3(-.10 * sx, -1.0, .30)), gt.basis * Vector3(-sx, -.05, -.25))
+## Beside the thigh, a hand's breadth away from it, with the elbow a little bent.
+func rest_hands(which: Array = ["L", "R"]) -> void:
+	for k: String in which:
+		var sx := 1.0 if k == "L" else -1.0; var w := sin(_stride + (0.0 if sx > 0.0 else PI)) * sway_arms; var a := .42 * w; var up := .10 * maxf(w, 0.0)      # from the shoulder, and a little more bend in front than behind
+		var o := Vector3(.262 * sx, 1.43, -.02) + Basis(Vector3.RIGHT, -a) * Vector3(0, -.500, .055) + Vector3(0, up * .3, 0)
+		var gt := global_transform * Transform3D(Basis(Vector3.UP, _turned), Vector3.ZERO); var g := grip(gt * o, gt.basis * (Basis(Vector3.RIGHT, -a * 1.2) * Vector3(-.03 * sx, -1.0, .30)), gt.basis * Vector3(-sx, -.05, -.25))
 		if sx > 0.0: hand_l = g
 		else: hand_r = g
+func _sink(k: String, dt: float) -> void:
+	var g := global_transform; var was := g.affine_inverse() * (hand_l if k == "L" else hand_r); rest_hands([k])
+	if not _rested.has(k): _rested[k] = [0.0 if _stride_known else 1.0, was.orthonormalized(), clampf(.45 + .9 * was.origin.distance_to(g.affine_inverse() * (hand_l if k == "L" else hand_r).origin), .55, 1.3)]
+	var r: Array = _rested[k]; r[0] = minf(float(r[0]) + dt / float(r[2]), 1.0); if r[0] >= 1.0: return
+	var h := g * (r[1] as Transform3D).interpolate_with((g.affine_inverse() * (hand_l if k == "L" else hand_r)).orthonormalized(), smooth(r[0]))
+	if k == "L": hand_l = h
+	else: hand_r = h
 
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
 	_t += dt; _walking(dt)
-	if rest_later:
-		var g := global_transform
-		if not _rested: _rested = true; _rest_t = 0.0 if _stride_known else 1.0; _rest_from = [g.affine_inverse() * hand_l, g.affine_inverse() * hand_r]
-		_rest_t = minf(_rest_t + dt / .75, 1.0); rest_hands(); var k := smooth(_rest_t)
-		if k < 1.0: hand_l = g * _rest_from[0].orthonormalized().interpolate_with((g.affine_inverse() * hand_l).orthonormalized(), k); hand_r = g * _rest_from[1].orthonormalized().interpolate_with((g.affine_inverse() * hand_r).orthonormalized(), k)
-	else: _rested = false
+	for k: String in busy:
+		if rest_later and not busy[k]: _sink(k, dt)
+		else: _rested.erase(k)
 	_stride_known = true
+	for k: String in going: var o := (hand_l if k == "L" else hand_r).origin; going[k] = ((going[k] as Vector3).lerp((o - (_hand_was[k] as Vector3)) / maxf(dt, .001), 1.0 - exp(-dt * 30.0))).limit_length(2.0) if _hand_was.has(k) else Vector3.ZERO; _hand_was[k] = o
 	var sway := Vector3(sin(_t * .61) * .006, 0, sin(_t * .43 + 1.0) * .006)
 	var br := sin(_t * 1.45) * 0.008
 	# trunk
 	var inv := global_transform.affine_inverse(); _follow_hands(dt, inv)
 	# Whoever looks round turns the shoulders too: the neck does less than half of it.
-	_look = look if _look == Vector3.ZERO else _look.lerp(look, 1.0 - exp(-dt * 5.0)); var to: Vector3 = inv * _look; var aside := atan2(to.x, to.z - .05) if Vector2(to.x, to.z).length() > .12 else 0.0
+	_look_round(dt); var to: Vector3 = inv * _look; var aside := atan2(to.x, to.z - .05) if Vector2(to.x, to.z).length() > .12 else 0.0; if absf(aside) > 2.2 and _face_to != INF and absf(_face_to) > .05 and signf(aside) != signf(_face_to): aside += TAU * signf(_face_to)       # what is right behind them they look for over the shoulder they were looking over
 	# And for what is further round than that they turn on their feet, or on their stool.
-	var by := absf(wrapf(aside - twist, -PI, PI)); _about = (by - .55) * signf(wrapf(aside - twist, -PI, PI)) if by > 1.20 else 0.0 if by < .95 else _about; _about = clampf(_about, -1.3, 1.3); _turned = lerpf(_turned, _about, 1.0 - exp(-dt * 2.6)); aside -= _turned
+	var by := absf(wrapf(aside - twist, -PI, PI)); _about = (by - .55) * signf(wrapf(aside - twist, -PI, PI)) if by > 1.20 else 0.0 if by < .95 else _about; _about = clampf(_about, -1.3, 1.3) if _speed < .25 else 0.0; _turned = lerpf(_turned, _about, 1.0 - exp(-dt * 2.6)); aside -= _turned
 	_glance = lerpf(_glance, clampf((absf(aside) - .30) * .55, 0.0, .48) * signf(aside), 1.0 - exp(-dt * 3.0)); var round_ := twist + _turned + _lead.x + _glance
 	var y := Basis(Vector3.UP, twist + _turned + _lead.x * .35 + _glance * .30)
 	var g := {}
 	g["hips"] = Transform3D(y, _rest["hips"] + sway * .3)
-	g["spine"] = _child(g["hips"], "hips", "spine", y * Basis(Vector3.RIGHT, lean * .45))
-	g["chest"] = _child(g["spine"], "spine", "chest", Basis(Vector3.UP, round_) * Basis(Vector3.RIGHT, lean + br + _lead.y))
+	var bent := minf(lean + _lead.y + _stoop, maxf(lean, 1.22))
+	g["spine"] = _child(g["hips"], "hips", "spine", y * Basis(Vector3.RIGHT, bent * .45))
+	g["chest"] = _child(g["spine"], "spine", "chest", Basis(Vector3.UP, round_) * Basis(Vector3.RIGHT, bent + br))
 	# head follows what it is looking at, eyes get there first
 	var neck0: Transform3D = _child(g["chest"], "chest", "neck", Basis.IDENTITY)
 	var d := (to - neck0.origin - Vector3(0, .12, .05)).normalized()
-	var yaw := round_ + clampf(wrapf(atan2(d.x, d.z) - round_, -PI, PI), -NECK, NECK)
-	var pitch := clampf(-asin(clampf(d.y, -1, 1)), -.6, 1.15)
+	var on := wrapf(atan2(d.x, d.z) - round_, -PI, PI); if absf(on) > 2.0 and _face_to != INF and signf(on) != signf(_face_to): on = -on
+	on = clampf(on, -NECK, NECK) * smoothstep(.08, .42, Vector2(d.x, d.z).length()); _face_to = on if _face_to == INF else _face_to + clampf(on - _face_to, -3.4 * dt, 3.4 * dt); var yaw := round_ + _face_to      # right below them there is no left or right
+	# A chin goes down to the chest and a head goes back by about 45 degrees each, and it is the chest they are counted from: bent over a hand, nobody looks at the ceiling.
+	var down := -asin(clampf(d.y, -1, 1)); var nod := bent * cos(yaw - round_); var pitch := clampf(down, maxf(nod - .80, -.6), nod + .80); _stoop = lerpf(_stoop, clampf((down - lean - _lead.y - .60) * .60, 0.0, .32), 1.0 - exp(-dt * 2.4))
 	var hb := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, sin(_t * .37) * .03)
 	g["neck"] = Transform3D(Basis(Quaternion(g["chest"].basis.orthonormalized()).slerp(Quaternion(hb), .45)), neck0.origin)
 	g["head"] = _child(g["neck"], "neck", "head", hb)
-	_head.transform = g["head"]
+	_head.transform = g["head"]; _pose = {"chest": g["chest"], "back": (g["chest"] as Transform3D).affine_inverse(), "neck": (g["neck"] as Transform3D) * Vector3(0, .02, -.012), "nape": (g["head"] as Transform3D) * Vector3(0, -.10, -.032), "head": g["head"], "face": (g["head"] as Transform3D).affine_inverse()}
 	_skin.set_shader_parameter("bend", Projection(g["head"].affine_inverse() * g["neck"] * Transform3D(Basis.IDENTITY, _rest["head"] - _rest["neck"])))
 	for k in ["hips", "spine", "chest", "neck", "head"]: _s.set_bone_global_pose(_b[k], g[k])
 	_arm("L", 1.0, g["chest"], inv * hand_l, curl_l, pinch_l, key_l, fine_l, dt)
@@ -174,30 +196,81 @@ func _child(parent: Transform3D, pn: String, n: String, b: Basis) -> Transform3D
 ## Off gently, quickest halfway, gently there: how people move whatever they move.
 static func smooth(k: float) -> float: k = clampf(k, 0.0, 1.0); return k * k * k * (k * (k * 6.0 - 15.0) + 10.0)
 
-## The way a hand goes from one place to another: in a slight bow, up and away from the chest. It has turned the way it wants before it is quite there. For a tween that runs evenly.
-func way(a: Transform3D, b: Transform3D) -> Callable:
+## The way a hand goes from one place to another: in a bow, up and away from the chest, as deep as a sixth of the way is long. It has turned the way it wants before it is quite there. If there is a neck, a head or a chest in between it goes round.
+## on_its_way: how far it would still get by itself if it was moving already; it runs out into the new movement instead of stopping first. For a tween that runs evenly.
+func way(a: Transform3D, b: Transform3D, on_its_way := Vector3.ZERO) -> Callable:
 	var qa := a.basis.orthonormalized().get_rotation_quaternion(); var qb := b.basis.orthonormalized().get_rotation_quaternion(); var far := a.origin.distance_to(b.origin); var mid := (a.origin + b.origin) * .5; var out_ := (mid - global_position) * Vector3(1, 0, 1); var along := (b.origin - a.origin).normalized()
-	var bow := Vector3.UP * .75 + out_.normalized() * .45; bow = (bow - along * bow.dot(along)) * minf(far * .15, .060)
-	return func(k: float) -> Transform3D: var t := smooth(k); return Transform3D(Basis(qa.slerp(qb, smooth(k * 1.18))), a.origin.lerp(b.origin, t) + bow * sin(PI * t))
+	var bow := Vector3.UP * .75 + out_.normalized() * .45; bow = (bow - along * bow.dot(along)) * minf(far * .18, .085); on_its_way = on_its_way.limit_length(.9)
+	var path := func(k: float, by: Vector3) -> Transform3D: var t := smooth(k); return Transform3D(Basis(qa.slerp(qb, smooth(k * 1.18))), a.origin.lerp(b.origin, t) + by * sin(PI * t))
+	if not _pose.is_empty() and _in_the_way(path, bow):
+		var f := global_basis.z.normalized(); var side := global_basis.x.normalized() * signf((global_transform.affine_inverse() * mid).x + .001); var best := bow; var found := false
+		for by: float in [.09, .15, .22, .30, .40]:
+			for d: Vector3 in [f, f + side * .6, f + Vector3.UP * .7, f - Vector3.UP * .7, side + f * .4]:
+				if found: break
+				var c := d.normalized(); c = (c - along * c.dot(along) * .5) * by; if not _in_the_way(path, c): best = c; found = true
+		bow = best if found else (f + side * .4).normalized() * .34
+	return func(k: float) -> Transform3D: var g: Transform3D = path.call(k, bow); g.origin += on_its_way * (k * (1.0 - k) * (1.0 - k) * (1.0 - k)); return g
+func _in_the_way(path: Callable, by: Vector3) -> bool:
+	var inv := global_transform.affine_inverse()
+	for k: float in [.28, .38, .46, .54, .62, .72]:
+		var g: Transform3D = path.call(k, by); for f: float in [0.0, .10]: if _from_body(inv * (g.origin + g.basis.x * f), 0.0, .040) != Vector3.ZERO: return true
+	return false
+
+## How far a point has to go to be outside of somebody: chest, skirt, neck and head, each a rounded thing. Forwards and to its own side, never out at the back.
+func _from_body(p: Vector3, sx: float, room: float) -> Vector3:
+	var q: Vector3 = _pose.back * p; var low := q.y < -.22
+	if low: q = p; if p.y < .45: return Vector3.ZERO
+	if q.y < .27:
+		var n := smoothstep(.08, .27, q.y); var rx := (lerpf(.215, .165, clampf((p.y - .50) / .55, 0.0, 1.0)) if low else lerpf(.180, .135, n)) + room; var rz := (lerpf(.215, .165, clampf((p.y - .50) / .55, 0.0, 1.0)) if low else lerpf(.146, .078, n) if q.z > 0.0 else .142) + room
+		var o := _to_rim(q * Vector3(1, 0, 1), Vector3(rx, 1.0, rz), Vector3(q.x, 0, maxf(q.z, .03) + .02) + Vector3(sx * .04, 0, 0)); if o != Vector3.ZERO: return o if low else (_pose.chest as Transform3D).basis * o
+	var a: Vector3 = _pose.neck; var ab: Vector3 = _pose.nape - a; var off := p - a - ab * clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0); var l := off.length()
+	if l < .058 + room: return (off + Vector3(sx * .01, 0, .02)).normalized() * (.058 + room - l)
+	q = _pose.face * p - Vector3(0, .012, -.002); return (_pose.head as Transform3D).basis * _to_rim(q, Vector3(.087, .138, .127) + Vector3.ONE * room, q + Vector3(sx * .01, 0, .03))
+func _to_rim(q: Vector3, r: Vector3, d: Vector3) -> Vector3:
+	var k := q / r; var c := k.length_squared() - 1.0; if c >= 0.0: return Vector3.ZERO
+	d = d.normalized(); var e := d / r; var a := e.length_squared(); var b := k.dot(e); return d * ((-b + sqrt(maxf(b * b - a * c, 0.0))) / a)
+## A hand lies on somebody, it is never in them. Wrist, knuckles and fingertips; nothing to work out while it is well away.
+func _clear(w: Transform3D, sx: float) -> Vector3:
+	var m := w.origin + w.basis.x * .08; var q: Vector3 = _pose.back * m; if Vector2(q.x, q.z).length() > .36 and (_pose.face * m as Vector3).length() > .30: return Vector3.ZERO
+	var push := Vector3.ZERO
+	for _i in 2: for f: float in [0.0, .085, .155]: push += _from_body(w.origin + w.basis.x * f + push, sx, .013)
+	return push
+
+## The eyes are there at once and the head comes after them, off gently and there gently, round by the side and never over the top.
+func _look_round(dt: float) -> void:
+	var o := _head.global_position; var a := _look - o; var b := look - o
+	if _look == Vector3.ZERO or _pose.is_empty() or a.length() < .05 or b.length() < .05: _look = look; _turning = 0.0; return
+	var far := a.angle_to(b); var h := minf(dt, .04); _turning = clampf(_turning + (far * 42.0 - _turning * 13.0) * h, 0.0, 3.2)
+	if far < .0005: _look = look; return
+	var k := minf(_turning * h / far, 1.0); var y := lerp_angle(atan2(a.x, a.z), atan2(b.x, b.z), k); var q := lerpf(asin(clampf(a.y / a.length(), -1, 1)), asin(clampf(b.y / b.length(), -1, 1)), k); _look = o + Vector3(sin(y) * cos(q), sin(q), cos(y) * cos(q)) * lerpf(a.length(), b.length(), k)
+
+## They are suddenly somewhere else, or somebody else: nothing is on its way any more.
+func fresh() -> void: _rested.clear(); _hand_was.clear(); _elbow.clear(); going = {"L": Vector3.ZERO, "R": Vector3.ZERO}; _look = Vector3.ZERO; _turning = 0.0; _stride_known = false; _about = 0.0; _turned = 0.0; _glance = 0.0; _stoop = 0.0; _face_to = INF
 
 ## The way somebody walks: they turn to where they are going, go there at an even pace, and turn to what they came for as they arrive. A step or two they take sideways. Moves the person; for a tween that runs evenly.
-func stroll(to: Vector3, yaw: float) -> Callable:
+## round_by: how far they go out of the straight line on the way, to their right or (below 0) to their left, if there is something in it.
+func stroll(to: Vector3, yaw: float, round_by := 0.0) -> Callable:
 	var a := position; var ya := rotation.y; var d := (to - a) * Vector3(1, 0, 1); var far := d.length(); var head := atan2(d.x, d.z) if far > .01 else yaw; var side := Vector3(d.z, 0, -d.x).normalized(); var turns := smoothstep(.35, .80, far)
 	return func(k: float) -> void:
 		var r := .24; var t := (k * k / (2.0 * r) if k < r else k - r * .5 if k < 1.0 - r else 1.0 - r - (1.0 - k) * (1.0 - k) / (2.0 * r)) / (1.0 - r); var busy := smoothstep(0.0, .12, t) * smoothstep(1.0, .88, t); var steps := far * t * 4.6
-		position = a.lerp(to, t) + side * sin(steps) * .011 * busy + Vector3.UP * (-.013 * (.5 - .5 * cos(steps * 2.0)) * busy)
-		var straight := lerp_angle(ya, yaw, smooth(k)); var there := lerp_angle(lerp_angle(ya, head, smooth(k / .34)), yaw, smooth((k - .62) / .38)); rotation.y = lerp_angle(straight, there, turns)
+		position = a.lerp(to, t) + side * (sin(steps) * .011 * busy - round_by * sin(PI * t)) + Vector3.UP * (-.013 * (.5 - .5 * cos(steps * 2.0)) * busy)
+		var straight := lerp_angle(ya, yaw, smooth(k)); var there := lerp_angle(lerp_angle(ya, head - atan(round_by * PI * cos(PI * t) / maxf(far, .1)), smooth(k / .34)), yaw, smooth((k - .62) / .38)); rotation.y = lerp_angle(straight, there, turns)
 
 ## How fast they are going, for the swing of the arms.
 func _walking(dt: float) -> void:
 	var o := global_position; var by := 0.0 if _went == Vector3.INF else Vector2(o.x - _went.x, o.z - _went.z).length(); _went = o
-	if by > .3: by = 0.0
+	if by > .3: by = 0.0; fresh()
 	_speed = lerpf(_speed, by / maxf(dt, .001), 1.0 - exp(-dt * 7.0)); _stride += by * 4.6; sway_arms = clampf(_speed * .75, 0.0, .85) if o.y > -.1 else 0.0
 
-## Nobody reaches with an arm alone: the chest turns a little towards what they reach for, and bends to it.
+## Nobody reaches with an arm alone: the chest turns a little towards what they reach for, and bends to it. Past about four fifths of an arm's length it does a good part of the way: it is less tiring than an arm held straight out.
 func _follow_hands(dt: float, inv: Transform3D) -> void:
-	var l := inv.origin + inv.basis * hand_l.origin; var r := inv.origin + inv.basis * hand_r.origin; var far := maxf(maxf(l.z, r.z) - .34, 0.0); var to := Vector2(clampf((r.z - l.z) * .42 - (l.x + r.x) * -.16, -.24, .24), clampf(far * .5, 0.0, .10)) if not rest_later else Vector2(-.10 * sin(_stride) * sway_arms, 0.0)
-	_lead = to if _elbow.is_empty() else _lead.lerp(to, 1.0 - exp(-dt * 4.0))
+	var idle: bool = rest_later and not busy.L and not busy.R; var l := inv.origin + inv.basis * hand_l.origin; var r := inv.origin + inv.basis * hand_r.origin; var far := maxf(maxf(l.z, r.z) - .34, 0.0); var to := Vector2(clampf((r.z - l.z) * .42 - (l.x + r.x) * -.16, -.24, .24), clampf(far * .5, 0.0, .10)) if not idle else Vector2(-.10 * sin(_stride) * sway_arms, 0.0)
+	if not idle:
+		var b := Basis(Vector3.UP, twist + _turned); var up := Vector3(0, 1.08, 0) + Basis(Vector3.RIGHT, lean * .45) * Vector3(0, .17, -.01); var c := Basis(Vector3.RIGHT, lean)
+		for sx: float in [1.0, -1.0]: var v := (l if sx > 0.0 else r) - b * (up + c * Vector3(.185 * sx, .195, -.01)); var over := maxf(v.length() - .44, 0.0) * clampf(v.z / v.length(), 0.0, 1.0); to += Vector2(-sx * over * 1.5, over * 2.2)
+		to = Vector2(clampf(to.x, -.34, .34), clampf(to.y, 0.0, .36))
+	if _elbow.is_empty(): _lead = to; _leads = Vector2.ZERO; return
+	var h := minf(dt, .04); _leads += ((to - _lead) * 25.0 - _leads * 10.0) * h; _lead += _leads * h
 
 ## What it costs to have the elbow there: an arm hangs if it can, the wrist does not like to bend, the elbow does not go through the chest, and never behind the back or over the shoulder.
 func _cost(sx: float, s: Vector3, w: Vector3, dir: Vector3, bend: Vector3, up: float, out_: float, h: Basis, chest: Transform3D, over: float, want: Vector3) -> float:
@@ -208,10 +281,11 @@ func _cost(sx: float, s: Vector3, w: Vector3, dir: Vector3, bend: Vector3, up: f
 	if hinge.length() > .05: hinge = hinge.normalized(); var a := absf(atan2(h.y.dot(fo.cross(hinge)), h.y.dot(hinge) * sx)); c += .8 * maxf(a - 1.45, 0.0) ** 2        # palm down, thumb up or palm up, but no further round
 	c += .75 * (ua.y + 1.0) + 9.0 * maxf(ua.y + .05, 0.0) + 2.2 * maxf(-ua.z - .72, 0.0) + (1.0 - over) * 2.6 * maxf(-sx * ua.x - .10, 0.0) + 2.4 * maxf(sx * ua.x - .20, 0.0) * smoothstep(.55, -.35, ua.y)
 	var q := chest.affine_inverse() * e; var in_ := 1.0 - Vector2(q.x / .235, (q.z + .01) / .165).length(); c += 9.0 * maxf(in_, 0.0) * float(q.y > -.45)
-	q = chest.affine_inverse() * (e.lerp(w, .4)); in_ = 1.0 - Vector2(q.x / .20, (q.z + .01) / .155).length(); return c + 7.0 * maxf(in_, 0.0) * float(q.y > -.45)
+	q = chest.affine_inverse() * (e.lerp(w, .4)); in_ = 1.0 - Vector2(q.x / .20, (q.z + .01) / .155).length(); c += 7.0 * maxf(in_, 0.0) * float(q.y > -.45)
+	return c + 7.0 * maxf(1.0 - Vector2(q.x / .135, (q.z - .015) / .160).length(), 0.0) * float(q.y > .16)      # nor through the neck or the face
 
 func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float, pinch: float, key: float, fine: float, dt := 0.0) -> void:
-	var cl := _child(chest, "chest", "clav" + k, chest.basis)
+	w.origin += _clear(w, sx); var cl := _child(chest, "chest", "clav" + k, chest.basis)
 	var reach: Vector3 = (w.origin - cl * (_rest["arm" + k] - _rest["clav" + k]))
 	cl.basis = Basis(Vector3.BACK, clampf(reach.y * .45 + .05, -.10, .34) * sx) * Basis(Vector3.UP, clampf(-reach.z * .6, -.38, .2) * sx) * cl.basis
 	var s: Vector3 = cl * (_rest["arm" + k] - _rest["clav" + k])
