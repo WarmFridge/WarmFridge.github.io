@@ -16,4 +16,4 @@ void vertex() {
 	on *= step(dot(wall.xyz, at) + wall.w, 0.0); float size = (0.00055 + 0.0016 * q.y * q.y * q.y) * (1.0 - 0.3 * weak); vec3 x = normalize(cross(go, vec3(0.3, 0.9, 0.1))), y = cross(go, x);
 	VERTEX = at + (x * VERTEX.x + y * VERTEX.y + go * VERTEX.z * (1.0 + 11.0 * exp(-age * 9.0))) * size * on; NORMAL = normalize(x * NORMAL.x + y * NORMAL.y + go * NORMAL.z); dark = q.z;
 }
-void fragment() { ALBEDO = mix(vec3(0.105, 0.004, 0.003), vec3(0.048, 0.002, 0.002), dark); ROUGHNESS = 0.08; SPECULAR = 0.7; if (!FRONT_FACING) NORMAL = -NORMAL; }
+void fragment() { ALBEDO = mix(vec3(0.34, 0.010, 0.008), vec3(0.17, 0.005, 0.005), dark); EMISSION = ALBEDO * 0.22; ROUGHNESS = 0.08; SPECULAR = 0.7; if (!FRONT_FACING) NORMAL = -NORMAL; }
