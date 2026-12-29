@@ -62,8 +62,8 @@ class Shop(Kit):
             return y
         return s.mat((c, h if s.mats[base][1] or any(p['tall'] for p in L) else None), base.split('~')[0])
     def shares(s, top=30):
-        """Who takes up the texture."""
-        L = {}; [L.__setitem__(q, L.get(q, 0) + np.linalg.norm(np.cross(p['v'][p['t'][:, 1]] - p['v'][p['t'][:, 0]], p['v'][p['t'][:, 2]] - p['v'][p['t'][:, 0]]), axis=1).sum() / 2 * p['den'] ** 2) for p in s.parts for q in [(p['node'], p['mat'].split('~')[0])]]; a = sum(L.values()); print('  '.join(f'{n}/{m} {100 * x / a:.1f}%' for (n, m), x in sorted(L.items(), key=lambda q: -q[1])[:top]), f'of {a:.2f}')
+        """Who takes up the texture, and who the triangles."""
+        L = {}; [L.__setitem__(q, L.get(q, 0) + np.linalg.norm(np.cross(p['v'][p['t'][:, 1]] - p['v'][p['t'][:, 0]], p['v'][p['t'][:, 2]] - p['v'][p['t'][:, 0]]), axis=1).sum() / 2 * p['den'] ** 2) for p in s.parts for q in [(p['node'], p['mat'].split('~')[0])]]; a = sum(L.values()); N = {}; [N.__setitem__((p['node'], p['mat'].split('~')[0]), N.get((p['node'], p['mat'].split('~')[0]), 0) + len(p['t'])) for p in s.parts]; print('triangles, before the hidden ones go:', sum(N.values()), '  '.join(f'{n}/{m} {t}' for (n, m), t in sorted(N.items(), key=lambda q: -q[1])[:top])); print('  '.join(f'{n}/{m} {100 * x / a:.1f}%' for (n, m), x in sorted(L.items(), key=lambda q: -q[1])[:top]), f'of {a:.2f}')
     def bake(s, name, size=1024, mats=None, *a, fine_n=3, **k):
         if 'SHARES' in os.environ: s.shares(); return
         import xatlas
@@ -142,6 +142,16 @@ def leaf(k, at, way, up, L, mat, curl=.25, wide=1., n=5):
     """One leaf, folded along its rib, seen from both sides."""
     f = V(*way); f = f / np.linalg.norm(f); u = V(*up); s = np.cross(f, u); s /= np.linalg.norm(s); u = np.cross(s, f); T_ = np.linspace(0, 1, n); W = np.interp(T_, *zip(*[(a, b) for a, b in LEAF])); P = [[V(*at) + L * (f * t + u * (-curl * t * t + (.10 if e else 0)) + s * e * w * wide * .62) for e in (-1, 0, 1)] for t, w in zip(T_, W)]
     k.grid(P, mat, 80, grain=2); p = k.parts[-1]; q = np.array([[e * w * wide * .62 * L, 0, (t - .5) * L] for t, w in zip(T_, W) for e in (-1, 0, 1)]); p['q'] = q; p['half'] = V(L * .3, .001, L / 2); k.parts.append({**p, 't': p['t'][:, ::-1], 'v': p['v'] - u * .0004})
+
+def ribbon(k, C, N, X, mat, angle=60, closed=False):
+    """A strip along a line. C: where it runs, N: which way it looks there, X: its outline across: (how far to its right, how far out). Its own z is how far along it you are, so that stitches and teeth follow it."""
+    C, N = np.asarray(C, float), np.broadcast_to(np.asarray(N, float), np.shape(C)); f = np.gradient(C, axis=0)
+    if closed: f[0] = f[-1] = C[1] - C[-2]
+    f /= np.maximum(np.linalg.norm(f, axis=1), 1e-9)[:, None]; sd = np.cross(f, N); sd /= np.maximum(np.linalg.norm(sd, axis=1), 1e-9)[:, None]; n = np.cross(sd, f); arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; arc = arc - arc[-1] / 2
+    p = k.grid([[c + s_ * x + n_ * y for x, y in X] for c, s_, n_ in zip(C, sd, n)], mat, angle, flip=True, grain=2); p['q'] = np.array([[x, y, a] for a in arc for x, y in X], float); p['half'] = V(max(abs(x) for x, _ in X), .001, arc[-1]); p['bent'] = True; return p
+def spun(path, r, k, mat, n=8, flat=1., up=(0, 1, 0), caps=True, turns=0.):
+    """A rope or a sleeve: a tube whose own z runs along it."""
+    path = np.asarray(path, float); p = k.tube(path, r, mat, n, caps, 70, up, flat); arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; r = np.broadcast_to(r, len(path)); p['q'] = np.array([[r[i] * np.cos(a), r[i] * np.sin(a), arc[i] - arc[-1] / 2] for i in range(len(path)) for a in np.arange(n) / n * tau]); p['half'] = V(r.max(), r.max(), arc[-1] / 2); p['bent'] = True; return p
 
 # ---------------------------------------------------------------- breaking things
 def crisp(p, part):
@@ -286,3 +296,24 @@ def batt(tone=(.480, .385, .190)):
     def f(g): p = _o(g); a = np.abs(noise(p * V(34, 150, 150) + 2 * noise(p * 21)[:, None]) - .5) * 2; b = np.abs(noise(p * V(150, 40, 150) + 7 + 2 * noise(p * 17)[:, None]) - .5) * 2; return np.minimum(a, b), fbm(p * 30, 4)
     def c(g): a, b = f(g); C = np.asarray(tone) * (.62 + .55 * a + .5 * (b - .4))[:, None]; C = mix(C, V(.56, .50, .36) * (.8 + .4 * a)[:, None], step(.45, .7, b) * .6); C = mix(C, V(.140, .105, .068) * (.7 + .6 * a)[:, None], step(.46, .70, fbm(g.w * 11 + 4, 4)) * .85); C, r = _grime(g, C, np.full(len(a), .98), 1.1); return C, r, np.zeros(len(a))
     return c, lambda g: .0030 * f(g)[0] + .0100 * f(g)[1]
+def stitched(m, rows, pitch=.0046, tone=(.46, .42, .33), wide=.0009, sink=.0007):
+    """Sewn down along these lines (how far to the side): the thread goes in and out, and the cloth is pulled in."""
+    def d(g): x = np.min([np.abs(g.q[:, 0] - r) for r in rows], 0); return x, step(wide * 1.5, wide * .5, x) * step(.38, .26, np.abs(frac(g.q[:, 2] / pitch) - .5))
+    def c(g): C, r, z = m[0](g); x, on = d(g); C = mix(C, C * .62, step(.0032, .0006, x) * .7); return mix(C, np.asarray(tone) * (.75 + .4 * fbm(_o(g) * 300, 2))[:, None], on), r * (1 - on) + .8 * on, z * (1 - on)
+    return c, lambda g: (m[1](g) if m[1] else 0) - sink * step(.0040, .0004, d(g)[0]) + .0006 * d(g)[1]
+def zipper(pitch=.0050, half=.0036, tooth=(.50, .47, .40), tape=(.040, .042, .042), rows=(.0105,), metal=.35):
+    """Teeth down the middle, one side between the other's, on a woven tape that is sewn down. For ribbon()."""
+    base = stitched(textile(tape, .0012, .15, .9, .8), [q for r in rows for q in (-r, r)], .0042, tuple(np.array(tape) * 1.6 + .05))
+    def t(g): x, z = g.q[:, 0], g.q[:, 2]; a = np.abs(frac(z / pitch + .5 * (x > 0)) - .5); return step(half * 1.15, half * .85, np.abs(x)) * step(.36, .22, a + .10 * step(.4, .0, np.abs(x) / half)), step(.0009, .0, np.abs(np.abs(x) - half * 1.35))
+    def c(g): C, r, z = base[0](g); k, b = t(g); C = mix(C, C * .35, step(half * 1.5, half, np.abs(g.q[:, 0])) * .8); C = mix(C, np.asarray(tooth) * (.72 + .5 * fbm(_o(g) * 160, 2))[:, None], k); return C, r * (1 - k) + .34 * k, z * (1 - k) + metal * k
+    return c, lambda g: base[1](g) + .0013 * t(g)[0] + .0005 * t(g)[1]
+def ribbed(m, n, deep=.0008, wide=.5):
+    """Grooves along a round thing, all the way round it."""
+    f = lambda g: step(-.25, .25, np.cos(np.arctan2(g.q[:, 1], g.q[:, 0]) * n) + (wide - .5) * 2)
+    def c(g): C, r, z = m[0](g); return C * (.62 + .38 * f(g))[:, None], r, z
+    return c, lambda g: (m[1](g) if m[1] else 0) + deep * f(g)
+def smudged(m, much=.6, tone=(.16, .15, .13)):
+    """Glass that was in somebody's hand: greasy where the fingers went."""
+    def s(g): p = _o(g); return clamp(step(.42, .70, fbm(p * V(60, 60, 34), 3)) * .7 + step(.05, .0, np.abs(frac(noise(p * 55) * 9) - .5) - .25) * step(.5, .62, fbm(p * 40 + 7, 2)) * .5, 0, 1) * much
+    def c(g): C, r, z = m[0](g); k = s(g); return mix(C, tone, k * .10), clamp(r + .34 * k, .03, 1), z
+    return c, m[1]

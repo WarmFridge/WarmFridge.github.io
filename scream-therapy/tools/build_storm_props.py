@@ -482,10 +482,10 @@ def wreck():
     with k.node('tv'):
         G = telly(k, True); hit = lambda p, r=.118, s=0: np.linalg.norm((p - corner) * V(1, 1, .80), axis=1) - r - .046 * jag(p, 3 + s, 17, 60)
         side = lambda p: np.where(p[:, 0] > .333, np.maximum(np.abs(p[:, 1] - .275) - .185, np.abs(p[:, 2] - .015) - .125) + .030 * jag(p, 1, 14, 75), .5)
-        smash(k, G['sleeve'][0], lambda p: np.minimum(hit(p, .160), side(p)), .012, 'chip', 'chip', .020, .10, .006)
-        smash(k, G['frame'][0], lambda p: hit(p, .135, 1), .0035, 'inside', 'burst', .014, .06, .001); smash(k, G['face'][0], lambda p: hit(p, .140, 2), .0032, 'inside', 'burst', .016, .07, .001)
+        smash(k, G['sleeve'][0], lambda p: np.minimum(hit(p, .160), side(p)), .012, 'chip', 'chip', .026, .10, .006)
+        smash(k, G['frame'][0], lambda p: hit(p, .135, 1), .0035, 'inside', 'burst', .019, .06, .001); smash(k, G['face'][0], lambda p: hit(p, .140, 2), .0032, 'inside', 'burst', .021, .07, .001)
         gr = V(.292, .152); smash(k, G['panel'][0], lambda p: np.minimum(hit(p, .128, 4), np.linalg.norm(p[:, :2] - gr, axis=1) - .032 - .016 * jag(p, 6, 30, 110)), .0030, 'inside', 'burst', .010, .06, .001)
-        smash(k, G['back'][0], lambda p: np.linalg.norm((p - V(.26, .42, -.17)) * V(1, 1, .6), axis=1) - .085 - .035 * jag(p, 8, 16, 60), .0032, 'inside', 'burst', .018, .07, .001)
+        smash(k, G['back'][0], lambda p: np.linalg.norm((p - V(.26, .42, -.17)) * V(1, 1, .6), axis=1) - .085 - .035 * jag(p, 8, 16, 60), .0032, 'inside', 'burst', .024, .07, .001)
         gone = [p for p in G['keys'] if np.linalg.norm(p['v'].mean(0)[:2] - V(.290, .446)) < .03 or np.linalg.norm(p['v'].mean(0)[:2] - V(.241, .365)) < .02 or (p['v'].mean(0)[1] > .475)]; k.parts[:] = [p for p in k.parts if not any(p is q for q in gone)]; G['keys'] = [p for p in G['keys'] if not any(p is q for q in gone)]
         # what is left of the corner is bent outwards, white where it gave way; the panel leans out of its place
         def bent(p): d = np.exp(-(np.maximum(hit(p, .130), 0) / .060) ** 2)[:, None]; return p + d * V(.012, -.010, .022)
@@ -567,7 +567,7 @@ def wreck():
     def pile(g): p = g.w; return fbm(p * 420, 2), fbm(p * V(9, 9, 9), 4), noise(p * 130)
     def rug(g):
         a, b, c = pile(g); p = g.w - O; C = V(.105, .050, .024) * (.45 + .75 * a + .45 * b)[:, None]; C = mix(C, V(.150, .085, .042), step(.55, .75, c) * .45); wet = step(.50, .60, fbm(p * 5 + 3, 4) + .10 * p[:, 2]); C = mix(C, C * .52, wet * .8); d = step(.50, .66, fbm(p * 8 + 9, 5) + .06 * np.abs(p[:, 0])); C = mix(C, V(.300, .275, .230) * (.6 + .6 * fbm(p * 60, 2))[:, None], d * .62 * (1 - .5 * wet)); u = step(.42, .27, np.maximum(np.abs(p[:, 0]) - .02, np.abs(p[:, 2] + .01) + .08)) * step(-.03, .0, p[:, 1]); C = C * (1 - .50 * u)[:, None]; C = mix(C, V(.128, .098, .062), step(.56, .64, fbm(p * 4 + 15, 4)) * .6); return C, .95 - .25 * wet, np.zeros(len(a))
-    M['rug'] = (rug, lambda g: .0032 * pile(g)[0] + .0012 * pile(g)[2]); M['jute'] = textile((.300, .225, .135), .0042, .4, .95, 1.); M['foam'] = textile((.30, .27, .20), 9., .6, .95, 1.2)
+    M['rug'] = (rug, lambda g: .0032 * pile(g)[0] + .0012 * pile(g)[2]); M['jute'] = textile((.215, .160, .098), .0110, .4, .95, 1.); M['foam'] = textile((.30, .27, .20), 9., .6, .95, 1.2)
     M['girder'] = coated((.205, .052, .034), iron((.080, .070, .064), .95), .62, (.150, .085, .055), .62, .4); M['mortar'] = stone((.33, .32, .295), .0, 1.2)
     def cmu(g):
         p = g.w - O; f = fbm(p * 190, 2); a = fbm(p * 6, 4); C = V(.300, .290, .262) * (.52 + .50 * f + .55 * a)[:, None]; C = mix(C, V(.44, .43, .40), step(.62, .74, fbm(p * 150 + 5, 2)) * .5); C = mix(C, V(.40, .385, .335) * (.8 + .4 * a)[:, None], step(.50, .53, fbm(p * 15 + 2, 5) + .5 * np.clip(g.n[:, 2], 0, 1) - .28) * .8 * (g.n[:, 2] > .5)); C = mix(C, V(.135, .115, .085), step(.48, .66, fbm(p * V(9, 2.2, 9) + 8, 4)) * .6); C, r = _grime(g, C, np.full(len(p), .95), 1.); return C, r, np.zeros(len(p))
@@ -583,8 +583,10 @@ def wreck():
                 else:
                     s = (t - .62) / .38 * (h_ + rad); a = min(s / (rad * 1.35), HP * 1.02); d_ = max(0, s - rad * 1.35 * HP); wv = .020 * np.sin(x * 23 + d_ * 6) * min(d_ / .1, 1) + .016 * np.sin(x * 9 + 2) * min(d_ / .15, 1); row.append(V(x + e + .012 * np.sin(d_ * 14 + x * 20) * min(d_ / .1, 1), -rad * (1 - np.cos(a)) - d_ * .985, z1 + rad * np.sin(a) + wv))
             P.append(row)
-        with k.fine(.9): sheet(k, P, .0085, 'rug', 'jute', 'jute', 75, less=.6, grain=0, out=(0, 1, .2))
-        warp(k.parts[-6:], lambda p: p - V(0, .0043, 0)); frng = [q[-1] for q in P][::1]
+        n_ = len(k.parts); flat_ = [q[:18] for q in P]
+        with k.fine(.9): sheet(k, flat_, .0085, 'rug', 'jute', 'jute', 75, (1, 1, 1, 0), 0, .4, (0, 1, .2))
+        with k.fine(1.15): sheet(k, [q[17:] for q in P], .0085, 'rug', 'jute', 'jute', 75, (1, 1, 0, 1), 0, .6, (0, .2, 1))
+        warp(k.parts[n_:], lambda p: p - V(0, .0043, 0)); frng = [q[-1] for q in P][::1]
         k_ = [V(*q) - V(0, .0043, 0) for q in frng]; way = [(a + (b - a) * u, L) for a, b in zip(k_, k_[1:]) for u, L in zip(rs.rand(2), rs.uniform(.012, .055, 2))]; [k.tube([q + V(0, 0, 0), q + V(rs.randn() * .004, -L * .5, .004 + rs.randn() * .003), q + V(rs.randn() * .010, -L, rs.randn() * .008)], .0007, 'jute', 3, False) for q, L in way]
         # the boards it was nailed on, side by side, each broken where it liked
         zs = np.arange(-.525, .50, .0905); rr = np.random.RandomState(12)
@@ -608,7 +610,7 @@ def wreck():
         def cmu_(x, y, z, wd, dp, bad, sd, rot=0.):
             """One hollow block, or what is left of it. bad: a plane it broke off along (point, way that is gone), or None."""
             with k.at(T(x, y, z) @ R('y', rot + rr.uniform(-.006, .006))): k.box((0, 0, 0), (wd, BH, dp), 'block', .006, 0); p = k.parts[-1]
-            if bad is not None: c, n_ = V(*bad[0]) + O, V(*bad[1]); n_ = n_ / np.linalg.norm(n_); smash(k, p, lambda q: -((q - c) @ n_) + .045 * jag(q, sd, 11, 48, .4), .034, 'block', 'block', .032, .30, .012)
+            if bad is not None: c, n_ = V(*bad[0]) + O, V(*bad[1]); n_ = n_ / np.linalg.norm(n_); smash(k, p, lambda q: -((q - c) @ n_) + .045 * jag(q, sd, 11, 48, .4), .034, 'block', 'block', .058, .30, .012)
         WZ = -.700
         for c_, y in enumerate(tops):
             off = .0 if c_ % 2 else .20; end = (.50, .36, .20, .02)[c_]
@@ -653,7 +655,7 @@ def wreck():
             with k.at(T(x, .0035, z) @ R('y', rr.rand() * 6) @ R('x', rr.uniform(-.16, .16)) @ R('x', -HP)): k.prism([(s * np.cos(b), s * np.sin(b) * .8) for b in a], .0022, 'pane_', 0, 30)
         slivers(k, [(V(x, .003, z), V(x + np.cos(a) * L, .004 + rr.uniform(0, .010), z + np.sin(a) * L), rr.uniform(.0015, .0040)) for x, z, a, L in zip(rr.uniform(-.65, .6, 18), rr.uniform(.27, .42, 18), rr.rand(18) * 6.3, rr.uniform(.03, .10, 18))], 'raw', 5); leaf(k, (.52, .002, .33), (.5, .02, .6), (0, 1, 0), .075, 'leaves2', -.1); leaf(k, (-.50, .002, .22), (.7, .02, .3), (0, 1, 0), .070, 'leaves', -.1)
     for p in k.parts:
-        if p['node'] == 'ledge': p['den'] *= {'block': .62, 'mortar': .35, 'joist': .85, 'foam': .5, 'jute': .7}.get(p['mat'].split('~')[0], 1.)
+        if p['node'] == 'ledge': p['den'] *= {'block': .62, 'mortar': .35, 'joist': .85, 'foam': .5, 'jute': 1.25}.get(p['mat'].split('~')[0], 1.)
     k.bake('storm_wreck', 2048, None, 40, .010, loose=('tv', 'ledge'), fine_n=4)
     if 'SHARES' not in os.environ: home('storm_wreck', 'ledge')
 
