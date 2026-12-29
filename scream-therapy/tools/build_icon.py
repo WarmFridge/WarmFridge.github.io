@@ -27,7 +27,26 @@ b = panes[1]; m = Image.new('L', (N, N)); d = ImageDraw.Draw(m); cx, top, bot = 
 for s in (-1, 1): d.line([(cx + s * 13, top), (cx + s * 34, bot)], fill=255, width=9); d.line([(cx, top + 26), (cx + s * 200, bot)], fill=235, width=4)
 for i in range(7): t0, t1 = i / 7, (i + 1) / 7; w0, w1 = 13 + 21 * t0, 13 + 21 * t1; y0, y1 = top + (bot - top) * t0, top + (bot - top) * t1; d.line([(cx - w0, y0), (cx + w1, y1)], fill=255, width=5); d.line([(cx + w0, y0), (cx - w1, y1)], fill=255, width=5)
 d.line([(cx, top - 26), (cx, top)], fill=255, width=8); put(m); r = np.hypot(x * N - cx, y * N - top + 32); im = Image.fromarray(np.clip(np.asarray(im, float) + (np.exp(-(r / 46) ** 2) * .9 + np.clip(15 - r, 0, 1))[..., None] * np.array([255, 42, 24]), 0, 255).astype(np.uint8))
-c = panes[2]; put(shape(os.environ.get('HAND', 'hand'), (1, 0, 0), (0, 0, -1), (c[0] + 40, c[1] + 116, c[2] - 40, c[3] + 90), -8.))
+# a syringe, all of it below the sign: plunger, barrel you can see through, needle, and one drop
+c = panes[2]; K = 3; A0, A1 = np.array([130., 818.]), np.array([468., 906.]); ax = (A1 - A0) / np.hypot(*(A1 - A0)); up = np.array([ax[1], -ax[0]]); L = np.hypot(*(A1 - A0))
+def bar(d, u0, u1, h0, h1=None, fill=255, off=0.):
+    h1 = h0 if h1 is None else h1; d.polygon([tuple((A0 + ax * u * L + up * (h + off)) * K) for u, h in ((u0, -h0), (u0, h0), (u1, h1), (u1, -h1))], fill=fill)
+def layer(f): m = Image.new('L', (N * K, N * K)); f(ImageDraw.Draw(m)); return m.resize((N, N), Image.LANCZOS)
+r = np.minimum(np.hypot((x * N - 300) / 330, (y * N - 880) / 150), np.hypot((x * N - 712) / 330, (y * N - 880) / 150) + .12); q = np.asarray(im, float); lit = np.exp(-(r * 1.25) ** 2)[..., None] * (y * N > c[1])[..., None]
+im = Image.fromarray(np.clip(q + lit * np.array([74, 100, 104]) * (.75 + .45 * haze[..., None]), 0, 255).astype(np.uint8))
+BL, BR, H = .27, .72, 31.                                                         # the barrel, and half its width
+put(layer(lambda d: bar(d, BL, BR, H)), (92, 122, 126), 1.)                        # glass
+put(layer(lambda d: bar(d, .455, BR, H - 7)), (112, 14, 12), 1.)                   # what is in it
+put(layer(lambda d: bar(d, .455, BR, 4, off=13)), (196, 58, 46), 1.5)              # a shine along it
+def dark_parts(d):
+    bar(d, .000, .022, 30); bar(d, .02, .40, 7.5); bar(d, .40, .455, H - 6)          # thumb plate, rod, rubber
+    bar(d, BL - .012, BL + .016, 47)                                                # finger grips
+    bar(d, BL, BR, 3.5, off=H - 2); bar(d, BL, BR, 3.5, off=-H + 2); bar(d, BR - .012, BR + .008, H + 1)
+    [bar(d, u, u + .0085, (9 if k % 2 else 15) * .5, off=H - 5 - (9 if k % 2 else 15) * .5) for k, u in enumerate(np.linspace(.48, .69, 8))]
+    bar(d, BR, BR + .035, 19, 11); bar(d, BR + .035, BR + .085, 10, 7.5); bar(d, BR + .085, .985, 3.4); bar(d, .985, 1.0, 3.4, .6)
+put(layer(dark_parts), dark, .8)
+def drop(d): t = (A1 + np.array([3., 5.])) * K; w = 10 * K; d.ellipse((t[0] - w, t[1] + 9 * K, t[0] + w, t[1] + 29 * K), fill=255); d.polygon([tuple(t), (t[0] - w * .93, t[1] + 16 * K), (t[0] + w * .93, t[1] + 16 * K)], fill=255)
+put(layer(drop), (196, 22, 16), .8)
 e = panes[3]; put(shape('bug_roach_hi', (1, 0, 0), (0, 0, -1), (e[0] + 40, e[1] + 120, e[2] - 30, e[3] - 14), 40.))
 # the frame
 wood = Image.open(os.path.join(ART, 'planks_a.png')).convert('RGB'); q = np.asarray(wood.resize((N, N)), float); q = q / q.mean() * 58; q = q * np.array([1.02, .96, .84]); rail = np.clip(np.transpose(q, (1, 0, 2)), 0, 255); stile = np.clip(q, 0, 255); f = np.zeros((N, N, 3)); mask = np.ones((N, N)); H = np.zeros((N, N))
