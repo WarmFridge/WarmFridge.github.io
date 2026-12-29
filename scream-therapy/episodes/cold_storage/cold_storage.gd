@@ -151,7 +151,7 @@ func _table() -> void:
 	move_hand(harlan, true, Person.grip(EYE + Vector3(.20, .12, .40), Vector3(-1, -.2, .2), Vector3(0, -1, 0)), 1.5)
 	move_hand(harlan, false, Person.grip(EYE + Vector3(.27, .10, .32), Vector3(-1, -.2, .2), Vector3(0, -1, 0)), 1.5)
 	await wait(1.6)
-	_solids([_on_table]); p.limits = AABB(EYE + Vector3(-.20, -.04, -.14), Vector3(.40, .20, .34))
+	_solids([_on_table, _on_you]); p.limits = AABB(EYE + Vector3(-.20, -.04, -.14), Vector3(.40, .20, .34))
 	sheet.set_shader_parameter("see_through", 0.0)
 	var ring := Snd.play("ears_loop", null, -26.0, "Body")
 	p.glare(.85); p.lids(0.0)
@@ -300,6 +300,7 @@ func _tag() -> void:
 	await wait(1.0); _tag_from = reyes; tween(.2, func(v): reyes.key_r = v, .6, 1.0); tween(.3, func(v): harlan.key_r = v, 1.0, 0.0); move_hand(harlan, false, _rest_hand(harlan, false), 1.0)
 	await say("d9", harlan)
 	reyes.look = EYE + Vector3(.1, .1, 1.7)
+	reyes.rest_later = true; reyes.busy.R = true          # the other arm hangs while she walks
 	walk(reyes, Vector3(-.60, 0, 1.55), PI / 2, 2.4)
 	move_hand(reyes, false, _key(EYE + Vector3(-.06, .10, 1.68), Vector3(1, -.25, 0), true), 2.6)
 	await wait(2.8)
@@ -310,7 +311,7 @@ func _tag() -> void:
 		p.hands[0].buzz(.15, .05)
 	_tag_mode = 2; tween(.3, func(v): reyes.key_r = v, 1.0, 0.0)
 	tween(1.0, func(v): reyes.lean = v, .5, .1)
-	move_hand(reyes, false, _rest_hand(reyes, false), 1.0)
+	reyes.busy.R = false
 	await wait(1.0)
 
 func _slide() -> void:
@@ -328,7 +329,7 @@ func _slide() -> void:
 	harlan.lean = .30
 	await say("d10", harlan)
 	p.pulse = 102.0
-	_solids([_on_table, _door_frame])
+	_solids([_on_table, _on_you, _door_frame])
 	var r := Snd.play("rollers_loop", EYE + Vector3(0, -.15, -.6), 3.0, "World", .8); r.gain = -20.0; Snd.fade(r, 0.0, .8)
 	p.limits = AABB(EYE + Vector3(-.18, -.04, -.14), Vector3(.36, .18, .30))
 	var sec := 11.0 if from != "ajar" else .2
@@ -342,7 +343,7 @@ func _slide() -> void:
 	Snd.stop(r)
 	Snd.play("tray_stop", you.position + Vector3(0, -.12, -.3), 4.0, "Steel", .5); _jolt(.007)
 	for h in p.hands: h.buzz(.9, .1)
-	_solids([_in_steel]); p.limits = AABB(Vector3(-.23, .985, -3.60), Vector3(.46, .235, .52))
+	_solids([_in_steel, _on_you]); p.limits = AABB(Vector3(-.23, .985, -3.60), Vector3(.46, .235, .52))
 	walk(harlan, Vector3(.42, 0, -.72), PI - .35, 2.2); walk(reyes, Vector3(-.52, 0, -.62), PI + .3, 2.2)
 	harlan.rest_later = true; reyes.rest_later = true
 	await wait(2.2)
@@ -350,8 +351,8 @@ func _slide() -> void:
 func _ajar() -> void:
 	# The door is not shut yet, so the light stays on. You can see how dirty it is.
 	fronts.visible = false
-	await say("e1", reyes)
-	await say("e2", harlan)
+	await say("e1", reyes, 13.0)
+	await say("e2", harlan, 6.0)
 	Snd.play("hinge", Vector3(-.3, 1.1, WALL_Z), -4.0, "World", .7)
 	tween(2.4, func(v): door.rotation.y = v, 1.95, .17)
 	await wait(1.8)
@@ -406,7 +407,7 @@ func _next_door(vol: float, light := 0.0) -> void:
 
 func _jump_to_drawer() -> void:
 	_enter_room(); _set_edge(.235); sheet.set_shader_parameter("see_through", 0.0); p.dark(0.0); p.lids(1.0); drawer.visible = true
-	_ride_tray(DEPTH); _solids([_in_steel]); p.limits = AABB(Vector3(-.23, .985, -3.60), Vector3(.46, .235, .52)); Snd.muffle(340.0); _lights_out()
+	_ride_tray(DEPTH); _solids([_in_steel, _on_you]); p.limits = AABB(Vector3(-.23, .985, -3.60), Vector3(.46, .235, .52)); Snd.muffle(340.0); _lights_out()
 
 func _dark() -> void:
 	await wait(1.2)
@@ -568,6 +569,17 @@ func _on_table(q: Vector3) -> Vector3:
 	if absf(r.x) < .42 and r.y < -.115 and r.y > -.30: return Vector3(0, -.115 - r.y, 0)
 	return Vector3.ZERO
 
+## You are lying there yourself: how high your chest, your belly and your legs are under the sheet, the same as in sheet.gdshader.
+func _on_you(q: Vector3) -> Vector3:
+	var r := q - you.position - EYE; if absf(r.x) > .34 or r.z < .04 or r.z > 1.62 or r.y > .09 or r.y < -.20: return Vector3.ZERO
+	var top := _body(r.x, r.z) + .008; return Vector3(0, top - r.y, 0) if top > r.y and top > -.112 else Vector3.ZERO
+func _body(x: float, z: float) -> float:
+	var h := 0.0
+	for b: Array in [[0.0, .42, .29, .34, .205], [0.0, .85, .27, .40, .165], [.10, 1.25, .105, .52, .130], [-.10, 1.25, .105, .52, .130]]: var u: float = (x - b[0]) / b[2]; var v: float = (z - b[1]) / b[3]; h = maxf(h, b[4] * exp(-u * u - v * v))
+	return h - .13
+## Cloth, and not steel.
+func _soft(at: Vector3) -> bool: var r := at - you.position - EYE; return at.z > WALL_Z or (r.z > .04 and r.z < 1.62 and absf(r.x) < .34 and r.y < _body(r.x, r.z) + .035)
+
 func _door_frame(q: Vector3) -> Vector3:
 	if q.z > WALL_Z: return Vector3.ZERO
 	return _in_steel(q)
@@ -577,7 +589,7 @@ func _in_steel(q: Vector3) -> Vector3:
 	return q.clamp(IN_MIN + Vector3(k, k, k), IN_MAX - Vector3(k, k, k)) - q
 
 func _hit(where: Vector3, speed: float, h: Hand) -> void:
-	var steel := where.z < WALL_Z
+	var steel := not _soft(where)
 	h.buzz(clampf(.15 + speed * .55, 0, 1), .05 + minf(speed, 1.5) * .05)
 	if steel:
 		if speed > .25: Snd.play(("bang%d" % (randi() % 4)) if speed > 1.3 else ("knock%d" % (randi() % 5)), where, -14.0 + minf(speed, 2.2) * 8.0, "Steel", .5, randf_range(.95, 1.06))
@@ -586,11 +598,11 @@ func _hit(where: Vector3, speed: float, h: Hand) -> void:
 
 func _slid(where: Vector3, _amount: float, h: Hand) -> void:
 	h.buzz(.12, .05)
-	Snd.play("skin_slide" if where.z < WALL_Z else "cloth2", where, -15.0, "Steel" if where.z < WALL_Z else "World", .4, randf_range(.9, 1.15))
+	var soft := _soft(where); Snd.play("cloth2" if soft else "skin_slide", where, -15.0, "World" if soft else "Steel", .4, randf_range(.9, 1.15))
 
 ## Your nails on the steel. It marks the steel, and it marks you.
 func _scraped(a: Vector3, b: Vector3, normal: Vector3, h: Hand) -> void:
-	if a.z > WALL_Z: return
+	if _soft(a): return
 	var l := a.distance_to(b)
 	marks.add(a, b, normal, smoothstep(.22, .85, h.raw))
 	h.raw += l / 9.0
@@ -634,6 +646,12 @@ func _process(dt: float) -> void:
 		bulb.light_energy = 1.75 * _bulb_e * f; glim.light_energy = .34 * _bulb_e * f * smoothstep(-1.0, -2.6, you.position.z); bulb_mat.albedo_color = Color(1.0, .78, .42) * (.25 + .9 * f * _bulb_e); bulb_mat.albedo_color.a = 1.0
 		bulb_halo.set_shader_parameter("power", .34 * f * _bulb_e)
 
+	# What there is of light comes back off steel and tiles from every side: nothing on you is quite black as long as a lamp is on.
+	var on := maxf(clampf(lamp.light_energy / 7.0, 0.0, 1.0) if lamp.visible else 0.0, clampf(bulb.light_energy / 1.75, 0.0, 1.0) * .75 if bulb.visible else 0.0); _least = lerpf(_least, on, 1.0 - exp(-dt * 25.0)) if on < _least else on
+	for h in p.hands: h.least(Color(.052, .049, .043) * _least)
+	sheet.set_shader_parameter("least", Vector3(.052, .049, .043) * _least)
+var _least := 0.0
+
 func _lights_pass(dt: float) -> void:
 	_bars_z = fposmod(_bars_z - _speed * dt, 2.4)
 	var b := PackedVector4Array()
@@ -650,7 +668,7 @@ func _key(at: Vector3, fingers: Vector3, _hers: bool) -> Transform3D: return Per
 
 ## Between thumb and first finger.
 func _held(who: Person, left: bool) -> Transform3D:
-	var w := who.hand_l if left else who.hand_r
+	var w := who.hand_l if left else who.hand_r; w.origin += who.global_basis * (who.off.get("L" if left else "R", Vector3.ZERO) as Vector3)          # where it is, and not where it was sent
 	if not left and who.key_r > .5: return Transform3D(w.basis, w.origin + w.basis * Vector3(.112, -.034, -.0425))
 	return Transform3D(w.basis, w.origin + w.basis * Vector3(.115, -.045, (.030 if left else -.030)))
 
@@ -678,7 +696,7 @@ func _carry_tag(dt: float) -> void:
 		tag.global_basis = Basis(_fall_from.basis.orthonormalized().get_rotation_quaternion().slerp(f.basis.orthonormalized().get_rotation_quaternion(), smoothstep(0.0, .9, k))) * Basis(Vector3.BACK, rock * .7)
 		return
 	if _tag_hold == Vector3.ZERO: _tag_hold = at; _tag_last = at
-	_tag_hold = at if _tag_mode == 2 else _tag_hold.lerp(at, 1.0 - exp(-dt * 14.0))
+	_tag_hold = at if _tag_mode == 2 else _tag_hold.lerp(at, 1.0 - exp(-dt * 24.0))
 	# a card on a string: it swings, and your fingers can knock it
 	var v := (_tag_hold - _tag_last) / maxf(dt, .001); _tag_last = _tag_hold
 	var push := Vector2(-v.x, -v.z) * 1.6

@@ -174,7 +174,7 @@ func _ride() -> void:
 	Snd.play("hoist_go", cage, 2.0, "World", 1.2); await wait(.5); _loop("hoist", "hoist_loop", -7.0, .5); _busy = 1.4; _go = TOP
 	while _h < 214.0: await wait(.1)
 	await say("m7")
-	while _h < TOP - .25: await wait(.05)
+	while _h < TOP - .004: await wait(.02)
 	_h = TOP; _v = 0.0; _stop_hoist(); _jolt(.35); await wait(3.0)
 
 func _top() -> void:
@@ -212,7 +212,7 @@ func _bars() -> void:
 	else: await wait(.6)
 	_belting = false; await say("t1c"); await wait(.4)
 	Snd.play("hoist_go", cage, 2.0, "World", 1.2); await wait(.5); _loop("hoist", "hoist_loop", -8.0, .4); _speed = .62; _go = TOP + DEAD
-	while _h < TOP + DEAD - .06: await wait(.03)
+	while _h < TOP + DEAD - .004: await wait(.02)
 	_h = TOP + DEAD; _go = _h; _v = 0.0; _stop_hoist(); _jolt(.8); _hurt(); p.pulse = 90.0; _busy = 0.0
 	await wait(1.4); await say("t2"); await wait(1.2); Snd.play("hoist_go", cage, -1.0, "World", 1.2, .92); await wait(.35); _jolt(.5); await wait(1.4)
 	weather.thunder(0); await wait(.8); await say("t3"); await wait(1.0); _blow(.6); _busy = 1.0; await wait(1.2); await say("t4"); await wait(.4)
@@ -225,7 +225,8 @@ func _bars() -> void:
 func _climb() -> void:
 	_low = TOP + DEAD; _high = _low + 2.75; _on_bars = true; p.pulse = 94.0
 	say("t5"); await _climb_to(_low + .35, 17.0, "t5b")
-	_box = ON_BARS; await _climb_to(_low + 1.0, 9.0); await wait(.3); await say("t6")
+	_box = ON_BARS; await _climb_to(_low + 1.0, 9.0); await wait(.3)
+	if _up < _low + 1.7: await say("t6")          # not to somebody who is up already
 	tween(60.0, func(v): _storm = maxf(_storm, v), _storm, .62, Tween.TRANS_LINEAR); weather.rain(.18, 14.0)
 	await _climb_to(_low + 1.7, 9.0); await say("t7"); await _climb_to(_low + 2.5, 9.0); await wait(.8)
 	await _lift_goes()
@@ -237,7 +238,7 @@ func _climb() -> void:
 func _lift_goes() -> void:
 	Snd.play("lift_slips", cage, 9.0, "World", 2.0); _buzz(.5, .3); _jolt(.5); p.pulse = 104.0
 	await wait(1.1); weather.sparks(.7); for _i in 6: _cage_shake = 1.0; await wait(.16)
-	await wait(.2); Snd.play("rope_goes", head.to_global(Vector3(0, 5.4, 0)), 13.0, "World", 3.0); _loose = true; _v = 0.0; rope.visible = false; tail.visible = true; weather.sparks(1.0); _shake = 1.0; _twang = 1.0; _buzz(1.0, .5); _gust = maxf(_gust, .8); _sway_v += Vector2(.020, .036)
+	await wait(.2); Snd.play("rope_goes", head.to_global(Vector3(0, 5.4, 0)), 13.0, "World", 3.0); _loose = true; _v = 0.0; _high = _tip_height(); rope.visible = false; tail.visible = true; weather.sparks(1.0); _shake = 1.0; _twang = 1.0; _buzz(1.0, .5); _gust = maxf(_gust, .8); _sway_v += Vector2(.020, .036)
 	_hurt(); p.pulse = 126.0; Snd.play("lift_falls", _on_mast(-2.0), 13.0, "World", 4.0)
 	await wait(1.5); say("o1"); await _until(func(): return _landed, 14.0)
 	Snd.play("lift_lands", _on_mast(-26.0), 17.0, "World", 6.0); await wait(.7); _shake = .5; _buzz(.6, .3); _groan(1, 4.0); await wait(2.0); await say("o2"); p.pulse = 108.0
@@ -253,8 +254,8 @@ func _tip() -> void:
 	if _lamps[1].state == 2: await wait(1.6); await say("t11")
 	else: _lamps[1].state = 3; await wait(1.0); await say("t11b")
 	# And now it really starts.
-	weather.rain(1.0, 3.0); weather.near = true; tween(6.0, func(v): _storm = maxf(_storm, v), _storm, 1.0); Snd.fade(_loops["gale"], 30.0, 5.0); _blow(1.6); weather.thunder(2); await wait(1.2); await say("t12"); p.pulse = 112.0; _blow(1.8); await wait(1.0)
-	_busy = 0.0; _strand(); await wait(1.7); _strand(); await wait(.9); await say("m15"); _strand(); await wait(.5)
+	weather.rain(1.0, 3.0); weather.near = true; tween(6.0, func(v): _storm = maxf(_storm, v), _storm, 1.0); Snd.fade(_loops["gale"], 30.0, 5.0); _blow(1.6); weather.thunder(2); await wait(2.4); await say("t12"); p.pulse = 112.0; _blow(1.8); await wait(1.0)
+	_busy = 0.0; _strand(); await wait(1.7); _strand(); await wait(.9); weather._next = maxf(weather._next, 6.0); create_tween().tween_property(self, "_still", -8.0, .4); await say("m15"); create_tween().tween_property(self, "_still", 0.0, .8); _strand(); await wait(.5)
 
 func _snap() -> void:
 	say("m16")
@@ -299,7 +300,7 @@ func _after() -> void:
 # ================================================================ pieces of it
 
 ## In bad weather he speaks up, and the closer the radio is to your ear the louder he is.
-func say(id: String, vol := 2.0 + 5.0 * _storm) -> void: _talk = Snd.play(id, radio, vol, "Radio", .8); await wait(Snd.length(id) + .05)
+func say(id: String, vol := 2.0 + 10.0 * _storm) -> void: _talk = Snd.play(id, radio, vol, "Radio", .8); await wait(Snd.length(id) + .05)
 var _talk: Snd.Voice
 var _hush := 0.0                         # how much of the weather he and your hand keep out of your ear
 
@@ -501,7 +502,7 @@ func _get_on() -> void:
 	if _mounted: return
 	_mounted = true; body.planted = true; var q := _your.affine_inverse() * p.eye(); _side_to = Vector3(LADDER.x - q.x * .5, 0, -.76 - q.z) if _side_to == Vector3.ZERO else _side_to
 	var hy := (_your.affine_inverse() * _hip()).y + _up - TOP
-	for i in 2: var k := _bar_for(i, hy); _feet[i] = {"k": k, "was": k, "t": 1.0}
+	for i in 2: var k := _bar_for(i, hy); _feet[i] = {"k": k, "was": k, "t": 1.0, "over": 0.0, "off": head.global_transform.affine_inverse() * (body.lean * Vector3(body._foot[i].x, body.ground + .062, body._foot[i].z)) if body._foot[i] != Vector3.INF and body.ground != INF else Vector3.INF}
 	body.perch = _step
 
 func _bar_for(i: int, hy: float) -> int: return 2 * roundi((hy - .64 - BAR0 - i * RUNG) / (2.0 * RUNG)) + i
@@ -511,7 +512,9 @@ func _step(i: int, _hip_now: Vector3, dt: float) -> Vector3:
 	if want != f.k and absf(hy - .64 - (BAR0 + RUNG * f.k)) > RUNG * 1.12 and _feet[1 - i].t > .55: f.was = f.k; f.k = want; f.t = 0.0
 	var was: float = f.t; f.t = minf(f.t + dt * 3.0, 1.0); if was < .8 and f.t >= .8: Snd.play("rung%d" % (randi() % 4), head.global_transform * Vector3(LADDER.x, BAR0 + RUNG * f.k, LADDER.z), -4.0, "World", 1.0, randf_range(.93, 1.08))
 	var u := smoothstep(0.0, 1.0, f.t); var y := lerpf(BAR0 + RUNG * f.was, BAR0 + RUNG * f.k, u)
-	return head.global_transform * Vector3(LADDER.x + (-.085 if i == 0 else .085), y + .078, LADDER.z + .10 + .10 * sin(u * PI))
+	var on := Vector3(LADDER.x + (-.085 if i == 0 else .085), y + .078, LADDER.z + .10 + .10 * sin(u * PI))
+	if f.get("over", 1.0) < 1.0 and f.off != Vector3.INF: f.over = minf(f.over + dt * (2.4 if i == 0 else 1.7), 1.0); var o := smoothstep(0.0, 1.0, f.over); on = (f.off as Vector3).lerp(on, o) + Vector3(0, .10, .06) * sin(o * PI)          # the first step over, one foot after the other
+	return head.global_transform * on
 
 func _grab_rail(k: int, h: Hand, c: Vector3) -> void:
 	var best := .085; var pick := []
@@ -594,7 +597,7 @@ func _move(dt: float) -> void:
 		if not _landed:
 			_v += (-9.6 + _v * _v * .0015) * dt; _h += _v * dt
 			if _h < .30: _h = .30; _v = 0.0; _landed = true; weather.sparks(0.0); puff.visible = true; _age = 0.0
-	else: var gap := _go - _h; var want := clampf(gap * 1.4, -_speed, _speed); _v = move_toward(_v, want, dt * (1.6 if absf(want) > absf(_v) else 9.0)); _h += _v * dt
+	else: var gap := _go - _h; var want := clampf(gap * 1.4, -_speed, _speed); want = signf(gap) * maxf(absf(want), .15) if absf(gap) > .003 else 0.0; _v = move_toward(_v, want, dt * (1.6 if absf(want) > absf(_v) else 9.0)); _h = move_toward(_h, _go, absf(_v) * dt) if _v * gap > 0.0 else _h + _v * dt
 	if _on_bars: _up += (_up_to - _up) * (1.0 - exp(-dt * 24.0))
 	else: _up = _h; _up_to = _h
 	_side += (_side_to - _side) * (1.0 - exp(-dt * 5.5))
@@ -687,7 +690,7 @@ func _dangle(dt: float) -> void:
 	var chest := _chest(); var axis: Vector3; var g := Vector3(0, -9.81, 0) if not _hang or _torn else (chest - _eye).normalized() * 25.0
 	if _on != "" or not _been:
 		var i := 1 if _on == "mast" else 0; var to := _mouth_at(i) if _on != "" else gate.global_transform * (RAIL - gate.position); axis = (rings[i].global_basis * RING).normalized() if _on != "" else cage.global_basis.x
-		var pull := chest - _eye; var L := pull.length(); _eye_v += (g + pull / L * (1.6 if L < STRAP * .97 else 90.0)) * dt; _eye_v *= exp(-dt * 3.2); _eye += _eye_v * dt; _mouth = _mouth.lerp(to, 1.0 - exp(-dt * 30.0)) if _mouth.distance_to(to) < .6 else to
+		var pull := chest - _eye; var L := pull.length(); _eye_v += (g + pull / L * (1.6 if L < STRAP * .97 else 90.0)) * dt; _eye_v *= exp(-dt * 3.2); _eye += _eye_v * dt; _mouth = _mouth.lerp(to, 1.0 - exp(-dt * 10.0)) if _mouth.distance_to(to) < .6 else to
 		var d := (_eye - _mouth).normalized(); _eye = _mouth + d * HOOK; _eye_v -= d * _eye_v.dot(d)
 	else:
 		axis = body.face.z; var to := chest + body.face * Vector3(.03, -.54, -.15); _eye_v += ((to - _eye) * 90.0 - _eye_v * 9.0) * dt; _eye += _eye_v * dt; _mouth += Vector3(0, -9.81, 0) * dt * .35 - _eye_v * dt * .4; _mouth = _eye + (_mouth - _eye).normalized() * HOOK
@@ -837,7 +840,7 @@ func _make_stays() -> void:
 	for k in 3:
 		for lev in 4:
 			var far: Vector3 = BACK[k] * (108.0 if lev < 2 else 196.0); var leg: Vector3 = legs[k]
-			for i in n + 1: for s in 2: st.set_color(Color(leg.x * .5 + .5, leg.z * .5 + .5, 0)); st.set_normal(Vector3.UP); st.set_uv(Vector2(s, i / float(n))); st.set_uv2(Vector2(lev, 1.0 if k == 0 else 0.0)); st.add_vertex(far)
+			for i in n + 1: for s in 2: st.set_color(Color(leg.x * .5 + .5, leg.z * .5 + .5, 0)); st.set_normal(Vector3.UP); st.set_uv(Vector2(s, i / float(n))); st.set_uv2(Vector2(lev, [1.0, -1.0, 0.0][k]));          # the one that goes past the bars is made fast below them: you never climb through it st.add_vertex(far)
 			for i in n: for q in [0, 1, 2, 1, 3, 2]: st.add_index(base + i * 2 + q)
 			base += (n + 1) * 2
 	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = stays; o.custom_aabb = AABB(Vector3(-400, -400, -400), Vector3(800, 800, 800)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)

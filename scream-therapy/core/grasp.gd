@@ -19,6 +19,7 @@ static func hold(kind: String, left: bool) -> Transform3D:
 		"bulb": return Transform3D(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), BULB + Vector3(-s * .100, 0, 0))                       # by the glass, the cap past your little finger
 		"hook": return Transform3D(Basis(Vector3(0, 0, s), Vector3(-s, 0, 0), Vector3(0, -1, 0)), BAR + Vector3(-s * .036, 0, 0))                        # by the eye, the mouth past your thumb
 		"clapper": return _lay(Basis(Vector3(0, s, 0), Vector3(-s, 0, 0), Vector3(0, 0, 1)), "clapper", Vector3(0, -.050, 0))                           # like a hammer: the boards past your thumb, and they open the way you swing
+		"lead": return _lay(Basis(Vector3(0, s, 0), Vector3(s, 0, 0), Vector3(0, 0, -1)), "lead", Vector3(0, -.004, 0))                                       # in your fist, the line past your thumb
 		"torch": return _lay(Basis(Vector3(0, -s, 0), Vector3(0, 0, 1), Vector3(-s, 0, 0)), "torch", Vector3(0, 0, .032))                                 # the light past your thumb, the switch on top
 		"syringe": return _lay(Basis(Vector3(0, -s, 0), Vector3(0, 0, 1), Vector3(-s, 0, 0)), "syringe", Vector3(0, 0, .118))                             # the needle past your thumb
 		"candle": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "candle", Vector3(0, .075, 0))                              # upright in your fist, the flame past your thumb
@@ -70,7 +71,7 @@ const FLAT := Vector3(.0235, .0105, .084)
 static func middle(high: float, wide: float) -> Vector3: return Vector3(0, -.018 - high, -.095 + wide)
 
 ## The sticks there are: [half as high, half as wide, corner].
-const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007], "syringe": [.0078, .0078, .0078], "candle": [.0122, .0122, .0122], "post": [.0460, .0460, .0460], "knob": [.0092, .0092, .0092], "peg": [.0142, .0142, .0142]}
+const STICKS := {"lead": [.0145, .0145, .0145], "clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007], "syringe": [.0078, .0078, .0078], "candle": [.0122, .0122, .0122], "post": [.0460, .0460, .0460], "knob": [.0092, .0092, .0092], "peg": [.0142, .0142, .0142]}
 static func fingers(kind: String) -> PackedVector3Array:
 	if kind == "remote": return round_box(kind, FLAT, [Vector3(-.024, -.014, -.028), Vector3(-.0582, -.0178, -.0387), Vector3(-.0564, -.0419, -.0626), Vector3(-.0511, -.0549, -.0859)])
 	if kind == "remote_down": return round_box(kind, FLAT, [Vector3(-.024, -.014, -.028), Vector3(-.0583, -.0185, -.0381), Vector3(-.0561, -.0436, -.0609), Vector3(-.0494, -.0507, -.0856)])          # the thumb on a button

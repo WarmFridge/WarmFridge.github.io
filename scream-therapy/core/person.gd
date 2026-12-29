@@ -9,6 +9,7 @@ const FINE := {"index": [.816, .738, .261], "middle": [.916, .788, .261], "ring"
 const FINE_THUMB: Array[Vector2] = [Vector2(.249, .214), Vector2(.279, .239), Vector2(.327, .275)]
 const KEY_THUMB: Array[Vector2] = [Vector2(.10, .10), Vector2(.05, .16), Vector2(0, .05)]
 
+var off := {}                            # and which way: from where the hand was sent to where it is
 var short := {}                          # how far each hand is from where it was told to be, because the arm is not long enough
 var lean := 0.0                          # radians, bending at the waist
 var twist := 0.0
@@ -288,13 +289,13 @@ func _cost(sx: float, s: Vector3, w: Vector3, dir: Vector3, bend: Vector3, up: f
 
 func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float, pinch: float, key: float, fine: float, dt := 0.0) -> void:
 	var push := _clear(w, sx); if _elbow.has(k) and dt < .2: push = (_push[k] as Vector3).move_toward(push, 2.2 * dt)      # one that was sent right through is not thrown out at the other side
-	_push[k] = push; w.origin += push; var cl := _child(chest, "chest", "clav" + k, chest.basis)
+	_push[k] = push; var sent := w.origin; w.origin += push; var cl := _child(chest, "chest", "clav" + k, chest.basis)
 	var reach: Vector3 = (w.origin - cl * (_rest["arm" + k] - _rest["clav" + k]))
 	cl.basis = Basis(Vector3.BACK, clampf(reach.y * .45 + .05, -.10, .34) * sx) * Basis(Vector3.UP, clampf(-reach.z * .6, -.38, .2) * sx) * cl.basis
 	var s: Vector3 = cl * (_rest["arm" + k] - _rest["clav" + k])
 	var a: float = _rest["arm" + k].distance_to(_rest["fore" + k]); var b: float = _rest["fore" + k].distance_to(_rest["hand" + k])
 	var v: Vector3 = w.origin - s; var l := clampf(v.length(), .12, (a + b) * .995); var dir := v.normalized()
-	var wr: Vector3 = s + dir * l; short[k] = v.length() - l
+	var wr: Vector3 = s + dir * l; short[k] = v.length() - l; off[k] = wr - sent
 	var ca := (a * a + l * l - b * b) / (2 * a * l); var sa := sqrt(maxf(1 - ca * ca, 0))
 	# The elbow can be anywhere on a circle round the line from shoulder to wrist. It looks for the best place near where it is, and goes there.
 	var h := w.basis.orthonormalized(); var was: Vector3 = _elbow.get(k, Vector3.ZERO); var over: float = across[k]; var bend: Vector3

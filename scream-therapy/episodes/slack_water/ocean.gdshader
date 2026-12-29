@@ -24,8 +24,8 @@ void fragment() {
 	vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); float glassy = texture(sea, g * 0.0031).a; n = normalize(mix(n, vec3(0, 1, 0), 0.55 * smoothstep(0.4, 0.65, glassy) * max(1.0 - rough * 0.5, 0.0)));
 
 	// what the surface mirrors
-	vec3 r = reflect(d, n); r.y = abs(r.y) + 0.004; r = normalize(r); vec3 mirror = sky_color(r, 0.22);
-	if (r.z < 0.0) { float t = (wave_z - wp.z) / r.z; if (t > 0.0) { float up = clamp(r.y * t / max(wave_h, 1.0), 0.0, 1.0); mirror = mix(mirror, mix(FOOT, vec3(0.034, 0.290, 0.260), pow(up, 1.3)), smoothstep(-6.0, 10.0, wave_h * 0.9 - r.y * t) * clamp(wave_h * 0.10, 0.0, 1.0)); } }
+	vec3 r = reflect(d, n); r.y = sqrt(r.y * r.y + 0.0007) + 0.002; r = normalize(r); vec3 mirror = sky_color(r, 0.22);
+	if (r.z < 0.0) { float t = (wave_z - wp.z) / r.z; if (t > 0.0) { float up = clamp(r.y * t / max(wave_h, 1.0), 0.0, 1.0); mirror = mix(mirror, mix(FOOT, vec3(0.034, 0.290, 0.260), pow(max(up, 0.34), 1.3)), smoothstep(-6.0, 10.0, wave_h * 0.9 - r.y * t) * clamp(wave_h * 0.10, 0.0, 1.0)); } }
 	float seam = smoothstep(34.0, 0.0, wp.z - wave_z - 48.0) * clamp(wave_h / 25.0, 0.0, 1.0) * smoothstep(900.0, 520.0, abs(wp.x));
 	float f = 0.02 + 0.98 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
 

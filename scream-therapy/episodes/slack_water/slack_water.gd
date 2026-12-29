@@ -8,7 +8,7 @@ const EYE := Vector3(0, 1.10, .55)
 const START := 38.0                      # how far back over the shelf you begin
 const REEL := Vector3(.60, .50, -.16)
 const REST := Vector3(.655, .462, .14)   # the lead, lying on the gunwale
-const EDGE := Vector3(.80, .43, -.10)    # where the line goes over
+const EDGE := Vector3(.738, .481, -.10)    # where the line goes over
 const HANG := -231.0                     # where the rope stops
 const SCREW := -118.8                    # where it stops the first time
 const BIG := 3.0                         # the squid
@@ -67,6 +67,7 @@ var torch: Node3D
 var light: Node3D                        # the same one, while it still lies in the boat
 var _fell := -1.0                        # how long ago the sea knocked it off the bench
 const BENCH := Transform3D(Vector3(.342, .226, -.912), Vector3(.0, .971, .240), Vector3(.940, -.082, .331), Vector3(.085, .3175, -.445))
+static var RADIO_AT := Transform3D(Basis.from_euler(Vector3(-.12, .22, 0)), Vector3(-.12, .292, -.40))
 const BOARDS := Vector3(.215, -.004, -.30)
 var spot: SpotLight3D
 var spill: OmniLight3D
@@ -283,23 +284,28 @@ func _under() -> void:
 	_wander = Vector3(1.0, -1.15, .8)
 	await wait(2.4)
 	tween(4.0, func(v): _wander = v, _wander, Vector3(0, -.05, 0)); tween(4.0, func(v): body.kick = v, 2.2, 1.0)
-	await wait(3.6); p.pulse = 104.0
+	await wait(1.4)
+	# It drops out of the boat, and comes down to you turning over.
+	radio.global_position = capsized.global_position + Vector3(0, -.10, .2); radio.visible = true; _radio_v = 0.0
+	var out_of := radio.global_position; tween(3.6, func(k): radio.global_position = out_of.lerp(p.eye() + Vector3(.30, 1.15, -.62), k) + Vector3(sin(k * 7.0), 0, cos(k * 6.0) - 1.0) * .16 * (1.0 - k); radio.rotate_object_local(Vector3(.3, .2, 1).normalized(), .035 * (1.0 - .7 * k)), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	await wait(2.2); p.pulse = 104.0
 	Snd.play("bubbles1", null, -7.0, "Body")
 	await wait(1.4)
 	# His voice comes down past you.
-	radio.visible = true; radio.global_position = p.eye() + Vector3(.30, 1.15, -.62); _radio_v = .34
+	_radio_v = .34
 	var v := Snd.play("w14", radio, 6.0, "World", .8)
 	await wait(3.8)
 	tween(6.0, func(k): _radio_v = k, .34, 1.9)
 	await wait(5.2)
 	Snd.fade(v, -26.0, 3.0)
-	await wait(1.6)
-	# And then the anchor.
-	_roped = 1; anchor.visible = true; rope_mesh.visible = true; _anchor_y = p.eye().y + 2.4
+	# And then the anchor: out of the bow, up there, and past you.
+	var early := clampf((-.25 - p.eye().y - 2.4) / 4.6, 0.0, 1.5)
+	await wait(1.6 - early); _roped = 1; _anchor_y = p.eye().y + 2.4 + 4.6 * early; anchor.visible = true; rope_mesh.visible = true
+	await wait(early)
 	var r := Snd.play("rope_loop", p.eye() + Vector3(.35, -.2, -.6), 2.0, "World", .8); Snd.play("groan1", Vector3(1, 0, -3), -6.0, "World", 3.0, 1.3)
 	await wait(3.1)
 	Snd.stop(r)
-	_roped = 2; loops.visible = true
+	_roped = 2; _rope_was = _rope_is.duplicate(); _anchor_was = anchor.global_position; tween(.38, func(k): _caught = k); loops.visible = true
 	Snd.play("yank", body.ankle, 6.0, "World", .8)
 	for h in p.hands: h.buzz(1.0, .25)
 
@@ -471,12 +477,12 @@ func _inside() -> void:
 	await wait(.8)
 	await _call("w16")
 	await wait(1.7)
-	await _call("w17")
+	Snd.fade(l, -9.0, .6); await _call("w17", 13.0); Snd.fade(l, -2.0, 1.2)
 	# It is going up for air.
 	var up := Snd.play("whale_rise", null, 2.0, "Body", 1.0, .8); up.gain = -24.0; Snd.fade(up, 0.0, 2.5); tween(6.0, func(v): _tilted = v); tween(3.0, func(v): _slosh = v, _slosh, 1.0); tween(5.0, func(v): _heave = v)
 	_rumble(); p.pulse = 130.0
 	await wait(1.1)
-	await _call("w18")
+	await _call("w18", 10.0)
 	_in_gut = false
 	Snd.play("breach", null, 5.0, "Body"); Snd.play("radio_die", radio, 4.0, "World", .8); Snd.fade(l, -60.0, .3, true); Snd.fade(g, -60.0, .3, true)
 	for h in p.hands: h.buzz(1.0, 1.0)
@@ -529,7 +535,7 @@ var _up := [0.0, 0.0]
 const SEA := -8.5                        # how loud the water is on a quiet day: under his voice, not over it
 func say(id: String) -> void:
 	if top.visible and not _wave_on:         # and it steps back a little further whenever he speaks
-		Snd.play(id, radio, 3.0, "Radio", 1.0); tween(.35, _duck, _ducked, -3.0); await wait(Snd.length(id) + .05); tween(.9, _duck, _ducked, 0.0)
+		Snd.play(id, radio, 7.0 if not _has.has("radio") else 1.0, "Radio", 1.0); tween(.35, _duck, _ducked, -3.0); await wait(Snd.length(id) + .05); tween(.9, _duck, _ducked, 0.0)
 	else: Snd.play(id, radio, 3.0, "World", 1.0); await wait(Snd.length(id) + .05)
 var _ducked := 0.0
 func _duck(db: float) -> void: _ducked = db; Snd.duck(db)
@@ -595,8 +601,8 @@ func _face_you(far: float) -> void:
 func _open_maw() -> void:
 	_maw_at = p.eye(); maw.visible = true; _rise = 0.0; _shut = 0.0; whales[0].visible = true
 
-func _call(id: String) -> void:
-	var v := Snd.play(id, radio, 7.0, "World", 1.0); var end := Snd.length(id) + .05; var t := 0.0
+func _call(id: String, loud := 7.0) -> void:
+	var v := Snd.play(id, radio, loud, "World", 1.0); var end := Snd.length(id) + .05; var t := 0.0
 	while t < end: _lamp = .42 + .30 * absf(sin(t * 9.0) * sin(t * 23.0 + 1.0)); await get_tree().process_frame; t += get_process_delta_time()
 	_lamp = .40; if v == null: return
 
@@ -630,7 +636,60 @@ func _haptic_clicks() -> void:
 		for h in p.hands: h.buzz(.35 + .3 * t / 2.2, .02)
 		await wait(gap); t += gap; gap = maxf(gap * .90, .03)
 
+## What lies on the bench in front of you: his radio, and the torch. Take either in either hand, hold it to your ear if you like; let go and it goes back.
+var _has := {}
+func _on_bench(dt: float) -> void:
+	for q: Array in [[radio, "radio", RADIO_AT, Vector3(0, .07, -.016)], [light, "torch", BENCH, Vector3(0, 0, .03)]]:
+		var n: Node3D = q[0]; var k: String = q[1]
+		if _has.has(k):
+			var h: Hand = _has[k]
+			if h.seen and h.holding() and _going == 0.0: Grasp.settle(n, h.carry() * Grasp.hold(k, h.left), dt); continue
+			_has.erase(k); h.clasp = PackedVector3Array(); Snd.play("tug0", n, -16.0, "World", .5, 1.3)
+		n.transform = n.transform.orthonormalized().interpolate_with(q[2], 1.0 - exp(-dt * 9.0))
+		if _lift > 0.0: continue
+		for h in p.hands:
+			if h.seen and h.holding() and h != _hold and not h in _has.values() and h.palm().distance_to(n.global_transform * (q[3] as Vector3)) < .12: _has[k] = h; Grasp.taken(n, h, k); h.buzz(.4, .05); Snd.play("tug0", n, -14.0, "World", .5, 1.5); break
+
+# ---- the boat is solid, and so are you
+var _solid := Solid.new()
+var _to_boat := Transform3D.IDENTITY
+var _over_side := {}                     # which hand hangs outside the rim
+var _bones: Array = []                   # your thighs and shins in the boat's own space: from, to, how thick
+func _firm() -> void:
+	_solid.block(Vector3(-.62, .10, -.585), Vector3(.62, .293, -.315)); _solid.block(Vector3(-.62, .10, .485), Vector3(.62, .298, .755)); _solid.block(REEL - Vector3(.066, .085, .070), REEL + Vector3(.066, .070, .070))
+	for h in p.hands: h.walls = _in_boat.bind(h)
+func _feel_boat() -> void:
+	_to_boat = boat.global_transform.affine_inverse(); _bones.clear()
+	for i in 2: var t := _to_boat * body.global_transform * body._thigh[i].transform; var s := _to_boat * body.global_transform * body._shin[i].transform; _bones.append([t.origin, t * Vector3(0, 0, -.425), .080, .066]); _bones.append([s.origin, s * Vector3(0, -.40, 0), .066, .052])
+	for h in p.hands:
+		var c := _to_boat * h.real[0]; var u := (1.75 - c.z) / 3.7
+		if u < 0.0 or u > 1.0 or c.y > _rim(u) + .02: _over_side[h] = absf(c.x) > _wide(u) - .01
+func _rim(u: float) -> float: return .40 + .24 * pow(u, 2.5) + .07 * pow(1.0 - u, 3.0)
+func _wide(u: float) -> float: var a := clampf((.42 - u) / .42, 0.0, 1.0); var b := clampf((u - .42) / .58, 0.0, 1.0); return .70 * (1.0 - .28 * a * a) * (1.0 - pow(b, 2.6)) + .012
+func _in_boat(q: Vector3, near: float, h: Hand) -> Vector3:
+	if not top.visible or _going > 0.0: return Vector3.ZERO
+	var was := _to_boat * q; var b := was
+	if b.y > .66 + near: return Vector3.ZERO
+	var u := (1.75 - b.z) / 3.7
+	if u > .02 and u < .98:
+		var rim := _rim(u); var wide := _wide(u); var x := absf(b.x); var up := rim + .0265 + near - b.y
+		if up > 0.0:
+			var over := 0.0
+			if _over_side.get(h, false): over = maxf(wide + .030 + near - x, 0.0)
+			else:
+				var bot := -.16 + .50 * pow(clampf((u - .78) / .22, 0.0, 1.0), 2.0); var c := clampf(1.0 - (b.y - bot) / (rim - bot), 0.0, 1.0); var side := wide - .042 if b.y > rim - .045 else wide * pow(maxf(1.0 - c * c, 0.0), .40) - .030; over = minf(side - near - x, 0.0)
+				b.y = maxf(b.y, maxf(-.042, bot + .02) + near)
+			if over != 0.0:
+				if up < absf(over): b.y += up
+				else: b.x += signf(b.x) * over
+	b += _solid.out(b, near)
+	for o: Array in [[Vector3(-.40, .3185, 1.44), Vector3(-.312, .3125, -1.12), .0205, .0205], [Vector3(.37, .3185, 1.44), Vector3(.2886, .3125, -1.12), .0205, .0205]] + _bones:
+		var a: Vector3 = o[0]; var ab: Vector3 = (o[1] as Vector3) - a; var t := clampf((b - a).dot(ab) / ab.length_squared(), 0.0, 1.0); var d := b - a - ab * t; var l := d.length(); var r := lerpf(o[2], o[3], t) + near
+		if l < r: b += d * ((r - l) / maxf(l, .001)) if l > .004 else Vector3(0, r, 0)
+	return boat.global_basis * (b - was)
+
 func _drop() -> void:
+	if _hold != null: _hold.clasp = PackedVector3Array()
 	_mode = 2; _hold = null; Snd.play("plop", Vector3(.82, 0, -.05), 2.0); _paying = true
 	var l := Snd.play("line_loop", reel, -5.0); _loops["line"] = l
 
@@ -638,7 +697,8 @@ func _go_under() -> void:
 	top.visible = false; low.visible = true; _wave_on = false; line_mesh.visible = false; body.boat = null; boat.visible = false
 	env.ambient_light_energy = 1.0; env.tonemap_exposure = 1.9
 	sun.light_color = Color(.66, .94, 1.0); sun.shadow_enabled = false
-	p.place(Vector3(0, -3.0, 0), Vector3.FORWARD, Vector3.UP); _mark(); radio.reparent(low); radio.visible = false
+	for h: Hand in _has.values(): h.clasp = PackedVector3Array()
+	_has.clear(); p.place(Vector3(0, -3.0, 0), Vector3.FORWARD, Vector3.UP); _mark(); radio.reparent(low); radio.visible = false
 	Snd.muffle(1500.0); _loops["under"] = Snd.play("under_loop", null, 0.0)
 
 func _bring_squid() -> void:
@@ -719,9 +779,10 @@ func _on_top(dt: float) -> void:
 	var lean := clampf((p.eye().x - boat.position.x) * .10, -.05, .05)
 	for _i in 4: var q := minf(dt, .2) * .25; _tilt_v += ((Vector2(sz * .9, -sx * .9 + lean) - _tilt) * 26.0 - _tilt_v * 2.6) * q; _tilt += _tilt_v * q; _bump_v += (-_bump * 150.0 - _bump_v * 9.0) * q; _bump += _bump_v * q
 	var place := Vector3(0, h + ride + _bump, 0); var flip := 0.0
+	var before := place
 	if _lift > 0.0:                                                                 # up the wall, and past the upright
 		if _along_0 < 0.0: _along_0 = _along
-		var w := _ridge(lerpf(_along_0, .93, _lift)); climb = lerpf(climb, w.z, minf(_lift * 6.0, 1.0)); place = Vector3(0, maxf(w.y, 0.0) + _bump + h * (1.0 - _lift), _wz + 1.7 + w.x) + Vector3(sin(_now * 61.0), sin(_now * 47.0), 0) * .012 * _rattle
+		var w := _ridge(lerpf(_along_0, .93, _lift)); climb = lerpf(climb, w.z, minf(_lift * 6.0, 1.0)); place = Vector3(0, maxf(w.y, 0.0) + _bump + h * (1.0 - _lift), _wz + 1.7 + w.x) + Vector3(sin(_now * 61.0), sin(_now * 47.0), 0) * .012 * _rattle; place = before.lerp(place, smoothstep(0.0, .14, _lift))
 	if _going > 0.0:                                                                # and off it, upside down
 		if _over_t == 0.0: _over_at = place; _over_w = climb
 		_over_t += dt; place = _over_at + Vector3(.6 * _over_t, .9 * _over_t - 5.2 * _over_t * _over_t, 10.5 * _over_t); climb = _over_w; flip = .75 * _over_t + .20 * sin(_over_t * 6.0); _over = clampf((_over_at.y - place.y) / maxf(_over_at.y - 1.9, 1.0), 0.0, 1.0); _tilt_v.y += dt * 2.2
@@ -732,7 +793,7 @@ func _on_top(dt: float) -> void:
 	_splash = maxf(_splash - dt * 1.7, 0.0)
 	if spray_mesh.visible: spray.set_shader_parameter("amount", clampf(_wet * .55 + _splash, 0.0, 1.0)); spray.set_shader_parameter("rush", Vector3(1.0, 5.0 + 6.0 * _splash, -15.0 + 9.0 * _splash))
 	if _wave_on: wave.set_shader_parameter("to_boat", boat.global_transform.affine_inverse())
-	_bilge_moves(dt)
+	_bilge_moves(dt); _feel_boat()
 	ocean.set_shader_parameter("rough", _rough); spray_mesh.global_position = Vector3.ZERO
 	sky.set_shader_parameter("gloom", _gloom); ocean.set_shader_parameter("gloom", _gloom * .8)
 	ocean.set_shader_parameter("drift", drift); ocean.set_shader_parameter("to_boat", boat.global_transform.affine_inverse() if _lift == 0.0 else Transform3D(Basis.IDENTITY, Vector3(0, 900, 0))); line_mesh.visible = _lift == 0.0
@@ -744,24 +805,25 @@ func _on_top(dt: float) -> void:
 		var b := birds[i]; var ph := i * 1.3; var t := _now * (.16 + .02 * i) + ph; var r := 17.0 + 4.0 * i; var at := Vector3(sin(t) * r + 4.0, 13.0 + i * 2.2 + sin(t * 2.0) * 1.5, -cos(t) * r - 16.0); var go := Vector3(cos(t), 0, sin(t))
 		if _scatter > 0.0: b.set_meta("gone", b.get_meta("gone", 0.0) + dt); var g: float = b.get_meta("gone"); at += Vector3(sin(i * 9.0) * 5.0, 1.6, 13.0) * g * minf(g, 1.0); go = go.lerp(Vector3(sin(i * 9.0) * .3, 0, 1), minf(g, 1.0)).normalized(); (b.material_override as ShaderMaterial).set_shader_parameter("hard", 1.0)
 		b.global_transform = Transform3D(Basis.looking_at(go, Vector3.UP) * Basis(Vector3.BACK, -.35 if _scatter == 0.0 else 0.0), at)
-	_line(dt)
+	_on_bench(dt); _line(dt)
 
 func _line(dt: float) -> void:
 	var less := lerpf(1.0, .328, clampf(_out / LINE, 0.0, 1.0)) if _mode >= 2 else 1.0; wound.scale = Vector3(1, less, less)      # every turn that goes over the side is a turn less on the reel
 	var r := boat.global_transform * (REEL + Vector3(.026 * sin(_out * 1.9), 0, .062 * less)); var home := boat.global_transform * REST
 	if _mode == 0:
-		lead.global_transform = boat.global_transform * Transform3D(Basis(Vector3.RIGHT, PI * .5), REST)
+		lead.global_transform = boat.global_transform * (boat.global_transform.affine_inverse() * lead.global_transform).orthonormalized().interpolate_with(Transform3D(Basis(Vector3.RIGHT, PI * .5), REST), 1.0 - exp(-dt * 9.0))          # put down again it goes back to its place, and not in one frame
 		for h in p.hands:
-			if h.seen and h.holding() and h.palm().distance_to(home) < .15: _mode = 1; _hold = h; h.buzz(.4, .05); Snd.play("tug0", home, -14.0, "World", .5, 1.8)
+			if h.seen and h.holding() and not h in _has.values() and h.palm().distance_to(home) < .20: _mode = 1; _hold = h; Grasp.taken(lead, h, "lead"); h.buzz(.4, .05); Snd.play("tug0", home, -14.0, "World", .5, 1.8)
 	if _mode == 1:
-		var at := _hold.palm() + _hold.palm_normal() * .035 if _hold.seen else lead.global_position; lead.global_transform = Transform3D(Basis.IDENTITY, at); var l := boat.global_transform.affine_inverse() * at
+		if _hold.seen: Grasp.settle(lead, _hold.carry() * Grasp.hold("lead", _hold.left), dt)
+		var l := boat.global_transform.affine_inverse() * lead.global_position
 		if not _hold.seen or not _hold.holding():
-			if l.x > .60 or l.x < -.60: _drop()
-			else: _mode = 0
+			if l.x > .56 or l.x < -.56: _drop()
+			else: _mode = 0; _hold.clasp = PackedVector3Array(); _hold = null
 		elif l.y < .02 and absf(l.x) > .6: _drop()
 	var a: PackedVector3Array = []; var e := boat.global_transform * EDGE
 	if _mode < 2:
-		var q := lead.global_position + Vector3(0, .03 if _mode == 1 else 0.0, 0)
+		var q := lead.global_transform * Vector3(0, .062, 0)
 		for i in 16: var t := i / 15.0; a.append(r.lerp(q, t) + Vector3(0, -.05 * sin(t * PI), 0))
 	else:
 		lead.visible = false
@@ -849,21 +911,28 @@ func _gut(dt: float) -> void:
 	var l := radio.global_transform * Vector3(0, .115, .05); radio_lamp.global_position = l; radio_lamp.light_energy = _lamp * .55
 	for m: ShaderMaterial in [gullet, slop]: m.set_shader_parameter("lamp", Vector4(l.x, l.y, l.z, _lamp * .55))
 	for m in _heaped: m.set_shader_parameter("lamp", Vector4(l.x, l.y, l.z, _lamp * .55))
+	var glow := Color(.21, .115, .080) * lerpf(.70, 1.0, clampf(_lamp * 2.0, 0.0, 1.0)); for h in p.hands: h.least(glow)      # wet walls all round you throw some of it back
 	(_radio_mat as StandardMaterial3D).emission_energy_multiplier = .12 + 3.2 * _lamp; if dt < 0.0: return
 
+var _caught := 1.0                       # how far it has pulled tight round your ankle
+var _rope_is: PackedVector3Array = []
+var _rope_was: PackedVector3Array = []
+var _anchor_was := Vector3.ZERO
 func _rope(dt: float) -> void:
 	if _roped == 0: return
 	var a: PackedVector3Array = []
 	if _roped == 1:                                     # paying out past you
-		_anchor_y -= dt * 4.6; var x := _mid() + Vector3(.34, 0, -.66); anchor.global_transform = Transform3D(Basis(Vector3.UP, _now * 1.1) * Basis(Vector3.BACK, .22 * sin(_now * 3.0)), Vector3(x.x, _anchor_y, x.z))
+		_anchor_y -= dt * 4.6; var x := _mid() + Vector3(.34, 0, -.66); var bow := capsized.global_transform * Vector3(0, .1, -1.5); var y1 := x.y + 1.6; var from_bow := func(q: Vector3) -> Vector3: return Vector3(q.x, q.y, q.z).lerp(Vector3(bow.x, q.y, bow.z), smoothstep(y1, maxf(-.2, y1 + .1), q.y))
+		anchor.global_transform = Transform3D(Basis(Vector3.UP, _now * 1.1) * Basis(Vector3.BACK, .22 * sin(_now * 3.0)), from_bow.call(Vector3(x.x, _anchor_y, x.z)))
 		var hi := minf(_anchor_y + 13.0, .1)
-		for i in 16: var t := i / 15.0; var q := Vector3(x.x, lerpf(hi, _anchor_y + .03, t), x.z); var loose := (1.0 - t) * .16; q += Vector3(sin(t * 9.0 + _now * 5.0), 0, cos(t * 7.0 + _now * 4.0)) * loose; q = q.lerp(Vector3(body.ankle.x, q.y, body.ankle.z), smoothstep(.25, 0.0, absf(q.y - body.ankle.y) / 4.0) * smoothstep(4.0, 11.0, x.y - _anchor_y)); a.append(q)
+		for i in 16: var t := i / 15.0; var q := Vector3(x.x, lerpf(hi, _anchor_y + .03, t), x.z); var loose := (1.0 - t) * .16; q += Vector3(sin(t * 9.0 + _now * 5.0), 0, cos(t * 7.0 + _now * 4.0)) * loose; q = q.lerp(Vector3(body.ankle.x, q.y, body.ankle.z), smoothstep(.25, 0.0, absf(q.y - body.ankle.y) / 4.0) * smoothstep(4.0, 11.0, x.y - _anchor_y)); a.append(from_bow.call(q))
 	else:
 		_anchor_y = lerpf(_anchor_y, p.eye().y - 12.5, 1.0 - exp(-dt * 6.0)); var k := body.ankle; var f := minf(_fall / 6.0, 1.0)
 		for i in 5: var t := (4 - i) / 4.0; a.append(k + Vector3(sin(_now * 1.4 + t * 4.0) * .22 * t + .10 * sin(t * PI), lerpf(-.55, 1.0, f) * t * 2.6 * (1.0 if f > .3 else .8), (.32 + cos(_now * 1.1 + t * 3.0) * .18) * t))
 		for i in range(5, 16): var t := (i - 4) / 11.0; a.append(k.lerp(Vector3(k.x + .3, _anchor_y, k.z - .4), t) + Vector3(sin(t * PI) * sin(_now * 9.0) * .03 * f, 0, 0))
-		anchor.global_transform = Transform3D(Basis(Vector3.UP, _now * .4), Vector3(k.x + .3, _anchor_y, k.z - .4)); var up := (body.global_transform * Vector3.ZERO); loops.global_position = k; up = Vector3.UP
-	rope.set_shader_parameter("pts", a)
+		anchor.global_transform = Transform3D(Basis(Vector3.UP, _now * .4), Vector3(k.x + .3, _anchor_y, k.z - .4).lerp(Vector3(_anchor_was.x, _anchor_y, _anchor_was.z), 1.0 - _caught)); loops.global_position = k; loops.scale = Vector3.ONE * lerpf(2.6, 1.0, _caught)
+		if _caught < 1.0 and _rope_was.size() == a.size(): for i in a.size(): a[i] = _rope_was[i].lerp(a[i], _caught)
+	_rope_is = a; rope.set_shader_parameter("pts", a)
 
 func _torch(dt: float) -> void:
 	if _held == 0: return
@@ -922,12 +991,16 @@ func _above() -> void:
 		for k in ns: var a := i * (ns + 1) + k; for q in [a, a + 1, a + ns + 1, a + 1, a + ns + 2, a + ns + 1]: st.add_index(q)
 	wave_mesh = MeshInstance3D.new(); wave_mesh.mesh = st.commit(); wave_mesh.material_override = wave; wave_mesh.custom_aabb = AABB(Vector3(-1000, -5, -1000), Vector3(2000, 60, 2000)); wave_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; wave_mesh.visible = false; top.add_child(wave_mesh)
 	boat = Node3D.new(); add_child(boat); _make_boat(boat); body.boat = boat; _make_bilge()
-	radio.reparent(boat, false); radio.position = Vector3(-.12, .292, -.40); radio.rotation = Vector3(-.12, .22, 0)
+	radio.reparent(boat, false); radio.transform = RADIO_AT; _firm()
 	for a in [Vector3(-13, 0, -58), Vector3(24, 0, -150), Vector3(-34, 0, -300)]: buoys.append(_make_buoy(a))
 	for i in 5: birds.append(_make_bird(i))
 	spray = _shader("specks"); spray.set_shader_parameter("size", .034); spray.set_shader_parameter("box", 5.0); spray.set_shader_parameter("air", 1.0); spray.set_shader_parameter("amount", 0.0); spray.set_shader_parameter("rush", Vector3(1.0, 5.0, -15.0)); spray_mesh = _specks(spray, 1100, top); spray_mesh.visible = false
 	line = _shader("rope", "rope", false); line.set_shader_parameter("radius", .0015); line.set_shader_parameter("tint", Vector3(1.6, 1.7, 1.6)); line_mesh = _rope_mesh(line, 5); lead = Node3D.new(); add_child(lead)
-	var c := CylinderMesh.new(); c.top_radius = .006; c.bottom_radius = .015; c.height = .075; c.radial_segments = 14; Build.mesh(lead, c, Vector3.ZERO, Mat.plain(Color(.20, .21, .22), .5, .7)); var e := TorusMesh.new(); e.inner_radius = .004; e.outer_radius = .008; Build.mesh(lead, e, Vector3(0, .043, 0), Mat.plain(Color(.4, .38, .30), .4, .8)).rotation.x = PI * .5
+	# the weight: poured lead, dull and pale where it has rubbed on the rim, with a wire eye at the top
+	var pb := Mat.plain(Color(.40, .41, .43), .52, .35); var was := Vector2(.0, -.0475); var st2 := SurfaceTool.new(); st2.begin(Mesh.PRIMITIVE_TRIANGLES); var ring: Array[Vector2] = [was, Vector2(.0085, -.0470), Vector2(.0128, -.0440), Vector2(.0145, -.0380), Vector2(.0146, -.0240), Vector2(.0140, -.0040), Vector2(.0122, .0160), Vector2(.0096, .0330), Vector2(.0066, .0440), Vector2(.0036, .0475), Vector2(.0, .0480)]
+	for i in ring.size(): for k in 21: var a := k * TAU / 20.0; st2.set_smooth_group(0); st2.set_uv(Vector2(k / 20.0, i / 10.0)); st2.add_vertex(Vector3(cos(a) * ring[i].x, ring[i].y, sin(a) * ring[i].x))
+	for i in ring.size() - 1: for k in 20: var a := i * 21 + k; for q: int in [a, a + 1, a + 21, a + 1, a + 22, a + 21]: st2.add_index(q)
+	st2.generate_normals(); Build.mesh(lead, st2.commit(), Vector3.ZERO, pb); var e := TorusMesh.new(); e.inner_radius = .0040; e.outer_radius = .0066; e.rings = 18; e.ring_segments = 8; Build.mesh(lead, e, Vector3(0, .0525, 0), Mat.plain(Color(.55, .52, .42), .35, .6)).rotation.x = PI * .5; lead.global_transform = boat.global_transform * Transform3D(Basis(Vector3.RIGHT, PI * .5), REST)
 
 func _rope_mesh(m: ShaderMaterial, sides: int) -> MeshInstance3D:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 90
@@ -944,7 +1017,7 @@ func _make_boat(to: Node3D) -> void:
 	gear.get_node("torch").free(); light = Build.model(to, "torch", Mat.baked("torch")); light.transform = BENCH      # you will want it later
 
 func _make_radio() -> Node3D:
-	var n := Node3D.new(); add_child(n); var m := Mat.baked("radio", 1.0).duplicate() as StandardMaterial3D; _radio_mat = m; m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = .35; var k := Mat.plain(Color(.032, .034, .036), .6)
+	var n := Node3D.new(); add_child(n); var m := Mat.baked("radio", 1.0).duplicate() as StandardMaterial3D; _radio_mat = m; m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = .35; var k := Mat.plain(Color(.080, .084, .088), .55)
 	Build.box(n, Vector3(0, .07, -.0165), Vector3(.068, .140, .032), k); Build.panel(n, Vector3(0, .07, .0002), Vector2(.066, .138), Vector3.BACK, Vector3.UP, m); Build.tube(n, Vector3(.022, .14, -.016), Vector3(.022, .255, -.016), .0065, k, 10); Build.tube(n, Vector3(-.018, .14, -.016), Vector3(-.018, .155, -.016), .009, k, 12); Build.tube(n, Vector3(.0, .14, -.016), Vector3(.0, .150, -.016), .007, k, 12)
 	return n
 

@@ -14,6 +14,7 @@ uniform float see_through : hint_range(0, 1) = 1.0;
 uniform vec4 bars[6];                   // lights above: x, y, z, strength
 uniform vec4 blobs[6];                  // people leaning over: xyz, radius
 uniform float ambient = 0.05;
+uniform vec3 least = vec3(0.0);         // so that no fold of it is quite black while a lamp is on
 varying vec3 lp;
 varying float lift;
 
@@ -70,7 +71,7 @@ void fragment() {
 	float th = texture(weave, lp.xz * 38.0).r;
 	float fold = n2(lp.xz * vec2(16.0, 6.0));
 	ALBEDO = col * (0.80 + 0.28 * th) * (0.40 + 0.22 * fold);
-	ROUGHNESS = 0.95;
+	ROUGHNESS = 0.95; EMISSION = ALBEDO * least * 5.0;
 	if (see_through > 0.001) {
 		// Follow your line of sight through the cloth to the lights and people beyond.
 		vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -93,7 +94,7 @@ void fragment() {
 		}
 		vec3 thr = vec3(1.0, 0.93, 0.78) * (glow * 0.55 + soft * 0.20 + ambient) * shade;
 		thr *= (0.66 + 0.55 * th) * (0.60 + 0.65 * fold) * col * 2.3;
-		EMISSION = thr * see_through;
+		EMISSION += thr * see_through;
 		ALBEDO *= 1.0 - 0.7 * see_through;
 	}
 }
