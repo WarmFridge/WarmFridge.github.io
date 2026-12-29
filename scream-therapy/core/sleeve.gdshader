@@ -18,10 +18,10 @@ float at_angle(int i) { return i < 4 ? angles_a[i] : angles_b[i - 4]; }
 const float ROW = 0.0061; const float SET_IN = 0.125;
 uniform float loose = 0.42;                                                     // how much of its own fullness the cloth keeps: below that you see the arm in it, two straight bones and an elbow
 // x is along the straightened arm. Shoulder, the swell of the upper arm, the elbow, the thick end of the forearm, the wrist.
-float limb(float x) { return x < 0.277 ? mix(0.0560, 0.0425, smoothstep(0.02, 0.20, x)) + 0.0025 * exp(-pow((x - 0.135) / 0.05, 2.0)) : mix(0.0425, 0.0285, smoothstep(0.32, 0.47, x)) + 0.0030 * exp(-pow((x - 0.335) / 0.035, 2.0)); }
+float limb(float x) { return x < 0.277 ? mix(0.0560, 0.0425, smoothstep(0.02, 0.20, x)) + 0.0025 * exp(-pow(abs((x - 0.135) / 0.05), 2.0)) : mix(0.0425, 0.0285, smoothstep(0.32, 0.47, x)) + 0.0030 * exp(-pow(abs((x - 0.335) / 0.035), 2.0)); }
 vec3 on_the_arm(vec3 p, float far) {
 	float r = length(p.yz), want = limb(p.x); want = want + (r - want) * loose; float k = mix(1.0, want / max(r, 0.001), smoothstep(0.03, 0.13, far) * (1.0 - smoothstep(0.425, 0.450, far))); p.yz *= k;
-	float tip = exp(-pow((p.x - 0.280) / 0.022, 2.0)) * smoothstep(0.35, 1.5, bend) * smoothstep(0.3, 1.0, p.y / max(length(p.yz), 0.001)); p.y += 0.013 * tip; return p;      // the point of the elbow
+	float tip = exp(-pow(abs((p.x - 0.280) / 0.022), 2.0)) * smoothstep(0.35, 1.5, bend) * smoothstep(0.3, 1.0, p.y / max(length(p.yz), 0.001)); p.y += 0.013 * tip; return p;      // the point of the elbow
 }
 // The cloth over the upper arm, where it hangs by itself.
 vec4 hangs(int x, int y, int i, float f, mat4 m, out vec3 n) {

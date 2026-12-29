@@ -18,7 +18,7 @@ vec3 blades(vec2 p, float w, float tall, float seed, float soft) {
 	vec3 o = vec3(0.0);
 	for (int k = -2; k <= 2; k++) {
 		float i = floor(p.x / w) + float(k), r = h1(i + seed), r2 = h1(i * 1.7 + seed + 3.0), high = tall * (0.55 + 0.6 * r2), y = (p.y + 0.9) / (high + 0.9); if (y > 1.0) continue;
-		float go = (hum * 0.10 * exp(-pow((i * w - 1.6 + 3.2 * fract(TIME * 0.11 + seed * 0.1)) / 0.22, 2.0)) + 0.02 * sin(TIME * 1.1 + i * 0.7 + seed)) * tall, x = (i + r) * w + ((r - 0.5) * 0.55 * high + go) * y * y, wide = w * (0.16 + 0.12 * r2) * (1.0 - y * y * 0.9), a = smoothstep(wide + soft, wide - soft, abs(p.x - x));
+		float go = (hum * 0.10 * exp(-pow(abs((i * w - 1.6 + 3.2 * fract(TIME * 0.11 + seed * 0.1)) / 0.22), 2.0)) + 0.02 * sin(TIME * 1.1 + i * 0.7 + seed)) * tall, x = (i + r) * w + ((r - 0.5) * 0.55 * high + go) * y * y, wide = w * (0.16 + 0.12 * r2) * (1.0 - y * y * 0.9), a = smoothstep(wide + soft, wide - soft, abs(p.x - x));
 		if (a > o.x) o = vec3(a, y, (p.x - x) / wide * 0.5 + r2);
 	}
 	return o;
@@ -40,7 +40,7 @@ void fragment() {
 	// the sky, the moon in it, and water as far as the trees
 	float n = texture(cloud, d.xy * 0.55 + vec2(TIME * 0.002, 0.0)).r; vec3 md = normalize(vec3(-0.27, 0.36, 1.0)); float mo = acos(clamp(dot(d, md), -1.0, 1.0)); vec3 moon = vec3(0.62, 0.70, 0.80) * smoothstep(0.034, 0.030, mo) * (0.7 + 0.5 * texture(cloud, d.xy * 7.0).r) + vec3(0.10, 0.13, 0.18) * exp(-mo * 6.0) * (0.4 + n);
 	c = vec3(0.012, 0.020, 0.034) + vec3(0.020, 0.028, 0.040) * n + moon;
-	if (d.y < 0.0) { float t = (-1.5 - q.y) / min(d.y, -1e-3); vec2 p = (q + d * t).xz; float r = texture(cloud, p * vec2(0.5, 0.14) + TIME * 0.01).r; c = vec3(0.008, 0.013, 0.021) + vec3(0.15, 0.18, 0.22) * smoothstep(0.55, 0.85, r) * exp(-pow((p.x / max(p.y, 0.1) + 0.27) * 9.0, 2.0)); }
+	if (d.y < 0.0) { float t = (-1.5 - q.y) / min(d.y, -1e-3); vec2 p = (q + d * t).xz; float r = texture(cloud, p * vec2(0.5, 0.14) + TIME * 0.01).r; c = vec3(0.008, 0.013, 0.021) + vec3(0.15, 0.18, 0.22) * smoothstep(0.55, 0.85, r) * exp(-pow(abs((p.x / max(p.y, 0.1) + 0.27) * 9.0), 2.0)); }
 	{ float t = (15.0 - q.z) / max(d.z, 0.02); vec2 p = (q + d * t).xy; float a = 0.0; for (int i = 0; i < 9; i++) { float k = float(i), x = -9.0 + 2.2 * k + 1.3 * h1(k), w = 0.13 + 0.12 * h1(k + 5.0) + 0.45 * exp(-(p.y + 1.5) * 1.6); a = max(a, smoothstep(w + 0.03, w - 0.03, abs(p.x - x + 0.05 * sin(p.y)))); } a = max(a, smoothstep(0.50, 0.62, texture(cloud, p * vec2(0.055, 0.075) + 0.2).r + 0.18 * (p.y - 3.2))) * step(-1.5, p.y); c = mix(c, vec3(0.006, 0.009, 0.013), a); }
 	for (int i = 0; i < 3; i++) {
 		float k = float(i), z = 2.4 - 0.85 * k, t = (z - q.z) / max(d.z, 0.05); vec2 p = (q + d * t).xy; vec3 b = blades(p, 0.085 - 0.012 * k, 0.70 - 0.10 * k, 7.0 * k, 0.003); float near = 1.0 / (0.5 + z * z);

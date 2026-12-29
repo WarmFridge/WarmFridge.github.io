@@ -41,7 +41,7 @@ void fragment() {
 	c += weave * vec3(0.55, 0.78, 0.66) * (0.030 + 0.018 * up) * (1.0 + 2.2 * tent);          // what little falls on it from this side
 	// a net along the top, a hem along the bottom, and what you see under it
 	float net = smoothstep(0.118, 0.114, q.y); c = mix(c, vec3(0.80, 0.90, 0.82) * light * mix(0.10, 1.0, dark) * (0.92 + 0.10 * up), net * 0.75); c *= 1.0 - 0.45 * smoothstep(0.004, 0.001, abs(q.y - 0.119));
-	float hem = 1.18 - 0.030 - 0.007 * up * low - lift * (0.12 + 0.13 * exp(-pow((q.x - 0.41) / 0.24, 2.0))); c *= mix(1.0, 0.70, smoothstep(hem - 0.034, hem - 0.031, q.y)); vec3 behind = vec3(0.66, 0.78, 0.70) * lamp * (0.55 + 0.45 * smoothstep(1.18, 0.95, q.y)) * mix(0.35, 1.0, 1.0 - man);
+	float hem = 1.18 - 0.030 - 0.007 * up * low - lift * (0.12 + 0.13 * exp(-pow(abs((q.x - 0.41) / 0.24), 2.0))); c *= mix(1.0, 0.70, smoothstep(hem - 0.034, hem - 0.031, q.y)); vec3 behind = vec3(0.66, 0.78, 0.70) * lamp * (0.55 + 0.45 * smoothstep(1.18, 0.95, q.y)) * mix(0.35, 1.0, 1.0 - man);
 	c = mix(c, behind, smoothstep(hem - 0.0012, hem + 0.0012, q.y));
 	ALBEDO = c * (0.44 + 0.34 * awake) * room_up;
 }

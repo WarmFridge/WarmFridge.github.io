@@ -19,5 +19,5 @@ void vertex() {
 }
 void fragment() {
 	vec3 r = texture(tex_r, UV).rgb, c = texture(tex_a, UV).rgb; ALBEDO = c; NORMAL_MAP = texture(tex_n, UV).xyz; NORMAL_MAP_DEPTH = 1.0; AO = r.r; AO_LIGHT_AFFECT = 0.5; ROUGHNESS = r.g; METALLIC = r.b; SPECULAR = kind == 1 ? 0.35 : 0.5;
-	if (kind == 4) EMISSION = c * vec3(1.0, 0.66, 0.30) * lit * (0.75 + 2.2 * exp(-pow((high - 0.877) / 0.020, 2.0)));
+	if (kind == 4) EMISSION = c * vec3(1.0, 0.66, 0.30) * lit * (0.75 + 2.2 * exp(-pow(abs((high - 0.877) / 0.020), 2.0)));
 }

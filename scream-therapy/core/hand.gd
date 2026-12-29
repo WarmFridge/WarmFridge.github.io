@@ -179,6 +179,9 @@ func tone(id: String) -> void:
 ## In coloured light, such as under water: how much of each colour to give back.
 func balance(c: Vector3) -> void: _mat.set_shader_parameter("balance", c)
 
+## In a very dark room: how much light there is on them all the same.
+func least(c: Color) -> void: _mat.set_shader_parameter("least", Vector3(c.r, c.g, c.b))
+
 ## Fills in a believable hand when only its position is known.
 func canned(t: Transform3D, curl: float, point: float) -> void:
 	for f in 5:

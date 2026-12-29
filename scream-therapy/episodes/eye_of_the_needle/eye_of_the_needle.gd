@@ -65,6 +65,7 @@ var big: Array[ShaderMaterial] = []              # the doctor's eyes at the ends
 var cord: ShaderMaterial
 var solid := Solid.new()
 var seat: Node3D                                 # what goes up with you
+const LEAST := Color(.105, .088, .074)           # on your own hands, also when he has pulled the lamp down
 var strap: Node3D
 var band: MeshInstance3D                        # the strip of rubber above your wrist
 var wings: Node3D
@@ -289,8 +290,8 @@ func _lenses() -> void:
 	# Or with two: everything a little greener, and there is a trolley.
 	await _flip(1, func(): trolley.visible = true; trolley.transform = Transform3D(Basis(Vector3.UP, -.12), Vector3(.66, 0, -1.16)); _lay_out(0); _stand(nurse, Vector3(.74, 0, -1.62), 0.05); nurse.look = Vector3(.66, .9, -1.1); _hands_on(nurse, Vector3(.66, .93, -1.20)))
 	await say("y10", doctor); Snd.play("e_steel1", trolley, -3.0); await wait(1.5); Snd.play("e_steel3", trolley, -5.0); await wait(1.4)
-	# One again. It is all laid out, and the nurse has her coat on.
-	await _flip(0, func(): _lay_out(1); trolley.position = Vector3(.58, 0, -.98); _coat(true); _stand(nurse, Vector3(-.86, 0, -2.62), .28); nurse.look = _face_of(doctor))
+	# One again. It is all laid out, and the nurse stands by the door.
+	await _flip(0, func(): _lay_out(1); trolley.position = Vector3(.58, 0, -.98); _stand(nurse, Vector3(-.86, 0, -2.62), .28); nurse.look = _face_of(doctor))
 	await say("y11", doctor); await wait(1.8)
 	await say("y13", nurse); doctor.look = doctor.head_at() + Vector3(-.4, .1, 1.0); await say("y14", doctor); await wait(.7)
 	nurse.look = p.eye(); await say("y15", nurse, 1.0); await wait(.4); await say("y16", doctor); nurse.look = p.eye(); await wait(1.3)
@@ -466,7 +467,6 @@ func _flip(to: int, change: Callable) -> void:
 	fill.light_color = Color(.70, .86, .62) if to == 1 else Color(.78, .88, .95); await wait(.10); p.tween_dark(1.0, 0.0, .10); await wait(.2)
 
 func _lay_out(n: int) -> void: syringe.visible = n == 2; cap.visible = n == 2; cloth.visible = n == 0
-func _coat(on: bool) -> void: var c := Color(.12, .13, .19) if on else Color(.80, .90, 1.0); nurse_mat.set_shader_parameter("tint", c); nurse_mat.set_shader_parameter("skin", c); nurse.dye(c)
 func _door(v: float) -> void: for d in door: d.rotation.y = v
 func _bead() -> void: tween(1.1, bore.fill, 0.0, 1.0); await wait(.7); bore.on = true
 var _only := -1
@@ -822,7 +822,7 @@ func _for_blood() -> void:
 	line = ShaderMaterial.new(); line.shader = load("res://episodes/eye_of_the_needle/cable.gdshader"); line.set_shader_parameter("r", .0019); line.set_shader_parameter("skin", Color(.50, .52, .49)); line.set_shader_parameter("rough", .15); line.set_shader_parameter("fill", 0.0); line_mesh = _flex(line); room.add_child(line_mesh); line_mesh.visible = false
 	var ball := SphereMesh.new(); ball.radius = 1.0; ball.height = 2.0; ball.radial_segments = 16; ball.rings = 10
 	tape_mat = ShaderMaterial.new(); tape_mat.shader = load("res://episodes/eye_of_the_needle/tape.gdshader"); tape = Build.mesh(room, preload("res://episodes/eye_of_the_needle/tape.gd").strips(), Vector3.ZERO, tape_mat); tape.visible = false; tape.top_level = true; tape.extra_cull_margin = .1
-	for h in p.hands: h.hurt()
+	for h in p.hands: h.hurt(); h.least(LEAST)
 	var pool := CylinderMesh.new(); pool.top_radius = .17; pool.bottom_radius = .18; pool.height = .003; pool.radial_segments = 40; pool.rings = 0; puddle = Build.mesh(stand, pool, Vector3(.03, .002, .06), Mat.plain(Color(.055, .003, .002), .05)); puddle.visible = false; all.free(); _for_mishaps(ball)
 
 func _for_mishaps(ball: Mesh) -> void:

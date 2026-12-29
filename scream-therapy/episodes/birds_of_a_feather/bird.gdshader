@@ -41,5 +41,5 @@ void fragment() {
 	SPECULAR = 0.42; 
 	// every eye the same: black and wet, with one small light in it
 	eye = smoothstep(0.35, 0.65, eye); ALBEDO = mix(c, vec3(0.006, 0.005, 0.005), eye); ROUGHNESS = mix(ROUGHNESS, 0.05, eye); SPECULAR = mix(SPECULAR, 0.75, eye); rim *= 1.0 - eye;
-	float glint = eye * smoothstep(0.93, 0.985, dot(NORMAL, normalize(vec3(-0.30, 0.62, 0.72)))); EMISSION = (air * 0.9 + 0.012 + vec3(1.0, 0.78, 0.50) * lit * 0.35) * glint + air * rim * 0.10 + vec3(1.0, 0.78, 0.50) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0) * lit * (0.10 + c * 1.2);
+	float glint = eye * smoothstep(0.93, 0.985, dot(NORMAL, normalize(vec3(-0.30, 0.62, 0.72)))); EMISSION = (air * 0.9 + 0.012 + vec3(1.0, 0.78, 0.50) * lit * 0.35) * glint + air * rim * 0.10 + vec3(1.0, 0.78, 0.50) * pow(abs(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)), 2.0) * lit * (0.10 + c * 1.2);
 }

@@ -19,7 +19,7 @@ void fragment() {
 		// a pipe a mile high, seen from the bottom. Everything on it gets smaller towards the top
 		float far = min(length(d.xz) / d.y, 60.0); vec2 q = d.xz / d.y + vec2(sin(now * 0.21), cos(now * 0.26)) * 0.14 * exp(-far * 1.2); float r = max(length(q), 0.012), a = atan(q.y, q.x), h = 1.0 / r, lod = clamp(log2(h * h + 1.0) - 1.6, 0.0, 7.0);
 		float n = at(1.0, a, h, 0.23, lod), m = at(3.0, a + now * 0.10, h, 0.80, lod + 1.0), k = at(8.0, a + now * 0.16, h, 2.3, lod + 1.6), g = n * 0.50 + m * 0.32 + k * 0.18, up = exp(-h * 0.20);
-		vec3 c = mix(vec3(0.006, 0.008, 0.008), vec3(0.135, 0.140, 0.108), smoothstep(0.34, 0.68, g)) * light; float near_ = 0.5 + 0.5 * cos(toward(a, bolt.x)), band = exp(-pow((h - 1.4 - 3.0 * hash1(bolt.z)) * 0.55, 2.0));
+		vec3 c = mix(vec3(0.006, 0.008, 0.008), vec3(0.135, 0.140, 0.108), smoothstep(0.34, 0.68, g)) * light; float near_ = 0.5 + 0.5 * cos(toward(a, bolt.x)), band = exp(-pow(abs((h - 1.4 - 3.0 * hash1(bolt.z)) * 0.55), 2.0));
 		c += bolt.y * vec3(0.55, 0.62, 0.80) * (0.04 + 1.3 * g * g) * (0.20 + 1.3 * pow(near_, 5.0) * band + 0.5 * exp(-h)); c = mix(vec3(0.150, 0.165, 0.140) * light + bolt.y * vec3(0.10, 0.12, 0.16), c, up);
 		float veil = smoothstep(0.54, 0.76, textureLod(cloud, vec2(a * 0.1591549 * 2.0 + h * 0.5 + now * 0.19, h * 0.35), lod).r); c *= 1.0 - 0.55 * veil * exp(-h * 0.5); dark = c;
 	}

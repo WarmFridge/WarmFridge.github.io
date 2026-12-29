@@ -19,6 +19,6 @@ void fragment() {
 	float side = smoothstep(0.0, 0.05 + 0.05 * noise(vec2(UV.y * 8.0 - t * 5.0, 3.0)), min(UV.x, 1.0 - UV.x) - 0.05 * noise(vec2(UV.y * 5.0 - t * 4.0, UV.x > 0.5 ? 1.0 : 9.0)) * (0.4 + fall));
 	float out_ = smoothstep(drop1 + 1.0, drop1 + 0.35, UV.y); float lip = smoothstep(0.22, 0.0, front - ragged - UV.y); float foam = clamp(smoothstep(0.50, 0.80, w) * mix(0.55, 1.0, fall) + lip * 0.7 * smoothstep(0.3, 0.7, w + 0.15) + 0.55 * smoothstep(0.22, 0.0, abs(UV.y - drop1)) * smoothstep(0.30, 0.65, w), 0.0, 1.0);
 	float thin = 1.0 - 0.75 * fall * smoothstep(0.42, 0.24, w) ;
-	ALBEDO = mix(vec3(0.045, 0.150, 0.170), vec3(0.62, 0.74, 0.75), foam); ROUGHNESS = mix(0.05, 0.45, foam); SPECULAR = 0.85; EMISSION = vec3(0.12, 0.27, 0.31) * (foam * 0.50 + 0.10 + 0.55 * pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0));
+	ALBEDO = mix(vec3(0.045, 0.150, 0.170), vec3(0.62, 0.74, 0.75), foam); ROUGHNESS = mix(0.05, 0.45, foam); SPECULAR = 0.85; EMISSION = vec3(0.12, 0.27, 0.31) * (foam * 0.50 + 0.10 + 0.55 * pow(abs(1.0 - abs(dot(NORMAL, VIEW))), 2.0));
 	ALPHA = clamp(in_ * side * out_ * thin * mix(0.56, 0.90, foam) * (1.0 - ebb), 0.0, 1.0);
 }

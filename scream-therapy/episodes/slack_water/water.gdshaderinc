@@ -35,8 +35,8 @@ float clear_to(float dist) { return exp(-dist * 0.0098); }   // how much of a th
 
 // What an old torch throws on a wall: a hot middle, a ring or two from the dents in the mirror, a sharp enough edge, and a little that leaks out wide.
 float torch_spot(float a) {
-	float t = sqrt(max(2.0 - 2.0 * a, 0.0)); float ring = 0.11 * exp(-pow((t - 0.165) / 0.020, 2.0)) - 0.09 * exp(-pow((t - 0.105) / 0.022, 2.0)) + 0.14 * exp(-pow((t - 0.300) / 0.020, 2.0));
-	return smoothstep(0.390, 0.285, t) * (0.55 + 0.80 * exp(-t * t / 0.0070) + 0.35 * exp(-t * t / 0.040) + ring) + 0.075 * pow(smoothstep(1.05, 0.25, t), 2.0);
+	float t = sqrt(max(2.0 - 2.0 * a, 0.0)); float ring = 0.11 * exp(-pow(abs((t - 0.165) / 0.020), 2.0)) - 0.09 * exp(-pow(abs((t - 0.105) / 0.022), 2.0)) + 0.14 * exp(-pow(abs((t - 0.300) / 0.020), 2.0));
+	return smoothstep(0.390, 0.285, t) * (0.55 + 0.80 * exp(-t * t / 0.0070) + 0.35 * exp(-t * t / 0.040) + ring) + 0.075 * pow(abs(smoothstep(1.05, 0.25, t)), 2.0);
 }
 // The torch, worked out by hand because the big things here do not use the engine's lights.
 vec3 torch_on(vec3 at, vec3 n, vec3 eye, vec3 pos, vec3 dir, float power, float gloss) {

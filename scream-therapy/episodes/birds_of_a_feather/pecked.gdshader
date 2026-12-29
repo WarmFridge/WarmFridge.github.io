@@ -20,7 +20,7 @@ void fragment() {
 		vec2 d = q - holes[i].xy; float s = abs(holes[i].w) + 1.0; float W = holes[i].z * 0.33 * open[i], H = holes[i].z * 0.52 * open[i]; if (abs(d.x) > 0.20 || abs(d.y) > 0.30) { continue; }
 		float clump = floor(d.x / 0.0105 + 40.0), fibre = floor(d.x / 0.0034 + 100.0), in_f = abs(fract(d.x / 0.0034 + 100.0) - 0.5) * 2.0; float side = d.y > 0.0 ? 0.0 : 7.0;
 		float wide = W * (0.92 + 0.16 * h(floor(d.y / 0.021 + 30.0), s + 3.0)); float x = clamp(abs(d.x) / wide, 0.0, 1.0); float bow = sqrt(1.0 - x * x);
-		float spike = pow(h(clump, s + side), 2.0) * 0.55 + pow(h(fibre, s + side + 1.0), 3.0) * 0.45; float reach = H * bow * (0.62 + 0.62 * spike) - in_f * 0.006 * bow; float y = abs(d.y);
+		float spike = pow(abs(h(clump, s + side)), 2.0) * 0.55 + pow(h(fibre, s + side + 1.0), 3.0) * 0.45; float reach = H * bow * (0.62 + 0.62 * spike) - in_f * 0.006 * bow; float y = abs(d.y);
 		if (abs(d.x) < wide && y < reach) { cut = 1.0; }
 		float peel = reach + (0.006 + 0.050 * pow(h(fibre, s + side + 2.0), 2.5) + 0.018 * h(clump, s + side + 4.0)) * open[i]; float r1 = step(abs(d.x), wide + 0.0035 + 0.004 * h(floor(d.y / 0.013), s)) * smoothstep(peel + 0.001, peel - 0.002, y);
 		raw = max(raw, r1); tone = max(tone, r1 * (0.45 + 0.55 * h(fibre, s + 5.0)) * (1.0 - 0.5 * in_f * in_f)); dark = max(dark, r1 * smoothstep(0.004, 0.0, min(abs(y - reach), abs(abs(d.x) - wide) + step(H, y))) * 0.65);

@@ -18,7 +18,7 @@ vec4 funnel(vec3 d, float light) {
 	float wide = beast.z * (0.56 + 0.26 * y + 1.9 * pow(max(y - 0.52, 0.0), 2.0)) * (1.0 + 1.1 * foot * foot), hw = asin(min(wide / beast.y, 0.99)), x = a / hw + sign(a) * rough * mix(0.16, 0.42, foot); if (abs(x) > 1.0) return vec4(0.0);
 	float s = asin(clamp(x, -1.0, 1.0)) * 0.3183099, big = textureLod(cloud, vec2(s + spin * 0.085 + y * 0.35, y * 0.75 - s * 0.45), 0.0).r, fine = textureLod(cloud, vec2(s * 3.0 + spin * 0.27, y * 3.4 - s * 1.7), 0.0).r, h = big * 0.62 + fine * 0.38, rim = 1.0 - abs(x);
 	vec3 col = mix(vec3(0.004, 0.005, 0.006), vec3(0.078, 0.080, 0.064), smoothstep(0.30, 0.74, h)) * light * (0.45 + 0.55 * smoothstep(0.5, -0.5, s)); col = mix(col, mix(vec3(0.030, 0.021, 0.013), vec3(0.150, 0.112, 0.072), fine) * light, smoothstep(0.0, 0.7, foot) * 0.85);
-	col += bolt.y * vec3(0.40, 0.46, 0.62) * smoothstep(0.45, 0.8, h) * 0.22 * exp(-4.0 * pow(toward(beast.x + a, bolt.x), 2.0));
+	col += bolt.y * vec3(0.40, 0.46, 0.62) * smoothstep(0.45, 0.8, h) * 0.22 * exp(-4.0 * pow(abs(toward(beast.x + a, bolt.x)), 2.0));
 	float id = floor(spin * 0.7), t = fract(spin * 0.7), on = step(0.45, hash1(id)) * exp(-t * 7.0) * (0.6 + 0.4 * sin(t * 90.0)); vec2 q = vec2(a / hw - (hash1(id + 3.0) - 0.5) * 1.6, (y - 0.02) * 2.2); col += on * vec3(0.30, 0.95, 0.85) * (exp(-dot(q, q) * 26.0) * 0.9 + exp(-dot(q, q) * 5.0) * 0.16) * beast.w;
 	return vec4(col, smoothstep(0.0, 0.10, rim) * smoothstep(1.22, 0.90, y));
 }

@@ -8,7 +8,7 @@ const vec3 MIST = vec3(0.030, 0.042, 0.057);
 vec3 lit_here(vec3 p, vec3 n) {
 	vec3 c = vec3(0.075, 0.100, 0.140) * moon * (0.45 + 0.55 * max(dot(n, normalize(vec3(0.3, 0.75, -0.6))), 0.0));
 	vec3 f = vec3(-1.10, 0.05, -3.60) - p; float d = dot(f, f); c += vec3(1.0, 0.40, 0.11) * fire * 1.5 * (0.35 + 0.65 * max(dot(n, f) / sqrt(d), 0.0)) / (1.0 + d);
-	float z = -1.7 - p.z; c += torch * smoothstep(-0.1, 0.3, z) * exp(-pow(p.x / (0.45 + 0.45 * max(z, 0.0)), 2.0)) / (1.0 + z * z * 0.45) * (0.4 + 0.6 * max(n.z, 0.0)); return c;
+	float z = -1.7 - p.z; c += torch * smoothstep(-0.1, 0.3, z) * exp(-pow(abs(p.x / (0.45 + 0.45 * max(z, 0.0))), 2.0)) / (1.0 + z * z * 0.45) * (0.4 + 0.6 * max(n.z, 0.0)); return c;
 }
 vec3 in_mist(vec3 c, vec3 p) {
 	float r = max(-p.z - 2.0, 0.0); vec3 m = MIST * moon;

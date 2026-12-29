@@ -26,6 +26,6 @@ float drape(vec2 p, float y) {
 float gap_at(float z) { return spread * smoothstep(0.0, 0.16, z - zip) * mix(0.55, 1.0, smoothstep(0.0, 0.40, z - zip)); }
 vec3 open_at(vec3 p, float side) {
 	float w = gap_at(p.z); if (w <= 0.0) return p; float x = abs(p.x), k = exp(-x / 0.10);
-	p.x += side * w * k; p.y += -0.35 * w * k * k + 0.10 * w * exp(-pow((x - 0.05) / 0.05, 2.0)); return p;
+	p.x += side * w * k; p.y += -0.35 * w * k * k + 0.10 * w * exp(-pow(abs((x - 0.05) / 0.05), 2.0)); return p;
 }
 vec3 shaken(vec3 p) { float h = max(p.y, 0.0); p += vec3(lean.x, -0.18 * length(lean.xy) * h, lean.y) * h * (0.6 + 0.5 * h); p.x += lean.z * h * sin(now * 31.0 + p.z * 5.0) * 0.012; p.z += lean.z * h * sin(now * 27.0 + p.x * 4.0) * 0.010; return p; }

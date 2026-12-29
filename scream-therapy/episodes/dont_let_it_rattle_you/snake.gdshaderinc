@@ -33,7 +33,7 @@ void bend(int r, inout vec3 v, inout vec3 n, inout vec3 t, vec4 part, float flat
 	if (part.b > 0.2 && part.b < 0.3) { v.xy *= 1.0 - step(0.5, kind); v.x += s6.w * (v.z - s9.w) * 0.5; }                                 // a rattle, if it has one
 	float z = v.z, neck = jaw_at.w;
 	if (s9.x > 0.0) { float k = s9.x * smoothstep(neck * 2.6, neck * 0.3, z); v.xy *= 1.0 + k; }                                               // pulled over something
-	v.xy *= 1.0 + s7.w * exp(-pow((z / s9.w - 0.30) / 0.14, 2.0)); v *= size; z *= size; neck *= size;
+	v.xy *= 1.0 + s7.w * exp(-pow(abs((z / s9.w - 0.30) / 0.14), 2.0)); v *= size; z *= size; neck *= size;
 	float back = max(z, neck), q = s0.x - back / s0.y; vec3 f, u; vec3 p = along(r, q, f, u);
 	for (int h = 0; h < 2; h++) { vec4 c = state(r, 2 + h * 2); if (c.z > 0.0) { float w = (q - c.x) / c.y; vec4 o = state(r, 3 + h * 2); p += o.xyz * c.z * exp(-w * w); f += o.xyz * c.z * exp(-w * w) * -2.0 * w / c.y; } }
 	float hw = clamp(1.0 - back / max(s1.w, 0.001), 0.0, 1.0), h2 = hw * hw * (3.0 - 2.0 * hw); p += s1.xyz * h2; f += s1.xyz * 6.0 * hw * (1.0 - hw) * s0.y / max(s1.w, 0.001);

@@ -31,7 +31,7 @@ float top(vec2 p) {
 	float deep = clamp(level / 0.14, 0.0, 1.0), y = wave(p) + ring(p) * mix(0.35, 1.0, deep); for (int i = 0; i < 2; i++) { float r = length(p - pours[i].xy); y += pours[i].w * 0.030 * sin(r * 13.0 - now * 13.0) * exp(-r * 1.7) * mix(0.15, 1.0, deep); }
 	if (suck > 0.0) { float r = length(p - vec2(0.0, -0.9)); y += suck * (0.16 * exp(-r * r * 1.6) + 0.035 * sin(atan(p.y + 0.9, p.x) * 3.0 - now * 7.0 + r * 6.0) * smoothstep(0.0, 0.6, r)); }
 	if (well > 0.0) { float r = length(p - SINK); y += well * (0.030 * exp(-r * r / 0.0060) * (1.0 + 0.28 * sin(now * 11.0 + p.x * 40.0) + 0.17 * sin(now * 17.3 - p.y * 55.0)) + 0.0034 * sin(r * 62.0 - now * 15.0) * exp(-r * 7.0)); }
-	if (surge > 0.0 && surge < 1.3) { float k = surge - floor_(p).g; y += 0.046 * exp(-pow((k - 0.035) * 19.0, 2.0)) * smoothstep(1.15, 0.5, surge) + 0.005 * step(0.0, k) * sin(k * 80.0 - now * 6.0) * exp(-k * 9.0); }
+	if (surge > 0.0 && surge < 1.3) { float k = surge - floor_(p).g; y += 0.046 * exp(-pow(abs((k - 0.035) * 19.0), 2.0)) * smoothstep(1.15, 0.5, surge) + 0.005 * step(0.0, k) * sin(k * 80.0 - now * 6.0) * exp(-k * 9.0); }
 	return y + shiver * 0.0022 * sin(p.x * 60.0) * sin(p.y * 60.0) * sin(now * 70.0);
 }
 void vertex() { at = vec3(VERTEX.x, max(level, 0.003) + max(top(VERTEX.xz), -max(level, 0.001)), VERTEX.z); VERTEX = at; }

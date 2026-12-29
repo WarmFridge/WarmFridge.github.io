@@ -10,6 +10,7 @@ uniform vec3 back = vec3(0.42, 0.300, 0.243);                                  /
 uniform vec3 front = vec3(0.45, 0.300, 0.250);
 uniform vec3 nails = vec3(0.50, 0.350, 0.310);
 uniform float folds = 0.25;                                                    // how much darker the knuckles are
+uniform vec3 least = vec3(0.0);                                                  // the light there always is, however dark the room: what comes off the walls and your own clothes
 uniform vec3 balance = vec3(1.0);                                              // takes the colour of the water back out, so they stay the hands you came with
 #ifdef HURT
 // The hand that is strapped to the chair. Both maps lie over the back of it (tools/build_blood.py), and everything that goes on under the skin lifts it.
@@ -34,7 +35,7 @@ float lift(vec2 p, float vein) {
 	vec2 d = under.zw - under.xy; float r = length(p - under.xy - d * clamp(dot(p - under.xy, d) / max(dot(d, d), 1e-8), 0.0, 1.0));
 	return egg(p) * 0.0092 * swell + vein * 0.0011 * full * (1.0 - 0.8 * swell * egg(p)) + under_up * exp(-r * r / 3.4e-6);
 }
-float runs(vec4 a, float second) { float to = second < 0.25 ? bled.x : (second < 0.75 ? bled.y : bled.z); return a.g * smoothstep(to + 0.012, to - 0.012, a.b) * (0.86 + 0.55 * exp(-pow((to - a.b) / 0.045, 2.0)) * step(to, 0.97)); }
+float runs(vec4 a, float second) { float to = second < 0.25 ? bled.x : (second < 0.75 ? bled.y : bled.z); return a.g * smoothstep(to + 0.012, to - 0.012, a.b) * (0.86 + 0.55 * exp(-pow(abs((to - a.b) / 0.045), 2.0)) * step(to, 0.97)); }
 #endif
 #ifdef HOLES
 #include "res://core/holes.gdshaderinc"
@@ -142,12 +143,13 @@ void fragment() {
 #ifdef WRAP
 	{
 		float s = turns(at_rest), e = fract(s), over = smoothstep(0.0, 0.10, e) * smoothstep(1.0, 0.96, e); vec2 th = vec2(atan(at_rest.x - 0.004, at_rest.y + 0.010) * 0.036, at_rest.z) * 1500.0; float weave = 0.5 + 0.25 * sin(th.x * 1.6) + 0.25 * sin(th.y * 1.6), crease = near_skin.a;
-		c = vec3(0.60, 0.575, 0.505) * (0.62 + 0.30 * over + 0.16 * weave + 0.10 * crease); float seep = 0.0, dry = 0.0; if (at_rest.y > -0.004) for (int k = 0; k < 6; k++) { vec4 q = seeps[k]; if (q.w <= 0.0) continue; float d = length(at_rest.xz - q.xy) / (q.z * (0.75 + 0.5 * near_skin.b)); seep = max(seep, smoothstep(1.0, 0.62, d) * q.w); dry = max(dry, exp(-pow((d - 0.96) * 6.0, 2.0)) * q.w); }
+		c = vec3(0.60, 0.575, 0.505) * (0.62 + 0.30 * over + 0.16 * weave + 0.10 * crease); float seep = 0.0, dry = 0.0; if (at_rest.y > -0.004) for (int k = 0; k < 6; k++) { vec4 q = seeps[k]; if (q.w <= 0.0) continue; float d = length(at_rest.xz - q.xy) / (q.z * (0.75 + 0.5 * near_skin.b)); seep = max(seep, smoothstep(1.0, 0.62, d) * q.w); dry = max(dry, exp(-pow(abs((d - 0.96) * 6.0), 2.0)) * q.w); }
 		c = mix(c, vec3(0.30, 0.016, 0.012), seep * 0.92); c = mix(c, vec3(0.20, 0.018, 0.012), dry * 0.55 * smoothstep(0.1, 0.5, seep)); ALBEDO = c; wet = 0.35 * seep; tight = 1.0; vec3 o = normalize(out_rest); NORMAL = normalize(side_v * o.x + up_v * o.y + long_v * o.z + long_v * (smoothstep(0.16, 0.0, e) - smoothstep(0.92, 1.0, e)) * 0.35);
 	}
 	ROUGHNESS = 0.92;
 #endif
 	AO = mix(r.r, 1.0, UV2.y); AO_LIGHT_AFFECT = 0.35; SPECULAR = 0.4;
+	EMISSION = ALBEDO * least * mix(0.45, 1.0, r.r) * (0.70 + 0.30 * dot(NORMAL, VIEW_MATRIX[1].xyz));
 #ifndef WRAP
 	ROUGHNESS = mix(mix(mix(r.g, 0.34, t.g * 0.6), 0.40, tight * 0.7), 0.13, wet);
 #endif

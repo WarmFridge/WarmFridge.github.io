@@ -11,6 +11,6 @@ void fragment() {
 	vec3 v = normalize(w - CAMERA_POSITION_WORLD); vec3 n = normalize(vec3(g.x, 1.0, g.y)); vec3 r = reflect(v, n); r.y = abs(r.y); float f = 0.06 + 0.94 * pow(1.0 - max(dot(-v, n), 0.0), 4.0);
 	vec3 c = mix(MIST * 0.8, vec3(0.085, 0.118, 0.160), smoothstep(0.10, 0.34, r.y)) * moon; vec3 m = normalize(vec3(0.10, 0.30, -1.0)); float s = max(dot(r, m), 0.0); c += vec3(0.80, 0.90, 1.0) * moon * (pow(s, 900.0) * 1.5 + pow(s, 60.0) * 0.045);
 	for (int i = 0; i < 3; i++) if (search[i].w > 0.0) { vec2 a = w.xz + r.xz * (search[i].z - w.z) / min(r.z, -0.01); float hx = a.x - search[i].x; c += vec3(1.0, 0.95, 0.82) * search[i].w * (exp(-hx * hx * 1.6) * 0.30 * exp(-abs(r.y * 9.0 - 0.5)) ); }
-	vec3 fl = vec3(-1.10, 0.05, -3.60) - w; c += vec3(1.0, 0.42, 0.12) * fire * pow(max(dot(r, normalize(fl)), 0.0), 24.0) * 0.5; c += torch * pow(max(dot(-v, n), 0.0), 1.0) * 0.02 * exp(-pow(p.x / (0.6 + 0.4 * far), 2.0)) / (1.0 + far * 0.2);
+	vec3 fl = vec3(-1.10, 0.05, -3.60) - w; c += vec3(1.0, 0.42, 0.12) * fire * pow(max(dot(r, normalize(fl)), 0.0), 24.0) * 0.5; c += torch * pow(max(dot(-v, n), 0.0), 1.0) * 0.02 * exp(-pow(abs(p.x / (0.6 + 0.4 * far)), 2.0)) / (1.0 + far * 0.2);
 	ALBEDO = in_mist(vec3(0.003, 0.005, 0.005) + c * f, w);
 }

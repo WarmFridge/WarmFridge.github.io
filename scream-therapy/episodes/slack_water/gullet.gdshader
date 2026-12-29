@@ -24,7 +24,7 @@ float folds(float y, float a) { return 0.5 + 0.5 * sin(a * 7.0 + 1.2 * sin(y * 0
 float hills(float y, float a) { return abs(sin(a * 4.0 + 1.9 * sin(y * 1.5 + 0.6 * sin(a * 3.0)) + 0.12 * sin(now * 0.5))); }
 float wide(float y, float a) {
 	float f = folds(y, a); float t = 0.76 - 0.19 * f * f - 0.030 * sin(a * 17.0 + y * 2.0) - 0.035 * sin(y * 7.0 + 0.8 * sin(a * 3.0));
-	t *= 1.0 - tight * exp(-pow((y - ring) / 0.50, 2.0)) - 0.28 * exp(-pow((y - ring - 3.4) / 0.6, 2.0)) - 0.30 * exp(-pow((y - ring + 3.6) / 0.6, 2.0));
+	t *= 1.0 - tight * exp(-pow(abs((y - ring) / 0.50), 2.0)) - 0.28 * exp(-pow(abs((y - ring - 3.4) / 0.6), 2.0)) - 0.30 * exp(-pow(abs((y - ring + 3.6) / 0.6), 2.0));
 	float room = smoothstep(-14.9, -17.0, y); float h = (y + 19.0) / 2.9; float big = 2.45 * sqrt(max(1.0 - h * h, 0.0)); big *= 1.0 - 0.20 * pow(1.0 - hills(y, a), 1.6) - heave * (0.16 + 0.10 * sin(a * 3.0 + now * 1.7));
 	return mix(t, max(big, 0.0), room);
 }
