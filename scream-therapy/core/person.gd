@@ -55,6 +55,7 @@ var _t := randf() * 10.0
 var _blink := 2.0
 var _dart := Vector3.ZERO
 var _elbow := {}                         # which way each elbow points, kept from one moment to the next
+var _push := {"L": Vector3.ZERO, "R": Vector3.ZERO}                                # how far each hand is held out of the body just now
 var _went := Vector3.INF                   # where they stood a moment ago
 var _speed := 0.0
 var _stride := 0.0
@@ -245,7 +246,7 @@ func _look_round(dt: float) -> void:
 	var k := minf(_turning * h / far, 1.0); var y := lerp_angle(atan2(a.x, a.z), atan2(b.x, b.z), k); var q := lerpf(asin(clampf(a.y / a.length(), -1, 1)), asin(clampf(b.y / b.length(), -1, 1)), k); _look = o + Vector3(sin(y) * cos(q), sin(q), cos(y) * cos(q)) * lerpf(a.length(), b.length(), k)
 
 ## They are suddenly somewhere else, or somebody else: nothing is on its way any more.
-func fresh() -> void: _rested.clear(); _hand_was.clear(); _elbow.clear(); going = {"L": Vector3.ZERO, "R": Vector3.ZERO}; _look = Vector3.ZERO; _turning = 0.0; _stride_known = false; _about = 0.0; _turned = 0.0; _glance = 0.0; _stoop = 0.0; _face_to = INF
+func fresh() -> void: _rested.clear(); _push = {"L": Vector3.ZERO, "R": Vector3.ZERO}; _hand_was.clear(); _elbow.clear(); going = {"L": Vector3.ZERO, "R": Vector3.ZERO}; _look = Vector3.ZERO; _turning = 0.0; _stride_known = false; _about = 0.0; _turned = 0.0; _glance = 0.0; _stoop = 0.0; _face_to = INF
 
 ## The way somebody walks: they turn to where they are going, go there at an even pace, and turn to what they came for as they arrive. A step or two they take sideways. Moves the person; for a tween that runs evenly.
 ## round_by: how far they go out of the straight line on the way, to their right or (below 0) to their left, if there is something in it.
@@ -285,7 +286,8 @@ func _cost(sx: float, s: Vector3, w: Vector3, dir: Vector3, bend: Vector3, up: f
 	return c + 7.0 * maxf(1.0 - Vector2(q.x / .135, (q.z - .015) / .160).length(), 0.0) * float(q.y > .16)      # nor through the neck or the face
 
 func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float, pinch: float, key: float, fine: float, dt := 0.0) -> void:
-	w.origin += _clear(w, sx); var cl := _child(chest, "chest", "clav" + k, chest.basis)
+	var push := _clear(w, sx); if _elbow.has(k) and dt < .2: push = (_push[k] as Vector3).move_toward(push, 2.2 * dt)      # one that was sent right through is not thrown out at the other side
+	_push[k] = push; w.origin += push; var cl := _child(chest, "chest", "clav" + k, chest.basis)
 	var reach: Vector3 = (w.origin - cl * (_rest["arm" + k] - _rest["clav" + k]))
 	cl.basis = Basis(Vector3.BACK, clampf(reach.y * .45 + .05, -.10, .34) * sx) * Basis(Vector3.UP, clampf(-reach.z * .6, -.38, .2) * sx) * cl.basis
 	var s: Vector3 = cl * (_rest["arm" + k] - _rest["clav" + k])
