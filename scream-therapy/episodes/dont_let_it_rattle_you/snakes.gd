@@ -16,6 +16,8 @@ class Snake:
 	var many := 0                        # how many points its path has had so far
 	var head := 0.0                      # where on it the head is, in points
 	var pts := PackedVector3Array(); var ups := PackedVector3Array()
+	var to := PackedFloat32Array(); var settled := 1.0      # how high each point will be once it lies on what is under it, and how far it has come with that
+	var same := 0                        # up to here its path is still the one that somebody has had a look at
 	var jaw := 0.0; var tongue := 0.0; var rattle := 0.0
 	var look := Vector3.FORWARD; var looks := 0.0
 	var lift := Vector3.ZERO; var reach := .3                       # the front part of it held somewhere else than on its path
@@ -29,7 +31,7 @@ class Snake:
 	func long() -> float: return KIND[kind]["long"] * size
 	func thick() -> float: return KIND[kind]["thick"] * size
 	func left() -> float: return (many - 2 - head) * step                 # how much path there is ahead of it, in metres
-	func _p(i: int) -> Vector3: return pts[posmod(i, LONG)]
+	func _p(i: int) -> Vector3: var k := posmod(i, LONG); var q := pts[k]; q.y = lerpf(q.y, to[k], settled); return q
 	## Where it is, this far behind the tip of its nose.
 	func at(back := 0.0) -> Vector3:
 		var q := head - back / step; var i := floori(q); var p := _p(i).cubic_interpolate(_p(i + 1), _p(i - 1), _p(i + 2), q - i)
@@ -39,7 +41,7 @@ class Snake:
 	func heading(back := 0.0) -> Vector3: return (at(back) - at(back + step * 1.5)).normalized()
 
 var all: Array[Snake] = []
-var _ways := PackedFloat32Array(); var _now := PackedFloat32Array(); var _rows := 0
+var _ways := PackedFloat32Array(); var _now := PackedFloat32Array(); var _rows := 0; var _by_row: Array[PackedFloat32Array] = []
 var _ways_img: Image; var _now_img: Image; var ways: ImageTexture; var now: ImageTexture
 var _dirty := false
 var _herds := {}                         # kind -> MultiMeshInstance3D
@@ -48,7 +50,9 @@ var mats: Array[ShaderMaterial] = []; var big: Array[ShaderMaterial] = []       
 ## Say how many there will be, and of what: {"viper": 2, "colubrid": 24, "python": 1}. "shade": only their shadows, on cloth.
 func setup(how_many: Dictionary) -> void:
 	for k in how_many: _rows += how_many[k]
-	_ways.resize(LONG * _rows * 2 * 4); _now.resize(COLS * _rows * 4); _ways_img = Image.create_from_data(LONG, _rows * 2, false, Image.FORMAT_RGBAF, _ways.to_byte_array()); _now_img = Image.create_from_data(COLS, _rows, false, Image.FORMAT_RGBAF, _now.to_byte_array()); ways = ImageTexture.create_from_image(_ways_img); now = ImageTexture.create_from_image(_now_img)
+	_ways.resize(LONG * _rows * 2 * 4); _now.resize(COLS * _rows * 4)
+	for i in _rows: _by_row.append(_now.slice(0, COLS * 4))
+	_ways_img = Image.create_from_data(LONG, _rows * 2, false, Image.FORMAT_RGBAF, _ways.to_byte_array()); _now_img = Image.create_from_data(COLS, _rows, false, Image.FORMAT_RGBAF, _now.to_byte_array()); ways = ImageTexture.create_from_image(_ways_img); now = ImageTexture.create_from_image(_now_img)
 	var row := 0
 	for k: String in how_many:
 		var model: String = "colubrid" if k == "shade" else k; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = _mesh(model, k == "shade"); mm.instance_count = how_many[k]; mm.visible_instance_count = 0
@@ -76,7 +80,7 @@ func _mesh(k: String, shade: bool) -> Mesh:
 
 func add(kind: String, skin: String, size := 1.0, shade := false) -> Snake:
 	var h: Array = _herds["shade" if shade else kind]; var s := Snake.new(); s.kind = kind; s.row = h[1] + h[2]; s.size = size; s.skin = SKIN[skin]; h[2] += 1; h[0].multimesh.visible_instance_count = h[2]
-	s.pts.resize(LONG); s.ups.resize(LONG); s.step = maxf(s.long() * 1.9 / LONG, .022); all.append(s); return s
+	s.pts.resize(LONG); s.ups.resize(LONG); s.to.resize(LONG); s.step = maxf(s.long() * 1.9 / LONG, .022); all.append(s); return s
 
 ## Puts it down along these points, the last one at its nose. The first ones may lie further back than it is long.
 func lay(s: Snake, line: PackedVector3Array, ups := PackedVector3Array()) -> void:
@@ -93,12 +97,12 @@ func on(s: Snake, line: PackedVector3Array, ups := PackedVector3Array()) -> void
 ## Forget what lies ahead of its nose.
 func halt(s: Snake) -> void: var n := ceili(s.head) + 1; if n < s.many - 1: s.many = n; _put(s, s._p(n - 1) * 2.0 - s._p(n - 2), s.ups[posmod(n - 1, LONG)])
 func _put(s: Snake, p: Vector3, u: Vector3) -> void:
-	var i := posmod(s.many, LONG); s.pts[i] = p; s.ups[i] = u; var o := (s.row * 2 * LONG + i) * 4; var o2 := o + LONG * 4
-	_ways[o] = p.x; _ways[o + 1] = p.y; _ways[o + 2] = p.z; _ways[o2] = u.x; _ways[o2 + 1] = u.y; _ways[o2 + 2] = u.z; s.many += 1; _dirty = true
+	var i := posmod(s.many, LONG); s.pts[i] = p; s.ups[i] = u; s.to[i] = p.y; s.same = mini(s.same, s.many); var o := (s.row * 2 * LONG + i) * 4; var o2 := o + LONG * 4
+	_ways[o] = p.x; _ways[o + 1] = p.y; _ways[o + 2] = p.z; _ways[o + 3] = p.y; _ways[o2] = u.x; _ways[o2 + 1] = u.y; _ways[o2 + 2] = u.z; s.many += 1; _dirty = true
 ## Somewhere else for a point of its path that is there already. For a snake that falls.
 func move(s: Snake, i: int, p: Vector3, u: Vector3) -> void:
-	var k := posmod(i, LONG); s.pts[k] = p; s.ups[k] = u; var o := (s.row * 2 * LONG + k) * 4; var o2 := o + LONG * 4
-	_ways[o] = p.x; _ways[o + 1] = p.y; _ways[o + 2] = p.z; _ways[o2] = u.x; _ways[o2 + 1] = u.y; _ways[o2 + 2] = u.z; _dirty = true
+	var k := posmod(i, LONG); s.pts[k] = p; s.ups[k] = u; s.to[k] = p.y; s.same = mini(s.same, i); var o := (s.row * 2 * LONG + k) * 4; var o2 := o + LONG * 4
+	_ways[o] = p.x; _ways[o + 1] = p.y; _ways[o + 2] = p.z; _ways[o + 3] = p.y; _ways[o2] = u.x; _ways[o2 + 1] = u.y; _ways[o2 + 2] = u.z; _dirty = true
 ## The same line with a point every so many metres, through the given ones without a corner.
 static func _even(line: PackedVector3Array, ups: PackedVector3Array, step: float) -> Array:
 	var P := PackedVector3Array(); var U := PackedVector3Array(); var n := line.size(); var owed := 0.0; var was := line[0]; P.append(was); U.append(ups[0] if ups.size() else Vector3.UP)
@@ -131,13 +135,20 @@ static func _carry(P: PackedVector3Array, U: PackedVector3Array) -> void:
 	for i in P.size():
 		var f := (P[mini(i + 1, P.size() - 1)] - P[maxi(i - 1, 0)]).normalized(); u -= f * u.dot(f); var want := Vector3.UP - f * f.y; var k := .12 * smoothstep(.25, .75, want.length()); u = (u.normalized().lerp(want, k)).normalized(); U[i] = u
 
+## From where it is now each point of its path, beginning with this one, goes to this height. The shader takes it there: see way_at.
+func sink(s: Snake, first: int, y: PackedFloat32Array) -> void:
+	var o0 := s.row * 2 * LONG * 4; var last := mini(first + y.size(), s.same)
+	for i in range(maxi(first - 6, s.many - LONG), s.many):
+		var k := posmod(i, LONG); var q := s.pts[k]; q.y = lerpf(q.y, s.to[k], s.settled); var h := y[i - first] if i >= first and i < last else q.y
+		s.pts[k] = q; s.to[k] = h; var o := o0 + k * 4; _ways[o + 1] = q.y; _ways[o + 3] = h
+	s.settled = 0.0; _dirty = true
 func _process(_dt: float) -> void: send()
 func send() -> void:
 	if _rows == 0: return
 	for s in all:
-		var o := s.row * COLS * 4; var a: Array = [s.head, s.step, s.size if s.shown else 0.0, s.skin, s.lift.x, s.lift.y, s.lift.z, s.reach]
-		for h in 4: var v = s.held[h]; a.append_array([v.x, v.y, v.z, v.w if h % 2 == 0 else 0.0])
-		a.append_array([s.jaw, s.tongue, s.looks, s.rattle, s.look.x, s.look.y, s.look.z, s.swell, s.tail.x, s.tail.y, s.tail.z, s.tail_reach, s.stretch, s.flick, 0.0, KIND[s.kind]["long"]])
-		for i in a.size(): _now[o + i] = a[i]
+		var a: Vector4 = s.held[0]; var b: Vector3 = s.held[1]; var c: Vector4 = s.held[2]; var d: Vector3 = s.held[3]
+		_by_row[s.row] = PackedFloat32Array([s.head, s.step, s.size if s.shown else 0.0, s.skin, s.lift.x, s.lift.y, s.lift.z, s.reach, a.x, a.y, a.z, a.w, b.x, b.y, b.z, 0.0, c.x, c.y, c.z, c.w, d.x, d.y, d.z, 0.0,
+			s.jaw, s.tongue, s.looks, s.rattle, s.look.x, s.look.y, s.look.z, s.swell, s.tail.x, s.tail.y, s.tail.z, s.tail_reach, s.stretch, s.flick, s.settled, KIND[s.kind]["long"]])
+	_now.clear(); for r in _by_row: _now.append_array(r)
 	_now_img.set_data(COLS, _rows, false, Image.FORMAT_RGBAF, _now.to_byte_array()); now.update(_now_img)
 	if _dirty: _dirty = false; _ways_img.set_data(LONG, _rows * 2, false, Image.FORMAT_RGBAF, _ways.to_byte_array()); ways.update(_ways_img)

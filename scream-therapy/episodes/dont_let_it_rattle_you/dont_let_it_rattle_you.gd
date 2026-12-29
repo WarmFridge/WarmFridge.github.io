@@ -172,7 +172,7 @@ func _wake() -> void:
 	# he gets down, and puts it by your feet
 	wes.stare = true; wes.crouch = .56; wes.bow = .80; wes.nod = -.12; _hand(Vector3(-.30, .10, -1.70), Vector3(-.1, -.35, 1.0), Vector3(0, 1.0, .35)); _tell("s_12"); _said = Snd.length("s_12"); Snd.play("s_12", DOOR - Vector3(0, .30, 0), 2.0, "Radio", 1.6); var a := lamp.transform; var b := _rest(); var f0 := _aim_at; var t0 := _aim_to
 	tween(1.6, func(u: float): _aim_at = f0.lerp(SET, u) + Vector3(0, .10 * sin(u * PI), 0); _aim_to = t0.lerp(SET - b.basis.z * 1.2, u)); await wait(1.62); _carried = false; a = lamp.transform; tween(.12, func(u: float): lamp.transform = a.interpolate_with(b, u)); Snd.play("sn_torch_set", SET, 0.0); wes.held.erase(0); wes.fists.erase(0); await wait(.4); wes.held[0] = Him.wrist(true, Vector3(.20, .30, -1.74), Vector3(-.3, -.6, .7), Vector3(.5, .7, .4)); await wait(maxf(Snd.length("s_12") - 1.4, .1))
-	_tell("s_13"); await _say("s_13", DOOR - Vector3(0, .30, 0), .25); Snd.play("sn_run", Vector3(-.6, -.1, -2.6), 2.0, "World", 2.2); await _runs(); await wait(6.0)
+	_tell("s_13"); await _say("s_13", DOOR - Vector3(0, .30, 0), .25, 5.5); Snd.play("sn_run", Vector3(-.6, -.1, -2.6), 2.0, "World", 2.2); await _runs(); await wait(6.0)
 
 ## The ground where somebody stands.
 func _dry(q: Vector2) -> Vector3: return Vector3(q.x, Camp.land(q.x, q.y), q.y)

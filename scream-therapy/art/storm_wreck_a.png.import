@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnymxw13ex2h1"
-path="res://.godot/imported/storm_wreck_a.png-d7dcf51c29b0dafb615a85b1ee087763.ctex"
+path.bptc="res://.godot/imported/storm_wreck_a.png-d7dcf51c29b0dafb615a85b1ee087763.bptc.ctex"
+path.astc="res://.godot/imported/storm_wreck_a.png-d7dcf51c29b0dafb615a85b1ee087763.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/storm_wreck_a.png"
-dest_files=["res://.godot/imported/storm_wreck_a.png-d7dcf51c29b0dafb615a85b1ee087763.ctex"]
+dest_files=["res://.godot/imported/storm_wreck_a.png-d7dcf51c29b0dafb615a85b1ee087763.bptc.ctex", "res://.godot/imported/storm_wreck_a.png-d7dcf51c29b0dafb615a85b1ee087763.astc.ctex"]
 
 [params]
 

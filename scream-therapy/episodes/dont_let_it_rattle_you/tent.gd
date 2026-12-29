@@ -24,7 +24,7 @@ var under := PackedVector4Array()                 # what is in the bag
 var zip := ZIP.x                                  # where the slider is
 var spread := 0.0
 var lean := Vector3.ZERO
-var _g := {}
+var _g := {}; var _x0 := 0.0; var _z0 := 0.0; var _step := 1.0; var _w := 1; var _h := 1
 var _y := PackedFloat32Array()
 
 static func rise(s: float) -> float: return TALL * pow(maxf(1.0 - pow(s, 2.3), 0.0), .74)
@@ -35,7 +35,7 @@ static func skin(side: int, s: float, v: float) -> Vector3:
 static func roof(x: float, z: float) -> float: return rise(clampf(maxf(absf(x) / W, absf(z - ZC) / D), 0.0, 1.0))
 
 func setup() -> void:
-	_g = JSON.parse_string(FileAccess.get_file_as_string("res://episodes/dont_let_it_rattle_you/ground.json")); _y = PackedFloat32Array(_g.y)
+	_g = JSON.parse_string(FileAccess.get_file_as_string("res://episodes/dont_let_it_rattle_you/ground.json")); _y = PackedFloat32Array(_g.y); _x0 = _g.x0; _z0 = _g.z0; _step = _g.step; _w = int(_g.w); _h = int(_g.h)
 	for i in 5: _cloth(i)
 	var f := _made("floor"); _weave(f); mats.append(f); var pm := PlaneMesh.new(); pm.size = Vector2(1.60, 2.44); pm.subdivide_width = 44; pm.subdivide_depth = 66; parts.floor = Build.mesh(self, pm, Vector3.ZERO, f); (parts.floor as MeshInstance3D).mesh = _moved(pm, Vector3(0, 0, ZC))
 	var t: Node3D = load("res://art/camp_tent.glb").instantiate(); var stand := _camp("camp_tent", 0); var poles := _camp("camp_tent", 3); glass = _camp("camp_tent", 4)
@@ -79,9 +79,12 @@ func lift(x: float, z: float) -> float:
 	return maxf(y - .0075, 0.0)
 ## The top of whatever is there: the floor, the bag, the things beside you.
 func ground(x: float, z: float) -> float:
-	var u := clampf((x - _g.x0) / _g.step, 0.0, _g.w - 1.001); var v := clampf((z - _g.z0) / _g.step, 0.0, _g.h - 1.001); var i := int(u); var j := int(v); var w := int(_g.w); var a := lerpf(_y[j * w + i], _y[j * w + i + 1], u - i); var b := lerpf(_y[(j + 1) * w + i], _y[(j + 1) * w + i + 1], u - i); var y := lerpf(a, b, v - j)
+	return flat(x, z) + (lift(x, z) if root.size() > 1 else 0.0)
+## The same without what pushes up from below. Another core may ask for this one while the game goes on.
+func flat(x: float, z: float) -> float:
+	var u := clampf((x - _x0) / _step, 0.0, _w - 1.001); var v := clampf((z - _z0) / _step, 0.0, _h - 1.001); var i := int(u); var j := int(v); var w := _w; var a := lerpf(_y[j * w + i], _y[j * w + i + 1], u - i); var b := lerpf(_y[(j + 1) * w + i], _y[(j + 1) * w + i + 1], u - i); var y := lerpf(a, b, v - j)
 	if z < -1.80 or absf(x) > .80: y = 0.0 if z > -1.80 else Camp.land(x, z)
-	return y + (lift(x, z) if root.size() > 1 else 0.0)
+	return y
 ## The top of the bag along its zipper, and you underneath.
 func seam(z: float) -> float: var k := clampf(-z / .01, 0.0, 89.99); var i := int(k); return lerpf(_g.top[i], _g.top[i + 1], k - i)
 func shirt(z: float) -> float: var k := clampf(-z / .01, 0.0, 89.99); var i := int(k); return lerpf(_g.you[i], _g.you[i + 1], k - i)

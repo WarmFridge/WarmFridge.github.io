@@ -27,13 +27,12 @@ class Goer:
 	var over := false; var side := 1.0   # over your legs, or round the bag, and on which side of it
 	var free := Vector2i(1 << 30, -1)    # the part of its path where it does not lie on the ground: over your hand, round your neck
 	var since := PackedFloat32Array(); var stamped := 0          # when its nose came by each point of its path
-	var goal := PackedFloat32Array(); var goal_at := 0; var moving := false
 
 func setup(c: Camp, q: Snakes, player: Player) -> void: camp = c; sn = q; p = player; _r.seed = 11
 
 # ---------------------------------------------------------------- the ground they go over
 func floor_at(x: float, z: float) -> float:
-	var y := camp.ground(x, z); if absf(x) < .55: var d := (z - SILL) / .05; y = maxf(y, .060 * exp(-d * d))
+	var y := camp.flat(x, z); if absf(x) < .55: var d := (z - SILL) / .05; y = maxf(y, .060 * exp(-d * d))
 	return maxf(y, Camp.log_at(x, z)) if z < -2.2 else y
 ## Where the middle of something this thick is when it lies there and nothing is under it. In the water it swims, with its back out.
 func _bed(x: float, z: float, r: float) -> float: var y := floor_at(x, z) + r * .86; return maxf(y, Camp.WATER - .004) if z < -1.9 else y
@@ -53,45 +52,70 @@ var _new := Book.new()                   # and what is being written now
 var _whose := 0
 
 ## How high the middle of a body has to be here: over whatever was there first. What is ahead of its nose goes over everything.
-func rest(x: float, z: float, r: float, me := -1, k := 0, since := INF) -> float:
+func rest(x: float, z: float, r: float, me := -1, k := 0, since := INF) -> float: return _rest(_book, x, z, r, me, k, since)
+func _rest(book: Book, x: float, z: float, r: float, me: int, k: int, since: float) -> float:
 	var o := _bed(x, z, r); var most := o + .085; var i := int((x + 1.8) / CELL); var j := int((z + 3.4) / CELL); if x < -1.8 or z < -3.4: return o
 	for b in range(maxi(j - 1, 0), mini(j + 2, CH)):
 		for a in range(maxi(i - 1, 0), mini(i + 2, CW)):
-			var e := _book.first[b * CW + a]
+			var e := book.first[b * CW + a]
 			while e >= 0:
-				var dx := _book.x[e] - x; var dz := _book.z[e] - z; var R := _book.r[e] + r; var d := dx * dx + dz * dz; var h := _book.y[e]
-				if d < R * R and (k - _book.nth[e] > 16 if _book.who[e] == me else _book.since[e] < since or (_book.since[e] == since and _book.who[e] < me)): o = maxf(o, h + sqrt(R * R - d) * .94)
-				e = _book.next[e]
+				var dx := book.x[e] - x; var dz := book.z[e] - z; var R := book.r[e] + r; var d := dx * dx + dz * dz; var h := book.y[e]
+				if d < R * R and (k - book.nth[e] > 16 if book.who[e] == me else book.since[e] < since or (book.since[e] == since and book.who[e] < me)): o = maxf(o, h + sqrt(R * R - d) * .94)
+				e = book.next[e]
 	return minf(o, most)          # two that climb on each other at the same time would never stop
 
-func _look_at_one() -> void:
+# It is a lot to work out, so another core does it, a few snakes at a time, while the game goes on. This is what it is given, and what comes back.
+class Look:
+	var g: Goer; var whose := 0; var a := 0; var b := 0; var now := 0; var thick := .0; var step := .0; var head := .0; var settled := .0; var t := .0; var roam := false; var free := Vector2i.ZERO
+	var pts: PackedVector3Array; var to: PackedFloat32Array; var since: PackedFloat32Array
+	var goal := PackedFloat32Array()     # how high each point of its path has to be; empty if it lies well as it is
+var _looks: Array[Look] = []; var _task := -1
+var apart := DisplayServer.get_name() != "headless"
+
+func _look(dt: float) -> void:
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task): return
+		WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _found()
 	if all.is_empty(): return
-	_whose += 1
-	if _whose >= all.size(): _whose = 0; var old := _book; _book = _new; _new = old; _new.wipe()
-	var g := all[_whose]; var s := g.s; if not s.shown or g.state == "gone": return
-	var a := maxi(ceili(s.head - s.long() / s.step), s.many - Snakes.LONG + 3); var b := s.many - 1; var r := s.thick(); var now := mini(int(s.head + .06 / s.step), b); var k := a
-	while k <= now:
-		if k < g.free.x or k > g.free.y: _new.add(s._p(k), r, _whose, k, g.since[posmod(k, Snakes.LONG)] if k <= s.head else _t)
+	for i in clampi(roundi(dt * 72.0), 1, 4):
+		_whose += 1
+		if _whose >= maxi(all.size(), 14):
+			if _looks.size() > 0: _whose -= 1; break          # the new picture of everybody is ready once these are in it
+			_whose = 0; _book = _new; _new = Book.new()
+		if _whose >= all.size(): continue
+		var g := all[_whose]; var s := g.s; if not s.shown or g.state == "gone": continue
+		var j := Look.new(); j.g = g; j.whose = _whose; j.a = maxi(ceili(s.head - s.long() / s.step), s.many - Snakes.LONG + 3); j.b = s.many - 1; j.now = mini(int(s.head + .06 / s.step), j.b); j.thick = s.thick(); j.step = s.step; j.head = s.head; j.settled = s.settled; j.t = _t; j.roam = g.state == "roam"; j.free = g.free
+		j.pts = s.pts.duplicate(); j.to = s.to.duplicate(); j.since = g.since.duplicate(); s.same = 1 << 30; _looks.append(j)
+	if _looks.is_empty(): return
+	if apart: _task = WorkerThreadPool.add_task(_work.bind(_looks, _book, _new), true)
+	else: _work(_looks, _book, _new); _found()
+func _found() -> void:
+	for j in _looks: if j.goal.size() > 0 and j.g.state == "roam": sn.sink(j.g.s, j.a, j.goal)
+	_looks = []
+func _exit_tree() -> void: if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+
+## Nothing in here may touch what the game is using at the same time.
+func _work(looks: Array[Look], book: Book, new: Book) -> void: for j in looks: _look_at(j, book, new)
+func _look_at(j: Look, book: Book, new: Book) -> void:
+	var a := j.a; var n := j.b - a + 1; var r := j.thick; var me := j.whose; if n < 5: return
+	var at := PackedVector3Array(); at.resize(n)
+	for i in n: var m := posmod(a + i, Snakes.LONG); var q := j.pts[m]; q.y = lerpf(q.y, j.to[m], j.settled); at[i] = q
+	var k := a
+	while k <= j.now:
+		if k < j.free.x or k > j.free.y: new.add(at[k - a], r, me, k, j.since[posmod(k, Snakes.LONG)] if k <= j.head else j.t)
 		k += 2
-	if g.state != "roam" or b - a < 4: g.moving = false; return
-	var n := b - a + 1; var to := PackedFloat32Array(); to.resize(n); var hi := PackedFloat32Array(); hi.resize(n); var was := PackedFloat32Array(); was.resize(n)
-	for i in n: var q := s._p(a + i); was[i] = q.y; to[i] = q.y if a + i >= g.free.x and a + i <= g.free.y else rest(q.x, q.z, r, _whose, a + i, INF if a + i > s.head + 1.0 else g.since[posmod(a + i, Snakes.LONG)])
+	if not j.roam: return
+	var to := PackedFloat32Array(); to.resize(n); var hi := PackedFloat32Array(); hi.resize(n)
+	for i in n: var q := at[i]; to[i] = q.y if a + i >= j.free.x and a + i <= j.free.y else _rest(book, q.x, q.z, r, me, a + i, INF if a + i > j.head + 1.0 else j.since[posmod(a + i, Snakes.LONG)])
 	# in a bow over everything, as tight as it can bend, and then without corners
-	var bow := .5 / (r * 3.0) * s.step * s.step; var fall := .9 * s.step
+	var bow := .5 / (r * 3.0) * j.step * j.step; var fall := .9 * j.step
 	for i in n:
 		var m := to[i]
 		for d in range(1, 6): var c := minf(bow * d * d, fall * d); m = maxf(m, maxf(to[maxi(i - d, 0)], to[mini(i + d, n - 1)]) - c)
 		hi[i] = m
 	for t in 2: for i in range(1, n - 1): hi[i] = maxf(lerpf(hi[i], (hi[i - 1] + hi[i + 1]) * .5, .5), to[i] - r * .12)
-	var most := 0.0; for i in n: most = maxf(most, absf(hi[i] - was[i]))
-	g.goal = hi; g.goal_at = a; g.moving = most > .0012
-func _sink(g: Goer, dt: float) -> void:
-	var s := g.s; var k := 1.0 - exp(-dt * 8.0); var most := 0.0; var n := g.goal.size()
-	for i in n:
-		var j := g.goal_at + i; if j >= s.many or j <= s.many - Snakes.LONG: continue
-		var q := s._p(j); var d := g.goal[i] - q.y; if absf(d) < .0006: continue
-		most = maxf(most, absf(d)); q.y += d * k; sn.move(s, j, q, s.ups[posmod(j, Snakes.LONG)])
-	if most < .0012: g.moving = false
+	var most := 0.0; for i in n: most = maxf(most, absf(hi[i] - at[i].y))
+	if most > .0012: j.goal = hi
 
 ## Points on the ground, made into something a snake can do: up and down not too steeply, and its belly where the ground is.
 func _settle(line: PackedVector3Array, r: float, from: Vector3, before: Vector3, me := -1, k0 := 0) -> Array:
@@ -142,7 +166,7 @@ func _many_at(q: Vector2) -> float:
 	return n
 
 func _roam(g: Goer) -> void:
-	var s := g.s; var last := s._p(s.many - 2); var before := s._p(s.many - 4); var L := PackedVector3Array(); var q := Vector2(last.x, last.z); var step := .034; var wave := .22 * s.size; var going := atan2(last.z - before.z, last.x - before.x); var n := 14 if g.state == "roam" else 22
+	var s := g.s; var last := s._p(s.many - 2); var before := s._p(s.many - 4); var L := PackedVector3Array(); var q := Vector2(last.x, last.z); var step := .034; var wave := .22 * s.size; var going := atan2(last.z - before.z, last.x - before.x); var n := 8 if g.state == "roam" else 22
 	for i in n:
 		var to := g.aim - q; if to.length() < .13: _next(g); to = g.aim - q
 		if g.state == "gone": break
@@ -218,19 +242,20 @@ func _look_for_hands(g: Goer) -> void:
 
 # ---------------------------------------------------------------- and all of it, every picture
 func _process(dt: float) -> void:
-	_t += dt; busy = 0.0; _look_at_one(); _look_at_one()
+	_t += dt; busy = 0.0; if not stopped: _look(dt)
+	var ease_ := 1.0 - exp(-dt * 8.0); var planned := false
 	for g in all:
 		var s := g.s; if not s.shown: continue
 		g.rest -= dt; g.stay -= dt
 		if g.state == "roam": g.calm -= dt; if g.calm <= 0.0: g.calm = _r.randf_range(1.2, 5.0); g.want = g.usual * (_r.randf_range(.55, 1.35) if _r.randf() > .22 or g.hand else .06)
 		var want := 0.0 if stopped or g.stay > 0.0 else g.want; g.pace = move_toward(g.pace, want, dt * (.9 if g.state != "flee" else 4.0))
-		if g.state in ["roam", "flee"] and s.left() < .30: _roam(g)
+		if g.state in ["roam", "flee"] and s.left() < .30 and (not planned or s.left() < .10): planned = true; _roam(g)          # one of them in one picture, the others can wait for the next
 		if not stopped and fmod(_t + s.row * .37, 1.0) < dt: _look_for_hands(g)
 		s.head = minf(s.head + g.pace * dt / s.step, s.many - 2.01)
 		if g.stamped < s.head - Snakes.LONG or g.stamped > s.many: g.stamped = int(s.head) - 1
 		while g.stamped < int(s.head): g.stamped += 1; g.since[posmod(g.stamped, Snakes.LONG)] = _t
 		_held(g, dt); busy += g.pace * s.size
-		if g.moving and g.state == "roam" and not stopped: _sink(g, dt)
+		if not stopped: s.settled += (1.0 - s.settled) * ease_
 		if g.state == "roam" and not stopped and g.hand == null and not g.neck: var a := s.at(); var wet := 1.0 if a.z < -2.3 and a.y < Camp.WATER + .05 else 0.0; s.reach = .20; s.lift = s.lift.lerp(Vector3(0, .034 * wet, 0), 1.0 - exp(-dt * 3.0))          # it holds its head out of the water
 		if g.neck: s.held[2] = Vector4(g.neck_at, .34 / s.step, 1.0, 0.0); s.held[3] = s.held[3].lerp((p.eye() - g.neck_base).limit_length(.30), 1.0 - exp(-dt * 24.0)); if (s.head - g.neck_at) * s.step > s.long() + .3: g.neck = false; s.held[2] = Vector4.ZERO
 		if g.state == "led" and g.ends.is_valid() and s.left() < .02: var c := g.ends; g.ends = Callable(); c.call()

@@ -15,12 +15,12 @@ uniform sampler2D flesh_n : hint_normal, repeat_enable, filter_linear_mipmap_ani
 uniform float down = 0.0;                                    // you are in there, and then nothing of it, or of what it has coiled in front of you, runs through its throat
 bool in_there(vec3 l) { float on_ = max(-l.z - 0.16, 0.0); vec2 c = vec2(0.30, -0.62) * on_ * on_; return l.z < 0.03 && l.z > -1.7 && length(l.xy - c) < 0.205 * mix(1.0, 0.45, smoothstep(-0.4, -1.3, l.z)); }
 #endif
-vec3 way_at(int r, int k) { return texelFetch(ways, ivec2((k % LONG + LONG) % LONG, r), 0).xyz; }
+vec3 way_at(int r, int k, float s) { vec4 a = texelFetch(ways, ivec2((k % LONG + LONG) % LONG, r), 0); return vec3(a.x, mix(a.y, a.w, s), a.z); }        // it comes to lie on what is under it, see Snakes.sink
 vec4 state(int r, int k) { return texelFetch(now, ivec2(k, r), 0); }
 vec3 along(int r, float q, out vec3 fwd, out vec3 up) {
-	float i = floor(q), f = q - i; int k = int(i); vec3 a = way_at(r * 2, k - 1), b = way_at(r * 2, k), c = way_at(r * 2, k + 1), d = way_at(r * 2, k + 2);
+	float i = floor(q), f = q - i; int k = int(i); float s = state(r, 9).z; vec3 a = way_at(r * 2, k - 1, s), b = way_at(r * 2, k, s), c = way_at(r * 2, k + 1, s), d = way_at(r * 2, k + 2, s);
 	vec3 m = (c - a) * 0.5, n = (d - b) * 0.5, e = 2.0 * b - 2.0 * c + m + n, g = -3.0 * b + 3.0 * c - 2.0 * m - n;
-	fwd = (3.0 * e * f + 2.0 * g) * f + m; up = mix(way_at(r * 2 + 1, k), way_at(r * 2 + 1, k + 1), f); return ((e * f + g) * f + m) * f + b;
+	fwd = (3.0 * e * f + 2.0 * g) * f + m; up = mix(way_at(r * 2 + 1, k, 0.0), way_at(r * 2 + 1, k + 1, 0.0), f); return ((e * f + g) * f + m) * f + b;
 }
 vec3 swing(vec3 v, vec2 at, float a) { float y = v.y - at.x, z = v.z - at.y, c = cos(a), s = sin(a); return vec3(v.x, at.x + y * c - z * s, at.y + y * s + z * c); }
 vec3 spun(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
