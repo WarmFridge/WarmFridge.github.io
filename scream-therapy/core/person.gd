@@ -232,6 +232,7 @@ func _to_rim(q: Vector3, r: Vector3, d: Vector3) -> Vector3:
 	d = d.normalized(); var e := d / r; var a := e.length_squared(); var b := k.dot(e); return d * ((-b + sqrt(maxf(b * b - a * c, 0.0))) / a)
 ## A hand lies on somebody, it is never in them. Wrist, knuckles and fingertips; nothing to work out while it is well away.
 func _clear(w: Transform3D, sx: float) -> Vector3:
+	if not _pose.has("back"): return Vector3.ZERO          # the farmer moves by herself, see figure.gd
 	var m := w.origin + w.basis.x * .08; var q: Vector3 = _pose.back * m; if minf(Vector2(q.x, q.z).length(), Vector2(m.x, m.z).length()) > .36 and (_pose.face * m as Vector3).length() > .30: return Vector3.ZERO
 	var push := Vector3.ZERO
 	for _i in 2: for f: float in [0.0, .085, .155]: push += _from_body(w.origin + w.basis.x * f + push, sx, .013)
