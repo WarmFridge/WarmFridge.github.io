@@ -22,6 +22,7 @@ var push := 0.0                          # what is leaning on them
 var barred := false
 var _bar_was: Transform3D                 # it drops into the hooks from here
 var _drop := 1.0
+var _lifted := false
 var assist := false                      # somebody else is holding them
 var held := [false, false]               # by you
 var bar: Node3D
@@ -74,7 +75,7 @@ func setup(player: Player, episode: Episode) -> void:
 	moon_light = Build.soft_light(self, Vector3(.42, 2.02, .38), Color(.62, .74, 1.0), 0.0, 3.4); moon_light.light_specular = .8; moon_light.visible = false
 	# shutters, bar, door
 	for i in 2: leaf.append(_part(inside, "leaf%d" % i))
-	bar = _part(inside, "bar"); _lean(); door = _part(inside, "door")
+	bar = _part(inside, "bar"); _lean(); _irons(); door = _part(inside, "door")
 	for q in [[0, Vector2(-.205, 1.52)], [1, Vector2(.130, 1.44)], [0, Vector2(-.075, 1.285)], [1, Vector2(.270, 1.245)], [0, Vector2(-.330, 1.40)], [1, Vector2(.225, 1.555)]]: _hole(leaf[q[0]], Vector3(q[1].x - leaf[q[0]].position.x, q[1].y, .0135), Vector3.BACK, Vector3.UP, r.randf_range(.135, .165), "shutter")
 	for q in [Vector2(1.18, 1.38), Vector2(1.42, .82), Vector2(1.08, .62)]: _hole(door, Vector3(q.x - door.position.x, q.y, .0155), Vector3.BACK, Vector3.UP, r.randf_range(.14, .17), "door")
 	var a := _pitch
@@ -195,20 +196,31 @@ func firm(q: Vector3, near: float, h: Hand, who: Figure) -> Vector3:
 		if o.length_squared() < r * r: push += global_basis.inverse() * (o.normalized() * (r - o.length()))
 	return global_basis * push
 
-func _lean() -> void: bar.transform = Transform3D(Basis(Vector3.BACK, 1.45) * Basis(Vector3.RIGHT, .16), Vector3(-.66, .425, Z0 + .14))
+const REST := Vector3(0, .80, -.578)     # and here it waits, on two irons in the wall under the window
+func _lean() -> void: bar.transform = Transform3D(Basis(Vector3.BACK, .010), REST)
+func _irons() -> void:
+	var n := Node3D.new(); add_child(n); var m := Mat.plain(Color(.075, .062, .052), .62)
+	for x: float in [-.25, .25]:
+		Build.box(n, Vector3(x, .800, -.6135), Vector3(.030, .118, .014), m); Build.box(n, Vector3(x, .7565, -.584), Vector3(.026, .012, .066), m); Build.box(n, Vector3(x, .7745, -.5475), Vector3(.026, .048, .009), m)
+	Build.merge(n)
+## Up, out over the lips of the hooks, and down into them.
+func _on_the_way(u: float) -> Transform3D:
+	if not _lifted: return _bar_was.interpolate_with(_hooked(), u)
+	var t := _bar_was.interpolate_with(_hooked(), smoothstep(0.0, .80, u)); t.origin += Vector3(0, .060 * smoothstep(0.0, .20, u) * (1.0 - smoothstep(.82, 1.0, u)), .040 * smoothstep(0.0, .20, u) * (1.0 - smoothstep(.62, .80, u))); return t
 ## Where the hooks on the two shutters hold it just now.
 func _hooked() -> Transform3D:
 	var a := leaf[0].transform * Vector3(.190, SLOT.y, SLOT.z - leaf[0].position.z); var b := leaf[1].transform * Vector3(-.190, SLOT.y, SLOT.z - leaf[1].position.z); var x := (b - a).normalized(); return Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)).orthonormalized(), (a + b) * .5)
-func bar_home(sec := .10) -> void:
+func bar_home(sec := .10, lifted := false) -> void:
 	if barred: return
+	_lifted = lifted
 	if bar_hand: bar_hand.clasp = PackedVector3Array()
-	barred = true; bar_hand = null; bar_free = false; get_tree().create_timer(maxf(sec - .12, .001)).timeout.connect(func(): Snd.play("bar_in", global_position + SLOT, 5.0, "World", .8)); _bar_was = bar.transform; _drop = 0.0; create_tween().tween_property(self, "_drop", 1.0, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN if sec > .2 else Tween.EASE_IN_OUT)
+	barred = true; bar_hand = null; bar_free = false; get_tree().create_timer(maxf(sec - .12, .001)).timeout.connect(func(): Snd.play("bar_in", global_position + SLOT, 5.0, "World", .8)); _bar_was = bar.transform; _drop = 0.0; create_tween().tween_property(self, "_drop", 1.0, sec).set_trans(Tween.TRANS_LINEAR if lifted else Tween.TRANS_QUAD).set_ease(Tween.EASE_IN if sec > .2 else Tween.EASE_IN_OUT)
 func bar_away() -> void:
 	if not barred: return
 	barred = false; bar_out = true; bar_free = false; bar_hand = null; Snd.play("bar_in", bar, 0.0); _fall()
 func _fall() -> void:
 	if bar_hand: bar_hand.clasp = PackedVector3Array()
-	bar_hand = null; var from := bar.transform; var to := Transform3D(Basis(Vector3.UP, .5), Vector3(clampf(from.origin.x, -1.0, .5), .03, clampf(from.origin.z, -.3, .5))); var t := create_tween(); t.tween_method(func(u): bar.transform = from.interpolate_with(to, u), 0.0, 1.0, .42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t.tween_callback(func(): Snd.play("bar_in", bar, 2.0))
+	bar_hand = null; var from := bar.transform; var to := Transform3D(Basis(Vector3.BACK, .010), REST) if not bar_out else Transform3D(Basis(Vector3.UP, .5), Vector3(clampf(from.origin.x, -1.0, .5), .03, clampf(from.origin.z, -.3, .5))); var t := create_tween(); t.tween_method(func(u): bar.transform = from.interpolate_with(to, u), 0.0, 1.0, .42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t.tween_callback(func(): Snd.play("bar_in", bar, 2.0))
 
 # ---------------------------------------------------------------- every frame
 
@@ -235,7 +247,7 @@ func _process(dt: float) -> void:
 		if angle[i] >= most: angle[i] = most; spin[i] = minf(spin[i], 0.0) - (.3 * _knock if held[i] else 0.0)
 		if angle[i] <= .012: angle[i] = .012; spin[i] = maxf(spin[i], 0.0)
 		leaf[i].rotation.y = s * (angle[i] + (.012 if barred or not held[i] else .030) * _knock * absf(sin(_t * 46.0 + i)))
-	if barred: bar.transform = _bar_was.interpolate_with(_hooked(), _drop) if _drop < 1.0 else _hooked()
+	if barred: bar.transform = _on_the_way(_drop) if _drop < 1.0 else _hooked()
 	var dim := Color(.26, .18, .115) * (.65 * minf(lamp_on, 1.0) + .35 * fire) + Color(.012, .014, .022)
 	for k in 2: for m in _cut_mats[leaf[k]]: m.set_shader_parameter("least", dim * smoothstep(.3, 1.0, angle[k]))
 	moon_light.light_energy = .95 * moon; moon_light.visible = moon > .01

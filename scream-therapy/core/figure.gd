@@ -13,6 +13,7 @@ const ANKLE := Vector3(.108, .085, -.012)
 
 var arms := HANG
 var brace: Array[Transform3D] = [Transform3D(), Transform3D()]          # in the world: left, right
+var braced := [.10, .10]                 # and how far the fingers are closed there
 var reach_for := Vector3.ZERO
 var quick := 9.0                         # how fast her hands go where they are wanted
 var hips_by := Vector3.ZERO              # how far the hips are from standing
@@ -155,7 +156,7 @@ func _arms(dt: float, inv: Transform3D, chest: Transform3D) -> void:
 		match m:
 			HANG:
 				var a: Vector3 = inv * _foot[1 - i]; var b: Vector3 = inv * _foot[i]; var sw := clampf((a.z - b.z) * .42, -.26, .26); w = Person.grip(sh + Vector3(sx * .085, -.49 + absf(sw) * .10, .05 + sw), Vector3(-sx * .06, -1.0, .16 + sw * 1.4), Vector3(-sx, 0, -.25)); c = .55
-			BRACE: w = inv * brace[i]; w.basis = w.basis.orthonormalized(); c = .10
+			BRACE: w = inv * brace[i]; w.basis = w.basis.orthonormalized(); c = braced[i]
 			FLAIL: w = Person.grip(hd + Vector3(sx * .26 + .13 * sin(t * 9.3), -.02 + .17 * sin(t * 11.7 + 1.3), .19 + .13 * sin(t * 8.1 + 2.0)), Vector3(sx * (.2 + .5 * sin(t * 7.0)), 1.0, .3 * sin(t * 10.0)), Vector3(-sx * .3, 0, 1.0)); c = .45 + .3 * sin(t * 8.0)
 			WARD: w = Person.grip(hd + Vector3(sx * .085 + .02 * sin(t * 12.0), .055 * sx + .03 * sin(t * 9.0), .205 + .02 * sin(t * 7.0)), Vector3(-sx * .75, .65, .0), Vector3(0, .1, 1.0)); c = .35
 			EYES: w = Person.grip(hd + (_head.basis * Vector3(sx * .088, -.085, .120)) + Vector3(.006 * sin(t * 23.0), .006 * sin(t * 19.0), 0), _head.basis * Vector3(-sx * .30, .95, .02), _head.basis * Vector3(0, .05, -1.0)); c = .42

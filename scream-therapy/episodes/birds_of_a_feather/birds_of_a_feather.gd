@@ -222,7 +222,8 @@ func _siege() -> void:
 	# the bar
 	hut.assist = false; hut.push = .75; hut.thump(1.0); hut.leaning = true; _at_the_shutters(); say("f_s6", 5.0); _show_bar(); flock.mobs.visible = true; _loop("mob", "mob_loop", -5.0, .6, HUT + Vector3(0, 1.4, -2.6), 2.2); var t := 0.0
 	while t < 12.0 and not hut.barred: await wait(1.5); t += 1.5; if not hut.barred: hut.thump(.8); farmer.jolt(.8)
-	hut.bar_home(.55); hut.push = 0.0; hut.leaning = false; await wait(.5); farmer.ease_up(); _shift(HUT + Vector3(1.14, 0, .06), -1.3, 1.1); await wait(.6); hut.thump(1.1); hut.break_hole(3); await wait(1.0); hut.break_hole(9); Snd.play("glass_tap2", WINDOW, 4.0); await wait(1.1); hut.break_hole(4); hut.rattle(); await wait(.8); hut.break_hole(7); await wait(1.0)
+	if not hut.barred: await _she_bars()
+	hut.push = 0.0; hut.leaning = false; await wait(.5); farmer.ease_up(); _shift(HUT + Vector3(1.14, 0, .06), -1.3, 1.1); await wait(.6); hut.thump(1.1); hut.break_hole(3); await wait(1.0); hut.break_hole(9); Snd.play("glass_tap2", WINDOW, 4.0); await wait(1.1); hut.break_hole(4); hut.rattle(); await wait(.8); hut.break_hole(7); await wait(1.0)
 
 ## Down the chimney. One, and then another one.
 func _getting_in() -> void:
@@ -340,6 +341,16 @@ func _show_bar() -> void:
 	await wait(.25); if hut.barred or hut.bar_hand != null: return
 	var were := farmer.arms; farmer.reach_for = hut.bar.global_position + Vector3(0, .25, 0); farmer.point_with = 1; farmer.arms = Figure.POINT
 	await _until(func(): return hut.barred or hut.bar_hand != null, 3.2); if farmer.arms == Figure.POINT: farmer.arms = were
+
+## You have not taken it: she gets one hand under it herself, and keeps the other on the shutters.
+func _she_bars() -> void:
+	var under := func() -> Transform3D: return Person.grip(hut.bar.global_transform * Vector3(.345, -.050, .080), Vector3(-.10, .12, -1), Vector3(0, 1, .12))
+	var was := farmer.brace[0]; var lean := farmer.lean
+	tween(.55, func(v): farmer.brace[0] = was.interpolate_with(under.call(), v); farmer.braced[0] = lerpf(.10, .45, v); farmer.lean = lean + .22 * v); await wait(.62)
+	if hut.bar_hand == null: hut.bar_home(.95, true); tween(1.0, func(v): farmer.brace[0] = under.call(); farmer.lean = lean + .22 * (1.0 - v)); await wait(1.0)
+	else:                                                                       # now you have
+		tween(.4, func(v): farmer.brace[0] = (under.call() as Transform3D).interpolate_with(was, v); farmer.lean = lean + .22 * (1.0 - v)); await _until(func(): return hut.barred, 6.0); hut.bar_home(.55, true); await wait(.3)
+	farmer.braced = [.10, .10]
 
 ## Up on to the front of your coat.
 func _coat() -> void:
