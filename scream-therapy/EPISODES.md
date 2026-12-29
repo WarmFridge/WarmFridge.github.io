@@ -16,7 +16,7 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 | 10 | Thalassophobia | **Out of Your Depth.** A rowing boat, a flat blue sea, and a friend on the radio. See below. | No |
 | 11 | Nyctophobia | **Snuffed Out.** The power is out. You have one candle, and you stay in bed. Every time the flame goes down something has moved. See below. | No |
 | 13 | Storms | **It Never Rains...** A thunderstorm, hail, a flood and a twister, from the basement you were told to go to. See below. | No |
-| 14 | Dolls | Asked for, no story picked yet. Several ideas go to the player to choose from first. After 13. | Undecided |
+| 14 | Dolls | **Glazed Over.** Your grandmother is making a doll in the back of her shop, and you sit for it. First draft in [its story](episodes/glazed_over/STORY.md). After 13. | Undecided |
 | 12 | Being watched | **Make Yourself at Home.** See below. Last on purpose. | Yes |
 
 **12, being watched.** You are watching television in your living room. Small things are not where you left them. By the end you understand that someone has been living in the house the whole time.
