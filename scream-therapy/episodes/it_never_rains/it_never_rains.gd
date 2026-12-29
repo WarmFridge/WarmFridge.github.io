@@ -96,6 +96,7 @@ func _build() -> void:
 	var we := WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; we.environment = env; add_child(we)
 	add_child(house); house.setup(); add_child(flood); flood.setup(house); add_child(twist); twist.setup(house); twist.water = flood; add_child(breaks); breaks.setup(house); add_child(town); town.setup(house); add_child(shards); shards.setup(house, p); shards.post = house.parts.post; shards.post_at = _post_at;
 	for h in p.hands: h.shades(false)
+	var sore := ShaderMaterial.new(); sore.shader = _wounds[0]; spare(sore, p.hands[0]._mesh.mesh)
 	add_child(hail); hail.setup(flood); add_child(pull); house.parts.peg.reparent(self); pull.setup(house, house.parts.peg)
 	sun = SpotLight3D.new(); add_child(sun); sun.shadow_enabled = true; sun.spot_range = 18.0; sun.spot_attenuation = .3; sun.shadow_bias = .03; sun.shadow_blur = 1.8; sun.light_specular = .5
 	fill = _omni(6.0, .1); lamp = _omni(5.0, .4); dial = _omni(3.6, .4)

@@ -18,6 +18,9 @@ func prepare() -> void:
 	await Warm.scene(self, p); Needs.drop()
 	if loading: await loading.away()
 
+## Something that is only made later on: its material is got ready with everything else, on a thing nobody ever sees.
+func spare(m: Material, mesh: Mesh = null) -> void: var o := MeshInstance3D.new(); o.mesh = mesh if mesh else QuadMesh.new(); o.material_override = m; o.visible = false; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.name = "spare"; add_child(o)
+
 func wait(sec: float) -> void: await get_tree().create_timer(sec).timeout
 
 func tween(sec: float, f: Callable, a = 0.0, b = 1.0, ease_type := Tween.TRANS_SINE, side := Tween.EASE_IN_OUT) -> Tween:

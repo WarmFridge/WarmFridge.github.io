@@ -147,9 +147,14 @@ func _buzz_side(side: float, a: float, sec: float) -> void:
 func _swim(_a: float, to: float, sec: float) -> void: tween(sec, func(v): _black = v, .35, to)
 
 ## It leaves past your cheek, takes one turn round your face and goes home: in under the loose corner of the wallpaper.
+var _wing_mat := StandardMaterial3D.new(); var _scrap_mat := StandardMaterial3D.new()
+func _spares() -> void:
+	var m := _wing_mat; m.albedo_color = Color(.62, .46, .27, .55); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = .3; spare(m)
+	m = _scrap_mat; m.albedo_texture = load("res://art/paper70_a.png"); m.albedo_color = Color(.62, .56, .46); m.roughness = .95; m.metallic_specular = .15; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.uv1_scale = Vector3(.6, 1.2, 1); spare(m)
+
 func _flies_off(side: float) -> void:
 	var fly := Node3D.new(); add_child(fly); var o := _single("roach", 1.8, 7); fly.add_child(o); o.rotation.y = PI; o.visible = true; var wings: Array[MeshInstance3D] = []
-	for s: float in [1.0, -1.0]: var w := MeshInstance3D.new(); var q := SphereMesh.new(); q.radius = .5; q.height = 1.0; q.radial_segments = 12; q.rings = 6; w.mesh = q; var m := StandardMaterial3D.new(); m.albedo_color = Color(.62, .46, .27, .55); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = .3; w.material_override = m; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fly.add_child(w); wings.append(w); w.set_meta("s", s)
+	for s: float in [1.0, -1.0]: var w := MeshInstance3D.new(); var q := SphereMesh.new(); q.radius = .5; q.height = 1.0; q.radial_segments = 12; q.rings = 6; w.mesh = q; w.material_override = _wing_mat; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fly.add_child(w); wings.append(w); w.set_meta("s", s)
 	var c := p.cam.global_transform.orthonormalized(); var f := -c.basis.z; f.y = 0.0; f = f.normalized(); var x := f.cross(Vector3.UP) * side; var e := c.origin; var land := STRIP + Vector3(.10, .035, -.012); var path := Curve3D.new(); path.bake_interval = .02
 	var pts: Array[Vector3] = [_ear_spot(side), e + x * .17 + f * .04, e + x * .20 + f * .20 + Vector3(0, .01, 0), e + f * .29 - Vector3(0, .01, 0), e - x * .17 + f * .27 - Vector3(0, .05, 0), e - x * .06 + f * .36 + Vector3(0, .07, 0), e + x * .25 + f * .26 + Vector3(0, .05, 0), e + x * .46 - f * .06 + Vector3(0, .10, 0), land + Vector3(-.10, .12, -.30), land]
 	for i in pts.size(): var d := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]) * .18; path.add_point(pts[i], -d, d)
@@ -642,8 +647,8 @@ func _lies() -> void:
 	var low := INF; for q in pts: low = minf(low, q.y)
 	for i in ny + 1: for k in nx + 1: var u := k / float(nx); st.set_smooth_group(0); st.set_uv(Vector2(u, i / float(ny))); st.add_vertex(Vector3((u - .5) * .53, pts[i].y - low + .019 + .012 * sin(u * 5.0 + i * .21) * sin(i * .16), pts[i].x - .3 + .02 * sin(u * 3.0)))
 	for i in ny: for k in nx: var q := i * (nx + 1) + k; for w: int in [q, q + 1, q + nx + 1, q + 1, q + nx + 2, q + nx + 1]: st.add_index(w)
-	st.generate_normals(); var m := StandardMaterial3D.new(); m.albedo_texture = load("res://art/paper70_a.png"); m.albedo_color = Color(.62, .56, .46); m.roughness = .95; m.metallic_specular = .15; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.uv1_scale = Vector3(.6, 1.2, 1)
-	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = m; kitchen.add_child(o); o.position = Vector3(STRIP.x + .06, 0, 1.18); o.rotation.y = .34
+	st.generate_normals()
+	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = _scrap_mat; kitchen.add_child(o); o.position = Vector3(STRIP.x + .06, 0, 1.18); o.rotation.y = .34
 
 func _tear() -> void: _torn = true; _off = HIGH; _grab.clear(); Snd.play("paper_rip2", HOLE, 1.0); Snd.play("paper_fall", HOLE + Vector3(0, -.8, -.2), 0.0)
 
@@ -738,7 +743,10 @@ func _faces(dt: float) -> void:
 
 const KINDS := {"roach": ["bug_roach", Color(.140, .072, .034), Color(.27, .160, .070), Color(.155, .078, .038), .28, Vector3(9.5, -22, 26), 0.0], "beetle": ["bug_beetle", Color(.030, .026, .026), Color(.075, .050, .040), Color(.030, .024, .022), .22, Vector3(10.5, -14, 14), 0.0], "pede": ["bug_pede", Color(.27, .20, .105), Color(.12, .075, .035), Color(.36, .285, .17), .34, Vector3(4.5, -19, 19), 1.0], "moth": ["bug_moth", Color(.33, .27, .18), Color(.2, .15, .1), Color(.2, .15, .1), .9]}
 
-func _bug_mesh(kind: String, size := "") -> Mesh: var n: Node = load("res://art/%s%s.glb" % [KINDS[kind][0], size if kind != "moth" else ""]).instantiate(); var m: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; n.free(); return m
+var _meshes := {}                                                       # each bug is read once and kept: one of them comes out of your ear long after the rest
+func _bug_mesh(kind: String, size := "") -> Mesh:
+	if _meshes.has(kind + size): return _meshes[kind + size]
+	var n: Node = load("res://art/%s%s.glb" % [KINDS[kind][0], size if kind != "moth" else ""]).instantiate(); var m: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; n.free(); _meshes[kind + size] = m; return m
 
 func _bug_mat(kind: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://episodes/no_vacancy/swarm.gdshader"); var c: Array = KINDS[kind]; m.set_shader_parameter("back", c[1]); m.set_shader_parameter("edge", c[2]); m.set_shader_parameter("limb", c[3]); m.set_shader_parameter("gloss", c[4]); m.set_shader_parameter("painted", c.size() > 5)
@@ -793,6 +801,7 @@ func _layer(n: Node, l: int) -> void:
 		if m is GeometryInstance3D: (m as GeometryInstance3D).layers = l
 
 func _build() -> void:
+	_spares()
 	var we := WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 3.6; env.tonemap_exposure = 1.1; we.environment = env; add_child(we)
 	kitchen = Node3D.new(); add_child(kitchen); bath = Node3D.new(); add_child(bath)
 	_make_kitchen(); _make_bath(); _make_basin(); _make_phone(); _make_strip(); _make_door()
