@@ -123,7 +123,7 @@ jobs:
           2. Plug the headset into a computer, open SideQuest, and drag the file onto it.
           3. In the headset open Library, choose **Unknown Sources**, and start **Scream Therapy**.
 
-          Nine episodes, each behind its own window in the menu. To stop at any time, hold both hands over your eyes, or hold B or Y.
+          Ten episodes, each behind its own window in the menu. To stop at any time, hold both hands over your eyes, or hold B or Y.
           - **Dead to the World** (claustrophobia, about five minutes, lying down)
           - **Out of Your Depth** (thalassophobia, about seven minutes, sitting down)
           - **The Bigger They Are...** (heights, about seven minutes, standing up)
@@ -133,6 +133,7 @@ jobs:
           - **Hole in One** (tiny holes in skin, about six minutes, sitting down)
           - **Snuffed Out** (the dark, about six minutes, sitting up in bed)
           - **It Never Rains...** (storms, about seven minutes, sitting down)
+          - **Don't Let It Rattle You** (snakes, about eight minutes, sitting on the floor or on a bed)
 
           If a new version refuses to install over an old one, uninstall the old one first.
           NOTES
