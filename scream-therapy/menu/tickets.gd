@@ -7,7 +7,7 @@ const PAPER := Vector2(.190, .0851)
 const TOPS := [.0815, -.0125]            # where the two tickets hang from
 const CELL := {"scream_pack_deep_water_storms": 0, "scream_pack_bugs_snakes": 1, "scream_pack_needles_holes": 2, "scream_pack_birds_dark": 3, "scream_everything": 4}
 const ROPE := 1.75                       # how far it comes down
-const NEAR := .47                        # from your eyes
+const NEAR := .54                        # from your eyes
 const TEAR := .050
 
 var room: WindowRoom

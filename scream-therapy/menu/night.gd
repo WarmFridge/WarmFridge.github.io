@@ -9,6 +9,7 @@ const BURNS := 2.6; const DARK := 2.7
 
 var candle: Candle
 var pane: ShaderMaterial                 # the dark
+var taken := false                       # and somebody has carried it off
 var gone := false                        # it has started: whatever you do now
 var _glass: ShaderMaterial
 var _light: OmniLight3D
@@ -49,5 +50,5 @@ func tell(k: float, t: float) -> void:
 		if _u >= BURNS + DARK: _u = .4; _n = _n % 4 + 1; candle.light(); Snd.play("match_light2", at, -14.0, "World", .8, .72)
 	_used = move_toward(_used, 0.0 if candle.lit else 1.0, dt * (9.0 if candle.lit else .85)); pane.set_shader_parameter("used", _used * _used * (3.0 - 2.0 * _used))
 	_fog = move_toward(_fog, 1.0 if _n == 4 and not candle.lit and not gone else 0.0, dt * (.55 if _n == 4 else 1.4)); _glass.set_shader_parameter("fog", _fog * (.55 + .25 * sin(t * 1.5)))
-	var b := candle.bright(); pane.set_shader_parameter("fire", b); _light.light_energy = up * b * .62; _light.visible = _light.light_energy > .002; candle.visible = up > .02 or gone
+	var b := candle.bright(); pane.set_shader_parameter("fire", b); _light.light_energy = up * b * .62; _light.visible = _light.light_energy > .002; candle.visible = (up > .02 or gone) and not taken
 var _knocked := false

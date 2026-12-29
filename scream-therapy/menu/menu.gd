@@ -247,7 +247,7 @@ func shine(v: float) -> void: _shine = v
 ## All the walls come in by this many metres.
 func creep(by: float) -> void:
 	_creep = by
-	for w in SIDES + 1: _walls[w].position = _out[w] * (_far[w] - by); _in[w] = _walls[w].transform.affine_inverse()
+	for w in SIDES + 1: var o := _out[w]; var a := atan2(o.x, -o.z); _walls[w].transform = Transform3D(Basis(Vector3.UP, -a) * Basis.from_scale(Vector3((_far[w] - by) / _far[w], 1, 1)), o * (_far[w] - by)); _in[w] = _walls[w].transform.affine_inverse()
 	for q in _paper_flat: var d := minf(q[9], R - by - .19); (q[0] as Node3D).position = Vector3(sin(q[8]) * d, (q[2] as Transform3D).origin.y, -cos(q[8]) * d)
 ## The wind takes the sheets off the floor and round the room.
 func whirl(t: float, _dt: float) -> void:

@@ -12,6 +12,10 @@ float tree(vec2 p, float w) {
 	float t = smoothstep(0.02, -0.02, abs(p.x + 0.05 * sin(p.y * 2.0)) - 0.13 * (1.3 - 0.4 * p.y)) * step(p.y, 1.5); p.x -= w * p.y * p.y * 0.035;
 	float n = textureLod(cloud, p * 0.21 + 0.3, 0.0).r * 0.6 + textureLod(cloud, p * 0.9, 0.0).r * 0.4, r = length((p - vec2(0.1, 2.5)) / vec2(1.75, 1.35)); return max(t, smoothstep(0.95, 0.85, r + (n - 0.5) * 1.5));
 }
+// Water on the glass: drops of all sizes that hang where they landed, and streaks that find their own way down. No two in a row.
+float hs(vec2 v) { return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.5453); }
+float hanging(vec2 g, float n, float some) { vec2 u = g * n, i = floor(u), f = fract(u) - 0.5; float h = hs(i), r = 0.10 + 0.22 * hs(i + 7.0) * hs(i + 3.0); vec2 at = (vec2(hs(i + 1.7), hs(i + 5.3)) - 0.5) * (0.9 - 2.0 * r); return step(1.0 - some, h) * smoothstep(r, r * 0.45, length((f - at) * vec2(1.0, 0.8))); }
+float running(vec2 g, float n) { g.x += 0.006 * sin(g.y * 23.0 + g.x * 40.0) + 0.003 * sin(g.y * 71.0); float i = floor(g.x * n), f = fract(g.x * n) - 0.5, h = hs(vec2(i, 2.0)), y = fract(g.y * (0.6 + 0.5 * h) + h * 9.0 + TIME * (0.05 + 0.22 * h * h)), wide = 0.10 + 0.14 * hs(vec2(i, 9.0)); return step(0.45, hs(vec2(i, 5.0))) * smoothstep(wide, wide * 0.3, abs(f - 0.3 * (hs(vec2(i, 7.0)) - 0.5))) * smoothstep(0.0, 0.015, y) * smoothstep(0.55, 0.05, y); }
 void fragment() {
 	vec3 eye = (to_window * vec4(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET, 1.0)).xyz, q = (to_window * vec4(wp, 1.0)).xyz, d = normalize(q - eye), c; float gust = sin(TIME * 1.7) + 0.5 * sin(TIME * 3.9), dim_ = mix(0.62, 1.0, smoothstep(0.3, 1.2, gloom));
 	if (d.y > 0.0) { c = sky(d); c += strike(d) * step(0.9, gloom) + bolt.y * vec3(0.5, 0.58, 0.75) * 0.10; }
@@ -26,6 +30,6 @@ void fragment() {
 	{ float t = (5.2 - q.z) / max(d.z, 0.02); vec2 p = (q + d * t).xy - vec2(0.0, -1.72); float post = abs(fract(p.x / 1.7 + 0.31) - 0.5) * 1.7, a = smoothstep(0.045, 0.035, post) * step(p.y, 1.02 + 0.06 * sin(floor(p.x / 1.7 + 0.31) * 5.0)); a = max(a, step(p.y, 1.1) * max(smoothstep(0.010, 0.004, abs(p.y - 0.42 - 0.03 * post)), smoothstep(0.010, 0.004, abs(p.y - 0.82 - 0.04 * post)))); c = mix(c, vec3(0.20, 0.17, 0.13) * daylight(normalize(vec3(-0.3, 0.3, -0.8)), 0.8), a * step(0.0, p.y)); }
 	// rain, when it comes: in the air, and down the glass
 	float wet = smoothstep(1.05, 1.7, gloom); vec2 g = q.xy; float air = 0.0; for (int i = 0; i < 2; i++) { float k = float(i), z = 2.0 + 3.0 * k; vec2 u = (q + d * (z / max(d.z, 0.1))).xy; u.x += u.y * 0.16; air += smoothstep(0.80, 0.95, texture(cloud, vec2(u.x * 2.6 + k * 0.4, u.y * 0.13 + TIME * (1.7 - 0.5 * k))).r) * 0.5; }
-	c += wet * air * (vec3(0.045, 0.05, 0.05) + flash * vec3(0.20, 0.24, 0.30)); float run = texture(cloud, vec2(g.x * 11.0, g.y * 0.35 + TIME * 0.12)).r, bead = texture(cloud, g * 17.0).r; c *= 1.0 + wet * (0.30 * smoothstep(0.60, 0.80, bead) + 0.22 * smoothstep(0.60, 0.72, run) - 0.10);
+	c += wet * air * (vec3(0.045, 0.05, 0.05) + flash * vec3(0.20, 0.24, 0.30)); float run = running(g, 31.0) + running(g + 3.7, 47.0) * 0.7, bead = hanging(g, 90.0, 0.45) * 0.7 + hanging(g + 1.3, 48.0, 0.30); c *= 1.0 + wet * (0.45 * min(bead, 1.0) + 0.34 * min(run, 1.0) - 0.12);
 	ALBEDO = c * dim_ * room_up;
 }

@@ -11,7 +11,7 @@ const SHEET := Vector2(.235, .325)
 const OFF := Vector3(0, -.014, .0006)    # the sheet on the board
 const LINE := -.122                      # the line you sign on, and the one under it, on the board
 const NEXT := -.0345                     # from one to the other
-const LEAST := .11                       # metres of ink. Even a very short name is longer than this
+const LEAST := .050                      # metres of ink. A cross or two initials will do
 const TIP := .040                        # from your fingertips to the point of the pen
 const WIDE := .0011
 
@@ -22,7 +22,10 @@ static var kept: Array[PackedVector2Array] = []      # what you wrote stays ther
 static var done := false
 static var writer := 1                   # the hand you wrote with: 0 left, 1 right
 
-static var GRASP: PackedVector3Array = Hand.closed(.62, .82, .42, [Vector3(-.024, -.014, -.028), Vector3(-.036, -.040, -.040), Vector3(-.038, -.058, -.068), Vector3(-.036, -.066, -.094)])
+static var GRASP: PackedVector3Array = Hand.bent([[.62, .82, .42], [.74, .98, .50], [.92, 1.20, .62], [1.02, 1.30, .66]], [Vector3(-.024, -.014, -.028), Vector3(-.036, -.040, -.040), Vector3(-.038, -.058, -.068), Vector3(-.036, -.066, -.094)])
+## The fingers that do not hold the pen, from loose to folded right in: over a paper they fold as far as they have to, and never go through it.
+static var FOLDS: Array = range(6).map(func(i: int) -> PackedVector3Array: var k := i / 5.0; return Hand.bent([[.62, .82, .42], [lerpf(.62, 1.42, k), lerpf(.90, 1.75, k), lerpf(.45, 1.05, k)], [lerpf(.80, 1.52, k), lerpf(1.10, 1.78, k), lerpf(.55, 1.05, k)], [lerpf(.90, 1.58, k), lerpf(1.20, 1.78, k), lerpf(.60, 1.05, k)]], [Vector3(-.024, -.014, -.028), Vector3(-.036, -.040, -.040), Vector3(-.038, -.058, -.068), Vector3(-.036, -.066, -.094)]))
+var _fold := 0.0
 static var PINCH: PackedVector3Array = Hand.closed(.42, .62, .30, [Vector3(-.024, -.014, -.028), Vector3(-.040, -.036, -.050), Vector3(-.046, -.052, -.080), Vector3(-.046, -.060, -.106)])
 
 var room: WindowRoom
@@ -171,6 +174,14 @@ func _write(h: Hand, dt: float) -> void:
 	if over and l.z < paper + .004 and l.z > -.12: push = b.basis.z * (paper - l.z); l.z = paper                     # you cannot push it through
 	if (l.z > paper + .014 or not over) and _t > _since + .30: _clear = true
 	h.pinned = Transform3D(f.basis, f.origin + push) if push != Vector3.ZERO else null
+	var need := 0.0
+	if over:
+		need = 5.0
+		for i in 6:
+			var low := INF; for j in range(10, 25): low = minf(low, (in_b * (f * (FOLDS[i] as PackedVector3Array)[j] + push)).z)
+			if low > paper + .0095: need = float(i); break
+	_fold = lerpf(_fold, need, 1.0 - exp(-dt * 14.0)); var i0 := mini(int(_fold), 4); var mix_ := PackedVector3Array(FOLDS[i0]); for j in mix_.size(): mix_[j] = mix_[j].lerp(FOLDS[i0 + 1][j], _fold - i0)
+	h.clasp = mix_
 	var side := b.basis.x if absf(tail.dot(b.basis.x)) < .9 else b.basis.y; side = (side - tail * side.dot(tail)).normalized(); _pen.global_transform = Transform3D(Basis(side, tail.cross(side), tail), tip + push)
 	var q := Vector2(l.x, l.y); var on := push != Vector3.ZERO and _clear and absf(l.x) < SHEET.x * .5 - .003 and absf(l.y - OFF.y) < SHEET.y * .5 - .003 and not done and not _busy
 	if not on: _lift_pen(); return

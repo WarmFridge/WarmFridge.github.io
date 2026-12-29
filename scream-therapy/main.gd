@@ -3,6 +3,7 @@ extends Node3D
 
 const LIE := "Lie down on your back."
 const READY := "Squeeze both triggers to start."
+const PICK_UP := "Pick up both controllers to start."
 const EPISODES := [
 	{"name": "Claustrophobia", "skin": "pale", "about": "Dead to the World. About five minutes, lying down.", "script": "res://episodes/cold_storage/cold_storage.gd", "window": "brick", "sound": "w_brick_loop",
 		"lying": true, "first": LIE, "how": "If you can't, sit back and look straight ahead."},
@@ -84,14 +85,18 @@ func _chosen(i: int) -> void:
 	await get_tree().create_timer(1.3).timeout
 	room.queue_free(); room = null; Needs.fetch(_folder(i))
 	note = Node3D.new(); add_child(note)
-	_prompt(EPISODES[which]["first"], EPISODES[which]["how"], READY)
-	_calm = 0.0; _held = 0.0; _released = false; _step = SETTLE
+	_bare = _empty_handed(); _prompt(EPISODES[which]["first"], EPISODES[which]["how"], PICK_UP if _bare else READY)
+	_calm = 0.0; _held = 0.0; _released = false; _step = SETTLE; p.rearm()
 	p.tween_dark(1.0, 0.0, .6)
 
 func _text(t: String, font: String, at: Vector3, size: int, c: Color) -> void:
 	var l := Label3D.new(); l.text = t; l.font = load("res://art/" + font); l.font_size = size; l.pixel_size = .0016; l.modulate = c; l.outline_size = 0; l.position = at; l.line_spacing = 6
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	note.add_child(l)
+
+## The headset sees your bare hands and no controller: then there is no trigger to squeeze.
+var _bare := false
+func _empty_handed() -> bool: return p.xr and p.hands.any(func(h: Hand): return h.seen) and not p.hands.any(func(h: Hand): return h.controller != null and h.controller.get_is_active() and h.controller.get_has_tracking_data())
 
 ## Both triggers at once. Bare hands do not count here: a pinch is too easily made by accident while you are settling down.
 func _squeezed() -> bool: return Input.is_key_pressed(KEY_SPACE) or p.hands.all(func(h: Hand): return h.squeezing())
@@ -108,12 +113,13 @@ func _process(dt: float) -> void:
 	var down: bool = EPISODES[which]["lying"]
 	match _step:
 		SETTLE:
+			if _bare != _empty_handed(): _bare = not _bare; _prompt(EPISODES[which]["first"], EPISODES[which]["how"], PICK_UP if _bare else READY)
 			if ready:
 				_flat = down and _lying(); _step = STILL; _calm = 0.0; _aim = p.cam.transform.basis.z
 				if down: _prompt("Don't move.", "Look straight up. Hands by your sides." if _flat else "Look straight ahead. Hands in your lap.")
 				else: _prompt("Look straight ahead.", "Stand where you are. Keep still for a moment." if EPISODES[which].has("stand") else "Hands on your knees. Keep still for a moment.")
 		STILL:
-			if _flat and not _lying(): _step = SETTLE; _calm = 0.0; _prompt(EPISODES[which]["first"], EPISODES[which]["how"], READY)
+			if _flat and not _lying(): _step = SETTLE; _calm = 0.0; _prompt(EPISODES[which]["first"], EPISODES[which]["how"], PICK_UP if _bare else READY)
 			# Counts only while your head really is still.
 			var z := p.cam.transform.basis.z
 			if z.angle_to(_aim) > .12: _aim = z; _calm = minf(_calm, 1.0)
@@ -148,8 +154,16 @@ func _start(from: String) -> void:
 	episode.run()
 
 func _leave() -> void:
-	if episode == null: p.rearm(); return
-	_end(.35)
+	if episode != null: _end(.35)
+	elif note != null and _step != GO: _back()
+	else: p.rearm()
+
+## You have opened a window, and think better of it.
+func _back() -> void:
+	_step = GO; p.tween_dark(p.darkness, 1.0, .35); Needs.fetch("menu"); await get_tree().create_timer(.6).timeout
+	if note: note.queue_free(); note = null
+	for h in p.hands: h.reset()
+	_show_room()
 
 func _end(sec: float) -> void:
 	if episode == null: return

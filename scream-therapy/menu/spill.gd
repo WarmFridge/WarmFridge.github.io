@@ -263,7 +263,8 @@ func _dark() -> void:
 		if did.n == 0 and t > .42: did.n = 1; if s: s.candle.out("blow", 2.0)
 		if did.n == 1 and t > .62: did.n = 2; Snd.play("m_lamp1", global_transform * Vector3(0, 1.6, .2), -4.0, "World", 1.6, .8)
 		if did.n == 2 and t > .98: did.n = 3; Snd.play("m_lamp0", room._title.global_position, -1.0, "World", 1.6, .9)
-		if did.n == 3 and t > 1.32: did.n = 4; Snd.play("m_lamp0", room._lamp.global_position, 1.0, "World", 1.4, .72); for h in room.p.hands: h.buzz(.5, .06)
+		if did.n == 3 and t > 1.32: did.n = 4; if s: s.taken = true
+		if did.n == 4 and not did.has("off"): did.off = true; Snd.play("m_lamp0", room._lamp.global_position, 1.0, "World", 1.4, .72); for h in room.p.hands: h.buzz(.5, .06)
 		if t < ON - .1: room._day(1.0 - smoothstep(.56, .72, t)); room.shine(1.0 - smoothstep(.96, 1.02, t)); room.dim((1.0 - .4 * smoothstep(.5, .9, t)) * (1.0 - smoothstep(1.30, 1.36, t)))
 		if did.n == 4 and t > 3.62: did.n = 5; for h in room.p.hands: h.buzz(.22, .30)                      # it comes past you, close
 		if did.n == 5 and t > ON: did.n = 6; c.visible = true; c.light(); c.flame.flare(); Snd.play("match_light2", c.flame, 0.0, "World", .8, .72)
