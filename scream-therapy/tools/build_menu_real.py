@@ -117,8 +117,8 @@ def spills():
     x = zeros(1.6); add(x, lp(cut(400997, .02, .9, .8), 500), 0, 1.2); add(x, cut(421478, .055, .5, .8, a=.0008), 0, .6); add(x, cut(379407, .01, .25, .7), .02, .5); put_out('m_thud', wet(x, 1.1, .3))
 
 def dark():
-    """A gust that takes the lamp, and a door somewhere that it opens. And what a match sounds like when it lands."""
-    d = 5.3; x = zeros(d); y = hp(cut(256862, 5.6, 3.2), 120); add(x, y * np.interp(np.arange(len(y)) / SR, (0, .28, .7, 3.2), (.1, 1.4, .5, .0)), 0, 1.2); add(x, cut(113173, .4, 2., 1.1, a=.2, d=1.2), .05, .3); add(x, lp(cut(379288, .2, 3.6, .72, a=.3, d=.8), 1800), 1.0, .42); add(x, lp(cut(400997, .02, .9, .8), 420), 4.55, .8); put_out('spill_dark', wet(x, .7, .2))
+    """A breath of cold air from inside, and after that nothing but the size of the dark. And a small thing that lands on the boards."""
+    d = 5.4; x = zeros(d); y = hp(cut(256862, 5.6, 3.2), 90); add(x, y * np.interp(np.arange(len(y)) / SR, (0, .30, .62, 1.6, 3.2), (.05, 1.3, .55, .14, .0)), 0, 1.2); add(x, lp(cut(379288, .2, 4.4, .55, a=1.2, d=.5), 420), .7, .75); put_out('spill_dark', wet(x, .9, .22))
     x = zeros(.22); add(x, hp(cut(137081, 0, .16, 1.9, a=.0005, d=.05), 500), 0, 1.); put_out('m_tick', x)
 
 def needles():

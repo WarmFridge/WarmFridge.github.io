@@ -38,6 +38,7 @@ var _signs: Array[ShaderMaterial] = []
 var _spills := {}
 var tempest := {}                        # the weather behind the ninth window
 var nest: ShaderMaterial                 # what somebody has filled the seventh window with
+var night: NightSill                     # the candle behind the eighth
 var surgeon: Surgeon                     # behind the curtain of the window with the needles
 var _looking := -1
 var _held := false
@@ -329,21 +330,9 @@ func _window(i: int) -> void:
 			_glass.append(m); var l7 := Build.soft_light(n, Vector3(0, SILL + .60, .30), Color(1.0, .64, .28), .5, 3.0); var g7 := glow(n, Vector3(.08, SILL + .56, .02), 1.9, Color(.86, .50, .20), .08)
 			_tell.append(func(k: float, t: float): l7.light_energy = _up * (.62 + .60 * k) * (1.0 + .05 * sin(t * .9)); m.set_shader_parameter("awake", k); g7.visible = _up > .5)
 
-		"match":
-			var m := ShaderMaterial.new(); m.shader = load("res://menu/match_window.gdshader"); m.set_shader_parameter("to_window", inv)
-			Build.panel(n, Vector3(0, SILL + H * .5, -.135), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m)
-			_glass.append(m); var l8 := Build.soft_light(n, Vector3(.08, SILL + .52, .24), Color(1.0, .58, .24), .5, 2.8); var is_ := {"u": 0.0, "n": 0, "fire": 0.0, "was": 0.0}; const NIGH := [2.75, 2.15, 1.60, 1.12, 1.6]
-			_tell.append(func(k: float, t: float):
-				var dt: float = clampf(t - is_["was"], 0.0, .1); is_["was"] = t; if opened: is_["u"] = 0.0; is_["n"] = 0; k = 0.0
-				var on: bool = k > .35 and _up > .5; var burning: bool = is_["u"] > 1.1 and is_["u"] < 4.0
-				if on or burning: is_["u"] += dt
-				if not on and not burning and k < .04: is_["u"] = .3; is_["n"] = 0
-				if is_["u"] > 5.2: is_["u"] = 0.0; is_["n"] = (is_["n"] + 1) % 5                          # the fifth time there is nobody
-				var lit: bool = is_["u"] > 1.1 and is_["u"] < 4.0; var at := n.global_transform * Vector3(.1, SILL + .5, -.12)
-				if lit and not burning: Snd.play("match_light%d" % (is_["n"] % 4), at, -9.0, "World", 1.0, .92); is_["fire"] = 1.7
-				if burning and not lit: Snd.play("blow", at, -12.0, "World", 1.0, .95)
-				is_["fire"] = move_toward(is_["fire"], 1.0 if lit else 0.0, dt * (1.6 if lit else 9.0)); m.set_shader_parameter("fire", is_["fire"]); m.set_shader_parameter("nigh", NIGH[is_["n"]]); m.set_shader_parameter("there", 0.0 if is_["n"] == 4 else 1.0); m.set_shader_parameter("awake", k); low.set_shader_parameter("fog", (.55 + .3 * sin(t * 1.6)) * is_["fire"] if is_["n"] == 3 else 0.0)
-				l8.light_energy = _up * is_["fire"] * (.35 + .22 * is_["n"]) * (1.0 + .08 * sin(t * 13.0)))
+		"night":
+			night = NightSill.new(); n.add_child(night); night.setup(self, inv, low, SILL, W, H, wood); _glass.append(night.pane)
+			_tell.append(func(k: float, t: float): night.tell(1.0 if opened and _looking == i else k, t))
 
 		"storm":
 			var m := ShaderMaterial.new(); m.shader = load("res://menu/storm_window.gdshader"); m.set_shader_parameter("to_window", inv); m.set_shader_parameter("cloud", load("res://art/cloud.png")); m.set_shader_parameter("sunward", Vector3(.45, .62, -.64))

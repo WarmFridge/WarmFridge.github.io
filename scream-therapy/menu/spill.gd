@@ -3,7 +3,7 @@ extends Node3D
 ## What comes in when you open a window. A taste of the thing, and no more than that. Everything is in the window's own measure: x along the sill, y up from the floor, z into the room.
 
 const DROP := preload("res://menu/blow.gdshader")
-const LASTS := {"sea": 4.7, "neon": 4.7, "height": 4.5, "feather": 4.6, "brick": 5.2, "needle": 4.9, "holes": 5.0, "match": 5.3, "storm": 5.4, "snakes": 5.8}
+const LASTS := {"sea": 4.7, "neon": 4.7, "height": 4.5, "feather": 4.6, "brick": 5.2, "needle": 4.9, "holes": 5.0, "night": 5.5, "storm": 5.4, "snakes": 5.8}
 
 var room: WindowRoom
 var kind := ""
@@ -24,14 +24,14 @@ func setup(of: WindowRoom, what: String) -> void:
 		"brick": _cold()
 		"needle": _needles()
 		"holes": _holes()
-		"match": _matches()
+		"night": _dark()
 		"storm": _tempest()
 		"snakes": _snakes()
 	visible = false; set_process(false)
 
 func go() -> void:
 	age = 0.0; visible = true; set_process(true)
-	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles", "holes": "spill_holes", "match": "spill_dark", "storm": "spill_storm", "snakes": "spill_snakes"}[kind], global_transform * Vector3(0, sill + .3, .1), 3.0 if kind == "needle" else -1.0, "World", 1.7)
+	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles", "holes": "spill_holes", "night": "spill_dark", "storm": "spill_storm", "snakes": "spill_snakes"}[kind], global_transform * Vector3(0, sill + .3, .1), 3.0 if kind == "needle" else -1.0, "World", 1.7)
 	for h in room.p.hands: h.buzz(.5, .25)
 
 func _process(dt: float) -> void:
@@ -249,32 +249,27 @@ func _holes() -> void:
 					if not b.heard: b.heard = true; if i % 6 == 0: Snd.play("h_open%d" % (i % 5), global_transform * at, -13.0, "World", 1.0, _r.randf_range(.6, .9))
 			mm.set_instance_transform(i, Transform3D(B.scaled(Vector3.ONE * big), at)))
 
-# ---------------------------------------------------------------- the matches
+# ---------------------------------------------------------------- the dark
 
-## The wind takes the lamp, and then somebody out there flicks seven matches in, one after another, each of them burning. The last one lands at your feet. Then they go out in the same order.
-func _matches() -> void:
-	var wood := Matches.wood(); var all := []; var l := Build.soft_light(self, Vector3(0, 1.0, .5), Color(1.0, .58, .25), 0.0, 3.4); const LAND := [[-.22, .42], [.35, .62], [.02, .86], [-.46, 1.02], [.42, 1.24], [-.12, 1.42], [.10, 1.86]]
-	for i in 7:
-		var sm := ShaderMaterial.new(); sm.shader = load("res://episodes/meet_your_match/stick.gdshader"); var o := Build.mesh(self, wood, Vector3(0, -9, 0), sm); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var f := Flame.new(); add_child(f); f.setup(1.25); f.position = Vector3(0, -9, 0)
-		var from := Vector3(_r.randf_range(-.10, .16), sill + _r.randf_range(.30, .46), -.16); var to := Vector3(LAND[i][0], .004, LAND[i][1]); var up := _r.randf_range(1.0, 1.7); var air := (up + sqrt(up * up + 19.6 * from.y)) / 9.8
-		all.append({"o": o, "f": f, "m": sm, "from": from, "v": Vector3((to.x - from.x) / air, up, (to.z - from.z) / air), "air": air, "go": 1.15 + .34 * i, "yaw": _r.randf() * TAU, "spin": _r.randf_range(9.0, 16.0), "ax": Vector3(_r.randf() - .5, .2, _r.randf() - .5).normalized(), "end": 4.05 + .15 * i, "s": 0})
+## The candle leans over to you and goes out, and the dark comes in after it: the windows go, the title, the lamp. Somebody climbs over the sill and walks round behind you.
+## Then there is light again: the candle stands on the floor in front of you.
+func _dark() -> void:
+	const ON := 3.95; var to := Transform3D(Basis(Vector3.UP, 2.1), Vector3(.10, 0, .74)); var c := NightSill.stick(room.p, self, to, .14); c.flame.big = 1.25; c.visible = false; var l := Build.soft_light(self, Vector3(.10, .42, .74), Color(1.0, .58, .26), 0.0, 4.2); l.omni_attenuation = 1.15; var did := {"n": 0}
+	for q in [[1.75, .1, .25, "sock0", -4.0], [2.10, -.55, .70, "sock1", -2.0], [2.45, -1.0, 1.35, "sock2", 0.0], [2.80, -1.05, 2.15, "sock3", 2.0], [3.12, -.55, 2.80, "sock0", 3.0], [3.34, .0, 2.95, "m_creak2", -2.0], [3.60, .62, 2.05, "cloth1", 3.0]]: _step_at.append(q)
+	_move.append(func(t: float, dt: float):
+		# it leans over to you, and is gone. Then the windows, then the title, then the lamp
+		var s: NightSill = room.night; if s: s.gone = true; s.candle.low = 1.0; s.candle.air = Vector3.ZERO.lerp(global_basis * Vector3(0, 0, -5.0), smoothstep(.0, .38, t))
+		if did.n == 0 and s and not s.candle.lit and t < .3: s.candle.light()
+		if did.n == 0 and t > .42: did.n = 1; if s: s.candle.out("blow", 2.0)
+		if did.n == 1 and t > .62: did.n = 2; Snd.play("m_lamp1", global_transform * Vector3(0, 1.6, .2), -4.0, "World", 1.6, .8)
+		if did.n == 2 and t > .98: did.n = 3; Snd.play("m_lamp0", room._title.global_position, -1.0, "World", 1.6, .9)
+		if did.n == 3 and t > 1.32: did.n = 4; Snd.play("m_lamp0", room._lamp.global_position, 1.0, "World", 1.4, .72); for h in room.p.hands: h.buzz(.5, .06)
+		if t < ON - .1: room._day(1.0 - smoothstep(.56, .72, t)); room.shine(1.0 - smoothstep(.96, 1.02, t)); room.dim((1.0 - .4 * smoothstep(.5, .9, t)) * (1.0 - smoothstep(1.30, 1.36, t)))
+		if did.n == 4 and t > 3.62: did.n = 5; for h in room.p.hands: h.buzz(.22, .30)                      # it comes past you, close
+		if did.n == 5 and t > ON: did.n = 6; c.visible = true; c.light(); c.flame.flare(); Snd.play("match_light2", c.flame, 0.0, "World", .8, .72)
+		c.air = Vector3(sin(t * 5.0) * .5, 0, .4) * smoothstep(ON + .2, ON + 1.0, t); l.light_energy = .95 * c.bright(); l.visible = l.light_energy > .002; l.position.y = c.tip().y - global_position.y + .16)
 	_move.append(func(t: float, _dt: float):
-		var gone := smoothstep(.30, .42, t) * (1.0 - .45 * smoothstep(.44, .48, t) * smoothstep(.56, .50, t)); room.dim(1.0 - .985 * gone); room.swing(.5 * smoothstep(.0, .3, t) * smoothstep(2.0, .6, t)); var sum := Vector3.ZERO; var many := 0.0
-		for i in 7:
-			var b: Dictionary = all[i]; var u: float = t - b.go; if u < 0.0: continue
-			var o: Node3D = b.o; var f: Flame = b.f; var lie := Basis(Vector3.UP, float(b.yaw)) * Basis(Vector3.BACK, PI * .5 - .03); var air: float = b.air
-			if b.s == 0: b.s = 1; f.flare(); Snd.play("match_light%d" % (i % 4), global_transform * (b.from as Vector3), -7.0, "World", .8, _r.randf_range(1.05, 1.3))
-			if u < air: o.transform = Transform3D(Basis(b.ax, float(b.spin) * u) * lie, (b.from as Vector3) + (b.v as Vector3) * u - Vector3(0, 4.9 * u * u, 0)); f.wind = -(global_basis * (b.v as Vector3)) * .5
-			else:
-				var e: float = u - air; var hop := maxf(.055 * sin(minf(e / .13, 1.0) * PI), 0.0); o.transform = Transform3D(lie * Basis(Vector3.UP, 2.0 * minf(e, .13)), (b.from as Vector3) + (b.v as Vector3) * air - Vector3(0, 4.9 * air * air - hop, 0) + Vector3((b.v as Vector3).x, 0, (b.v as Vector3).z) * minf(e, .13) * .25); f.wind = Vector3.ZERO
-				if b.s == 1: b.s = 2; Snd.play("m_tick", global_transform * o.position, -10.0, "World", .8, _r.randf_range(.9, 1.2))
-			var on := 1.0 if t < b.end else maxf(1.0 - (t - float(b.end)) * 14.0, 0.0); f.position = o.position + o.basis.y * .040 + Vector3(0, .004, 0); f.size = on; (b.m as ShaderMaterial).set_shader_parameter("burned", minf(.08 + u * .10, .6)); (b.m as ShaderMaterial).set_shader_parameter("ember", 1.0 if t < b.end else maxf(1.0 - (t - float(b.end)) * 1.5, 0.0))
-			if t >= b.end and b.s == 2: b.s = 3; f.goes_out(); Snd.play("match_out", f, -7.0, "World", .7)
-			sum += f.position * on; many += on
-		l.light_energy = .34 * minf(many, 5.0) * (1.0 + .05 * sin(t * 17.0)); if many > .01: l.position = sum / many + Vector3(0, .16, 0))
-	for q in [[2.6, -.9, .9], [3.1, -1.1, 1.5], [3.6, -.8, 2.1], [4.4, -.3, 2.6]]: _step_at.append(q)
-	_move.append(func(t: float, _dt: float):
-		if not _step_at.is_empty() and t > _step_at[0][0]: var q: Array = _step_at.pop_front(); Snd.play("sock%d" % (_step_at.size() % 4), global_transform * Vector3(q[1], .05, q[2]), 0.0, "World", 1.0))
+		if not _step_at.is_empty() and t > _step_at[0][0]: var q: Array = _step_at.pop_front(); Snd.play(q[3], global_transform * Vector3(q[1], .05 if q[3] != "cloth1" else 1.1, q[2]), q[4], "World", 1.0))
 var _step_at: Array = []
 
 # ---------------------------------------------------------------- the weather
