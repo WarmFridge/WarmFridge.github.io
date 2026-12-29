@@ -27,6 +27,8 @@ var fear := 0.0
 var hurt := 0.0
 var drowse := 0.0                        # eyelids coming down
 var point_with := 0                      # 0 her left hand, 1 her right
+var _nod := 0.0
+var _aside := 0.0                        # how far her head is turned
 var _jolt := 0.0
 var _jolt_v := 0.0
 
@@ -106,7 +108,11 @@ func _process(dt: float) -> void:
 	var g := {}; g["hips"] = Transform3D(y * Basis(Vector3.RIGHT, _tip) * Basis(Vector3.BACK, _side * .25), _rest["hips"] + _hips + sway + Vector3(over, bob - .018 * minf(pace, 1.0) * up, 0))
 	g["spine"] = _child(g["hips"], "hips", "spine", y * Basis(Vector3.RIGHT, lerpf(_tip, fwd, .5)) * Basis(Vector3.BACK, _side * .6)); g["chest"] = _child(g["spine"], "spine", "chest", y * Basis(Vector3.UP, over * -3.0) * Basis(Vector3.RIGHT, fwd + br) * Basis(Vector3.BACK, _side))
 	_look = look if _look == Vector3.ZERO else _look.lerp(look, 1.0 - exp(-dt * 5.0)); var neck0 := _child(g["chest"], "chest", "neck", Basis.IDENTITY); var d := (inv * _look - neck0.origin - Vector3(0, .12, .05)).normalized()
-	var hb := Basis(Vector3.UP, clampf(atan2(d.x, d.z), -1.15, 1.15)) * Basis(Vector3.RIGHT, clampf(-asin(clampf(d.y, -1, 1)), -.65, .75)) * Basis(Vector3.BACK, sin(_t * .37) * .03 + _side * .4 + fear * .05 * sin(_t * 13.0)); var hung: Basis = (g["chest"] as Transform3D).basis * Basis(Vector3.RIGHT, loll.y) * Basis(Vector3.BACK, loll.x)
+	var aside := atan2(d.x, d.z)
+	if absf(aside) > 1.9 and absf(_aside) > .2 and signf(aside) != signf(_aside): aside = 1.15 * signf(_aside)          # what she looks at goes round behind her: her head stays on the side where it is
+	aside = clampf(aside, -1.15, 1.15); _aside = move_toward(_aside, lerpf(_aside, aside, 1.0 - exp(-dt * 14.0)), dt * 6.0) if _started else aside
+	var nod := clampf(-asin(clampf(d.y, -1, 1)), -.65, .75); _nod = move_toward(_nod, lerpf(_nod, nod, 1.0 - exp(-dt * 14.0)), dt * 5.0) if _started else nod
+	var hb := Basis(Vector3.UP, _aside) * Basis(Vector3.RIGHT, _nod) * Basis(Vector3.BACK, sin(_t * .37) * .03 + _side * .4 + fear * .05 * sin(_t * 13.0)); var hung: Basis = (g["chest"] as Transform3D).basis * Basis(Vector3.RIGHT, loll.y) * Basis(Vector3.BACK, loll.x)
 	hb = Basis(Quaternion(hb.orthonormalized()).slerp(Quaternion(hung.orthonormalized()), limp)); g["neck"] = Transform3D(Basis(Quaternion((g["chest"] as Transform3D).basis.orthonormalized()).slerp(Quaternion(hb), .45)), neck0.origin); g["head"] = _child(g["neck"], "neck", "head", hb); _head.transform = g["head"]
 	for k in ["hips", "spine", "chest", "neck", "head"]: _s.set_bone_global_pose(_b[k], g[k])
 	_leg("L", 0, g["hips"], inv); _leg("R", 1, g["hips"], inv); _arms(dt, inv, g["chest"])

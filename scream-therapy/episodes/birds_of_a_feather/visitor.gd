@@ -51,7 +51,7 @@ func gull(on: bool) -> void: _fm.set_shader_parameter("gulls", 1.0 if on else 0.
 func _show(k: int) -> void: _sit.visible = k == 1; _fly.visible = k == 2
 
 func come(from: Vector3, to: Callable, sec: float) -> void: _speck = 0.0 if from.distance_to(p.eye()) > 12.0 else 1.0; anchor = to; _from = from; _dur = sec; _t = 0.0; _last = from; state = COMING; _show(2)
-func sit_now(to: Callable) -> void: anchor = to; state = SITTING; _show(1)
+func sit_now(to: Callable, hole := Vector4.ZERO) -> void: _sm.set_shader_parameter("hole", hole); anchor = to; state = SITTING; _show(1)
 func hover(from: Vector3, at: Vector3, sec: float, whose := Callable()) -> void: _speck = 0.0 if from.distance_to(p.eye()) > 9.0 else 1.0; prey = whose; gentle = false; aim = at; _from = from; _dur = sec; _t = 0.0; _next_hit = .7; _last = from; state = HOVER; _show(2)
 func go(way := Vector3.ZERO) -> void:
 	if state in [OFF, GOING]: return

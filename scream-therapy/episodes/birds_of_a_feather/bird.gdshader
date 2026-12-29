@@ -12,6 +12,7 @@ uniform float stare = 0.0;
 uniform vec2 turn = vec2(0.0);          // alone: where its head points, left and up
 uniform float jaw = 0.0;
 uniform float crouch = 0.0;
+uniform vec4 hole = vec4(0.0);           // it has its head through a hole: half its width and height, where the front of the wood is, and 1. The rest of it stays outside
 uniform vec3 lamp = vec3(0.0, -99.0, 0.0);      // the headlights: where, which way, how strong
 uniform vec3 beam = vec3(0.0, 0.0, 1.0);
 uniform float power = 0.0;
@@ -31,6 +32,7 @@ void vertex() {
 	// breathing, shifting its weight, a flick of the tail
 	float up = smoothstep(0.045, 0.11, VERTEX.y); float flick = smoothstep(0.93, 0.97, h(floor(now * 1.7 + s * 31.0))) * sin(fract(now * 1.7 + s * 31.0) * 12.0) * exp(-fract(now * 1.7 + s * 31.0) * 4.0);
 	VERTEX.y += up * (0.003 * sin(now * 2.1 + s * 40.0) - 0.045 * crouch) + flick * 0.05 * smoothstep(0.06, 0.22, VERTEX.z); VERTEX.x += up * 0.004 * sin(now * 0.7 + s * 17.0);
+	if (hole.w > 0.5) { float rho = length((VERTEX.xy - vec2(0.0, 0.255)) / hole.xy); float in_front = smoothstep(0.80, 1.0, rho) * (1.0 - smoothstep(0.5, 0.95, w)); VERTEX.z = mix(VERTEX.z, max(VERTEX.z, hole.z + 0.030), in_front); }
 	vec3 r = o - lamp; float d = length(r); lit = power * smoothstep(0.80, 0.93, dot(r / max(d, 0.01), beam)) * smoothstep(75.0, 12.0, d);
 }
 void fragment() {

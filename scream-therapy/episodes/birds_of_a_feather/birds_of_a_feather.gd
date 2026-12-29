@@ -61,6 +61,8 @@ var _beam := 0.0                         # the headlights
 var _veil := 0.0                         # a cloud over the moon
 var _stare := 0.0
 var _fury := 0.0
+var _rage: Tween
+var _race: Tween
 var _loops := {}
 var _want := 0                           # how many birds there ought to be by now
 var _where: Array = []                   # and on what
@@ -162,7 +164,7 @@ func _strike() -> void:
 	# they get up, and those that are far off begin to come in
 	Snd.fade(_loops["still"], -40.0, .4, true); Snd.play("lift", null, 2.0); _stare = 0.0; flock.scare(1.0, 99.0, 3.2); for cc in crows: cc.go()
 	_loop("mob", "mob_loop", -14.0, 1.0); Snd.fade(_loops["mob"], 1.0, 11.0); flock.mobs.visible = true
-	tween(17.0, func(v): flock.mob.set_shader_parameter("amount", v), 0.0, 1.0, Tween.TRANS_QUAD); tween(12.0, func(v): _fury = v); tween(26.0, func(v): _dusk = v, _dusk, .52, Tween.TRANS_LINEAR); tween(12.0, func(v): p.pulse = v, 118.0, 140.0); await wait(3.4)
+	tween(17.0, func(v): flock.mob.set_shader_parameter("amount", v), 0.0, 1.0, Tween.TRANS_QUAD); _rage = tween(12.0, func(v): _fury = v); tween(26.0, func(v): _dusk = v, _dusk, .52, Tween.TRANS_LINEAR); _race = tween(12.0, func(v): p.pulse = v, 118.0, 140.0); await wait(3.4)
 	for k in 9: _at_face(k % 3); await wait([2.9, 2.6, 2.2, 1.9, 1.7, 1.5, 1.4, 1.3, 1.2][k])
 	# somebody is leaning on a horn
 	truck.visible = true; tween(1.0, func(v): _beam = v); Snd.play("truck_come", truck, 12.0, "World", 5.0); _drive([[62.0, -23.9, 90.0], [16.0, -23.9, 90.0], [3.6, -24.0, 92.0], [-1.2, -23.2, 140.0], [-2.3, -20.6, 180.0], [-2.5, -13.0, 180.0], [-2.3, -6.4, 178.0]], 6.4, .75); await wait(2.4); Snd.play("horn", truck, 15.0, "World", 7.0)
@@ -174,6 +176,7 @@ func _inside() -> void:
 	if from in ["", "alone", "strike"]:
 		p.tween_dark(0.0, 1.0, .30); await wait(.32); Snd.play("run_in", null, 3.0, "Body"); Snd.fade(_loops["mob"], -14.0, 3.0); await wait(3.42); Snd.stop_all(.25)
 	else: p.dark(1.0); _taught = true
+	for t: Tween in [_rage, _race]: if t: t.kill()
 	_loops.clear(); _fury = 0.0; _tired = false; _want = 0; _in = true; flock.mobs.visible = false; for c in crows: c.off()
 	if is_instance_valid(hat): hat.visible = false
 	_drop.clear(); clapper.visible = false; if _have: _have.clasp = PackedVector3Array(); _have = null
@@ -238,7 +241,7 @@ func _getting_in() -> void:
 	flock.rooms.visible = true; flock.small.set_shader_parameter("born", flock.now - 3.6); flock.small.set_shader_parameter("left", 99999.0); flock.large.set_shader_parameter("born", 99999.0); flock.small.set_shader_parameter("share", 0.0)
 	Snd.play("burst", HEARTH, 0.0, "World", 1.0, 1.25); hut.burst("soot"); hut.swing_v += Vector2(1.3, .6); farmer.jolt(1.3); farmer.fear = .7; for l in little: l.loose()
 	Snd.fade(_loops["flue"], 6.0, 1.5); for k in ["mob", "peck", "tin"]: if _loops.has(k): Snd.fade(_loops[k], 0.0, 4.0)
-	_loop("room", "inside_loop", -26.0, .1); Snd.fade(_loops["room"], 23.0, 40.0); tween(44.0, func(v): _fury = v, 0.0, 1.0, Tween.TRANS_QUAD); tween(40.0, func(v): p.pulse = v, 112.0, 148.0); await wait(3.2)
+	_loop("room", "inside_loop", -26.0, .1); Snd.fade(_loops["room"], 23.0, 40.0); _rage = tween(44.0, func(v): _fury = v, 0.0, 1.0, Tween.TRANS_QUAD); _race = tween(40.0, func(v): p.pulse = v, 112.0, 148.0); await wait(3.2)
 	hut.burst("soot"); hut.break_hole(5); farmer.jolt(.8); await wait(3.4)
 
 const SEATS := [.11, Vector3(-1.80, 1.034, .34), Vector3(.62, 2.115, -.06), -.20, Vector3(-.75, 2.115, .10), Vector3(-1.80, 1.034, -.16), Vector3(.62, 2.115, .17), .33, Vector3(-.75, 2.115, -.20), -.37]      # a number is a place on the bar in front of you
@@ -273,6 +276,7 @@ func _her_turn() -> void:
 	tween(3.0, func(v): flock.small.set_shader_parameter("share", v), .42, 0.0); for h in hers: h.go((p.eye() - h.global_position).normalized() + Vector3(0, .3, 0))
 	for k in 5: _at_face(k % 3, WINDOW + Vector3(1.2, .3, 0)); hut.rattle(.8); await wait([1.5, 1.4, 1.2, 1.1, 1.3][k])
 	# and then, all at once, not
+	for t: Tween in [_rage, _race]: if t: t.kill()          # or they go on for good
 	_fury = 0.0; _pokes = false; for k in ["room", "mob", "peck", "tin", "flue"]: if _loops.has(k): Snd.fade(_loops[k], -40.0, .30, true)
 	for m in [flock.small, flock.large]: m.set_shader_parameter("left", flock.now)
 	for l in little: if l.state != Little.OFF: l.fly([l.global_position, WINDOW + Vector3(-.3, .05, 0)], func(): return WINDOW + Vector3(1.6, .5, 0), 1.3, l.off)
@@ -572,7 +576,8 @@ func _beaks(dt: float) -> void:
 		for i in hut.holes.size():
 			if hut.holes[i].get("busy", false): for h in p.hands: if h.seen and h.palm().distance_to((hut.holes[i].node as Node3D).global_position) < .115: _bite = .7; h.raw = minf(h.raw + .06, .8); h.buzz(.9, .08); Snd.play("peck%d" % (randi() % 3), h.palm(), 2.0, "World", .5)
 func _put_through(c: int, i: int) -> void:
-	var b := crows[c]; var q: Dictionary = hut.holes[i]; q.busy = true; var d := {"x": -.09}; b.size = 1.0; b.sit_now(func(): return hut.through(i, d.x, b.size)); var t := create_tween(); t.tween_method(func(v): d.x = v, -.09, randf_range(.015, .075), .09); t.tween_interval(.15)
+	var b := crows[c]; var q: Dictionary = hut.holes[i]; q.busy = true; var d := {"x": -.09}; b.size = 1.0; var by := Vector2(.33, .52) * (q.size as float) if q.where != "roof" else Vector2(.52, .33) * (q.size as float)
+	b.sit_now(func(): b._sm.set_shader_parameter("hole", Vector4(by.x, by.y, -.150 + d.x / b.size, 1.0)); return hut.through(i, d.x, b.size), Vector4(by.x, by.y, -.24, 1.0)); var t := create_tween(); t.tween_method(func(v): d.x = v, -.09, randf_range(.015, .075), .09); t.tween_interval(.15)
 	for k in 1 + randi() % 4: t.tween_callback(func(): b.peck(); Snd.play("peckw%d" % (randi() % 4), b, 1.0, "World", .8) if randf() < .6 else b.caw("caw%d" % (randi() % 4), -1.0, .15)); t.tween_interval(randf_range(.25, .55))
 	t.tween_method(func(v): d.x = v, .02, -.10, .12); t.tween_callback(func(): q.busy = false; b.size = 1.10; if b.state == Visitor.SITTING: b.off())
 
@@ -604,7 +609,7 @@ func _light() -> void:
 	var el := .175 - _dusk * .36; var to := (EVENING + Vector3(0, tan(el), 0)).normalized(); var day := 1.0 - smoothstep(.39, .49, _dusk); var night := smoothstep(.62, .95, _dusk)
 	if night > 0.0: sun.look_at_from_position(MOON, Vector3.ZERO); sun.light_color = Color(.55, .68, 1.0); sun.light_energy = .85 * night * (1.0 - .92 * _veil)
 	else: sun.look_at_from_position(Vector3(to.x, maxf(to.y, .04), to.z), Vector3.ZERO); sun.light_color = Color(1.0, .83, .62).lerp(Color(1.0, .50, .25), smoothstep(.05, .40, _dusk)); sun.light_energy = 2.3 * day
-	sun.visible = sun.light_energy > .01; var amb := Color(.46, .50, .60).lerp(Color(.30, .29, .40), smoothstep(.1, .5, _dusk)).lerp(Color(.070, .088, .145), smoothstep(.5, 1.0, _dusk)); env.ambient_light_color = amb * (1.0 - .45 * _veil) * (.42 if _in else 1.0)
+	sun.visible = sun.light_energy > .01; var amb := Color(.46, .50, .60).lerp(Color(.30, .29, .40), smoothstep(.1, .5, _dusk)).lerp(Color(.070, .088, .145), smoothstep(.5, 1.0, _dusk)); env.ambient_light_color = amb * (1.0 - .45 * _veil) * (.42 if _in else 1.0) + (Color(.105, .076, .050) * (.65 * minf(hut.lamp_on, 1.0) + .35 * hut.fire) + Color(.010, .012, .018) if _in else Color.BLACK)          # the lamp and the fire on all that stone: nothing in there is quite black
 	var fog := Color(.70, .60, .52).lerp(Color(.34, .24, .25), smoothstep(.1, .5, _dusk)).lerp(Color(.022, .027, .044), smoothstep(.5, 1.0, _dusk)); env.fog_light_color = fog; env.background_color = fog
 	sky.set_shader_parameter("dusk", _dusk); sky.set_shader_parameter("sun", Vector3(EVENING.x, sin(el), EVENING.z)); sky.set_shader_parameter("moon", MOON); sky.set_shader_parameter("haze", fog); sky.set_shader_parameter("now", _now); sky.set_shader_parameter("veil", _veil)
 	lamp.light_energy = (8.0 if _in else 22.0) * _beam; var car := lamp.get_parent() as Node3D; lamp.visible = _beam > .01 and car.visible; for b in beams: b.light(_beam if b.car == car else 0.0, p.eye())
@@ -698,7 +703,7 @@ func _build() -> void:
 	var lit := Mat.glow(Color(1.0, .66, .30), .9); Build.panel(self, Vector3(-13.6, 1.7, -44.90), Vector2(.92, 1.42), Vector3.BACK, Vector3.UP, lit)
 	flock = Flock.new(); add_child(flock); flock.setup(p); flock.kinds["view"] = _in_view(); flock.touched = _came_down; for i in 8: var c := Visitor.new(); add_child(c); c.setup(p, flock.air); (crows if i < 5 else hers).append(c)
 	var coat := StandardMaterial3D.new(); coat.albedo_texture = load("res://art/sparrow_a.png"); coat.normal_enabled = true; coat.normal_texture = load("res://art/robin_n.png"); coat.roughness = .8; for i in SEATS.size(): var l := Little.new(); add_child(l); l.setup(p, flock.air, coat); l.room = AABB(HUT + Vector3(Hut.X0 + .3, .5, Hut.Z0 + .26), Vector3(Hut.X1 - Hut.X0 - .5, 1.8, Hut.Z1 - Hut.Z0 - .6)); _quiet(l); little.append(l)
-	hut = Hut.new(); add_child(hut); hut.position = HUT; hut.setup(p, self); hut.set_process(false); hut.lamp_light.visible = false; hut.fire_light.visible = false
+	hut = Hut.new(); add_child(hut); hut.position = HUT; hut.setup(p, self); for h in p.hands: h.walls = func(q: Vector3, near: float) -> Vector3: return hut.firm(q, near, h, farmer) if _in else Vector3.ZERO; hut.set_process(false); hut.lamp_light.visible = false; hut.fire_light.visible = false
 	body = SeaBody.new(); add_child(body); body.setup(p); body.ground = 0.0; body.planted = true
 	for q in [[body._torso, "torso"], [body._thigh[0], "thigh"], [body._thigh[1], "thigh"], [body._shin[0], "shin"], [body._shin[1], "shin"]]: var m := Mat.baked(q[1]).duplicate() as StandardMaterial3D; m.albedo_texture = load("res://art/tweed_%s_a.png" % q[1]); for k in q[0].find_children("*", "MeshInstance3D", true, false): k.material_override = m
 	_make_cross(); _make_truck(); _make_wear()

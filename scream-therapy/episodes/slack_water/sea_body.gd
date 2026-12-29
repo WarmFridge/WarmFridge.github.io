@@ -48,7 +48,7 @@ func _process(dt: float) -> void:
 	# everything below is worked out as if you stood upright, and then the whole of you leans
 	_t += dt; transform = Transform3D(lean, Vector3.ZERO)
 	var c := Transform3D(lean.transposed(), Vector3.ZERO) * p.cam.global_transform.orthonormalized(); var neck := c.origin + c.basis * Vector3(0, -.09, .07) + Vector3(0, -.10, 0); neck.y -= .10 * smoothstep(.55, 1.0, c.basis.z.y)      # looking straight down you see your chest, not the inside of your collar
-	var g := -c.basis.z; var want := atan2(-g.x, -g.z) if absf(g.y) < .85 else _yaw
+	var g := -c.basis.z; g -= c.basis.y * g.y; var want := atan2(-g.x, -g.z) if g.x * g.x + g.z * g.z > .04 else _yaw          # looking straight down, the top of your head says which way you face
 	if boat: want = clampf(want, -.5, .5) * .5
 	if planted: want = 0.0
 	_yaw = lerp_angle(_yaw, want, 1.0 - exp(-dt * 1.4))

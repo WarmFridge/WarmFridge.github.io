@@ -9,6 +9,7 @@ uniform vec4 holes[3];                   // where (on the plank), how big, and w
 uniform vec3 open = vec3(0.0);
 uniform float slope = 0.0;               // a roof: the sine of its pitch
 uniform float ridge = 0.0;
+uniform vec3 least = vec3(0.0);          // what the room throws back at the side that no lamp reaches
 varying vec3 at;
 float h(float a, float s) { return fract(sin(a * 91.345 + s * 17.17) * 47453.5453); }
 void vertex() { at = VERTEX; }
@@ -28,5 +29,5 @@ void fragment() {
 		vec2 cell = floor(d / 0.017), f = fract(d / 0.017) - 0.5; float n = cell.x * 13.0 + cell.y * 57.0; vec2 o2 = vec2(h(n, s + 10.0), h(n, s + 11.0)) * 0.5 - 0.25; float near_it = smoothstep(2.3, 0.9, length(d / vec2(W + 0.03, H + 0.03))); float pit = step(1.0 - 0.55 * near_it, h(n, s + 12.0)); float e = length((f - o2) * vec2(1.5, 0.95)) / (0.16 + 0.12 * h(n, s + 13.0)); raw = max(raw, pit * smoothstep(1.25, 1.0, e) * 0.8); tone = max(tone, pit * smoothstep(1.25, 1.0, e) * 0.6); dark = max(dark, pit * smoothstep(0.75, 0.35, e) * 0.8);
 	}
 	if (cut > 0.5) { discard; }
-	vec3 wood = mix(vec3(0.17, 0.115, 0.070), vec3(0.50, 0.385, 0.250), tone); ALBEDO = mix(c, wood, raw * 0.9) * (1.0 - 0.88 * dark); ROUGHNESS = mix(o.g, 0.95, raw); METALLIC = o.b * (1.0 - raw); SPECULAR = mix(0.5, 0.12, raw); AO = o.r; AO_LIGHT_AFFECT = 0.35; NORMAL_MAP = texture(tex_n, UV).rgb;
+	vec3 wood = mix(vec3(0.17, 0.115, 0.070), vec3(0.50, 0.385, 0.250), tone); ALBEDO = mix(c, wood, raw * 0.9) * (1.0 - 0.88 * dark); ROUGHNESS = mix(o.g, 0.95, raw); METALLIC = o.b * (1.0 - raw); SPECULAR = mix(0.5, 0.12, raw); AO = o.r; AO_LIGHT_AFFECT = 0.35; EMISSION = ALBEDO * least; NORMAL_MAP = texture(tex_n, UV).rgb;
 }

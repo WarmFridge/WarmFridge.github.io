@@ -121,20 +121,31 @@ func _peckable(n: Node3D) -> void:
 func _opened(n: Node3D, k: int, v: float) -> void:
 	var o: Vector3 = n.get_meta("open"); o[k] = v; n.set_meta("open", o); for m in _cut_mats[n]: m.set_shader_parameter("open", o)
 
+## One splinter of a plank: long, thin, torn to a point at both ends.
+func _chip() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var a := Vector3(-.024, .001, 0); var e := Vector3(.028, -.0015, .001); var ring := [Vector3(-.006, .0036, .0012), Vector3(.004, -.0030, .0016), Vector3(-.001, -.0012, -.0022)]
+	for i in 3: var x: Vector3 = ring[i]; var y: Vector3 = ring[(i + 1) % 3]; for q: Vector3 in [a, x, y, e, y, x]: st.set_uv(Vector2(q.x, q.y)); st.add_vertex(q)
+	st.generate_normals(); return st.commit()
+func _way_in(id: String) -> Vector3: return (holes[int(id.trim_prefix("chips"))].node as Node3D).basis.z
+
 func _make_bits() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 3; var tri := ArrayMesh.new(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-.030, -.022, 0), Vector3(.034, -.012, 0), Vector3(-.006, .038, 0)]); arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK]); arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN]); tri.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var from: Node = load("res://art/plume.glb").instantiate(); var plume: Mesh = from.find_children("*", "MeshInstance3D", true, false)[0].mesh; from.free(); var q := QuadMesh.new(); q.size = Vector2(1, 1); var drop := SphereMesh.new(); drop.radius = .0042; drop.height = .0105; drop.radial_segments = 6; drop.rings = 3
-	for k in [["glass", 0, 70, tri], ["down", 1, 46, plume], ["soot", 2, 16, q], ["chips", 0, 24, tri], ["blood", 0, 34, drop]]:
-		var m := ShaderMaterial.new(); m.shader = load("res://episodes/birds_of_a_feather/bits.gdshader"); m.set_shader_parameter("kind", k[1]); m.set_shader_parameter("age", -1.0); m.set_shader_parameter("tex_a", load("res://art/crow_fly_a.png")); m.set_shader_parameter("tone", Color(.025, .022, .020)); m.set_shader_parameter("way", Vector3(1, .2, 0) if k[0] == "soot" else Vector3(-.5, .15, .25) if k[0] == "blood" else Vector3(-1, 0, 0)); m.set_shader_parameter("blood", k[0] == "blood")
+	var all := [["glass", 0, 70, tri], ["down", 1, 46, plume], ["soot", 2, 16, q]]; var chip := _chip()
+	for i in holes.size(): all.append(["chips%d" % i, 0, 22, chip])          # a set for every hole: what lies on the floor stays there
+	for i in 4: all.append(["blood%d" % i, 0, 34, drop])
+	for k in all:
+		var m := ShaderMaterial.new(); m.shader = load("res://episodes/birds_of_a_feather/bits.gdshader"); m.set_shader_parameter("kind", k[1]); m.set_shader_parameter("age", -1.0); m.set_shader_parameter("tex_a", load("res://art/crow_fly_a.png")); m.set_shader_parameter("tone", Color(.025, .022, .020)); m.set_shader_parameter("way", Vector3(1, .2, 0) if k[0] == "soot" else Vector3(-.5, .15, .25) if k[3] == drop else _way_in(k[0]) if k[3] == chip else Vector3(-1, 0, 0)); m.set_shader_parameter("blood", k[3] == drop); m.set_shader_parameter("wood", k[3] == chip)
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = k[3]; mm.instance_count = k[2]
 		for i in k[2]:
-			var at := Vector3(X1 + .11, 1.38 + r.randf_range(-.25, .25), .56 + r.randf_range(-.25, .25)) if k[0] == "glass" else Vector3(r.randf_range(X0 + .3, X1 - .2), r.randf_range(1.3, 2.5), r.randf_range(Z0 + .15, 2.1)) if k[0] == "down" else Vector3(r.randf_range(-.05, .05), r.randf_range(-.06, .06), r.randf_range(-.04, .04)) if k[0] == "blood" else Vector3(X0 - .10, r.randf_range(.15, .6), r.randf_range(-.1, .4)); mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, at)); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
+			var at := Vector3(X1 + .11, 1.38 + r.randf_range(-.25, .25), .56 + r.randf_range(-.25, .25)) if k[0] == "glass" else Vector3(r.randf_range(X0 + .3, X1 - .2), r.randf_range(1.3, 2.5), r.randf_range(Z0 + .15, 2.1)) if k[0] == "down" else Vector3(r.randf_range(-.05, .05), r.randf_range(-.06, .06), r.randf_range(-.04, .04)) if k[3] in [drop, chip] else Vector3(X0 - .10, r.randf_range(.15, .6), r.randf_range(-.1, .4)); mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, at)); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
 		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = m; o.custom_aabb = AABB(Vector3(-3, -1, -2), Vector3(6, 5, 6)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); o.visible = false; _bits[k[0]] = [m, -1.0, o]
 
 # ---------------------------------------------------------------- things that happen to it
 
 ## Whatever comes off somebody when a beak goes in.
-func bleed(at: Vector3) -> void: _bits["blood"][2].global_position = at; burst("blood")
+var _bled := 0
+func bleed(at: Vector3) -> void: var id := "blood%d" % (_bled % 4); _bled += 1; _bits[id][2].global_position = at; burst(id)
 func burst(id: String) -> void: _bits[id][1] = 0.0; _bits[id][2].visible = true; (_bits[id][0] as ShaderMaterial).set_shader_parameter("floor_y", global_position.y + .012)
 func thump(hard := 1.0) -> void:
 	_knock = hard
@@ -145,7 +156,7 @@ func rattle(hard := 1.0) -> void: _rattle = hard; Snd.play("thump%d" % (randi() 
 
 func break_hole(i: int) -> void:
 	var h: Dictionary = holes[i]; if h.open: return
-	h.open = true; Snd.play("splint%d" % (randi() % 3), h.node.global_position, 3.0, "World", .7); var t := create_tween(); t.tween_method(h.set, .25, .55, .05); t.tween_interval(.30); t.tween_method(h.set, .55, 1.0, .06); var c: MultiMeshInstance3D = _bits["chips"][2]; c.global_position = h.node.global_position - Vector3(X0 - .10, .37, .15) * Vector3(1, 1, 1); burst("chips")
+	h.open = true; Snd.play("splint%d" % (randi() % 3), h.node.global_position, 3.0, "World", .7); var t := create_tween(); t.tween_method(h.set, .25, .55, .05); t.tween_interval(.30); t.tween_method(h.set, .55, 1.0, .06); var c: MultiMeshInstance3D = _bits["chips%d" % i][2]; c.global_position = h.node.global_position + h.node.global_basis.z * .02; burst("chips%d" % i)
 
 func crack_glass(k: int) -> void:
 	glass = k
@@ -157,6 +168,32 @@ func crack_glass(k: int) -> void:
 ## Where a bird's feet are when its head is through hole i. d = 0: the tip of its beak is out.
 func through(i: int, d: float, size: float) -> Transform3D:
 	var a: Transform3D = (holes[i].node as Node3D).global_transform; var b := Basis(-a.basis.x, a.basis.y, -a.basis.z).orthonormalized(); return Transform3D(b, a.origin - b * (Vector3(0, .255, -.150) * size) + a.basis.z.normalized() * d)
+
+## What is solid in here for a fingertip: the walls with the window in them, the two shutters at whatever angle they stand, the bar in its hooks, the table, and her.
+var _firm: Solid
+func firm(q: Vector3, near: float, h: Hand, who: Figure) -> Vector3:
+	var l := to_local(q)
+	if absf(l.x) > 2.6 or l.z < -1.5 or l.z > 3.0: return Vector3.ZERO
+	if _firm == null:
+		_firm = Solid.new(); _firm.rooms = [AABB(Vector3(X0 + .02, .015, Z0 + .012), Vector3(X1 - X0 - .04, 2.6, Z1 - Z0 - .03)), AABB(Vector3(-.385, .99, Z0 - .40), Vector3(.77, .80, .50)), AABB(Vector3(-2.6, -.3, -2.4), Vector3(5.2, 4.0, 2.4 + Z0 - .36))]; _firm.block(Vector3(-1.54, .0, 1.62), Vector3(-.56, .755, 2.28)); _firm.block(Vector3(X0, .99, -.49), Vector3(X0 + .225, 1.04, .77))
+	var push := Vector3.ZERO
+	for _k in 2:
+		push += _firm.out(l + push, near)
+		for i in 2:
+			var a := leaf[i].transform; var u := a.affine_inverse() * (l + push); var w := -u.x if i == 0 else u.x; w = -w
+			if w < -.02 or w > .405 + near or u.y < .985 - near or u.y > 1.80 + near: continue
+			var front := .0135 if absf(u.y - 1.11) > .045 and absf(u.y - 1.67) > .045 else .034; var on_it: bool = _side.get([h, i], u.z > 0.0)
+			if on_it and u.z < front + near and u.z > (-.60 if angle[i] < .5 else -.20): push += a.basis.z * (front + near - u.z)
+			elif not on_it and u.z > -.0135 - near and u.z < .05: push -= a.basis.z * (u.z + .0135 + near)
+		if barred and bar_hand == null:
+			var b := bar.transform.affine_inverse() * (l + push); var e := Vector3(.41, .0347, .0204) + Vector3.ONE * near
+			if absf(b.x) < e.x and absf(b.y) < e.y and b.z > -.06 and b.z < e.z: push += bar.transform.basis * (Vector3(0, 0, e.z - b.z) if e.z - b.z < e.y - absf(b.y) or b.z < 0.0 else Vector3(0, signf(b.y) * (e.y - absf(b.y)), 0))
+	if who and who.visible:
+		var g := global_transform * (l + push); var c := Geometry3D.get_closest_point_to_segment(g, who.bone("hips").origin, who.bone("chest").origin + who.bone("chest").basis.y * .10); var o := g - c; var r := .150 + near
+		if o.length_squared() < r * r: push += global_basis.inverse() * (o.normalized() * (r - o.length()))
+		o = g - who.bone("head").origin - who.bone("head").basis.y * .07; r = .098 + near
+		if o.length_squared() < r * r: push += global_basis.inverse() * (o.normalized() * (r - o.length()))
+	return global_basis * push
 
 func _lean() -> void: bar.transform = Transform3D(Basis(Vector3.BACK, 1.45) * Basis(Vector3.RIGHT, .16), Vector3(-.80, .425, Z0 + .13))
 ## Where the hooks on the two shutters hold it just now.
@@ -187,7 +224,7 @@ func _process(dt: float) -> void:
 		elif assist: most = maxf(.03, angle[i] - dt * 2.4)
 		for h in p.hands:
 			if not h.seen or barred: continue
-			for q in [h.palm(), h.shown[11], h.shown[9]]:
+			for q in [h.palm(), h.real[11], h.real[9]]:
 				var l := to_local(q) - leaf[i].position; var r := -l.x * s; var z := l.z - .035
 				var key := [h, i]; if r < .04 or r > .50 or l.y < .90 or l.y > 1.90 or z > .45: if q == h.palm(): _side.erase(key)
 				if r < .04 or r > .50 or l.y < .90 or l.y > 1.90 or z > .45: continue
@@ -199,6 +236,8 @@ func _process(dt: float) -> void:
 		if angle[i] <= .012: angle[i] = .012; spin[i] = maxf(spin[i], 0.0)
 		leaf[i].rotation.y = s * (angle[i] + (.012 if barred or not held[i] else .030) * _knock * absf(sin(_t * 46.0 + i)))
 	if barred: bar.transform = _bar_was.interpolate_with(_hooked(), _drop) if _drop < 1.0 else _hooked()
+	var dim := Color(.26, .18, .115) * (.65 * minf(lamp_on, 1.0) + .35 * fire) + Color(.012, .014, .022)
+	for k in 2: for m in _cut_mats[leaf[k]]: m.set_shader_parameter("least", dim * smoothstep(.3, 1.0, angle[k]))
 	moon_light.light_energy = .95 * moon; moon_light.visible = moon > .01
 	door.rotation.y = ajar + .010 * _rattle * sin(_t * 62.0)
 	swing_v += (-swing * 24.0 - swing_v * .55) * dt; swing += swing_v * dt; swing = swing.limit_length(.9); lamp.rotation = Vector3(swing.y, 0, swing.x)
