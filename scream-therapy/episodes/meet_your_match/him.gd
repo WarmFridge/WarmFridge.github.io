@@ -70,6 +70,7 @@ var _says := {}
 var _saying: Array = []
 var _said := 0.0
 var _only := false
+var _inside: Array[MeshInstance3D] = []          # his arms, as far as you can look into his sleeves
 
 ## whose: which head and body, and says: how his mouth goes with what he says.
 func setup(who: Player, mats: Callable, whose := "him", says_ := "res://episodes/meet_your_match/says.json", skin := Color(.44, .33, .28), hand := "pale") -> void:
@@ -86,9 +87,13 @@ func setup(who: Player, mats: Callable, whose := "him", says_ := "res://episodes
 			var m := ShaderMaterial.new(); m.shader = load("res://core/eyelid.gdshader"); m.set_shader_parameter("side", sd); m.set_shader_parameter("skin", skin); m.set_shader_parameter("radius", Figure.BALL * 1.10); m.set_shader_parameter("worn", .55)
 			var g := PlaneMesh.new(); g.size = Vector2.ONE; g.subdivide_width = 16; g.subdivide_depth = 8; var l := Build.mesh(face, g, c, m); l.custom_aabb = AABB(Vector3.ONE * -.03, Vector3.ONE * .06); _lids.append(m)
 	for i in 2: var h := Hand.new(); add_child(h); h.setup(i == 0); h.tone(hand); h.set_process(false); hands.append(h)
+	var arm := CylinderMesh.new(); arm.top_radius = .0255; arm.bottom_radius = .038; arm.height = .110; arm.radial_segments = 20; arm.rings = 1
+	for i in 2: var q := Build.mesh(self, arm, Vector3.ZERO, Mat.plain(skin * Color(.80, .74, .70), .8)); q.visible = false; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _inside.append(q)
 	_says = JSON.parse_string(FileAccess.get_file_as_string(says_)); gone()
 
-func gone() -> void: pose = ""; held.clear(); fists.clear(); elbows.clear(); head.visible = false; _saying = []; for k in _poses: _poses[k].visible = false
+func gone() -> void:
+	for q in _inside: q.visible = false
+	pose = ""; held.clear(); fists.clear(); elbows.clear(); head.visible = false; _saying = []; for k in _poses: _poses[k].visible = false
 func be(what: String, at: Vector3, yaw: float) -> void:
 	pose = what; position = at; rotation = Vector3(0, yaw, 0); held.clear(); fists.clear(); elbows.clear(); bow = 0.0; crouch = 0.0; twist = 0.0; nod = 0.0; turn = 0.0; tilt = 0.0; stare = false; close = 0.0; wide = .35; quick = 3.2; head.visible = true; _now = true; _saying = []
 	for k: String in _poses: (_poses[k] as Node3D).visible = k == {"stand": "body", "sit": "sit"}[what]; near_flame(false); only_shadow(false)
@@ -154,6 +159,7 @@ func _stand(dt: float) -> Transform3D:
 		var past := sh.distance_to(end) - .516; if past > 0.0: var back := (end - sh).normalized() * past; end -= back; to.origin -= global_basis * back                                     # and no hand comes off its arm
 		var pole: Vector3 = C.basis * (elbows.get(i, Vector3(out * .55, -.9, -.50)) as Vector3); var el := _elbow(i, sh, end, pole, fwd, C, dt); d1 = _r["fore_" + k] - _r["arm_" + k]; d2 = _open(i) ; R1 = _arc(C.basis * d1, el - sh) * C.basis; R2 = _arc(R1 * d2, end - el) * R1
 		var ax := (end - el).normalized(); var ref := (R2 * Vector3(out, 0, 0)); ref = (ref - ax * ref.dot(ax)).normalized(); var bk := W.basis * Vector3.UP; bk = (bk - ax * bk.dot(ax)); var roll := 0.0 if bk.length() < .1 else ref.signed_angle_to(bk.normalized(), ax)
+		_inside[i].visible = head.visible and not _only; _inside[i].layers = hands[i]._mesh.layers; var sx_ := R2 * Vector3(out, 0, 0); sx_ = (sx_ - ax * sx_.dot(ax)).normalized(); _inside[i].transform = Transform3D(Basis(sx_, ax, sx_.cross(ax) * .84), end - ax * .062)
 		_bone("arm_" + k, Transform3D(R1, sh), C); _bone("fore_" + k, Transform3D(R2, el), Transform3D(R1, sh)); _bone("cuff_" + k, Transform3D(Basis(ax, clampf(roll, -1.5, 1.5) * .7) * R2, el), Transform3D(R2, el))
 		hands[i].clasp = fists.get(i, Hand.closed(.24 + .04 * sin(_t * .8 + i), .42 + .05 * sin(_t * .53 + 2.0 * i), .24, REST_THUMB)) if held.has(i) or _mix[i] < .5 else hands[i].clasp; hands[i].pinned = to
 	return C * Transform3D(Basis.IDENTITY, NECK - _r.chest)

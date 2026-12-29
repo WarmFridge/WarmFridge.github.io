@@ -177,6 +177,17 @@ def mask():
     k.bake('clinic_mask', 1024, dict(crackle=(lambda g: (mix(np.tile((.018, .018, .020), (len(g.q), 1)), (.20, .14, .070), step(.55, .75, g.edge * 1.1 + .35 * fbm(g.w * 90, 3)) * .8), .46 + .2 * fbm(g.w * 60, 2), np.zeros(len(g.q))), lambda g: .00035 * fbm(g.w * 900, 2)), rubber=rubber((.030, .029, .028), .35), chrome=plated(.25), scale=image((240, 96, num(3)), .4, .5), scale2=image((240, 96, num(7)), .4, .5), level=flat((.45, .62, .18), .1, 0, .2)), 48, .004, .08, keep=('lens_l', 'lens_r'), loose=('lens_l', 'lens_r'))
 
 # ---------------------------------------------------------------- the rest for your chin: its origin is where the chin lies, you come from +z
+def used_paper():
+    """Thin paper off a roll that somebody has already had a chin on: creased, damp in the middle, and not all of it is water."""
+    def look(g):
+        w = g.w; n = fbm(w * 60, 4); c = np.tile((.30, .285, .245), (len(w), 1)) * (1 + .10 * n)[:, None]
+        r = np.hypot(w[:, 0] / 1.25, w[:, 2] - .004) + .006 * fbm(w * 90 + 3, 3); damp = np.exp(-(r / .024) ** 4); ring = np.exp(-((r - .0255) / .0018) ** 2)
+        c *= (1 - .26 * damp - .26 * ring * step(.35, .6, fbm(w * 45 + 1, 3)))[:, None]; c *= 1 - ring[:, None] * np.array((.0, .06, .16))
+        rs = np.random.RandomState(5)
+        for _ in range(16):
+            x, z = rs.uniform(-.040, .040), rs.uniform(-.018, .036); a = rs.uniform(.0006, .0022); d = np.hypot(w[:, 0] - x, w[:, 2] - z) / a + .35 * fbm(w * 700 + 9, 2); k = np.clip(1.5 - d, 0, 1)[:, None] * .85; c = c * (1 - k) + k * np.array((.105, .026, .014))
+        return c, np.clip(.82 - .30 * damp, .3, 1), np.zeros(len(w))
+    return look, lambda g: .00050 * np.abs(fbm(g.w * 75 + 5, 3)) + .00012 * fbm(g.w * 420, 2)
 def rest():
     k = Kit()
     for s in (-1, 1):
@@ -190,14 +201,14 @@ def rest():
     cup = lambda q, y: [V(x, y + .55 * max(abs(x) - .012, 0) ** 1.35, .002 + z) for x, z in rrect(.105 - 2 * q, .066 - 2 * q, .026, 6)]
     k.loft([cup(.010, -.024), cup(.003, -.020), cup(.0, -.010), cup(.0, -.002), cup(.002, .0005), cup(.006, -.002), cup(.016, -.006), cup(.030, -.0075)], 'plastic', (True, True), 45)
     dip = lambda x: .55 * max(min(abs(x), .046) - .012, 0) ** 1.35; sheet = lambda x, t: V(x, .0024 + dip(x) - .0050 * max(1 - ((t - .030) / .030) ** 2, 0) * max(1 - (x / .040) ** 2, 0), -.028 + t) if t < .062 else V(x, .0024 + dip(x) * max(1 - (t - .062) / .020, 0) - 1.1 * max(t - .062, 0) ** 1.22, .034 + .010 * min((t - .062) / .012, 1.) ** .6)
-    k.grid([[sheet(x, t) for x in np.linspace(-.049, .049, 17)] for t in (*np.linspace(0, .062, 9), .064, .067, .072, .080, .090, .102)], 'paper', 70)
+    with k.fine(2.6): k.grid([[sheet(x, t) for x in np.linspace(-.049, .049, 17)] for t in (*np.linspace(0, .062, 9), .064, .067, .072, .080, .090, .102)], 'paper', 70)
     # the slab it stands on, that swings in over your lap
     P = lambda q, y: [V(x, y, -.075 + z) for x, z in rrect(.54 - 2 * q, .25 - 2 * q, .05, 6)]
     k.loft([P(.006, -.272), P(.0, -.266), P(.0, -.254), P(.006, -.248)], 'top', (True, True), 40)
     for s_ in (-1, 1):
         with k.at(T(s_ * .158, 0, -.030)): k.lathe([(.0, -.150), (.017, -.151), (.020, -.156), (.020, -.236), (.030, -.242), (.032, -.249), (.0, -.249)], 'crackle', 20)
     k.box((.18, -.283, -.10), (.09, .020, .09), 'crackle', .004, 0); k.tube([V(.18, -.30, -.10), V(.30, -.31, -.02), V(.60, -.31, .22)], .016, 'chrome', 12)
-    k.bake('clinic_rest', 1024, dict(chrome=plated(.35), crackle=(lambda g: (np.tile((.020, .020, .022), (len(g.q), 1)), np.full(len(g.q), .48), np.zeros(len(g.q))), lambda g: .0004 * fbm(g.w * 700, 2)), rubber=rubber((.035, .034, .033), .4), pad=greasy(flat((.34, .33, .30), .7, 0, 1., .2), lambda w: .9 * np.exp(-(w[:, 0] / .05) ** 2)), plastic=flat((.60, .57, .48), .35, 0, 1.2, .2), paper=flat((.80, .80, .76), .85, 0, .3), top=steel(scale=.35)), 44, .006, .12)
+    k.bake('clinic_rest', 1024, dict(chrome=plated(.35), crackle=(lambda g: (np.tile((.020, .020, .022), (len(g.q), 1)), np.full(len(g.q), .48), np.zeros(len(g.q))), lambda g: .0004 * fbm(g.w * 700, 2)), rubber=rubber((.035, .034, .033), .4), pad=greasy(flat((.34, .33, .30), .7, 0, 1., .2), lambda w: .9 * np.exp(-(w[:, 0] / .05) ** 2)), plastic=flat((.60, .57, .48), .35, 0, 1.2, .2), paper=used_paper(), top=steel(scale=.35)), 44, .006, .12)
 
 # ---------------------------------------------------------------- the trolley, what is laid out on it, and the button
 def tools():

@@ -860,6 +860,7 @@ var _creaked := 0.0
 func _firm(q: Vector3, near: float) -> Vector3:
 	var push := solid.out(q, near)
 	if room.visible:
+		push += _on_lap(q + push, near)
 		for who: Person in [doctor, nurse]:
 			if not who.visible: continue
 			var c: Transform3D = who._s.global_transform * who._s.get_bone_global_pose(who._b["chest"]); push += _round(q + push, c * Vector3(0, -.30, 0), c * Vector3(0, .10, 0), Vector2(.170, .125), c.basis, near); push += _round(q + push, who.head_at() + Vector3(0, -.03, 0), who.head_at() + Vector3(0, .05, 0), Vector2(.085, .105), c.basis, near)
@@ -1121,9 +1122,19 @@ func _flex(m: ShaderMaterial) -> MeshInstance3D:
 	var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = m; o.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 4, 6)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return o
 
 ## A sheet over your lap, tucked in behind.
+const LAP := [Vector3(0, 1.00, .06), Vector3(0, .90, -.02), Vector3(0, .77, -.09), Vector3(0, .700, -.19), Vector3(0, .682, -.34), Vector3(0, .680, -.50), Vector3(0, .655, -.60), Vector3(0, .56, -.655), Vector3(0, .40, -.670), Vector3(0, .26, -.660)]
+const LAP_HALF := [.15, .20, .225, .25, .25, .25, .245, .24, .245, .25]; const LAP_UP := .015
+## Your hands lie on it, and not in it.
+func _on_lap(q: Vector3, near: float) -> Vector3:
+	var l := seat.global_transform.affine_inverse() * q - Vector3(0, LAP_UP, 0); if absf(l.x) > .32 or l.z > .06 or l.z < -.64 or l.y > 1.05 or l.y < .30: return Vector3.ZERO
+	var k := 0
+	while k < 6 and l.z < (LAP[k + 1] as Vector3).z: k += 1
+	var a: Vector3 = LAP[k]; var b: Vector3 = LAP[k + 1]; var f := clampf((l.z - a.z) / (b.z - a.z), 0.0, 1.0); var w := lerpf(LAP_HALF[k], LAP_HALF[k + 1], f); var r := minf(absf(l.x) / w, 1.0); var y := lerpf(a.y, b.y, f) - .16 * pow(r, 5.0) + .012 + near
+	var up := y - l.y; var side := w + near - absf(l.x); if up <= 0.0 or side <= 0.0: return Vector3.ZERO
+	if l.z > -.12 and up > .02: return seat.global_basis * Vector3(0, 0, -minf(up * .6, .12))          # against your own chest it is forwards, and on your legs up
+	return seat.global_basis * (Vector3(0, up, 0) if up < side * 2.0 else Vector3(signf(l.x) * side, 0, 0))
 func _cape() -> void:
-	var line := [Vector3(0, 1.00, .06), Vector3(0, .90, -.02), Vector3(0, .77, -.09), Vector3(0, .700, -.19), Vector3(0, .682, -.34), Vector3(0, .680, -.50), Vector3(0, .655, -.60), Vector3(0, .56, -.655), Vector3(0, .40, -.670), Vector3(0, .26, -.660)]
-	var half := [.15, .20, .225, .25, .25, .25, .245, .24, .245, .25]; Build.mesh(seat, _over_lap(line, half, []), Vector3(0, .06, 0), _sheet(.50, false))
+	Build.mesh(seat, _over_lap(LAP, LAP_HALF, []), Vector3(0, LAP_UP, 0), _sheet(.50, false))
 	# and over the arm that is strapped down, as far as the wrist
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var U := 36; var T := 46
 	for j in T + 1:
