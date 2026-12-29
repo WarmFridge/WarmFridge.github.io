@@ -12,6 +12,7 @@ var now := 0.0
 var _round := []
 var _up := []
 var _pages := []
+var water: Flood                         # what they land on
 var car: Node3D                          # goes round with its lights on
 var nose := Vector3(0, .62, -2.25)       # where they are
 var ahead := -1.0                        # which way it drives, along z
@@ -30,7 +31,7 @@ func setup(h: StormHouse) -> void:
 	var wood := house._outside("storm_floor"); for i in 9: _circle(house.bits[[0, 1, 2, 3, 5, 9, 10, 11, 13][i]].mesh, wood, r.randf_range(4.0, 11.0), r.randf_range(6.0, 17.0), r.randf_range(.5, 1.0), r)
 	var loose := house._outside("storm_adrift"); for i in 10: _circle(house.parts["f_" + ["plank0", "plank1", "carton", "chair", "sheet", "picture", "basket", "plank0", "plank1", "sheet"][i]].mesh, loose, r.randf_range(3.2, 8.0), r.randf_range(5.0, 13.0), r.randf_range(1.0, 1.6), r)
 	var paper := house._mat("storm_adrift"); for i in 16:
-		var n := Build.mesh(self, house.parts.page, Vector3.ZERO, paper); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _pages.append({"n": n, "at": Vector3(r.randf_range(-1.7, 1.5), 4.0 + i * .75, r.randf_range(-2.8, .9)), "s": r.randf() * 9.0, "down": false})
+		var n := Build.mesh(self, house.parts.page, Vector3.ZERO, paper); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _pages.append({"n": n, "at": _somewhere(r, 7.0 + i * .85), "s": r.randf() * 9.0, "down": false})
 	var all := house._open("storm_yard"); for q in [[all.find_child("house", true, false).mesh, "storm_yard", 8, .15], [Build.mesh_in("elm"), "bark", 5, .20], [house.bits[1].mesh, "storm_floor", 18, .30]]:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = q[0]; mm.instance_count = q[2]; var g := MultiMeshInstance3D.new(); g.multimesh = mm; g.material_override = house._outside(q[1], Vector3.ONE * .55); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.custom_aabb = AABB(Vector3(-50, -5, -50), Vector3(100, 80, 100)); add_child(g); var c: Vector3 = (q[0] as Mesh).get_aabb().get_center()
 		for i in q[2]: far.append({"mm": mm, "i": i, "c": c, "a": r.randf() * TAU, "r": r.randf_range(24.0, 38.0), "y": r.randf_range(5.0, 46.0), "size": q[3] * r.randf_range(.75, 1.3), "axis": Vector3(r.randf() - .5, r.randf() - .5, r.randf() - .5).normalized(), "s": r.randf() * 9.0, "k": r.randf()})
@@ -71,12 +72,29 @@ func update(dt: float) -> void:
 	for q in _round:
 		if hold_car and q.hub == car: continue
 		q.a += dt * turn * 9.5 / (q.r + 1.0); var r: float = q.r * (1.0 + .10 * sin(now * .7 + q.s)); q.hub.transform = Transform3D(Basis(q.axis, now * q.spin + q.s).scaled(Vector3.ONE * q.size), Vector3(cos(q.a) * r, q.y + 1.2 * sin(now * .9 + q.s), -.9 + sin(q.a) * r))
-	for q in _pages:
-		if not q.down: continue
-		var s: float = q.s + now * 0.0; q.t = q.get("t", 0.0) + dt; var w: float = q.t * 1.5 + s; if q.at.y > q.get("floor", 0.0): q.at += Vector3(cos(w) * .34, -.36 - .16 * absf(sin(w)), sin(w * .7) * .20) * dt; q.n.transform = Transform3D(Basis(Vector3(0, 0, 1), cos(w) * .7) * Basis(Vector3(1, 0, 0), sin(w * .7) * .5) * Basis(Vector3.UP, s), q.at)
-		else: q.at.y = q.floor; q.n.transform = Transform3D(Basis(Vector3.UP, s + q.t * .05), q.at)
+	for q in _pages: if q.down: _flutter(q, dt)
+
+func _somewhere(r: RandomNumberGenerator, y: float) -> Vector3:
+	var at := Vector3(0, y, 0); while Vector2(at.x, at.z).length() < .75 or at.x == 0.0: at = Vector3(r.randf_range(-1.9, 1.5), y, r.randf_range(-3.0, 1.1))
+	return at
+## A sheet of paper does not fall, it slides: down to one side until it stalls, tips over, and down to the other. Close over the water it is air that carries it, it puts one edge down, lies down after it, and then it goes where the water goes.
+func _flutter(q: Dictionary, dt: float) -> void:
+	var at: Vector3 = q.at; var top := water.height(Vector2(at.x, at.z)) + .010; var gap := at.y - top; q.t = q.get("t", 0.0) + dt
+	if not q.has("wet"):
+		var w: float = q.t * 2.3 + q.s; var ease_: float = smoothstep(0.0, .45, gap); var swing := cos(w); var way := Vector3(cos(q.s * 3.0), 0, sin(q.s * 3.0)); var side := way.cross(Vector3.UP); var tip := .62 * swing * lerpf(.22, 1.0, ease_)
+		at += (way * sin(w) * .62 * ease_ + side * .05 * sin(w * .37)) * dt; at.y -= (.42 + .55 * absf(sin(w))) * lerpf(.45, 1.0, ease_) * dt; q.yaw = q.get("yaw", q.s) + dt * .35 * sin(w * .31 + q.s); q.tip = tip; q.way = side
+		if at.y <= top + .055 * absf(tip): q.wet = 0.0; q.v = way * sin(w) * .22; water.ring(Vector2(at.x, at.z), .25)
+		q.n.basis = Basis(side, tip) * Basis(way, .16 * sin(w * .63)) * Basis(Vector3.UP, q.yaw)
+	else:
+		q.wet += dt; var v: Vector3 = q.v; var c := Vector2(at.x, at.z); var g := water._gap(c); var push := Vector2.ZERO
+		if g < .14: push += water._away(c) * (.14 - g) * 3.0
+		var d := c - water._you; if d.length() < .34: push += d.normalized() * (.34 - d.length()) * 3.0
+		v = v.lerp(Vector3(sin(at.z * 2.1 + q.t * .23) * .035 + push.x, 0, cos(at.x * 1.9 - q.t * .19) * .035 + push.y), 1.0 - exp(-dt * 1.6)); q.v = v; at += v * dt; var lies := 1.0 - exp(-q.wet * 4.0); at.y = lerpf(at.y, water.height(Vector2(at.x, at.z)) + .010 - .004 * smoothstep(1.0, 9.0, q.wet), 1.0 - exp(-dt * 14.0)); q.tip = (q.tip as float) * exp(-dt * 5.0); q.yaw += dt * .06 * sin(q.s)
+		var e := .10; var slope := Vector2(water.height(Vector2(at.x + e, at.z)) - water.height(Vector2(at.x - e, at.z)), water.height(Vector2(at.x, at.z + e)) - water.height(Vector2(at.x, at.z - e))) / (2.0 * e) * lies
+		q.n.basis = Basis(Vector3(0, 0, 1), slope.x) * Basis(Vector3(1, 0, 0), -slope.y) * Basis(q.way, q.tip) * Basis(Vector3.UP, q.yaw) * Basis.from_scale(Vector3(1, lerpf(1.0, .30, lies), 1))
+	q.at = at; q.n.position = at
 
 var _going := true
 func orbit(on: bool) -> void: _going = on; for q in _round: q.hub.visible = on
 ## Paper comes down for a long time afterwards.
-func paper(level: float) -> void: for q in _pages: q.down = true; q.floor = level + .004; q.n.visible = true
+func paper() -> void: for q in _pages: q.down = true; q.n.visible = true

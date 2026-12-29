@@ -30,9 +30,10 @@ def thunder():
     for i, (a, b) in enumerate(((3.1, .8), (6.95, .3), (5.3, .15))): x = zeros(1.); add(x, cut(232841, a, b, 1.05 + .1 * i, a=.0006, d=.05), 0, 1.); save(f'st_spark{i}', x, -4.)
 
 def house():
-    s = 16; a = ring(cut(113173, .2, 10.6, .9, a=.3, d=.3), 9, 1.4); b = ring(cut(113176, .2, 7.1, .82, a=.3, d=.3), 7, 1.2); c = ring(cut(26189, 2.6, 5.2, .74, a=.3, d=.6), 6, .9); n = int(s * SR); go = lambda q: np.tile(q, 4)[:n + SR * 2]
-    save('st_howl_loop', ring(lp(go(a) + .7 * go(b) + .5 * go(c), 2400, 1), s, 1.8), -4.)
-    x = ring(cut(361414, 2., 20., .72, a=.4, d=.4), s, 3.); save('st_gale_loop', x + .8 * ring(rough(s + 3, 60, 420, .7, .55, 4), s, 2.) * .10, -1.)
+    # A house by the sea in a winter gale, recorded at its windows, and nothing made up: this is how it sounds to be inside one.
+    s = 18; n = int(s * SR); q = [ring(cut(k, .2, d, 1., a=.3, d=.4), w, 1.6) for k, d, w in ((182912, 14.8, 13), (182910, 10.6, 9), (182904, 7., 5.4), (182915, 7., 5.4), (361414, 20., 18))]; go = lambda x, by=0: np.roll(np.tile(x, 1 + n // len(x) + 1)[:n + 2 * SR], int(by * SR)); one = lambda x: x / np.std(x)
+    save('st_gale_loop', ring(1. * one(go(q[0])) + .8 * one(go(q[1], 3)) + .7 * one(go(q[2], 1)) + .6 * one(go(q[3], 4)) + .5 * one(go(q[4])), s, 1.8), -1.)
+    a, b, c, d = (ring(cut(k, at, sec, by, a=.4, d=.5), w, 1.8) for k, at, sec, by, w in ((344887, .3, 19., 1., 17), (113175, .2, 7.4, 1.06, 5.4), (45642, .3, 10.5, .94, 9), (400992, .3, 10., 1., 8))); save('st_howl_loop', ring(one(go(a)) + .55 * one(go(b)) + .30 * one(go(c, 2)) + .55 * one(go(d, 5)) + .5 * one(go(q[1], 6)), s, 1.8), -4.)
     save('st_rain_loop', ring(cut(398741, 1., 21.8, 1.), 14, 2.5) + .5 * ring(cut(54964, 0., 13., .8, a=.3, d=.3), 14, 1.), -6.)
     # The house leaning on its nails.
     for i, (k, a, d, by) in enumerate(((172407, .5, 3.4, .42), (175410, .02, 1.25, .38), (354104, .3, 1.4, .5), (172407, 4.1, .95, .36), (406093, 1.4, 1.9, .55))): x = zeros(d / by + 1.2); add(x, cut(k, a, d, by, tidy=True, a=.06, d=.4), 0, 1.); save(f'st_groan{i}', wet(lp(x, 1500, 1), 1.2, .35, 1500), 1.)
@@ -74,8 +75,10 @@ def still():
 
 def twister():
     s = 15; tr = ring(cut(417660, 3.2, 6.6, .46, a=.3, d=.3), 11, 2.2); fr = ring(cut(434714, 2.2, 12.6, .62, a=.3, d=.3), s, 3.); n = int(s * SR); a = np.tile(tr, 2)[:n + 2 * SR]; w = np.r_[np.sin(np.linspace(0, np.pi / 2, SR)), np.ones(n - SR)]
-    base = lp(ring(a, s, 1.5), 1100, 1) + .8 * lp(fr, 900, 1); air = ring(rough(s + 3, 35, 260, .35, .5, 11), s, 2.5); save('st_train_loop', base / np.std(base) + .9 * air / np.std(air), 4.)
-    g = ring(cut(361414, 4., 18., .55, a=.3, d=.3), s, 3.); h = ring(cut(26189, 2.6, 5.4, .6, a=.2, d=.5), s / 2, 1.2); save('st_scream_loop', g / np.std(g) + .6 * np.tile(h, 3)[:n] / np.std(h) + .5 * ring(rough(s + 3, 400, 3800, .22, .7, 12), s, 2.5) / .5, 2.)
+    base = lp(ring(a, s, 1.5), 1100, 1) + .8 * lp(fr, 900, 1); air = ring(hp(cut(256862, 3., 21., .8, a=.4, d=.5), 28), s, 2.5); save('st_train_loop', base / np.std(base) + .9 * air / np.std(air), 4.)
+    # Real wind again, the hardest there is: it tears at the microphone, and it howls over an opening.
+    one = lambda x: x / np.std(x); go = lambda x, by=0: np.roll(np.tile(x, 2 + n // len(x))[:n + 2 * SR], int(by * SR)); g = ring(cut(27738, 1.2, 6.2, .92, tidy=True, a=.3, d=.4), 5., 1.2); h = ring(cut(344887, 4., 15., 1.28, a=.3, d=.4), 10, 1.5); u = ring(cut(182904, .3, 6.6, 1.2, a=.3, d=.4), 4.6, .8); v = ring(hp(cut(417998, 1., 13.5, 1.1, a=.3, d=.4), 60), 10.5, 1.6)
+    save('st_scream_loop', ring(one(go(g)) + .7 * one(go(h, 3)) + .7 * one(go(u, 1)) + .5 * one(go(v, 6)), s, 1.6), 2.)
     for i, (k, a, d, by) in enumerate(((109359, 1.0, .5, .62), (354104, 2.2, .5, .5), (144890, .98, .3, .5), (109359, 0., .5, .5), (406093, 2.7, 1., .55), (354097, .46, .9, .5))):
         x = zeros(2.4); add(x, cut(k, a, d, by, tidy=True, a=.001, d=.15), 0, 1.); add(x, cut(175410, .1, .5, .7 + .06 * i, tidy=True, a=.01, d=.15), .02, .35); add(x, low(58 + 5 * i, .10, .4), .0, .8); save(f'st_rip{i}', x, 3.)
     x = zeros(6.5); r = np.random.RandomState(6)
@@ -85,7 +88,7 @@ def twister():
 
 def eye():
     s = 14; y = ring(cut(427435, 2., 21., 1.04, tidy=True, a=.4, d=.4), s, 2.); w = ring(lp(cut(235625, .3, 7.4, .7, tidy=True, a=.3, d=.4), 1800, 1), s / 2, 1.4); f = ring(lp(cut(417660, 3.2, 6.6, .3, a=.4, d=.4), 170, 2), s, 3.); save('st_eye_loop', y + .20 * np.tile(w, 2)[:len(y)] + .25 * f / np.std(f) * np.std(y), -9.)
-    x = zeros(9.); a = cut(417660, .8, 5.2, .55, a=1., d=.2); add(x, swell(a, ((0, .1), (5, .5), (9, 1.6))), 0, 1.); add(x, swell(rough(9., 30, 300, .3, .4, 21), ((0, 0), (5, .3), (9, 1))) * .22, 0, 1.); add(x, swell(cut(361414, 6., 6., .62, a=.8, d=.1), ((0, .1), (9, 1.))), 0, .8); save('st_wall_comes', x, 6.)
+    x = zeros(9.); a = cut(417660, .8, 5.2, .55, a=1., d=.2); add(x, swell(a, ((0, .1), (5, .5), (9, 1.6))), 0, 1.); add(x, swell(cut(182912, 1., 9., 1., a=.8, d=.1), ((0, .05), (5, .4), (9, 1.4))), 0, .9); add(x, swell(cut(344887, 2., 8.6, .85, a=.8, d=.1), ((0, 0), (5, .15), (9, 1.))), .2, .8); save('st_wall_comes', x, 6.)
     x = zeros(3.2); add(x, cut(175410, .02, 1.2, .6, tidy=True, a=.01, d=.2), 0, .7); add(x, cut(173591, 0., 1.6, .8, a=.001, d=.4), 1.05, .9); add(x, cut(316744, 0., 1.6, .55, a=.004, d=.6), 1.06, 1.2); add(x, low(40, .35, 1.), 1.05, 1.6); save('st_tv_falls', x, 6.)
 
 def ending():

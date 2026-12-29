@@ -23,6 +23,7 @@ static func hold(kind: String, left: bool) -> Transform3D:
 		"syringe": return _lay(Basis(Vector3(0, -s, 0), Vector3(0, 0, 1), Vector3(-s, 0, 0)), "syringe", Vector3(0, 0, .118))                             # the needle past your thumb
 		"candle": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "candle", Vector3(0, .075, 0))                              # upright in your fist, the flame past your thumb
 		"phone": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "phone", Vector3(0, 0, -.0318))                               # the ear end by your thumb, both cups looking out of the hand
+		"remote", "remote_down": var k := sqrt(.5); return Transform3D(Basis(Vector3(k * s, 0, k), Vector3(0, -1, 0), Vector3(-k * s, 0, k)), Vector3(-s * REMOTE.x, REMOTE.y, REMOTE.z))          # slantwise over your palm, pointing where you point, its buttons under your thumb
 	return Transform3D(Basis.IDENTITY, BAR)
 static func _lay(b: Basis, kind: String, at: Vector3) -> Transform3D: return Transform3D(b, middle(STICKS[kind][0], STICKS[kind][1]) - b * at)
 
@@ -48,11 +49,30 @@ static func round_a(high: float, wide: float, corner: float) -> PackedVector3Arr
 		while turn < way + 1.35 and free.call(o[i] + Vector3(d.x, -cos(turn + .02), -sin(turn + .02)) * Vector3(0, long, long) * .5, o[i] + Vector3(d.x, -cos(turn + .02) * long, -sin(turn + .02) * long), skin): turn += .02
 		way = turn; o[i + 1] = o[i] + Vector3(d.x, -cos(turn) * long, -sin(turn) * long)
 	_made[key] = o; return o
+## The same round something flat that lies slantwise across the palm: every finger comes round the far edge of it, as far as it will go. The thumb is given.
+static func round_box(kind: String, half: Vector3, thumb: Array) -> PackedVector3Array:
+	if _made.has(kind): return _made[kind]
+	var t := hold(kind, false).affine_inverse(); var free := func(a: Vector3, b: Vector3, skin: float) -> bool:
+		for i in 9: var q: Vector3 = (t * a.lerp(b, i / 8.0)).abs() - half; if Vector3(maxf(q.x, 0.0), maxf(q.y, 0.0), maxf(q.z, 0.0)).length() < skin: return false
+		return true
+	var o := PackedVector3Array(Hand.REST); for i in 4: o[i + 1] = thumb[i]
+	for f in range(1, 5):
+		var first := 5 + (f - 1) * 5; var sum := 0.0; var most: Array = [[.30, .85, .55], [1.15, 1.45, .75], [1.25, 1.50, .80], [1.30, 1.45, .80]][f - 1]
+		for i in range(2, 5):
+			var bone := Hand.REST[first + i] - Hand.REST[first + i - 1]; var bend := 0.0; var skin: float = [.0088, .0080, .0074][i - 2] * (.92 if f == 4 else 1.0); var y: Vector3 = o[first + i - 1]
+			while bend < most[i - 2] and free.call(y + Basis(Vector3.RIGHT, -sum - bend - .02) * bone * .35, y + Basis(Vector3.RIGHT, -sum - bend - .02) * bone, skin): bend += .02
+			sum += bend; o[first + i] = y + Basis(Vector3.RIGHT, -sum) * bone
+	_made[kind] = o; return o
+const REMOTE := Vector3(-.028, -.0305, -.088)  # the middle of it, in your right hand
+const FLAT := Vector3(.0235, .0105, .084)
 static func middle(high: float, wide: float) -> Vector3: return Vector3(0, -.018 - high, -.095 + wide)
 
 ## The sticks there are: [half as high, half as wide, corner].
-const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007], "syringe": [.0078, .0078, .0078], "candle": [.0122, .0122, .0122], "post": [.0460, .0460, .0460], "remote": [.0115, .0255, .006], "knob": [.0092, .0092, .0092], "peg": [.0142, .0142, .0142]}
-static func fingers(kind: String) -> PackedVector3Array: return SHAPE[kind] if SHAPE.has(kind) else round_a(STICKS[kind][0], STICKS[kind][1], STICKS[kind][2])
+const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007], "syringe": [.0078, .0078, .0078], "candle": [.0122, .0122, .0122], "post": [.0460, .0460, .0460], "knob": [.0092, .0092, .0092], "peg": [.0142, .0142, .0142]}
+static func fingers(kind: String) -> PackedVector3Array:
+	if kind == "remote": return round_box(kind, FLAT, [Vector3(-.024, -.014, -.028), Vector3(-.052, -.030, -.044), Vector3(-.053, -.054, -.068), Vector3(-.045, -.0545, -.094)])
+	if kind == "remote_down": return round_box(kind, FLAT, [Vector3(-.024, -.014, -.028), Vector3(-.052, -.030, -.044), Vector3(-.052, -.056, -.067), Vector3(-.045, -.0505, -.092)])          # the thumb on a button
+	return SHAPE[kind] if SHAPE.has(kind) else round_a(STICKS[kind][0], STICKS[kind][1], STICKS[kind][2])
 
 ## So that it does not jump into your hand but settles there. Call taken() once, and then this on every frame.
 static func taken(n: Node3D, h: Hand, kind: String) -> void:
@@ -70,6 +90,7 @@ static func sample(kind: String, at: Node3D) -> Node3D:
 		"plank", "flat plank": Build.box(n, Vector3.ZERO, Vector3(.40, .068, .040) if kind == "plank" else Vector3(.40, .040, .068), m)
 		"radio": m.albedo_color = Color(.12, .12, .12); Build.box(n, Vector3(0, .06, -.0165), Vector3(.062, .124, .032), m); Build.tube(n, Vector3(.020, .12, -.016), Vector3(.020, .215, -.016), .0060, m, 10)
 		"bulb": Build.model(n, "lamp", m)
+		"remote", "remote_down": m.albedo_color = Color(.10, .10, .11); Build.box(n, Vector3.ZERO, Vector3(.052, .022, .172), m); var red := StandardMaterial3D.new(); red.albedo_color = Color(.8, .1, .1); Build.box(n, Vector3(-.014, .0125, -.066), Vector3(.009, .005, .009), red); var pale := StandardMaterial3D.new(); pale.albedo_color = Color(.7, .7, .7); for i in 9: Build.box(n, Vector3(-.014 + .014 * (i % 3), .0122, -.044 + .014 * (i / 3)), Vector3(.009, .004, .008), pale)
 		"hook": Build.model(n, "hook", m).scale = Vector3.ONE * 1.35
 		"bar": Build.tube(n, Vector3(-.12, 0, 0), Vector3(.12, 0, 0), .017, m, 12)
 	return n

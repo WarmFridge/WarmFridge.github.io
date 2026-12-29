@@ -9,11 +9,13 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [freezer close.WAV](https://freesound.org/s/11582/) | samplecat |
 | [chimney wind 1.wav](https://freesound.org/s/26189/) | Walter_Odington |
 | [Chuckling crows.wav](https://freesound.org/s/26958/) | a1234 |
+| [001_A_013_2006_12_25.wav](https://freesound.org/s/27738/) | Konamiuss |
 | [HF-Request Harbor Bell [remix]Glaneurdesonsriver.wav](https://freesound.org/s/31107/) | hello_flowers |
 | [SNAP.aif](https://freesound.org/s/33835/) | donut |
 | [drip in the sink 1.wav](https://freesound.org/s/34268/) | Dalibor |
 | [bekersschuur01 copy.aif](https://freesound.org/s/35837/) | anysounds |
 | [brokenfridge.WAV](https://freesound.org/s/45198/) | stomachache |
+| [whislingwind.WAV](https://freesound.org/s/45642/) | stomachache |
 | [''' 7.wav](https://freesound.org/s/47609/) | ReadeOnly |
 | [pot_crash.wav](https://freesound.org/s/50048/) | dADDoiT |
 | [Sounds For Earthquakes - Kitchen Utilery 2 Metal.wav](https://freesound.org/s/51105/) | RutgerMuller |
@@ -131,6 +133,10 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Ice Crack 8.wav](https://freesound.org/s/177214/) | ecfike |
 | [opening_door_using_keys.wav](https://freesound.org/s/181160/) | l4red0 |
 | [flag pole.wav](https://freesound.org/s/181895/) | supuhmagikarp |
+| [kitchen window 15 - 3.2.11.wav](https://freesound.org/s/182904/) | toiletrolltube |
+| [living room window 4 - 3.2.11.wav](https://freesound.org/s/182910/) | toiletrolltube |
+| [living room window 7 - 3.2.11.wav](https://freesound.org/s/182912/) | toiletrolltube |
+| [kitchen window 6 - 3.2.11.wav](https://freesound.org/s/182915/) | toiletrolltube |
 | [Wood Crack 4](https://freesound.org/s/183451/) | corkscr3w |
 | [Wood Crack 1](https://freesound.org/s/183453/) | corkscr3w |
 | [Emptying the Bath Gurgle](https://freesound.org/s/184304/) | swiftoid |
@@ -429,6 +435,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Wood panel small snap crack prise](https://freesound.org/s/400653/) | LampEight |
 | [metallic thumps.wav](https://freesound.org/s/400866/) | eardeer |
 | [Campfire 2_01.aif](https://freesound.org/s/400900/) | bobv2 |
+| [Winter Winds](https://freesound.org/s/400992/) | UrsaDaBear |
 | [Deep Thumps.wav](https://freesound.org/s/400997/) | eardeer |
 | [GateShutThumps.wav](https://freesound.org/s/401041/) | eardeer |
 | [AlmostThereThumps.wav](https://freesound.org/s/401126/) | eardeer |
@@ -504,6 +511,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Long-haul train passing by very fast.wav](https://freesound.org/s/417660/) | dersinnsspace |
 | [Water splash, emptying a bucket 6](https://freesound.org/s/417752/) | wormer2 |
 | [Water splash, emptying a bucket 8](https://freesound.org/s/417992/) | wormer2 |
+| [Ophelia's Voice](https://freesound.org/s/417998/) | JavierZumer |
 | [crow call Field recording with zoom h2n](https://freesound.org/s/418181/) | Garuda1982 |
 | [Ocean Waves Rough.mp3](https://freesound.org/s/418366/) | SomeoneCool14 |
 | [displacement_a_plate.wav](https://freesound.org/s/418513/) | 14FPanskaKremenakova_Marie |

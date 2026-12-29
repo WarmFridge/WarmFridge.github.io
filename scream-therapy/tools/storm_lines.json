@@ -1,20 +1,77 @@
 {
  "about": "The warnings in 'It Never Rains...'. Read by a machine: tools/build_storm_voice.py speaks them with flite, in the voice weather radios used to have. tv: out of the television. radio: out of a small emergency radio.",
  "lines": {
-  "x1": ["tv", "This is not a test."],
-  "x2": ["tv", "Extreme weather is approaching your location. Take shelter now. If you have a basement, please go to your basement."],
-  "x3": ["tv", "Stay away from windows. Do not go outside to look. If you have a basement, please go to your basement."],
-  "x4": ["radio", "A thunderstorm warning is in effect for your location until."],
-  "x5": ["radio", "The thunderstorm warning has been cancelled."],
-  "x6": ["radio", "It has been replaced."],
-  "x7": ["radio", "If you are in a basement, please leave your basement."],
-  "x8": ["radio", "The flood warning has been cancelled."],
-  "x9": ["radio", "It has been replaced."],
-  "x10": ["radio", "Take hold of something that will not move."],
-  "x11": ["radio", "Every warning has been cancelled."],
-  "x12": ["tv", "Every warning has been replaced."],
-  "x14": ["radio", "Please stand by."],
-  "x15": ["radio", "Do not wait until you can see it."],
-  "x16": ["radio", "The next warning will follow."]
+  "x1": [
+   "tv",
+   "This is not a test."
+  ],
+  "x2": [
+   "tv",
+   "Extreme weather is approaching your location. Take shelter now. If you have a basement, please go to your basement."
+  ],
+  "x3": [
+   "tv",
+   "Stay away from windows. Do not go outside to look. If you have a basement, please go to your basement."
+  ],
+  "x4": [
+   "radio",
+   "A thunderstorm warning is in effect for your location until."
+  ],
+  "x5": [
+   "radio",
+   "The thunderstorm warning has been cancelled."
+  ],
+  "x6": [
+   "radio",
+   "It has been replaced."
+  ],
+  "x7": [
+   "radio",
+   "If you are in a basement, please leave your basement."
+  ],
+  "x8": [
+   "radio",
+   "The flood warning has been cancelled."
+  ],
+  "x9": [
+   "radio",
+   "It has been replaced."
+  ],
+  "x10": [
+   "radio",
+   "Take hold of something that will not move."
+  ],
+  "x11": [
+   "radio",
+   "Every warning has been cancelled."
+  ],
+  "x12": [
+   "tv",
+   "Every warning has been replaced."
+  ],
+  "x14": [
+   "radio",
+   "Please stand by."
+  ],
+  "x15": [
+   "radio",
+   "Do not wait until you can see it."
+  ],
+  "x16": [
+   "radio",
+   "The next warning will follow."
+  ],
+  "x17": [
+   "tv",
+   "Shelter is no longer available at your location."
+  ],
+  "x18": [
+   "tv",
+   "The storm will reach you in."
+  ],
+  "x19": [
+   "count",
+   "Ten. Nine. Eight. Seven. Six. Five. Four. Three. Two. One."
+  ]
  }
 }
