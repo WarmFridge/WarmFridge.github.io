@@ -7,6 +7,11 @@ uniform vec4 fang_at = vec4(0.0, 0.0, 0.0, 0.0);             // y, z, and how lo
 const int LONG = 256;                                        // points in a path. It is a ring: new ones go over the oldest
 varying flat float skin_of; varying flat float stretched;
 
+#ifdef GULLET
+uniform mat4 gullet;                                         // from the world to its throat, see maw.gdshader
+uniform float down = 0.0;                                    // you are in there, and then nothing of it, or of what it has coiled in front of you, runs through its throat
+bool in_there(vec3 l) { float on_ = max(-l.z - 0.16, 0.0); vec2 c = vec2(0.30, -0.62) * on_ * on_; return l.z < 0.03 && l.z > -1.7 && length(l.xy - c) < 0.205 * mix(1.0, 0.45, smoothstep(-0.4, -1.3, l.z)); }
+#endif
 vec3 way_at(int r, int k) { return texelFetch(ways, ivec2((k % LONG + LONG) % LONG, r), 0).xyz; }
 vec4 state(int r, int k) { return texelFetch(now, ivec2(k, r), 0); }
 vec3 along(int r, float q, out vec3 fwd, out vec3 up) {

@@ -39,10 +39,10 @@ void fragment() {
 	vec3 flesh = mix(vec3(0.70, 0.27, 0.25), vec3(0.40, 0.055, 0.055), deep * 0.8) * (0.55 + 1.1 * g); flesh = mix(flesh, vec3(0.80, 0.52, 0.46), clamp(thin, 0.0, 1.0) * 0.45); float dark = 0.25 + 0.75 * (1.0 - deep * 0.75);
 	ALBEDO = flesh * dark; ROUGHNESS = 0.20; SPECULAR = 0.55; AO = dark; AO_LIGHT_AFFECT = 0.6;
 	// from the outside: skin stretched until the scales no longer touch, and the dark patches of its back
-	float a = atan(loc.y, loc.x); vec2 s = vec2(a / 6.2831853 * 44.0, (loc.z - slid) * 38.0); vec2 c = vec2(s.x + s.y, s.x - s.y) * 0.5; vec2 f = abs(fract(c) - 0.5), wd = fwidth(c); float net = max(smoothstep(0.40 - wd.x, 0.47 + wd.x, f.x), smoothstep(0.40 - wd.y, 0.47 + wd.y, f.y)); net = mix(net, 0.22, clamp(max(wd.x, wd.y) * 1.6, 0.0, 1.0));
+	float a = atan(loc.y, loc.x); vec2 s = vec2(a / 6.2831853 * 44.0, (loc.z - slid) * 38.0); vec2 c = vec2(s.x + s.y, s.x - s.y) * 0.5; vec2 f = abs(fract(c) - 0.5), wd = fwidth(c); float net = max(smoothstep(0.16 - wd.x, 0.56 + wd.x, f.x), smoothstep(0.16 - wd.y, 0.56 + wd.y, f.y)); net = mix(net, 0.22, clamp(max(wd.x, wd.y) * 1.6, 0.0, 1.0));
 	float u = fract(a / 6.2831853 + 0.25); float back_ = dot(textureLod(skins, vec2((8.0 * 48.0 + 2.0 + 40.0 * u) / 432.0, fract((loc.z - slid) * 0.14 + 0.45)), 1.2).rgb, vec3(0.4)); float blotch = smoothstep(0.02, 0.14, back_);
-	float veil = (0.20 + 0.80 * net) * (0.25 + 0.75 * blotch) * (0.55 + 0.9 * g) * (0.55 + 0.45 * deep + 0.8 * min(thin, 1.0)); vec3 e = vec3(0.0);
-	for (int i = 0; i < 2; i++) if (shine[i].w > 0.0) { vec3 d = shine[i].xyz - loc; float r2 = dot(d, d); float on = max(dot(-normalize(nl), normalize(d)), 0.0); e += vec3(1.0, 0.115, 0.030) * shine[i].w * veil * (0.10 + on) / (0.04 + r2 * 5.0); }
+	float veil = (0.42 + 0.58 * net) * (0.25 + 0.75 * blotch) * (0.55 + 0.9 * g) * (0.55 + 0.45 * deep + 0.8 * min(thin, 1.0)); vec3 e = vec3(0.0);
+	for (int i = 0; i < 2; i++) if (shine[i].w > 0.0) { vec3 d = shine[i].xyz - loc; float r2 = dot(d, d); float on = max(dot(-normalize(nl), normalize(d)), 0.0); e += vec3(0.80, 0.105, 0.040) * shine[i].w * veil * (0.10 + on) / (0.09 + r2 * 7.0); }
 	e += vec3(0.42, 0.030, 0.012) * glow * (0.35 + 0.65 * veil) * (1.0 + 0.35 * beat) * exp(-max(-loc.z - 0.2, 0.0) * 1.9);
 	e += last * flesh * exp(-(0.55 - loc.z) * 3.2) * (0.35 + 0.65 * max(nl.z, 0.0)) * (1.0 - shut);
 	EMISSION = e;

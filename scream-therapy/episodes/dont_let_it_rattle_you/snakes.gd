@@ -43,7 +43,7 @@ var _ways := PackedFloat32Array(); var _now := PackedFloat32Array(); var _rows :
 var _ways_img: Image; var _now_img: Image; var ways: ImageTexture; var now: ImageTexture
 var _dirty := false
 var _herds := {}                         # kind -> MultiMeshInstance3D
-var mats: Array[ShaderMaterial] = []
+var mats: Array[ShaderMaterial] = []; var big: Array[ShaderMaterial] = []        # and the big one's own skin and face
 
 ## Say how many there will be, and of what: {"viper": 2, "colubrid": 24, "python": 1}. "shade": only their shadows, on cloth.
 func setup(how_many: Dictionary) -> void:
@@ -58,9 +58,11 @@ func setup(how_many: Dictionary) -> void:
 
 func herd(k: String) -> MultiMeshInstance3D: return _herds[k][0]
 func _mesh(k: String, shade: bool) -> Mesh:
-	var m: ArrayMesh = Build.mesh_in("snake_" + k).duplicate(); var K: Dictionary = KIND[k]; var names := ["snake_head", "snake", "snake_bits"]
+	var m: ArrayMesh = Build.mesh_in("snake_" + k).duplicate(); var K: Dictionary = KIND[k]; var names := ["snake_head_big", "snake_big", "snake_bits"] if k == "python" else ["snake_head", "snake", "snake_bits"]
 	for i in 3:
-		var q := ShaderMaterial.new(); q.shader = load("res://episodes/dont_let_it_rattle_you/%s.gdshader" % ("snake_shade" if shade else names[i])); q.set_shader_parameter("ways", ways); q.set_shader_parameter("now", now); q.set_shader_parameter("jaw_at", K.jaw); q.set_shader_parameter("fang_at", Vector4(.030 * K.head, .150 * K.head, K.head, 0)); mats.append(q); m.surface_set_material(i, q)
+		var q := ShaderMaterial.new(); q.shader = load("res://episodes/dont_let_it_rattle_you/%s.gdshader" % ("snake_shade" if shade else names[i])); q.set_shader_parameter("ways", ways); q.set_shader_parameter("now", now); q.set_shader_parameter("jaw_at", K.jaw); q.set_shader_parameter("fang_at", Vector4(.030 * K.head, .150 * K.head, K.head, 0)); mats.append(q)
+		if k == "python" and i < 2: big.append(q)
+		m.surface_set_material(i, q)
 		if shade: continue
 		if i == 0:
 			for t in ["a", "n", "r"]: q.set_shader_parameter("tex_" + t, load("res://art/snake_%s_%s.png" % [k, t]))
@@ -93,6 +95,10 @@ func halt(s: Snake) -> void: var n := ceili(s.head) + 1; if n < s.many - 1: s.ma
 func _put(s: Snake, p: Vector3, u: Vector3) -> void:
 	var i := posmod(s.many, LONG); s.pts[i] = p; s.ups[i] = u; var o := (s.row * 2 * LONG + i) * 4; var o2 := o + LONG * 4
 	_ways[o] = p.x; _ways[o + 1] = p.y; _ways[o + 2] = p.z; _ways[o2] = u.x; _ways[o2 + 1] = u.y; _ways[o2 + 2] = u.z; s.many += 1; _dirty = true
+## Somewhere else for a point of its path that is there already. For a snake that falls.
+func move(s: Snake, i: int, p: Vector3, u: Vector3) -> void:
+	var k := posmod(i, LONG); s.pts[k] = p; s.ups[k] = u; var o := (s.row * 2 * LONG + k) * 4; var o2 := o + LONG * 4
+	_ways[o] = p.x; _ways[o + 1] = p.y; _ways[o + 2] = p.z; _ways[o2] = u.x; _ways[o2 + 1] = u.y; _ways[o2 + 2] = u.z; _dirty = true
 ## The same line with a point every so many metres, through the given ones without a corner.
 static func _even(line: PackedVector3Array, ups: PackedVector3Array, step: float) -> Array:
 	var P := PackedVector3Array(); var U := PackedVector3Array(); var n := line.size(); var owed := 0.0; var was := line[0]; P.append(was); U.append(ups[0] if ups.size() else Vector3.UP)

@@ -7,7 +7,7 @@ var mat: ShaderMaterial
 var tube: MeshInstance3D
 var slid := 0.0; var shut := 0.0; var glow := 0.0; var beat := 0.0; var tight := 0.0; var ring := -9.0; var pull := Vector2.ZERO; var last := Vector3.ZERO
 var shine: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
-var on := false; var front := 9.0
+var on := false; var front := 9.0; var room := 0.0            # room: how much your head pushes it out
 var p: Player
 var wet: OmniLight3D
 
@@ -36,6 +36,6 @@ func head(q: Vector3, _near: float) -> Vector3:
 func _process(_dt: float) -> void:
 	if not visible: return
 	mat.set_shader_parameter("now", Time.get_ticks_msec() / 1000.0); mat.set_shader_parameter("slid", slid); mat.set_shader_parameter("front", front); mat.set_shader_parameter("shut", shut); mat.set_shader_parameter("glow", glow); mat.set_shader_parameter("beat", beat); mat.set_shader_parameter("tight", tight); mat.set_shader_parameter("ring", ring); mat.set_shader_parameter("pull", pull); mat.set_shader_parameter("last", last); mat.set_shader_parameter("shine", shine)
-	var a: Array[Vector4] = []; var e := to_local(p.eye()); a.append(Vector4(e.x, e.y, e.z + .06, .125 if on else 0.0))
+	var a: Array[Vector4] = []; var e := to_local(p.eye()); a.append(Vector4(e.x, e.y, e.z + .06, .125 * room))
 	for h in p.hands: for i in ([9, 6] if on and h.seen else []): var f := to_local((h.shown[i] + h.shown[i + 5]) * .5); a.append(Vector4(f.x, f.y, f.z, .050 if i == 9 else .058))
 	a.resize(5); mat.set_shader_parameter("push", a)

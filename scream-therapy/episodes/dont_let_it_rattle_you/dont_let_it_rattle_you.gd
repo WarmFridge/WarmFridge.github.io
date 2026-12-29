@@ -63,11 +63,16 @@ var _rise := Vector3.ZERO
 var _near_light := 0.0
 var _fill := .34
 var _clear := 1.0
+var _over := -9.0                                            # how far your face is into its mouth, from the tip of its nose, for a snake of size 1
+var _grab := 0.0
+var _walk := 0.0
 var _gape := false                                           # you can see down its throat
+
+const LATE := ["neck", "hang", "white"]                       # --from= one of these is the den, from that snake on
 
 func run() -> void:
 	_build(); await prepare()
-	var order := ["", "wake", "zip", "out", "den", "leave", "root", "coil", "gulp"]; var i := maxi(order.find(from), 0); _sit(i)
+	var order := ["", "wake", "zip", "out", "den", "leave", "root", "coil", "gulp"]; var i := maxi(order.find("den" if from in LATE else from), 0); _sit(i)
 	for q in [["", _eve], ["wake", _wake], ["zip", _zip], ["out", _out], ["den", _den], ["leave", _leave], ["root", _root], ["coil", _coil], ["gulp", _gulp]]:
 		if i > order.find(q[0]): continue
 		if Snd.trace: print("PART %s at %.1f" % [q[0], _now])
@@ -224,6 +229,7 @@ func _out() -> void:
 	rattler_goes.neck = true; rattler_goes.neck_base = EYE; _go(.075, 1.4); _loop("sn_ear_loop", Vector3(s * .15, .6, .05), -60.0, .1, .5)
 	while rattler.left() > .02: await get_tree().process_frame; var q: Vector3 = rattler._p(rattler_goes.neck_at) + rattler.held[3]; var past := (rattler.head - rattler_goes.neck_at) * rattler.step; if _loops.has("sn_ear_loop"): _loops["sn_ear_loop"].pos = q; _level("sn_ear_loop", -7.0 if past > -.15 and past < rattler.long() else -50.0); _in_bag = rattler.at(rattler.long()).z < -.32
 	_in_bag = false; _off("sn_ear_loop", 1.0); _pace = 0.0; p.pulse = 84.0; await wait(1.2); _rattle(1.6, .5); await wait(4.0)
+func _soft(to: float, sec: float) -> void: var a := _near_light; tween(sec, func(u: float): _near_light = lerpf(a, to, u))
 func _until(s: Snakes.Snake, left: float, most: float) -> void: var t := 0.0; while s.left() > left and t < most: await get_tree().process_frame; t += get_process_delta_time()
 func _behind_you() -> PackedVector3Array:
 	var L := PackedVector3Array(); for i in 60: var a := i * .32; L.append(Vector3(cos(a) * (.10 + i * .0032), .05 + .05 * exp(-i * .1), .60 + sin(a) * (.08 + i * .0018)))
@@ -240,14 +246,18 @@ func _shade(i: int) -> void:
 var _shades_on := 0
 func _den() -> void:
 	rattler.shown = true; p.pulse = 78.0; tween(20.0, func(u: float): _fill = lerpf(.34, .55, u)); _loop("sn_crawl_loop", Vector3(0, .1, -1.2), -30.0, 1.0, .9); tween(20.0, func(u: float): eyes.set_shader_parameter("much", u)); tween(8.0, func(u: float): moon = lerpf(.10, .17, u))
-	# the first one is small, and pretty, and it comes to your hand
-	var first := den.come("colubrid", "corn", 1.0, .12, Vector2(.18, -2.55), Vector2(.05, -1.05)); await _until_in(first, -1.45, 14.0); await wait(5.0); _shades_on = 3
-	den.come("colubrid", "king", 1.05, .11, Vector2(-.45, -2.6)); await wait(3.0); den.come("colubrid", "rat", 1.4, .10, Vector2(.5, -2.7)); await wait(6.0); fear = .3
-	for k in 5: _one(k + 1); await wait(1.7)
-	_shades_on = 6; p.pulse = 90.0; await _necklace(den.come("colubrid", "coral", .95, .17, Vector2(-.30, -2.5), Vector2(-.12, -1.2)))
-	for k in 8: _one(k + 6); await wait(.8)
-	await _hanging(); _shades_on = 9
-	for k in 8: _one(k + 14); await wait(.35)
+	var at := LATE.find(from)
+	if at < 0:
+		# the first one is small, and pretty, and it comes to your hand
+		var first := den.come("colubrid", "corn", 1.0, .12, Vector2(.18, -2.55), Vector2(.05, -1.05)); await _until_in(first, -1.45, 14.0); await wait(5.0); _shades_on = 3
+		den.come("colubrid", "king", 1.05, .11, Vector2(-.45, -2.6)); await wait(3.0); den.come("colubrid", "rat", 1.4, .10, Vector2(.5, -2.7)); await wait(6.0); fear = .3
+		for k in 5: _one(k + 1); await wait(1.7)
+	if at < 1:
+		_shades_on = 6; p.pulse = 90.0; await _necklace(den.come("colubrid", "coral", .95, .17, Vector2(-.30, -2.5), Vector2(-.12, -1.2)))
+		for k in 8: _one(k + 6); await wait(.8)
+	if at < 2:
+		await _hanging(); _shades_on = 9
+		for k in 8: _one(k + 14); await wait(.35)
 	await _white(); await wait(9.0)
 func _until_in(g: Den.Goer, z: float, most: float) -> void: var t := 0.0; while g.s.at().z < z and t < most: await get_tree().process_frame; t += get_process_delta_time()
 
@@ -259,20 +269,27 @@ func _necklace(g: Den.Goer) -> void:
 	var q := Vector3(-.10, e.y - .125, -.27); L.append(q)
 	for i in 14: var t := (i + 1) / 14.0; var x := lerpf(-.12, -.52, t) + .03 * sin(t * 15.0); var z := lerpf(-.31, -.70, t); L.append(Vector3(x, maxf(den.floor_at(x, z) + r, lerpf(q.y, 0.0, t * 1.3)), z))
 	var many := s.many; sn.on(s, L); var best := INF; for i in range(many - 1, s.many): var d := s._p(i).distance_to(e + Vector3(0, -.078, .165)); if d < best: best = d; g.neck_at = i
-	g.neck = true; g.neck_base = e; _loop("sn_ear_loop", e, -60.0, .1, .4); var t0 := 0.0; g.ends = func(): g.state = "roam"; g.way = 2.4; g.aim = Vector2(-.60, -1.0)
+	g.neck = true; g.neck_base = e; _soft(.75, 5.0); _loop("sn_ear_loop", e, -60.0, .1, .4); var t0 := 0.0; g.ends = func(): g.state = "roam"; g.way = 2.4; g.aim = Vector2(-.60, -1.0)
 	while (s.head - g.neck_at) * s.step < s.long() + .28 and t0 < 34.0: await get_tree().process_frame; t0 += get_process_delta_time(); var past := (s.head - g.neck_at) * s.step; _level("sn_ear_loop", -4.0 if past > -.24 else -50.0); if _loops.has("sn_ear_loop"): _loops["sn_ear_loop"].pos = s.at(clampf(past, 0.0, s.long())) if past > 0.0 else s.at(); p.pulse = 104.0; var y := clampf((past - .10) / .10, 0.0, 1.0) * clampf((.62 - past) / .12, 0.0, 1.0); y = y * y * (3.0 - 2.0 * y); s.reach = .26; s.lift = Vector3(.012 * sin(_now * 2.0), .098 * y, -.028 * y); s.looks = .75 * y; s.look = (p.eye() + Vector3(0, -.02, 0) - s.at()).normalized(); g.want = lerpf(.15, .055, y)
-	s.looks = 0.0; s.lift = Vector3.ZERO; _off("sn_ear_loop", 1.0)
+	s.looks = 0.0; s.lift = Vector3.ZERO; _off("sn_ear_loop", 1.0); _soft(0.0, 5.0)
 
-## One hangs down off the lantern, right over your lap, and lets go.
+## One comes across the roof, hangs down past the lantern until its head is as high as yours, has a look at you, and lets go.
 func _hanging() -> void:
-	var s := sn.add("colubrid", "racer", 1.35); var L := PackedVector3Array(); for i in 30: var t := i / 29.0; var x := lerpf(.55, .03, t); L.append(Vector3(x, Camp.roof(x, -.52) - .045 - .015 * sin(t * 9.0), -.52 + .03 * sin(t * 12.0)))
-	L.append(Vector3(.0, 1.04, -.50)); L.append(Vector3(-.01, .97, -.485)); sn.lay(s, L); var g := den.own(s, .14); s.head = s.long() / s.step * .55; g.pace = .14; g.want = .14; Snd.play("sn_slide0", Vector3(.1, 1.0, -.5), 4.0, "World", .8)
-	var D := PackedVector3Array(); for i in range(1, 9): D.append(Vector3(-.01 + .012 * sin(i * .8), .97 - i * .034, -.485 - .004 * i))
-	sn.on(s, D); await _until(s, .03, 11.0); g.want = 0.0; tween(3.0, func(u: float): s.reach = .42; s.looks = .8 * smoothstep(0, .4, u); s.lift = Vector3(.045 * sin(u * 9.0), .02 * sin(u * 5.0), .07 * sin(u * PI))); await wait(3.2); s.looks = 0.0
-	var F := PackedVector3Array(); for i in range(1, 8): F.append(Vector3(-.02, lerpf(.70, .37, i / 7.0), -.52 + .01 * i))
-	for i in 52: var a := i * .50; var z := -.46 - i * .0072; var x := .15 * sin(a); F.append(Vector3(x, camp.ground(x, z) + s.thick() * .9 + .012 * absf(cos(a)), z))
-	sn.on(s, F); g.want = 3.2; g.pace = .8; await wait(.30); Snd.play("sn_drop0", Vector3(0, .35, -.5), 5.0, "World", .8); p.pulse = 118.0; for h in p.hands: h.buzz(.5, .08)
-	await _until(s, .12, 2.5); g.want = .08; g.pace = .1; g.state = "roam"; g.usual = .10; g.aim = Vector2(.5, -.9)
+	var s := sn.add("colubrid", "racer", 1.45); var L := PackedVector3Array(); for i in 30: var t := i / 29.0; var x := lerpf(.56, .05, t); var z := lerpf(-.56, -.40, t * t) + .03 * sin(t * 12.0); L.append(Vector3(x, Camp.roof(x, z) - .045 - .012 * sin(t * 9.0), z))
+	L.append(Vector3(.018, 1.03, -.385)); L.append(Vector3(.006, .98, -.375)); sn.lay(s, L); var g := den.own(s, .14); s.head = s.long() / s.step * .46; g.pace = .14; g.want = .15; Snd.play("sn_slide0", Vector3(.3, .9, -.5), 4.0, "World", .8); _soft(.8, 5.0)
+	# straight down, and the last of it bent towards you
+	var D := PackedVector3Array(); for i in range(1, 14): var b := maxf(i - 5, 0.0); D.append(Vector3(.006 + .014 * sin(i * .75), .98 - i * .038 + b * b * .0025, -.375 + b * b * .0022))
+	sn.on(s, D); await _until(s, .45, 14.0); g.want = .09; Snd.play("sn_slide2", Vector3(.05, .9, -.4), 2.0, "World", .8); await _until(s, .03, 9.0); g.want = 0.0; p.pulse = 108.0
+	tween(4.6, func(u: float): var on := smoothstep(0.0, .22, u); s.reach = .42; s.looks = .60 * on; s.look = (p.eye() - s.at()).normalized(); s.lift = Vector3(.045 * sin(u * 8.0), .020 * on + .012 * sin(u * 13.0), .030 * on)); await wait(4.7)
+	# it lets go: every bit of it falls by itself, from as high as it was
+	sn.halt(s); var last := s.many - 1; var m := int(s.long() / s.step) + 4; var F := PackedVector3Array(); for i in 60: var a := i * .50; var z := -.44 - i * .0064; var x := .15 * sin(a); F.append(Vector3(x, camp.ground(x, z) + s.thick() * .9 + .010 * absf(cos(a)), z))
+	var T: PackedVector3Array = Snakes._even(F, PackedVector3Array(), s.step)[0]; T = Snakes._ease(T, F[0] * 2.0 - F[1], s.step / (s.thick() * 2.3)); m = mini(m, T.size() - 1)
+	var P := PackedVector3Array(); var U := PackedVector3Array(); for i in m: P.append(s._p(last - i)); U.append(s.ups[posmod(last - i, Snakes.LONG)])
+	g.pace = 0.0; var bent := s.lift; tween(.16, func(u: float): s.lift = bent * (1.0 - u); s.looks = .60 * (1.0 - u))
+	var fall := tween(.48, func(u: float): var t := u * .48; var k := smoothstep(0.0, .40, t); for i in m: var a := P[i]; var b := T[m - i]; sn.move(s, last - i, Vector3(lerpf(a.x, b.x, k), maxf(b.y, a.y - 4.9 * t * t), lerpf(a.z, b.z, k)), U[i].lerp(Vector3.UP, k).normalized()), 0.0, 1.0, Tween.TRANS_LINEAR)
+	await wait(.20); Snd.play("sn_drop0", Vector3(0, .35, -.5), 5.0, "World", .8); p.pulse = 118.0; for h in p.hands: h.buzz(.5, .08)
+	await wait(.16); Snd.play("sn_drop2", Vector3(.05, .35, -.55), 2.0, "World", .8); if fall.is_running(): await fall.finished
+	_soft(0.0, 4.0); g.want = .02; await wait(.9); g.want = .08; g.pace = .02; g.state = "roam"; g.usual = .10; g.aim = Vector2(.5, -.9)
 
 ## The cottonmouth, and what is left of the light.
 func _white() -> void:
@@ -282,7 +299,7 @@ func _white() -> void:
 	# it goes for the light
 	tween(.4, func(u: float): cotton.looks = .9 * (1.0 - u)); await wait(.9); var b := cotton.lift; var d := (SET + Vector3(0, .03, 0)) - cotton.at() ; cotton.reach = .62; cotton.jaw = 1.0; cotton.look = d.normalized(); cotton.looks = 1.0; tween(.09, func(u: float): cotton.lift = b + d * u, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); await wait(.08)
 	Snd.play("sn_strike", SET, 6.0, "World", 1.2); Snd.play("sn_torch_roll", SET - Vector3(.3, 0, 0), 6.0, "World", 1.1); p.pulse = 124.0; weak = .25; tween(2.4, _roll, 0.0, 1.0, Tween.TRANS_CUBIC, Tween.EASE_OUT); await wait(.10); weak = 1.0; cotton.jaw = 0.0; tween(.5, func(u: float): cotton.lift = (b + d) * (1.0 - u) + Vector3(0, .02, 0) * u; cotton.looks = 1.0 - u)
-	await wait(.6); Snd.play("sn_click", lamp.position, -2.0, "World", .8, .8); weak = .15; await wait(.07); weak = .9; await wait(1.6); g.state = "roam"; g.usual = .08; g.aim = Vector2(.55, -1.3)
+	await wait(.6); Snd.play("sn_click", lamp.position, -2.0, "World", .8, .8); weak = .15; await wait(.07); weak = .9; await wait(1.6); g.state = "roam"; g.usual = .08; g.aim = Vector2(.55, -1.3); _soft(.45, 6.0)
 ## Across the floor in front of the door, and the beam goes with it.
 func _roll(u: float) -> void:
 	var a := _rest(); var end := Transform3D(Basis.IDENTITY, Vector3(-.50, .036, -1.10)).looking_at(Vector3(.22, .30, -1.80)); var at := a.origin.lerp(end.origin, u); at.y = lerpf(.078, .036, minf(u * 5.0, 1.0)); var f0 := -a.basis.z; var f1 := -end.basis.z
@@ -290,13 +307,14 @@ func _roll(u: float) -> void:
 
 # ---------------------------------------------------------------- they have heard something
 func _leave() -> void:
+	if from == "leave": _soft(.45, 1.0)
 	await wait(1.0); for i in 3: far_lights[i] = Vector4([-2.6, -1.2, -3.6][i], [.6, .4, .8][i], [-24.0, -26.0, -29.0][i], 0.0)
 	tween(4.0, func(u: float): for i in 3: far_lights[i].w = u); Snd.play("s_14", FAR, 5.0, "Radio", 5.0); _said = 3.0; await wait(Snd.length("s_14") + .8)
 	den.stopped = true; den.crossing = false; _off("sn_crawl_loop", .25); _off("sn_night_loop", .5); _loop("sn_still_loop", null, 0.0, 2.0); p.pulse = 0.0; _shades_on = -1; await wait(1.5)
 	for g in den.all: if g.s.shown and g.state != "led" or g.s == cotton: _down(g.s)
 	await wait(3.2); Snd.play("sn_leave", Vector3(0, .1, -1.1), 5.0, "World", 1.4); rattler_goes.state = "gone"; rattler.shown = false; den.flee(1.15)
 	tween(3.0, func(u: float): eyes.set_shader_parameter("much", 1.0 - u)); await wait(6.5); for g in den.all: if g.s != rattler: g.s.shown = false; g.state = "gone"
-	p.pulse = 70.0; await wait(1.0); await _say("s_15", FAR + Vector3(.4, 0, 3.0), 2.5, 5.0, 5.0)
+	p.pulse = 70.0; _soft(0.0, 4.0); await wait(1.0); await _say("s_15", FAR + Vector3(.4, 0, 3.0), 2.5, 5.0, 5.0)
 ## Every head turns the same way.
 func _down(s: Snakes.Snake) -> void: var a := s.heading(); s.look = (a + Vector3(0, -2.2, 0)).normalized(); s.reach = .16; tween(.8, func(u: float): s.looks = .9 * u; s.lift = Vector3(0, .022 * sin(u * PI * .5), 0))
 
@@ -328,13 +346,20 @@ func _until_big(z: float, most: float) -> void: var t := 0.0; while (big.at().z 
 # ---------------------------------------------------------------- round you, and round you again
 const RING := [Vector3(.02, .315, -1.00), Vector3(.10, .35, -.80), Vector3(.32, .29, -.60), Vector3(.50, .24, -.28), Vector3(.56, .20, .12), Vector3(.46, .19, .52), Vector3(.10, .20, .74), Vector3(-.30, .21, .66), Vector3(-.52, .25, .32), Vector3(-.51, .31, -.06), Vector3(-.36, .37, -.33), Vector3(-.08, .410, -.425), Vector3(.20, .410, -.40), Vector3(.40, .41, -.34), Vector3(.53, .48, -.50), Vector3(.46, .58, -.74), Vector3(.26, .625, -.92), Vector3(.05, .645, -.92), Vector3(-.03, .66, -.76)]
 func _coil() -> void:
-	sn.on(big, PackedVector3Array(RING)); _coiled = true; den.crossing = false; tween(2.0, func(u: float): _big_pace = .34 * u); tween(6.0, func(u: float): _near_light = u); p.pulse = 116.0; _to("sn_big_loop", 0.0, 2.0); var k := 0; var t := 0.0
+	sn.on(big, PackedVector3Array(RING)); _coiled = true; den.crossing = false; tween(2.0, func(u: float): _big_pace = .34 * u); _soft(1.0, 6.0); p.pulse = 116.0; _to("sn_big_loop", 0.0, 2.0); var k := 0; var t := 0.0
 	while big.left() > .05 and t < 36.0:
-		await wait(3.2); t += 3.2; Snd.play("sn_squeeze%d" % (k % 4), [Vector3(.5, .25, .1), Vector3(0, .25, .6), Vector3(-.5, .3, .1), Vector3(0, .4, -.45)][k % 4], 0.0, "World", .9); k += 1
+		await wait(3.2); t += 3.2; if k == 2: _lantern_falls()
+		Snd.play("sn_squeeze%d" % (k % 4), [Vector3(.5, .25, .1), Vector3(0, .25, .6), Vector3(-.5, .3, .1), Vector3(0, .4, -.45)][k % 4], 0.0, "World", .9); k += 1
 	tween(1.2, func(u: float): _big_pace = .34 * (1.0 - u)); _to("sn_big_loop", -14.0, 2.0); await wait(.6)
 	_face_you(); tween(.8, func(u: float): _big_pace = .12 * u); big.reach = .55; tween(3.0, func(u: float): _big_look = .95 * u); await _until(big, .03, 7.0); p.breathing = true
 	# every breath you let out, it keeps
 	_pull_t = 1.0; for i in 4: await wait(3.6); _squeeze(i)
+## It pushes against the tent, and the lantern comes off its hook and ends up next to you.
+func _lantern_falls(at_once := false) -> void:
+	var it := [camp.parts.lantern, camp.parts.glass]; var a := Camp.LANTERN; var b := Vector3(-.10, .50, -.50); var c := Vector3(-.56, camp.ground(-.56, -.62) + .07, -.62); var set_ := func(q: Vector3, x: float, z: float): for n: Node3D in it: n.position = q; n.rotation = Vector3(x, .4 * z, z)
+	if at_once: set_.call(c, .1, 1.55); return
+	await tween(.30, func(u: float): set_.call(a.lerp(b, u * u), .25 * u, .5 * u), 0.0, 1.0, Tween.TRANS_LINEAR).finished; Snd.play("table_clank", b, -2.0, "World", .8, .9); p.pulse += 6.0
+	await tween(.42, func(u: float): set_.call(b.lerp(c, u) + Vector3(0, .34 * u * (1.0 - u) * 1.4, 0), .25 - .15 * u, .5 + 1.05 * u), 0.0, 1.0, Tween.TRANS_LINEAR).finished; Snd.play("bulb_clink1", c, 0.0, "World", .8, .7)
 func _face_you() -> void: var e := p.eye(); sn.on(big, PackedVector3Array([Vector3(e.x * .5 - .015, e.y + .055, -.62), Vector3(e.x * .9, e.y + .040, minf(e.z, .05) - .315)]))
 func _squeeze(i: int) -> void:
 	var a := _tight; tween(1.1, func(u: float): _tight = lerpf(a, (i + 1) / 5.0, u)); Snd.play("sn_squeeze%d" % (i % 4), Vector3(.1, .4, -.3), 3.0, "World", .8); for h in p.hands: h.buzz(.5, .5)
@@ -343,14 +368,21 @@ func _squeeze(i: int) -> void:
 
 # ---------------------------------------------------------------- the last thing you see is the inside
 func _gulp() -> void:
-	_coiled = true; var n0 := .6; if from == "gulp": _tight = .8; _near_light = 1.0; _big_look = .95; big.reach = .55; _face_you(); big.head = big.many - 2.0; p.narrow(.6); await wait(1.5)
+	_coiled = true; var n0 := .6; if from == "gulp": _tight = .8; _near_light = 1.0; _big_look = .95; big.reach = .55; _face_you(); big.head = big.many - 2.0; p.narrow(.6); _lantern_falls(true); await wait(1.5)
 	p.breathing = false; Snd.play("sn_big_hiss", big.at(), 2.0, "World", .8); await wait(1.6)
 	# it opens, and goes on opening
 	Snd.play("sn_gape", big.at(.1), 4.0, "World", .8); tween(3.0, func(u: float): big.jaw = 1.18 * u; big.stretch = .72 * u); tween(2.6, func(u: float): p.narrow(lerpf(n0, .12, u))); _gape = true; maw.visible = true; maw.glow = .10; await wait(4.2)
-	var a := big.head; var e := p.eye(); sn.on(big, PackedVector3Array([e + Vector3(0, .02, -.26), e + Vector3(0, .015, 0), e + Vector3(0, .01, .30), e + Vector3(0, .0, .55)])); var go := big.many - 2.0; Snd.play("sn_strike", e, 7.0, "World", 1.0, .7); tween(.34, func(u: float): big.head = lerpf(a, go, u), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); for h in p.hands: h.buzz(1.0, .4)
-	await wait(.17); p.tween_dark(0.0, 1.0, .10); Snd.play("sn_pull0", null, 4.0); await wait(.5); _swallowed(); await wait(1.3)
-	p.tween_dark(1.0, 0.0, 2.2); maw.glow = .10; _loop("sn_in_loop", null, -3.0, 1.0); p.pulse = 118.0; tween(3.0, func(u: float): maw.wet.light_energy = .22 * u); await wait(2.0)
-	for i in 5:
+	# all at once your face is in it, and there it stays for a moment
+	var a := big.head; var z0 := big.at().z; var e := p.eye(); sn.on(big, PackedVector3Array([e + Vector3(0, .02, -.26), e + Vector3(0, .015, 0), e + Vector3(0, .01, .30), e + Vector3(0, .0, .55)])); big.reach = .9; _big_pace = 0.0; _over = (z0 - e.z) / big.size
+	var to := func(d: float): _over = d; big.head = clampf(a + (e.z + d * big.size - z0) / big.step, a, big.many - 2.01)
+	Snd.play("sn_strike", e, 7.0, "World", 1.0, .7); tween(.12, func(u: float): _grab = u; maw.wet.light_energy = .075 * u); for m in sn.big: m.set_shader_parameter("down", 1.0); tween(.20, to, _over, .045, Tween.TRANS_QUAD, Tween.EASE_IN); for h in p.hands: h.buzz(1.0, .4)
+	await wait(.20); p.narrow(0.0); p.pulse = 140.0; Snd.play("sn_rib", null, 2.0); _loop("sn_in_loop", null, -9.0, .8); await wait(1.1)
+	# first one side of its jaw and then the other, a little further over you every time
+	for i in 3:
+		Snd.play("sn_pull%d" % i, null, 2.0); var side := -1.0 if i % 2 == 0 else 1.0; tween(.75, func(u: float): _walk = side * sin(u * PI)); tween(.75, to, _over, [.115, .185, .250][i]); for h in p.hands: h.buzz(.6, .5)
+		await wait(1.15)
+	await _close(); _swallowed(); _to("sn_in_loop", -3.0, 1.0); await wait(.6)
+	for i in 4:
 		_pull(i); p.breathing = i > 0; await wait(2.5)
 	await wait(1.6); _loop("sn_still_loop", null, -8.0, 1.0)
 	# somebody is standing over you with a light
@@ -360,10 +392,13 @@ func _gulp() -> void:
 	Snd.play("sn_squeeze1", null, 4.0); tween(.5, func(u: float): maw.tight = .55 * u; maw.ring = -.12); for h in p.hands: h.buzz(1.0, .5)
 	await wait(.42); _all_off(.12); p.dark(1.0); p.breathing = false; p.pulse = 0.0; await wait(1.4)
 func _light(i: int, a: Vector3, b: Vector3, v: float, w: float, sec: float) -> void: tween(sec, func(u: float): var q := a.lerp(b, u) + Vector3(.03 * sin(u * 7.0), .02 * sin(u * 9.0 + 1.0), 0); maw.shine[i] = Vector4(q.x, q.y, q.z, lerpf(v, w, u)))
+## Its mouth goes shut behind you: its throat was round your face, and now it is round all of you.
+func _close() -> void:
+	_gape = false; camp.visible = false; sn.visible = false; lamp.visible = false; var t0 := maw.global_transform; var c := env.ambient_light_color; var n := env.ambient_light_energy; var w0 := weak; Snd.play("sn_pull3", null, 4.0); for h in p.hands: h.buzz(.7, .8)
+	await tween(1.6, func(u: float): maw.global_transform = t0.interpolate_with(Transform3D(Basis.IDENTITY, p.eye()), u); maw.front = lerpf(.17, .57, u); maw.slid = .13 * u; maw.room = u; maw.last = Vector3(1.0, .80, .60) * 1.1 * u; maw.wet.light_energy = lerpf(.075, .13, u); maw.wet.position.z = -.30 * (1.0 - u); weak = lerpf(w0, .0, u); cold.light_energy = .10 * (1.0 - u); env.ambient_light_color = c.lerp(Color(.60, .10, .06), u); env.ambient_light_energy = lerpf(n, .12, u)).finished
 func _swallowed() -> void:
-	_gape = false; maw.front = 9.0; camp.visible = false; sn.visible = false; lamp.visible = false; den.set_process(false); sn.set_process(false); camp.set_process(false); warm.visible = false; cold.visible = false; _coiled = false; _big_pace = 0.0; p.narrow(0.0); _off("sn_big_loop", .2); _off("sn_still_loop", .3)
-	maw.scale = Vector3.ONE; maw.global_transform = Transform3D(Basis.IDENTITY, p.eye()); maw.on = true; maw.last = Vector3(1.0, .80, .60) * 1.3; maw.visible = true; p.limits = AABB(); p.walls = maw.head; for h in p.hands: h.solids = []; h.walls = maw._out; h.stick = .02
-	env.ambient_light_color = Color(.60, .10, .06); env.ambient_light_energy = .16
+	_gape = false; maw.front = 9.0; camp.visible = false; sn.visible = false; lamp.visible = false; den.set_process(false); sn.set_process(false); camp.set_process(false); warm.visible = false; cold.visible = false; _coiled = false; _over = -9.0; _big_pace = 0.0; p.narrow(0.0); _off("sn_big_loop", .2); _off("sn_still_loop", .3)
+	maw.scale = Vector3.ONE; maw.global_transform = Transform3D(Basis.IDENTITY, p.eye()); maw.on = true; maw.visible = true; p.limits = AABB(); p.walls = maw.head; for h in p.hands: h.solids = []; h.walls = maw._out; h.stick = .02
 ## First one side and then the other.
 func _pull(i: int) -> void:
 	Snd.play("sn_pull%d" % (i % 5), null, 1.0); var a := maw.slid; var s := maw.shut; var side := i % 2; tween(1.5, func(u: float): maw.slid = a + .085 * u; maw.shut = lerpf(s, minf((i + 1) / 4.0, 1.0), u); var k := sin(u * PI); maw.pull = Vector2(k, 0) * .12 if side == 0 else Vector2(0, k) * .12)
@@ -373,8 +408,13 @@ func _pull(i: int) -> void:
 var _near: Array[PackedVector4Array] = [PackedVector4Array(), PackedVector4Array()]
 ## Its throat, behind its open mouth. The same sums as at the end of bend() in snake.gdshaderinc.
 func _throat() -> void:
-	var neck: float = .376 * big.size; var f := big.heading(neck).slerp(big.look, big.looks).normalized(); var x := f.cross(Vector3.UP).normalized(); var u := x.cross(f); maw.front = .02
-	maw.global_transform = Transform3D(Basis(x, u, f).scaled(Vector3.ONE * (.040 * big.size * (1.0 + big.stretch) / .150)), big.at(neck) + f * (.376 - .258) * big.size + u * .001)
+	var neck: float = .376 * big.size; var f := big.heading(neck).slerp(big.look, big.looks).normalized(); var x := f.cross(Vector3.UP).normalized(); var u := x.cross(f); maw.front = lerpf(.02, .17, smoothstep(.06, .17, _over)); maw.wet.position.z = -.30
+	maw.global_transform = Transform3D(Basis(-x, u, f).scaled(Vector3.ONE * (.040 * big.size * (1.0 + big.stretch) / .150)), big.at(neck) + f * (.376 - .258) * big.size + u * .001)
+## Its mouth round your head, wherever you hold that. Your eyes stay halfway between its jaws.
+func _around(e: Vector3) -> void:
+	var z := big.size; var f := Vector3(.10 * _walk, lerpf(.62, .04, smoothstep(.02, .25, _over)), 1.0).normalized(); var x := f.cross(Vector3.UP).normalized(); var u := x.cross(f); var low := maxf(.215 - _over, 0.0) * tan(big.jaw * .5) * .8 + .010
+	big.look = big.look.slerp(f, _grab); big.looks = lerpf(big.looks, 1.0, _grab); var neck := .376 * z; var k := 1.0 - neck / big.reach; k = k * k * (3.0 - 2.0 * k)
+	big.lift += (e + f * (_over - .376) * z + u * low * z + x * _walk * .012 - big.at(neck)) / k * _grab
 ## What your hands cannot go into: the ground, the bag, and it.
 func _solid(q: Vector3) -> Vector3:
 	var o := Vector3.ZERO; var y := camp.ground(q.x, q.z) + .008; if q.y < y and y - q.y < .34: o.y = y - q.y
@@ -396,12 +436,12 @@ func _process(dt: float) -> void:
 	if cotton.shown and cotton.looks < .95: cotton.look = (e - cotton.at()).normalized()
 	# the big one
 	if big.shown and not maw.on:
-		big.head = minf(big.head + _big_pace * dt / big.step, big.many - 2.01); camp.root = _roots(); big.lift = _rise + Vector3(.018 * sin(_now * .9), .012 * sin(_now * 1.3), 0) * _big_look; var to := (e - big.at()).normalized(); big.look = (to + Vector3(0, .55 * big.jaw, 0)).normalized(); big.looks = _big_look
+		big.head = minf(big.head + _big_pace * dt / big.step, big.many - 2.01); camp.root = _roots(); big.lift = _rise + Vector3(.018 * sin(_now * .9), .012 * sin(_now * 1.3), 0) * _big_look; var to := (e - big.at()).normalized(); big.look = (to + Vector3(0, .55 * big.jaw, 0)).normalized(); big.looks = _big_look; if _over > -8.0: _around(e)
 		var f := fmod(_now, 3.1); big.tongue = smoothstep(0.0, .12, f) * smoothstep(.85, .7, f) if big.jaw < .05 else 0.0; big.flick = _now * 26.0
 		if _coiled:
 			var out_ := .5 - .5 * p.breath; if _front <= 0.0 and big.left() < 1.2: _front = _nearest(big, Vector3(.0, .412, -.42)); _side = _nearest(big, Vector3(-.51, .31, -.06))
 			if _front > 0.0: big.held[0] = Vector4(_front, .50 / big.step, 1, 0); big.held[1] = big.held[1].lerp(Vector3(0, .010 * out_, .100 * _tight + .018 * out_ * _pull_t), 1.0 - exp(-dt * 5.0)); big.held[2] = Vector4(_side, .45 / big.step, 1, 0); big.held[3] = Vector3(.10 * _tight, 0, 0)
-		if _gape: _throat()
+		if _gape: _throat(); for m in sn.big: m.set_shader_parameter("gullet", Projection(maw.global_transform.affine_inverse()))
 		_big_near(); var P: Array[Vector4] = []; var back := 0.0
 		while back < big.long() and P.size() < 8: var q := big.at(back); back += .14; if q.x < -.62 and q.y > -.04: P.append(Vector4(q.x, q.y + .02, q.z, _r(back - .14) + .03))
 		var n := P.size(); P.resize(8); camp.cloth("push", P); camp.cloth("pushes", n); var go := clampf(_big_pace / .2, 0.0, 1.0); camp.lean = camp.lean.lerp(Vector3(.045 * sin(_now * .8) + .03, .03 * sin(_now * .57), .55 * go) * _heave * (1.0 if not _coiled else .35), 1.0 - exp(-dt * 1.5))
@@ -412,10 +452,10 @@ func _process(dt: float) -> void:
 		if s.shown and s.left() < .10: s.shown = false; if _shades_on < 0: a[1] = 0.0
 	# light
 	var flick := 1.0 + .10 * sin(_now * 11.0) * sin(_now * 4.3) + .06 * sin(_now * 23.0); camp.cloth("fire", fire * flick); camp.cloth("moon", moon); camp.outside("fire", clampf(fire / 1.6, 0.0, 1.0) * flick); camp.outside("moon", 1.5); camp.glass.set_shader_parameter("lit", lit); var w := power * weak * (1.0 - .04 * sin(_now * 31.0) * sin(_now * 7.0))
-	beam.light_energy = 3.2 * w; (lens.material_override as ShaderMaterial).set_shader_parameter("power", 1.1 * w); lens.visible = w > .01; cold.light_energy = .10
+	beam.light_energy = 3.2 * w; (lens.material_override as ShaderMaterial).set_shader_parameter("power", 1.1 * w); lens.visible = w > .01; cold.light_energy = .10 if _over < -8.0 or _gape else cold.light_energy
 	if lit > .01: warm.position = Camp.LANTERN - Vector3(0, .11, 0); warm.light_color = Color(1, .74, .42); warm.light_energy = .85 * lit
-	elif _coiled or _near_light > 0.0: warm.position = Vector3(.10, .98, -.02); warm.light_color = Color(1, .80, .56); warm.light_energy = lerpf(.34, .60, _near_light) * maxf(w, .4)
-	elif w > .01: var q := lamp.position - lamp.basis.z * 1.0; warm.position = Vector3(clampf(q.x, -.45, .45), .70 - .22 * _heave, clampf(q.z, -1.3, -.1)); warm.light_color = Color(1, .82, .58); warm.light_energy = (_fill + .20 * _heave) * w
+	elif w > .01 or _near_light > 0.0:       # what the cloth throws back, and more of it from behind you for whatever comes close to your face
+		var q := lamp.position - lamp.basis.z * 1.0; var n := smoothstep(0.0, 1.0, _near_light); warm.position = Vector3(clampf(q.x, -.45, .45), .70 - .22 * _heave, clampf(q.z, -1.3, -.1)).lerp(Vector3(.10, .98, -.02), n); warm.light_color = Color(1, .81, .57); warm.light_energy = lerpf((_fill + .20 * _heave) * w, .60 * maxf(w, .4), n) * (1.0 - maw.room)
 	else: warm.position = Vector3(-.4, .5, -.9); warm.light_color = Color(1, .50, .20); warm.light_energy = .13 * fire * flick
 	if not maw.on:
 		var clear := 1.0                                     # a hand in front of it, and it does not dazzle you
