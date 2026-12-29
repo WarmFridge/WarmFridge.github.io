@@ -9,6 +9,8 @@ varying flat float skin_of; varying flat float stretched;
 
 #ifdef GULLET
 uniform mat4 gullet;                                         // from the world to its throat, see maw.gdshader
+uniform sampler2D flesh_a : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D flesh_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float down = 0.0;                                    // you are in there, and then nothing of it, or of what it has coiled in front of you, runs through its throat
 bool in_there(vec3 l) { float on_ = max(-l.z - 0.16, 0.0); vec2 c = vec2(0.30, -0.62) * on_ * on_; return l.z < 0.03 && l.z > -1.7 && length(l.xy - c) < 0.205 * mix(1.0, 0.45, smoothstep(-0.4, -1.3, l.z)); }
 #endif

@@ -19,4 +19,9 @@ void fragment() {
 	else if (skin_of > 0.5 && skin_of < 1.5) c = texture(tex_b, UV).rgb;
 	ALBEDO = c; NORMAL_MAP = texture(tex_n, UV).xyz; ROUGHNESS = mix(clamp(r.g - 0.08, 0.10, 1.0), 0.04, r.b); SPECULAR = mix(0.45, 0.9, r.b); AO = r.r; AO_LIGHT_AFFECT = 0.4;
 	if (sheen > 0.0) { float f = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0); ALBEDO += sheen * (1.0 - r.b) * (0.5 + 0.5 * cos(6.283 * (f * 1.6 + vec3(0.0, 0.33, 0.67)))) * f * 0.03; }
+#ifdef GULLET
+	if (down > 0.5 && (!FRONT_FACING || raw.z > jaw_at.y + 0.01 * fang_at.z)) {                                            // the other side of its skin is wet flesh as well
+		vec2 q = vec2(atan(raw.y - jaw_at.x, raw.x) / 6.2831853 * 5.0, raw.z / fang_at.z * 6.0); vec3 t = texture(flesh_a, q).rgb; ALBEDO = vec3(0.62, 0.20, 0.18) * (0.35 + 1.1 * dot(t, vec3(0.33))); NORMAL_MAP = texture(flesh_n, q).xyz; ROUGHNESS = 0.22; SPECULAR = 0.5; AO = 1.0; EMISSION = ALBEDO * vec3(0.030, 0.012, 0.010);
+	}
+#endif
 }

@@ -21,6 +21,7 @@ float pleat(float z, float a) { return 0.5 + 0.5 * cos(a * 8.0 + 2.6 * sin(z * 3
 vec3 wall(float z, float a) {
 	float side = cos(a), w = z - slid - side * 0.5 * (pull.y - pull.x); float f = pleat(w, a);
 	float r = 0.172 - 0.040 * pow(f, 1.7) - 0.007 * (0.5 + 0.5 * cos(a * 31.0 + 2.0 * sin(w * 9.0))) - 0.0035 * sin(w * 95.0 + 2.0 * sin(a * 5.0)) - 0.006 * sin(w * 21.0 + 1.7 * sin(a * 3.0));
+	float lip = smoothstep(front - 0.17, front, z) * (1.0 - smoothstep(0.30, 0.50, front)); r = mix(r, 0.206 + 0.004 * sin(a * 9.0), lip * lip);       // it widens into the mouth
 	r *= 1.0 - tight * exp(-pow((z - ring) / 0.15, 2.0)); r *= 1.0 - 0.055 * beat * exp(-pow((z + 0.5) / 0.4, 2.0));
 	r *= mix(1.0, 0.07 + 0.05 * sin(now * 1.3), smoothstep(-0.40, -1.30, z)) * mix(1.0, 0.05, shut * smoothstep(0.10, 0.40, z)); r *= 1.0 + 0.10 * sin(a * 2.0 + w * 3.3) + 0.06 * sin(a * 3.0 - w * 5.1); r -= 0.018 * (pull.x * max(-side, 0.0) + pull.y * max(side, 0.0));
 	float on_ = max(-z - 0.16, 0.0); vec3 p = vec3(side * r + 0.30 * on_ * on_ + 0.05 * on_ * sin(w * 6.0), sin(a) * r * 0.94 - 0.62 * on_ * on_, z);

@@ -395,7 +395,7 @@ func _light(i: int, a: Vector3, b: Vector3, v: float, w: float, sec: float) -> v
 ## Its mouth goes shut behind you: its throat was round your face, and now it is round all of you.
 func _close() -> void:
 	_gape = false; camp.visible = false; sn.visible = false; lamp.visible = false; var t0 := maw.global_transform; var c := env.ambient_light_color; var n := env.ambient_light_energy; var w0 := weak; Snd.play("sn_pull3", null, 4.0); for h in p.hands: h.buzz(.7, .8)
-	await tween(1.6, func(u: float): maw.global_transform = t0.interpolate_with(Transform3D(Basis.IDENTITY, p.eye()), u); maw.front = lerpf(.17, .57, u); maw.slid = .13 * u; maw.room = u; maw.last = Vector3(1.0, .80, .60) * 1.1 * u; maw.wet.light_energy = lerpf(.075, .13, u); maw.wet.position.z = -.30 * (1.0 - u); weak = lerpf(w0, .0, u); cold.light_energy = .10 * (1.0 - u); env.ambient_light_color = c.lerp(Color(.60, .10, .06), u); env.ambient_light_energy = lerpf(n, .12, u)).finished
+	await tween(1.6, func(u: float): maw.global_transform = t0.interpolate_with(Transform3D(Basis.IDENTITY, p.eye()), u); maw.front = lerpf(.03, .57, u); maw.slid = .13 * u; maw.room = u; maw.last = Vector3(1.0, .80, .60) * 1.1 * u; maw.wet.light_energy = lerpf(.075, .13, u); maw.wet.position.z = -.30 * (1.0 - u); weak = lerpf(w0, .0, u); cold.light_energy = .10 * (1.0 - u); env.ambient_light_color = c.lerp(Color(.60, .10, .06), u); env.ambient_light_energy = lerpf(n, .12, u)).finished
 func _swallowed() -> void:
 	_gape = false; maw.front = 9.0; camp.visible = false; sn.visible = false; lamp.visible = false; den.set_process(false); sn.set_process(false); camp.set_process(false); warm.visible = false; cold.visible = false; _coiled = false; _over = -9.0; _big_pace = 0.0; p.narrow(0.0); _off("sn_big_loop", .2); _off("sn_still_loop", .3)
 	maw.scale = Vector3.ONE; maw.global_transform = Transform3D(Basis.IDENTITY, p.eye()); maw.on = true; maw.visible = true; p.limits = AABB(); p.walls = maw.head; for h in p.hands: h.solids = []; h.walls = maw._out; h.stick = .02
@@ -408,7 +408,7 @@ func _pull(i: int) -> void:
 var _near: Array[PackedVector4Array] = [PackedVector4Array(), PackedVector4Array()]
 ## Its throat, behind its open mouth. The same sums as at the end of bend() in snake.gdshaderinc.
 func _throat() -> void:
-	var neck: float = .376 * big.size; var f := big.heading(neck).slerp(big.look, big.looks).normalized(); var x := f.cross(Vector3.UP).normalized(); var u := x.cross(f); maw.front = lerpf(.02, .17, smoothstep(.06, .17, _over)); maw.wet.position.z = -.30
+	var neck: float = .376 * big.size; var f := big.heading(neck).slerp(big.look, big.looks).normalized(); var x := f.cross(Vector3.UP).normalized(); var u := x.cross(f); maw.front = .03; maw.wet.position.z = -.30
 	maw.global_transform = Transform3D(Basis(-x, u, f).scaled(Vector3.ONE * (.040 * big.size * (1.0 + big.stretch) / .150)), big.at(neck) + f * (.376 - .258) * big.size + u * .001)
 ## Its mouth round your head, wherever you hold that. Your eyes stay halfway between its jaws.
 func _around(e: Vector3) -> void:

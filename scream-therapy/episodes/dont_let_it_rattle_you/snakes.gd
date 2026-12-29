@@ -61,7 +61,7 @@ func _mesh(k: String, shade: bool) -> Mesh:
 	var m: ArrayMesh = Build.mesh_in("snake_" + k).duplicate(); var K: Dictionary = KIND[k]; var names := ["snake_head_big", "snake_big", "snake_bits"] if k == "python" else ["snake_head", "snake", "snake_bits"]
 	for i in 3:
 		var q := ShaderMaterial.new(); q.shader = load("res://episodes/dont_let_it_rattle_you/%s.gdshader" % ("snake_shade" if shade else names[i])); q.set_shader_parameter("ways", ways); q.set_shader_parameter("now", now); q.set_shader_parameter("jaw_at", K.jaw); q.set_shader_parameter("fang_at", Vector4(.030 * K.head, .150 * K.head, K.head, 0)); mats.append(q)
-		if k == "python" and i < 2: big.append(q)
+		if k == "python" and i < 2: big.append(q); q.set_shader_parameter("flesh_a", load("res://art/gut_a.png")); q.set_shader_parameter("flesh_n", load("res://art/gut_n.png"))
 		m.surface_set_material(i, q)
 		if shade: continue
 		if i == 0:
