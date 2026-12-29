@@ -96,23 +96,33 @@ func _process(dt: float) -> void:
 	for h in p.hands:
 		var on: bool = h.seen and (h.holding() or h.pinching()); var fresh: bool = on and not _was.get(h, true); _was[h] = on
 		if fresh and _caught: _take(h)
+	# the one you are reaching for lifts its edge a little
+	var near := [false, false]; for h in p.hands: if h.seen and not (h.holding() or h.pinching()): var a := _at(h); var k: int = a[0]; if k >= 0: near[k] = true; _over[h] = [k, a[1], _age]
+	for k in 2: if _t[k][4] == 0: _lift[k] = lerpf(_lift[k], 1.0 if near[k] else 0.0, 1.0 - exp(-dt * 9.0)); _bend(_t[k], Vector3(0, .002, .016) * _lift[k])
 func _mine() -> bool: return _t.any(func(q): return q[4] in [1, 2])
 func _pose() -> void: var b := Basis(Vector3.BACK, _lean.x * .11) * Basis(Vector3.RIGHT, -_lean.y * .11 - .10); _sign.transform = Transform3D(b, Vector3(0, _off + ROPE, 0) - b * Vector3(0, ROPE, 0))
 
-func _take(h: Hand) -> void:
+## Which ticket this hand is at, and where on it.
+func _at(h: Hand) -> Array:
 	var best := .085; var it := -1; var spot := Vector2.ZERO
 	for k in 2:
 		if _t[k][4] != 0: continue
 		var l: Vector3 = (_t[k][0] as Node3D).global_transform.affine_inverse() * h.grip(); var c := Vector3(clampf(l.x, -PAPER.x * .5, PAPER.x * .5), clampf(l.y, -PAPER.y, 0), 0); var d := l.distance_to(c); if d < best: best = d; it = k; spot = Vector2(c.x / PAPER.x + .5, -c.y / PAPER.y)
+	return [it, spot]
+func _take(h: Hand) -> void:
+	var a := _at(h); if _over.has(h) and _age - float(_over[h][2]) < .35 and _t[_over[h][0]][4] == 0: a = _over[h]          # the one that had lifted. Closing your fingers moves them
+	var it: int = a[0]; var spot: Vector2 = a[1]
 	if it < 0: return
-	var q: Array = _t[it]; q[4] = 1; q[5] = h; q[6] = Vector2(clampf(spot.x, .1, .9), maxf(spot.y, .55)); h.clasp = Consent.PINCH; h.buzz(.35, .04); _from = h.grip(); Snd.play("paper_tick", h.grip(), -6.0, "World", .5)
+	var q: Array = _t[it]; q[4] = 1; q[5] = h; q[6] = Vector2(clampf(spot.x, .1, .9), maxf(spot.y, .55)); h.clasp = Consent.PINCH; h.buzz(.35, .04); _from = h.palm(); Snd.play("paper_tick", h.grip(), -6.0, "World", .5)
 var _from := Vector3.ZERO
+var _over := {}
+var _lift: Array[float] = [0.0, 0.0]
 
 func _ticket(k: int, dt: float) -> void:
 	var q: Array = _t[k]; var h: Hand = q[5]; var n: Node3D = q[0]
 	match q[4]:
 		1:
-			var by := h.grip() - _from
+			var by := h.palm() - _from                    # the palm, because the fingers are still closing
 			if not (h.holding() or h.pinching()): _let(q); return
 			_bend(q, n.global_basis.inverse() * by.limit_length(.075) * smoothstep(0.0, .012, by.length())); h.buzz(clampf(by.length() * 4.0, 0.0, .2), .02)
 			if by.length() > TEAR: _tear(k)

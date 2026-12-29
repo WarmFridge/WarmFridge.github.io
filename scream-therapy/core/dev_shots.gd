@@ -17,6 +17,7 @@ var reach: Array = []                    # --reach=sec:x:y:z:shut,...  the right
 var reach_left: Array = []               # --left=  the same for the left hand
 var walk: Array = []                     # --walk=sec:x:y:z,...  the head moves about, from where it was put
 var _t := 0.0
+var studio := false                      # pictures of the very first screen: time begins at once
 var _i := 0
 var _wait := 0
 var _off := [Vector3(-.038, .030, .105), Vector3(.038, .030, .105)]
@@ -52,7 +53,7 @@ func setup(player: Player, a: Dictionary) -> void:
 	for s in a.get("reach", "").split(",", false): reach.append(Array(s.split(":")).map(func(q): return float(q)))
 	for s in a.get("left", "").split(",", false): reach_left.append(Array(s.split(":")).map(func(q): return float(q)))
 	for s in a.get("walk", "").split(",", false): walk.append(Array(s.split(":")).map(func(q): return float(q)))
-	claw = a.has("claw"); needs = a.has("needs"); grip = float(a.get("grip", "-1"))
+	studio = a.has("studio"); claw = a.has("claw"); needs = a.has("needs"); grip = float(a.get("grip", "-1"))
 	if a.has("eye"): p.cam.h_offset = float(a["eye"])    # --eye=.032  what the right eye sees, not what is halfway between the two
 	if a.has("fov"): p.cam.fov = float(a["fov"])    # --fov=60  closer than you would see it
 	if a.has("cam"):
@@ -71,7 +72,7 @@ func setup(player: Player, a: Dictionary) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	var scene: Node = get_parent().episode if get_parent().episode else get_parent().room
-	if get_parent().episode == null and get_parent().loading._on: _t = 0.0; RenderingServer.render_loop_enabled = at.is_empty() or not film.is_empty(); return          # in the menu, time begins when the room does
+	if get_parent().episode == null and get_parent().loading._on and not studio: _t = 0.0; RenderingServer.render_loop_enabled = at.is_empty() or not film.is_empty(); return          # in the menu, time begins when the room does
 	if needs and scene and _t > 1.0: needs = false; for f in Needs.of(scene): print("NEEDS ", f)
 	if opening >= 0:
 		var r: WindowRoom = get_parent().room; p.flat_look = look[0]

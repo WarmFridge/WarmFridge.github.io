@@ -35,6 +35,7 @@ var which := 0
 enum { MENU, SETTLE, STILL, GO }
 var _step := MENU
 var _first := true                       # the title has not been seen yet
+var _logo := true
 var _held := 0.0
 var _released := true
 var _calm := 0.0
@@ -52,21 +53,27 @@ func _ready() -> void:
 		var d: Node = load("res://core/dev_shots.gd").new(); add_child(d); d.setup(p, args)
 	which = int(args.get("episode", "0"))
 	if args.has("again"): _first = false
+	_logo = not args.has("cold") or args.has("studio")
 	if args.has("from") or args.has("play"): _start(args.get("from", ""))
 	else: Needs.fetch("menu"); _show_room()
 
 func _show_room() -> void:
 	p.limits = AABB(); p.pulse = 0.0; p.breathing = false
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP)
-	p.lids(1.0); p.glare(0.0); p.beam(Vector3.ZERO, 0.0); p.dark(1.0); p.rearm(); _step = MENU; await loading.come(); await Needs.ready(get_tree())
+	p.lids(1.0); p.glare(0.0); p.beam(Vector3.ZERO, 0.0); p.dark(1.0); p.rearm(); _step = MENU
+	if _first and _logo: await _worn(); var s := Studio.new(); add_child(s); await s.show_to(p)
+	await loading.come(); await Needs.ready(get_tree())
 	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES); room.chosen.connect(_chosen)
 	if Snd.trace: print("ROOM at %d ms" % Time.get_ticks_msec())
 	await Warm.scene(room, p); Needs.drop()
-	var t := 0.0
-	while _first and p.xr and not p.awake and t < 20.0: await get_tree().process_frame; t += get_process_delta_time()          # wait until you have it on
 	await loading.away()
 	if _first: await get_tree().create_timer(.4).timeout
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP); p.rearm(); room.enter(_first); p.tween_dark(1.0, 0.0, .3 if _first else 2.0); _first = false
+
+## Waits until you have the headset on, but not for ever.
+func _worn() -> void:
+	var t := 0.0
+	while p.xr and not p.awake and t < 20.0: await get_tree().process_frame; t += get_process_delta_time()
 
 func _folder(i: int) -> String: return (EPISODES[i]["script"] as String).get_file().get_basename()
 

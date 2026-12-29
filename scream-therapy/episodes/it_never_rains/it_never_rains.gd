@@ -359,7 +359,6 @@ func _swallowed() -> void:
 	# into the cloud
 	for h in p.hands: h.buzz(1.0, 1.0)
 	tween(.5, func(u: float): p.dark(u)); Snd.play("gust2", null, 8.0, "World", 1.0, .9); await wait(1.15)
-	await _drop_you()
 
 ## Something big comes up from under you, turns once in front of you, and goes on. It is always the same way round from where you look, so that you see what it is.
 func _past(n: Node3D, sec: float, wide: float, from_below: float, size: float, spin: float) -> void:

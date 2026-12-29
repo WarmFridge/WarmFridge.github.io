@@ -182,8 +182,10 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Thump.wav](https://freesound.org/s/207824/) | Macif |
 | [jacket zipping and rustling](https://freesound.org/s/208689/) | Ownederd |
 | [Glass smash under boot (+ footsteps)](https://freesound.org/s/208696/) | peridactyloptrix |
+| [fridge door.wav](https://freesound.org/s/209533/) | jackjames_tomknevitt |
 | [20131203_Closing Locker _ZoomH2nXY.wav](https://freesound.org/s/209656/) | Soundscape_Leuphana |
 | [PageRustle](https://freesound.org/s/211246/) | Tomoyo Ichijouji |
+| [fridge, open, close.wav](https://freesound.org/s/212956/) | monotraum |
 | [ceramicCups8.wav](https://freesound.org/s/214192/) | kikuchiyo |
 | [Cell door 4.aiff](https://freesound.org/s/214232/) | kd_jack |
 | [The Big Speak (5) Cupboard](https://freesound.org/s/214877/) | Fantozzi |
@@ -578,6 +580,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Pressing mic into bedsheets, crackling sponge rumble](https://freesound.org/s/431655/) | scenes |
 | [bird_2.wav](https://freesound.org/s/431748/) | 0b111 |
 | [June Thunder 180601_1418 (2).wav](https://freesound.org/s/432163/) | toiletrolltube |
+| [Appliance - refrigerator running.wav](https://freesound.org/s/433860/) | jodybruchon |
 | [Cars - truck idling and revving.wav](https://freesound.org/s/433866/) | jodybruchon |
 | [Retro Fridge](https://freesound.org/s/433998/) | Snake16547 |
 | [Bird, Robin Isolated](https://freesound.org/s/434024/) | JohnsonBrandEditing |

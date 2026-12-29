@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The sound of the room with the windows: an old record playing somewhere else in the house, strings under it, and something real behind every window.
-Usage: python3 tools/build_menu_real.py [record strings windows shut house spills dark needles storm snakes desk trap]"""
+Usage: python3 tools/build_menu_real.py [record strings windows shut house spills dark needles storm snakes desk trap locked studio]"""
 import sys, os, json
 import numpy as np
 from scipy.signal import fftconvolve
@@ -193,6 +193,13 @@ def locked():
     x = zeros(1.3); add(x, cut(349263, .37, .5, .9, tidy=True, a=.001, d=.3), 0, .9); add(x, cut(BOARDS[2], 0, .4, .9, a=.001, d=.25), .0, .5); add(x, cut(214877, .75, .5, 1.25, tidy=True, a=.02, d=.2), .08, .28); add(x, cut(349266, .28, .4, 1.1, tidy=True, a=.001, d=.2), .26, .18); put_out('sign_catch', wet(x, .6, .14), 70)
     x = zeros(1.4); [add(x, cut(386172, .0, .45, .84 + .06 * j, a=.02, d=.1), .24 * j, .55 - .09 * j) for j in range(4)]; put_out('sign_up', lp(wet(x, .6, .18), 6500), 150)
 
+def studio():
+    """The fridge in the studio's picture: it hums, the seal lets go, the hinge gives, and somebody pulls it shut again from the inside. The times are those in core/studio.gd."""
+    x = zeros(6.); h = cut(433860, 2., 5.2, .82, a=.9, d=.05); h = h / loud(h); n = min(len(h), int(4.25 * SR)); h = h[:n]; h[-int(.03 * SR):] *= np.linspace(1, 0, int(.03 * SR)); add(x, h, 0, .10)
+    add(x, cut(209533, .12, .55, .82, tidy=True, a=.002, d=.3), 1.78, .60); add(x, cut(394673, 5.0, 1.9, .95, tidy=True, a=.2, d=.6), 1.95, .30)
+    add(x, cut(212956, 4.98, 1.7, .80, tidy=True, a=.0004, d=.9), 4.22, 1.25); add(x, lp(cut(212956, 4.98, 1.2, .5, a=.0004, d=.6), 300), 4.22, .9)
+    put_out('studio', wet(x, 1.3, .20), 38)
+
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'storm', 'snakes', 'desk', 'trap', 'locked'): globals()[f]()
+    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'storm', 'snakes', 'desk', 'trap', 'locked', 'studio'): globals()[f]()
     credits()
