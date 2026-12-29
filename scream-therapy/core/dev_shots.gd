@@ -71,6 +71,7 @@ func setup(player: Player, a: Dictionary) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	var scene: Node = get_parent().episode if get_parent().episode else get_parent().room
+	if get_parent().episode == null and get_parent().loading._on: _t = 0.0; RenderingServer.render_loop_enabled = at.is_empty() or not film.is_empty(); return          # in the menu, time begins when the room does
 	if needs and scene and _t > 1.0: needs = false; for f in Needs.of(scene): print("NEEDS ", f)
 	if opening >= 0:
 		var r: WindowRoom = get_parent().room; p.flat_look = look[0]

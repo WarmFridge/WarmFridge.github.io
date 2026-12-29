@@ -1,6 +1,6 @@
 class_name Consent
 extends Node3D
-## A form on a clipboard, and a pen. The windows stay shut until you have picked up the pen and signed.
+## A form on a clipboard, and a pen, in the only light there is. Nothing else begins until you have picked up the pen and signed.
 ## Either hand can take the pen, and the other can hold the board if you want to. You really write: the ink goes where the tip goes.
 
 signal signed
@@ -45,6 +45,10 @@ var _up_for := 0.0
 var _scratch
 var _quiet := 0.0                        # seconds without anything happening
 var _light: SpotLight3D
+var _shaft: ShaderMaterial               # as much of that light as hangs in the dust
+var beam := 0.0                          # how much of it is on
+const HANG := Vector3(0, 3.12, .03)      # it comes from up between the beams
+const CONE := .155                       # how fast it gets wider
 var _glow := 1.0
 var _busy := false
 var _asked := 0
@@ -53,7 +57,7 @@ var _clear := false                      # the pen has been off the paper since 
 var _t := 0.0
 
 func setup(r: WindowRoom, player: Player) -> void:
-	room = r; p = player; position = Vector3(0, 0, -.45)
+	room = r; p = player; position = Vector3(0, 0, -.56)
 	var m := Mat.baked("menu_desk", 1.0); var all: Node3D = load("res://art/menu_desk.glb").instantiate(); add_child(all)
 	for q: MeshInstance3D in all.find_children("*", "MeshInstance3D", true, false): q.material_override = m; q.position = Vector3.ZERO
 	_desk = all.find_child("desk", true, false); _board = Node3D.new(); add_child(_board); _pen = Node3D.new(); add_child(_pen)
@@ -63,15 +67,35 @@ func setup(r: WindowRoom, player: Player) -> void:
 	_board.transform = _rest_b; _pen.transform = _home()
 	var note := Mat.baked("consent", 1.0); Build.panel(_board, OFF, SHEET, Vector3.BACK, Vector3.UP, note)
 	_ink = StandardMaterial3D.new(); _ink.albedo_color = Color(.016, .022, .085); _ink.roughness = .45; _ink.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_light = SpotLight3D.new(); _light.light_color = Color(1.0, .84, .62); _light.spot_range = 1.7; _light.spot_angle = 27.0; _light.spot_attenuation = .6; _light.spot_angle_attenuation = 1.4; _light.light_specular = .15; add_child(_light); _light.look_at_from_position(global_transform * Vector3(-.10, 2.02, .02), global_transform * Vector3(0, HIGH, .02), Vector3.FORWARD)
-	for s in kept: _line(s)
-	if done: _witness(false)
+	_light = SpotLight3D.new(); _light.light_color = Color(1.0, .84, .62); _light.spot_range = 6.0; _light.spot_angle = 11.5; _light.spot_attenuation = .5; _light.spot_angle_attenuation = 1.1; _light.light_specular = .15; room.add_child(_light); _light.look_at_from_position(position + HANG, position + Vector3(0, HIGH, .03), Vector3.FORWARD)
+	_dust()
 	set_process(true)
 
 func has(h: Hand) -> bool: return _has.has(h)
 
+const LIGHT := 3.2
+var _beam: MeshInstance3D
+func _dust() -> void:
+	_shaft = ShaderMaterial.new(); _shaft.shader = load("res://menu/shaft.gdshader"); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 36; var low := .98
+	for i in n + 1:
+		var a := TAU * i / n; var d := Vector3(cos(a), 0, sin(a)); for y in [HANG.y, low]: st.set_normal((d + Vector3(0, CONE, 0)).normalized()); st.set_uv(Vector2(0, y)); st.set_uv2(Vector2.ZERO); st.add_vertex(d * (HANG.y - y) * CONE + Vector3(0, y, 0))
+	for i in n: for k in [0, 1, 2, 2, 1, 3]: st.add_index(i * 2 + k)
+	var at := n * 2 + 2
+	for i in 60:
+		for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]: st.set_normal(Vector3.BACK); st.set_uv(c); st.set_uv2(Vector2((i + 1) / 61.0, 0)); st.add_vertex(Vector3(0, 1.5, 0))
+		for k in [0, 1, 2, 0, 2, 3]: st.add_index(at + i * 4 + k)
+	_beam = MeshInstance3D.new(); _beam.mesh = st.commit(); _beam.material_override = _shaft; _beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; room.add_child(_beam); _beam.position = position + Vector3(0, 0, HANG.z)
+
+## The light comes on over it, not at the first try.
+func wake() -> void:
+	for q in [[.45, .06], [.0, .34], [.7, .07], [.15, .09], [1.0, .0]]:
+		if q[0] in [.45, .7]: Snd.play("m_lamp%d" % (0 if q[0] == .45 else 1), _light.global_position, 0.0, "World", 1.6)
+		beam = q[0]; if q[1] > 0.0: await get_tree().create_timer(q[1]).timeout
+	_quiet = 2.5
+
 ## The stand is solid, for a hand that is not busy with what is on it. The same kind of answer as WindowRoom.solid.
 func out(q: Vector3, near: float) -> Vector3:
+	if done: return Vector3.ZERO
 	var l := q - position; var r := Vector2(l.x, l.z)
 	if l.y < .92 and l.y > .25 and r.length() < .033 + near and r.length() > .001: var o := r / r.length() * (.033 + near - r.length()); return Vector3(o.x, 0, o.y)
 	var t := Transform3D(Basis(Vector3.RIGHT, LEAN), Vector3(0, HIGH, 0)); var k := t.affine_inverse() * l
@@ -87,10 +111,10 @@ func _process(dt: float) -> void:
 	if not _has.values().has("board"): _back(_board, _rest_b, dt)
 	if not _has.values().has("pen"): _lift_pen(); _put_back(dt)
 	if _scratch: _scratch.gain = lerpf(_scratch.gain, -40.0 if not _down else _loud, 1.0 - exp(-dt * 26.0))
-	_light.light_energy = room._up * room._dim * (.9 if done else 1.75 * _glow)
+	var e := beam * room._dim; _light.light_energy = LIGHT * e * _glow; _light.visible = e > .003; _shaft.set_shader_parameter("power", e * _glow); _beam.visible = e > .003
 	if done or _busy: return
 	# Nobody has touched it for a while: the pen gives a little roll, and the light over it comes up.
-	if _quiet > (9.0 if _asked < 3 else 28.0) and room._up > .95: _quiet = 0.0; _asked += 1; nudge()
+	if _quiet > (5.5 if _asked < 3 else 14.0) and beam > .95: _quiet = 0.0; _asked += 1; nudge()
 	if not _down and _long > LEAST: _up_for += dt; if _up_for > 1.1: _finish()
 
 func _home() -> Transform3D: return _rest_p if done else _board.transform * ON_PAPER
@@ -106,7 +130,7 @@ func _back(n: Node3D, to: Transform3D, dt: float) -> void:
 
 func _hand(i: int, h: Hand, dt: float) -> void:
 	var on := h.seen and h.holding()
-	if on and not _was[i] and not _has.has(h) and not _busy and room._up > .5:
+	if on and not _was[i] and not _has.has(h) and not _busy and not done and beam > .5:
 		var g := h.grip(); var to_pen := _far_pen(g); var to_board := _far_board(g)
 		if not _has.values().has("pen") and to_pen < .11 and to_pen < to_board + .06: _take(h, "pen")
 		elif not _has.values().has("board") and to_board < .06: _take(h, "board")
@@ -180,13 +204,14 @@ func _finish() -> void:
 	_busy = true; if _scratch: Snd.stop(_scratch); _scratch = null
 	await get_tree().create_timer(.5).timeout
 	for q in [[.35, .07], [1.0, .10], [.0, .0]]: room.dim(q[0]); if q[1] > 0.0: await get_tree().create_timer(q[1]).timeout
-	room.shine(0.0); Snd.play("m_lamp0", _light.global_position, -2.0, "World", 1.2)
+	Snd.play("m_lamp0", _light.global_position, -2.0, "World", 1.2)
 	for h: Hand in _has.keys(): if _has[h] == "pen": writer = 0 if h.left else 1; h.buzz(.5, .06); _drop(h)          # somebody takes it out of your hand
 	await get_tree().create_timer(.75).timeout
-	var s := Snd.play("pen_sign", _board, 3.0, "World", .8); for h: Hand in _has.keys(): if _has[h] == "board": h.buzz(.12, 1.5)
+	for h: Hand in _has.keys(): h.buzz(.6, .08); _drop(h); Snd.play("board_down", _desk, -3.0, "World", .6); _board.transform = _rest_b; _board.remove_meta("away"); await get_tree().create_timer(.45).timeout          # and the board
+	Snd.play("pen_sign", _board, 3.0, "World", .8)
 	await get_tree().create_timer(2.1).timeout
 	_witness(true); done = true; _busy = false
-	room.shine(1.0); Snd.play("m_lamp1", _light.global_position, -2.0, "World", 1.2); create_tween().tween_method(room.dim, .0, 1.0, .5)
+	Snd.play("m_lamp1", _light.global_position, -2.0, "World", 1.2); create_tween().tween_method(room.dim, .0, 1.0, .5)
 	await get_tree().create_timer(1.3).timeout
 	signed.emit()
 

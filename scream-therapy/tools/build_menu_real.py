@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The sound of the room with the windows: an old record playing somewhere else in the house, strings under it, and something real behind every window.
-Usage: python3 tools/build_menu_real.py [record strings windows shut house spills dark needles desk]"""
+Usage: python3 tools/build_menu_real.py [record strings windows shut house spills dark needles storm snakes desk trap]"""
 import sys, os, json
 import numpy as np
 from scipy.signal import fftconvolve
@@ -170,6 +170,16 @@ def desk():
     for i, (k, a, d, by) in enumerate(((235661, 1.46, .5, .72), (181160, 4.10, .55, .78), (235661, .48, .45, .68))):                       # an iron catch that has not moved for a while, and the sash settling under it
         x = zeros(1.1); add(x, cut(k, a, d, by, tidy=True, a=.002, d=.1), 0, .9); add(x, cut(421030, [5.0, 7.94, 3.42][i], .3, .8, tidy=True, a=.002, d=.15), [.36, .30, .34][i], .8); put_out(f'latch{i}', x, 90)
 
+def trap():
+    """The stand goes down through the floor: a bolt, an old motor under the boards that has to get going first, and a hatch that slides shut and locks."""
+    x = zeros(1.0); add(x, cut(176227, 0, .8, .62, tidy=True, a=.001, d=.4), .0, 1.); add(x, cut(316956, .02, .5, .55, a=.001, d=.2), .012, .8); add(x, cut(176227, 1.25, .6, .8, tidy=True, a=.001, d=.3), .20, .35); put_out('trap_latch', lp(wet(x, .5, .14), 6500), 45)
+    n = int(5.3 * SR); t = np.arange(n) / SR; m = cut(28008, .4, 9.6, 1., tidy=True, a=.05, d=.2); v = .50 * np.clip(t / .7, .15, 1) ** .6 * (1 - .75 * np.clip((t - 4.35) / .9, 0, 1) ** 1.5) * (1 + .012 * np.sin(2 * np.pi * 1.1 * t)); q = np.cumsum(v); m = np.interp(np.clip(q, 0, len(m) - 1), np.arange(len(m)), m)
+    x = lp(m, 1500) * np.clip(t / .25, 0, 1) * np.clip((5.25 - t) / .9, 0, 1) ** 1.3; x = x / np.abs(x).max() * .62
+    for at, k, a, d, by, g in ((.12, 214877, .3, 1.3, .55, .34), (1.7, 214877, .5, 1.2, .48, .26), (3.0, 214877, .3, 1.3, .62, .20), (4.55, 176227, 5.0, .9, .55, .5)): add(x, cut(k, a, d, by, tidy=True, a=.02 if k == 214877 else .001, d=.3), at, g)
+    put_out('trap_down', wet(x, .7, .16), 40)
+    x = zeros(1.5); add(x, cut(364106, .05, .6, .55, a=.05, d=.2), .0, .7); add(x, lp(cut(28008, 2., 1.0, .62, tidy=True, a=.3, d=.2), 1800), .0, .5); put_out('trap_slide', wet(x, .5, .12), 60)
+    x = zeros(1.6); add(x, cut(316956, .02, .5, .42, a=.001, d=.2), .0, 1.); add(x, cut(BOARDS[1], 0, .8, .6, a=.001, d=.3), .004, .9); add(x, cut(176227, 5.0, .8, .7, tidy=True, a=.001, d=.4), .055, .4); put_out('trap_shut', wet(x, .9, .22), 36)
+
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'storm', 'snakes', 'desk'): globals()[f]()
+    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'storm', 'snakes', 'desk', 'trap'): globals()[f]()
     credits()

@@ -64,7 +64,8 @@ var _vel := Vector2.ZERO
 var _up := 1.0                           # how far the room has come to life
 var _shine := 1.0                        # the light over the title
 var _next_creak := 6.0
-var _form: Consent                       # nothing opens until it is signed
+var _form: Consent                       # the first time: nothing else is there until it is signed
+var _floor: Node3D
 var _r := RandomNumberGenerator.new()
 
 func setup(player: Player, list: Array) -> void:
@@ -74,16 +75,16 @@ func setup(player: Player, list: Array) -> void:
 	we.environment = _env; add_child(we)
 	_build()
 	for i in episodes.size(): var s := Spill.new(); _walls[ORDER[i]].add_child(s); s.setup(self, episodes[i]["window"]); _spills[i] = s
-	_form = Consent.new(); add_child(_form); _form.setup(self, p); _form.signed.connect(_unlock)
+	if not Consent.done: _form = Consent.new(); add_child(_form); _form.setup(self, p)
 	_day(0.0)
 	p.walls = solid
 	for h: Hand in p.hands: h.walls = _solid_for.bind(h); h.hit.connect(_knock)
 
 ## The room, and the stand in front of you unless the hand is busy with what lies on it.
 func _solid_for(q: Vector3, near: float, h: Hand) -> Vector3:
-	var o := solid(q, near); return o if o != Vector3.ZERO or _form.has(h) else _form.out(q, near)
+	var o := solid(q, near); return o if o != Vector3.ZERO or _form == null or _form.has(h) else _form.out(q, near)
 
-## Signed. One after the other, all round you, the windows come off their catches.
+## One after the other, all round you, the windows come off their catches.
 func _unlock() -> void:
 	var r := range(episodes.size()); r.sort_custom(func(a, b): return _out[ORDER[a]].x < _out[ORDER[b]].x)
 	for i: int in r:
@@ -92,24 +93,32 @@ func _unlock() -> void:
 		await get_tree().create_timer(_r.randf_range(.24, .40)).timeout
 
 func _exit_tree() -> void:
-	_form.let_go(); p.walls = Callable()
+	if _form: _form.let_go()
+	p.walls = Callable()
 	for h in p.hands: h.walls = Callable()
 
-## The first time there is only the title, under a lamp that takes a moment to catch. After that the room is simply there.
+## The first time there is only a form to sign, in a light of its own. Signed, it goes down through the floor, and it is dark. Then the title, under a lamp that takes a moment to catch, and then the room.
+## After that the room is simply there.
 func enter(first: bool) -> void:
-	_t = 0.0; _ready_at = 5.2 if first else 1.2
-	_sounds["attic"] = Snd.play("attic_loop", null, -15.0, "World")
+	_t = 0.0; _ready_at = 9e9 if _form else 5.2 if first else 1.2
+	_sounds["attic"] = Snd.play("attic_loop", null, -15.0, "World"); var asked := _form != null
+	if asked: _shine = 0.0; _day(0.0); await _paper(); _t = 0.0; _ready_at = 7.0
 	var music := func(sec: float): for q in [["record", "m_record_loop", _far_room(), -3.0, 4.0], ["strings", "m_strings_loop", null, -15.0, 1.0]]: var v = Snd.play(q[1], q[2], q[3], "World", q[4]); v.gain = -40.0; Snd.fade(v, 0.0, sec); _sounds[q[0]] = v
-	if not first: _day(1.0); music.call(2.5); return
+	if not first and not asked: _day(1.0); music.call(2.5); return
 	_shine = 0.0; _day(0.0)
 	for q in [[1.0, .55], [1.08, 0.0], [1.42, .35], [1.47, .0], [1.60, .8], [1.68, .25], [1.76, 1.0]]:
 		await _until(q[0]); _shine = q[1]
 		if q[0] in [1.0, 1.42, 1.60]: Snd.play("m_lamp%d" % (0 if q[0] == 1.0 else 1), _title.global_position, -2.0, "World", 1.4, _r.randf_range(.95, 1.08))
-	music.call(3.0); await _until(4.4); create_tween().tween_method(_day, 0.0, 1.0, 2.2).set_trans(Tween.TRANS_SINE)
+	music.call(3.0); await _until(4.4); await create_tween().tween_method(_day, 0.0, 1.0, 2.2).set_trans(Tween.TRANS_SINE).finished
+	if asked: _unlock()
+func _paper() -> void:
+	await _until(1.0); await _form.wake(); await _form.signed; await get_tree().create_timer(.9).timeout
+	await _floor.go(_form, func(v: float): _form.beam = v, p.hands); await get_tree().create_timer(.5).timeout
+	_form.queue_free(); _form = null
 func _until(t: float) -> void: while _t < t: await get_tree().process_frame
 func _far_room() -> Vector3: return Vector3(3.2, .4, 5.4)
 func _day(v: float) -> void:
-	_up = v
+	_up = v; _env.ambient_light_energy = v
 	for m in _glass + _signs: m.set_shader_parameter("room_up", v)
 
 # ---------------------------------------------------------------- the room
@@ -121,7 +130,7 @@ func _build() -> void:
 	var paper := Mat.baked("paper", 1.0)
 	var still := Node3D.new(); add_child(still)
 	# floor boards and a roof that comes to a point
-	for i in 4: Build.panel(self, Vector3([-1.35, 1.35][i % 2], 0, [-1.35, 1.35][i / 2]), Vector2(2.7, 2.7), Vector3.UP, Vector3.FORWARD, wood, Rect2(2.25 * (i % 2), 2.25 * (i / 2), 2.25, 2.25))          # in four pieces: no more than eight lights can fall on one
+	_floor = load("res://menu/trap.gd").new(); add_child(_floor); _floor.setup(wood, trim, Consent.done)
 	var under := trim.duplicate() as StandardMaterial3D; under.cull_mode = BaseMaterial3D.CULL_DISABLED; under.albedo_color = Color(.50, .46, .43); var tip := Vector3(0, 3.75, 0)
 	for w in SIDES + 1:
 		var a := HALF + (w + .5) * STEP if w < SIDES else 0.0; var half := STEP * .5 if w < SIDES else HALF; var n := Node3D.new(); add_child(n); _walls.append(n); _out.append(Vector3(sin(a), 0, -cos(a))); _far.append(R if w < SIDES else FRONT)
@@ -393,7 +402,7 @@ func _process(dt: float) -> void:
 	if _next_creak < 0.0 and not opened:                 # an old house, and not an empty one
 		_next_creak = _r.randf_range(8.0, 21.0); var a := atan2(-p.cam.global_basis.z.x, p.cam.global_basis.z.z) + PI + _r.randf_range(-1.3, 1.3); Snd.play("m_creak%d" % (_r.randi() % 6), Vector3(sin(a) * 3.0, [.1, 3.2][_r.randi() % 2], -cos(a) * 3.0), -8.0, "World", 2.0, _r.randf_range(.88, 1.08))
 	for h in p.hands:
-		if _form.has(h): _full[h] = true
+		if _form and _form.has(h): _full[h] = true
 		elif not h.pinching(): _full.erase(h)             # not until you have let go of what you had
 	if opened or _t < _ready_at: return
 	_open(dt)
@@ -416,10 +425,6 @@ func _pincher() -> Hand:
 func _open(dt: float) -> void:
 	var h := _pincher(); var on := h != null or Input.is_key_pressed(KEY_SPACE)
 	if not on: _ready_at = 0.0
-	if on and not _held and _looking >= 0 and _looking < episodes.size() and _ready_at == 0.0 and not Consent.done:      # it is on its catch until you have signed
-		_ready_at = 9e9; get_tree().create_timer(.7).timeout.connect(func(): _ready_at = 0.0); Snd.play("shutter%d" % (_looking % 2), _sash[_looking], -7.0, "World", 1.3, _r.randf_range(1.1, 1.25)); _form.nudge()
-		if h: h.buzz(.3, .08)
-		return
 	if on and not _held and _looking >= episodes.size() and _ready_at == 0.0:          # it is nailed shut
 		_ready_at = 9e9; get_tree().create_timer(.7).timeout.connect(func(): _ready_at = 0.0); Snd.play("shutter%d" % (_looking % 2), _walls[ORDER[_looking]].global_transform * Vector3(0, SILL + .5, 0), -5.0, "World", 1.3, _r.randf_range(.92, 1.08))
 		if h: h.buzz(.3, .08)
