@@ -170,7 +170,7 @@ func _ruth_again() -> void:
 	p.pulse = 118.0; stir.where = ""; _ringing = true; _ring(); await _answered(9.0); await say("r_8", handset); await wait(.3)
 	_dips(func(): him.be("sit", END, PI); him.nod = .20, 1.6); await wait(.35); Snd.play("bed_down", END, 9.0, "World", 1.0); for h in p.hands: h.buzz(.4, .25)
 	await wait(2.6); await say("r_9", handset); p.pulse = 134.0; await wait(1.9); him.quick = .85; him.twist = .34; him.turn = .84; him.nod = .04                                    # he was only waiting to be mentioned
-	await wait(1.2); Snd.play("r_10", handset, 3.0); tween(5.4, func(v): _gutter = v); await wait(4.0); p.pulse = 146.0; Snd.play("r_11", handset, 3.0); await wait(1.6)
+	await wait(1.2); say("r_10", handset); tween(5.4, func(v): _gutter = v); await wait(4.0); p.pulse = 146.0; say("r_11", handset); await wait(1.6)
 	candle.out("match_out", 4.0); _gutter = 0.0; candle.may_hold = false
 
 ## 8. In the dark. You have a lighter, and it has nothing left in it but sparks.
@@ -202,17 +202,17 @@ func _here_let_me() -> void:
 	_bends(); _shadow = false; candle.visible = true; candle.left = .16; lighter.visible = true; _his_candle = true; _his = 1.0; _hush = 0.0; await get_tree().process_frame; await get_tree().process_frame
 	lighter.may = true; lighter.fire = 1.0; lighter.flame.flare(); lighter.lid(true); lighter._open = 1.0; candle.light(); candle.low = 1.0; candle._fire = 1.0; Snd.play("there_he_is", candle.flame, 9.0, "World", .8); Snd.play("slam0", null, 1.0, "Body"); for h in p.hands: h.buzz(1.0, .5)
 	p.pulse = 164.0; var at := him.position; var d := (Vector3(p.eye().x, 0, p.eye().z) - at).normalized(); tween(.30, func(v): him.position = at + d * .075 * v, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_OUT); await wait(1.9)
-	tween(1.1, func(v): _his = 1.0 - v); await wait(.45); lighter.snuff(); await wait(1.3); him.says("h_6"); await say("h_6", him.head, 5.0); him.quick = 1.4; him.tilt = .30; _loops.rain.gain = -4.0; await wait(1.5)
+	tween(1.1, func(v): _his = 1.0 - v); await wait(.45); lighter.snuff(); await wait(1.3); him.says("h_6"); await say("h_6", him.head, 0.0); him.quick = 1.4; him.tilt = .30; _loops.rain.gain = -4.0; await wait(1.5)
 	tween(1.0, func(v): _hush = v); await wait(1.15); him.says("h_8"); await say("h_8", him.head, 8.0); await wait(.5); tween(.8, func(v): _hush = 1.0 - v); him.quick = 4.0; await wait(.8); him.bow = 1.08; await wait(.35)
 	Snd.play("blow", him.head, 7.0, "World", .5); await wait(.24); candle.out("", 0.0); him.gone(); _his_candle = false; candle.visible = false; lighter.visible = false; p.pulse = 116.0; await wait(2.2)
 	_quilt_there(true); Snd.play("quilt_up", Vector3(0, .7, -.8), 7.0, "World", 1.0); tween(2.4, func(v): _pull = v, 2.3, 0.0); await wait(1.5); for h in p.hands: h.buzz(.35, .4)
 	await wait(1.9); Snd.play("bed_down", Vector3(-.42, .55, -.10), 10.0, "World", .8); for h in p.hands: h.buzz(.5, .3)
 	tween(.8, func(v): quilt.set_shader_parameter("bump", Vector4(-.42, -.46, .34, .17 * v))); await wait(3.4); p.pulse = 0.0; await wait(1.6)
-	var ear: Vector3 = p.cam.global_transform * Vector3(-.16, -.02, .02); await say("h_7", ear, 6.0); await wait(.35); p.dark(1.0); Snd.stop_all(.5); await wait(2.2)
+	var ear: Vector3 = p.cam.global_transform * Vector3(-.16, -.02, .02); await say("h_7", ear, 1.0, .4); await wait(.35); p.dark(1.0); Snd.stop_all(.5); await wait(2.2)
 
 # ---------------------------------------------------------------- the ways he moves, and the help the story needs
 
-func say(id: String, who = null, vol := 3.0) -> void: Snd.play(id, who, vol); await wait(maxf(Snd.length(id) - .2, .4))
+func say(id: String, who = null, vol := 3.0, ref := 1.0) -> void: Snd.play(id, who, vol - (4.0 if who is Node3D and who == handset else 0.0), "World", .35 if who is Node3D and who == handset else ref); await wait(maxf(Snd.length(id) - .2, .4))
 func _until(done: Callable, most: float) -> void:
 	var t := 0.0
 	while is_inside_tree() and not done.call() and t < most: await get_tree().process_frame; t += get_process_delta_time()

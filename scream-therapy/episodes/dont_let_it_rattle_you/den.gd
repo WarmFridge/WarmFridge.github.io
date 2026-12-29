@@ -2,7 +2,6 @@ class_name Den
 extends Node
 ## Where the small ones go, and when. snakes.gd can lay a snake along a path; this makes the path.
 
-const GRID := .025; const GW := 65; const GH := 99
 const SILL := -1.78                      # the lower edge of the door, and it is as high as your wrist is thick
 
 var camp: Camp
@@ -12,8 +11,6 @@ var all: Array[Goer] = []
 var stopped := false                     # they have all heard it
 var crossing := true                     # they may go over your hands
 var busy := 0.0                          # how much is moving, for the sound of it
-var _high := PackedFloat32Array()        # how high the ones that lie there already are, and until when
-var _till := PackedFloat32Array()
 var _t := 0.0
 var _r := RandomNumberGenerator.new()
 
@@ -27,26 +24,79 @@ class Goer:
 	var hand: Hand; var at := 0.0; var base := Vector3.ZERO; var off := Vector3.ZERO; var slipped := false; var rest := 0.0
 	var neck := false; var neck_at := 0.0; var neck_base := Vector3.ZERO
 	var lick := 0.0; var ends: Callable
+	var over := false; var side := 1.0   # over your legs, or round the bag, and on which side of it
+	var free := Vector2i(1 << 30, -1)    # the part of its path where it does not lie on the ground: over your hand, round your neck
+	var since := PackedFloat32Array(); var stamped := 0          # when its nose came by each point of its path
+	var goal := PackedFloat32Array(); var goal_at := 0; var moving := false
 
-func setup(c: Camp, q: Snakes, player: Player) -> void: camp = c; sn = q; p = player; _high.resize(GW * GH); _till.resize(GW * GH); _r.seed = 11
+func setup(c: Camp, q: Snakes, player: Player) -> void: camp = c; sn = q; p = player; _r.seed = 11
 
 # ---------------------------------------------------------------- the ground they go over
-func _cell(x: float, z: float) -> int: var i := roundi((x + .80) / GRID); var j := roundi((z + 1.80) / GRID); return j * GW + i if i >= 0 and i < GW and j >= 0 and j < GH else -1
 func floor_at(x: float, z: float) -> float:
 	var y := camp.ground(x, z); if absf(x) < .55: var d := (z - SILL) / .05; y = maxf(y, .060 * exp(-d * d))
-	return y
-func _top(x: float, z: float) -> float:
-	var y := floor_at(x, z); var c := _cell(x, z); if c < 0 or _till[c] < _t: return y
-	return maxf(y, minf(_high[c], y + .10))
-func _mark(q: Vector3, r: float, sec: float) -> void:
-	var n := ceili(r / GRID)
-	for a in range(-n, n + 1):
-		for b in range(-n, n + 1): var c := _cell(q.x + a * GRID, q.z + b * GRID); if c >= 0 and (a * a + b * b) * GRID * GRID <= r * r * 1.4: _high[c] = maxf(q.y + r * .8, _high[c] if _till[c] >= _t else -9.0); _till[c] = maxf(_till[c], _t + sec)
+	return maxf(y, Camp.log_at(x, z)) if z < -2.2 else y
+## Where the middle of something this thick is when it lies there and nothing is under it. In the water it swims, with its back out.
+func _bed(x: float, z: float, r: float) -> float: var y := floor_at(x, z) + r * .86; return maxf(y, Camp.WATER - .004) if z < -1.9 else y
+
+# ---------------------------------------------------------------- and over each other
+# Every part of every body, by where it is. One picture after the other goes over one snake: writes down where it lies, and has a look at what is under it.
+const CELL := .05; const CW := 72; const CH := 82        # from x -1.8 and z -3.4
+class Book:
+	var first := PackedInt32Array(); var next := PackedInt32Array(); var x := PackedFloat32Array(); var y := PackedFloat32Array(); var z := PackedFloat32Array(); var r := PackedFloat32Array(); var who := PackedInt32Array(); var nth := PackedInt32Array(); var since := PackedFloat32Array()
+	func _init() -> void: first.resize(CW * CH); wipe()
+	func wipe() -> void: first.fill(-1); next.clear(); who.clear(); nth.clear(); since.clear(); x.clear(); y.clear(); z.clear(); r.clear()
+	func add(q: Vector3, thick: float, me: int, k: int, t: float) -> void:
+		var i := int((q.x + 1.8) / CELL); var j := int((q.z + 3.4) / CELL); if q.x < -1.8 or q.z < -3.4 or i >= CW or j >= CH: return
+		var c := j * CW + i; next.append(first[c]); first[c] = x.size(); x.append(q.x); y.append(q.y); z.append(q.z); r.append(thick); who.append(me); nth.append(k); since.append(t)
+var _book := Book.new()                  # how it was when everybody had been looked at
+var _new := Book.new()                   # and what is being written now
+var _whose := 0
+
+## How high the middle of a body has to be here: over whatever was there first. What is ahead of its nose goes over everything.
+func rest(x: float, z: float, r: float, me := -1, k := 0, since := INF) -> float:
+	var o := _bed(x, z, r); var most := o + .085; var i := int((x + 1.8) / CELL); var j := int((z + 3.4) / CELL); if x < -1.8 or z < -3.4: return o
+	for b in range(maxi(j - 1, 0), mini(j + 2, CH)):
+		for a in range(maxi(i - 1, 0), mini(i + 2, CW)):
+			var e := _book.first[b * CW + a]
+			while e >= 0:
+				var dx := _book.x[e] - x; var dz := _book.z[e] - z; var R := _book.r[e] + r; var d := dx * dx + dz * dz; var h := _book.y[e]
+				if d < R * R and (k - _book.nth[e] > 16 if _book.who[e] == me else _book.since[e] < since or (_book.since[e] == since and _book.who[e] < me)): o = maxf(o, h + sqrt(R * R - d) * .94)
+				e = _book.next[e]
+	return minf(o, most)          # two that climb on each other at the same time would never stop
+
+func _look_at_one() -> void:
+	if all.is_empty(): return
+	_whose += 1
+	if _whose >= all.size(): _whose = 0; var old := _book; _book = _new; _new = old; _new.wipe()
+	var g := all[_whose]; var s := g.s; if not s.shown or g.state == "gone": return
+	var a := maxi(ceili(s.head - s.long() / s.step), s.many - Snakes.LONG + 3); var b := s.many - 1; var r := s.thick(); var now := mini(int(s.head + .06 / s.step), b); var k := a
+	while k <= now:
+		if k < g.free.x or k > g.free.y: _new.add(s._p(k), r, _whose, k, g.since[posmod(k, Snakes.LONG)] if k <= s.head else _t)
+		k += 2
+	if g.state != "roam" or b - a < 4: g.moving = false; return
+	var n := b - a + 1; var to := PackedFloat32Array(); to.resize(n); var hi := PackedFloat32Array(); hi.resize(n); var was := PackedFloat32Array(); was.resize(n)
+	for i in n: var q := s._p(a + i); was[i] = q.y; to[i] = q.y if a + i >= g.free.x and a + i <= g.free.y else rest(q.x, q.z, r, _whose, a + i, INF if a + i > s.head + 1.0 else g.since[posmod(a + i, Snakes.LONG)])
+	# in a bow over everything, as tight as it can bend, and then without corners
+	var bow := .5 / (r * 3.0) * s.step * s.step; var fall := .9 * s.step
+	for i in n:
+		var m := to[i]
+		for d in range(1, 6): var c := minf(bow * d * d, fall * d); m = maxf(m, maxf(to[maxi(i - d, 0)], to[mini(i + d, n - 1)]) - c)
+		hi[i] = m
+	for t in 2: for i in range(1, n - 1): hi[i] = maxf(lerpf(hi[i], (hi[i - 1] + hi[i + 1]) * .5, .5), to[i] - r * .12)
+	var most := 0.0; for i in n: most = maxf(most, absf(hi[i] - was[i]))
+	g.goal = hi; g.goal_at = a; g.moving = most > .0012
+func _sink(g: Goer, dt: float) -> void:
+	var s := g.s; var k := 1.0 - exp(-dt * 8.0); var most := 0.0; var n := g.goal.size()
+	for i in n:
+		var j := g.goal_at + i; if j >= s.many or j <= s.many - Snakes.LONG: continue
+		var q := s._p(j); var d := g.goal[i] - q.y; if absf(d) < .0006: continue
+		most = maxf(most, absf(d)); q.y += d * k; sn.move(s, j, q, s.ups[posmod(j, Snakes.LONG)])
+	if most < .0012: g.moving = false
 
 ## Points on the ground, made into something a snake can do: up and down not too steeply, and its belly where the ground is.
-func _settle(line: PackedVector3Array, r: float, from: Vector3, before: Vector3) -> Array:
+func _settle(line: PackedVector3Array, r: float, from: Vector3, before: Vector3, me := -1, k0 := 0) -> Array:
 	var n := line.size(); var y := PackedFloat32Array(); y.resize(n)
-	for i in n: y[i] = _top(line[i].x, line[i].z) + r * .86
+	for i in n: y[i] = rest(line[i].x, line[i].z, r, me, k0 + i)
 	# over every bump in a bow as tight as its body can go, and no tighter
 	var k := .5 / (r * 3.0); var hi := y.duplicate()
 	for i in n:
@@ -56,22 +106,40 @@ func _settle(line: PackedVector3Array, r: float, from: Vector3, before: Vector3)
 	for t in 4:
 		var b := from.y
 		for i in n: var c := hi[mini(i + 1, n - 1)]; var v := (b + c) * .5; b = hi[i]; hi[i] = lerpf(b, v, .6)
-	for i in n: line[i].y = hi[i]
+	for i in n: line[i].y = maxf(hi[i], y[i] - r * .3)
 	var u := PackedVector3Array()
-	for i in n: var a := line[maxi(i - 1, 0)]; var b := line[mini(i + 1, n - 1)]; var f := (b - a).normalized(); var e := .02; var g := Vector3(-(camp.ground(line[i].x + e, line[i].z) - camp.ground(line[i].x - e, line[i].z)) / (2.0 * e), 1.0, -(camp.ground(line[i].x, line[i].z + e) - camp.ground(line[i].x, line[i].z - e)) / (2.0 * e)).limit_length(2.0); u.append((g - f * g.dot(f)).normalized())
+	for i in n: var a := line[maxi(i - 1, 0)]; var b := line[mini(i + 1, n - 1)]; var f := (b - a).normalized(); var e := .02; var g := Vector3(-(floor_at(line[i].x + e, line[i].z) - floor_at(line[i].x - e, line[i].z)) / (2.0 * e), 1.0, -(floor_at(line[i].x, line[i].z + e) - floor_at(line[i].x, line[i].z - e)) / (2.0 * e)).limit_length(2.0); u.append((g - f * g.dot(f)).normalized())
 	return [line, u]
 
 # ---------------------------------------------------------------- coming in
 ## One more. It starts out in the grass, where you cannot see it.
 func come(kind: String, skin: String, size: float, pace: float, out := Vector2(INF, 0), aim := Vector2(INF, 0)) -> Goer:
-	var s := sn.add(kind, skin, size); var g := Goer.new(); g.s = s; g.usual = pace; g.want = pace; g.pace = pace; g.lick = _r.randf_range(0, 3); g.bend = _r.randf() * TAU; g.curl = _r.randf_range(.6, .95)
+	var s := sn.add(kind, skin, size); var g := _goer(s, pace); g.pace = pace; g.lick = _r.randf_range(0, 3); g.bend = _r.randf() * TAU; g.curl = _r.randf_range(.6, .95)
 	if out.x == INF: out = Vector2(_r.randf_range(.35, 1.15) * (1.0 if _r.randf() < .5 else -1.0), _r.randf_range(-3.3, -2.7))
 	var far := out + Vector2(signf(out.x) * .5, -1.0).normalized() * (s.long() + .3); var L := PackedVector3Array()
-	for i in 24: var q := far.lerp(out, i / 23.0) + Vector2(sin(i * .9), 0) * .06; L.append(Vector3(q.x, floor_at(q.x, q.y) + s.thick() * .86, q.y))
-	sn.lay(s, L); g.way = atan2(-1.78 - out.y, -out.x); g.aim = Vector2(_r.randf_range(-.26, .26), -1.70); g.set_meta("then", aim if aim.x < INF else _warm()); all.append(g); return g
+	for i in 24: var q := far.lerp(out, i / 23.0) + Vector2(sin(i * .9), 0) * .06; L.append(Vector3(q.x, _bed(q.x, q.y, s.thick()), q.y))
+	sn.lay(s, L); g.over = _r.randf() < .36; g.side = 1.0 if _r.randf() < .5 else -1.0; g.way = atan2(-1.78 - out.y, -out.x); g.aim = Vector2(_r.randf_range(-.26, .26), -1.70); if aim.x < INF: g.over = true
+	g.set_meta("then", aim if aim.x < INF else _warm(g)); all.append(g); return g
 ## One that somebody else has put somewhere.
-func own(s: Snakes.Snake, pace: float) -> Goer: var g := Goer.new(); g.s = s; g.usual = pace; g.want = pace; g.pace = 0.0; g.state = "led"; g.lick = _r.randf_range(0, 2); all.append(g); return g
-func _warm() -> Vector2: return Vector2(_r.randf_range(-.24, .24), _r.randf_range(-1.0, -.22)) if _r.randf() < .68 else Vector2(_r.randf_range(-.66, .66), _r.randf_range(-1.62, -.20))
+func _goer(s: Snakes.Snake, pace: float) -> Goer: var g := Goer.new(); g.s = s; g.usual = pace; g.want = pace; g.since.resize(Snakes.LONG); g.since.fill(_t); return g
+func own(s: Snakes.Snake, pace: float) -> Goer: var g := _goer(s, pace); g.state = "led"; g.lick = _r.randf_range(0, 2); all.append(g); return g
+## Where it is warm: along the bag, on both sides of you, and for some of them on your legs.
+func _warm(g: Goer) -> Vector2:
+	if g.over: g.over = _r.randf() < .72
+	elif _r.randf() < .22: g.over = true
+	var best := Vector2.ZERO; var least := INF
+	for k in 5:
+		var q := Vector2(_r.randf_range(-.24, .24), _r.randf_range(-1.30, -.60)) if g.over else Vector2(g.side * _r.randf_range(.38, .66), _r.randf_range(-1.60, .10)); var n := _many_at(q) + _r.randf() * 2.0
+		if n < least: least = n; best = q
+	return best
+## How much lies round here already.
+func _many_at(q: Vector2) -> float:
+	var n := 0; var i := int((q.x + 1.8) / CELL); var j := int((q.y + 3.4) / CELL)
+	for b in range(maxi(j - 2, 0), mini(j + 3, CH)):
+		for a in range(maxi(i - 2, 0), mini(i + 3, CW)):
+			var e := _book.first[b * CW + a]
+			while e >= 0: n += 1; e = _book.next[e]
+	return n
 
 func _roam(g: Goer) -> void:
 	var s := g.s; var last := s._p(s.many - 2); var before := s._p(s.many - 4); var L := PackedVector3Array(); var q := Vector2(last.x, last.z); var step := .034; var wave := .22 * s.size; var going := atan2(last.z - before.z, last.x - before.x); var n := 14 if g.state == "roam" else 22
@@ -80,20 +148,29 @@ func _roam(g: Goer) -> void:
 		if g.state == "gone": break
 		g.way += clampf(angle_difference(g.way, to.angle()), -1.0, 1.0) * (.16 if g.state == "roam" else .30); g.bend += step / wave * TAU * .5
 		var h := g.way + g.curl * sin(g.bend); var push := Vector2.ZERO
-		if q.y > SILL + .02: push = Vector2(-signf(q.x) * smoothstep(.56, .70, absf(q.x)), -smoothstep(-.34, -.20, q.y))
+		if q.y > SILL + .02:
+			push = Vector2(-signf(q.x) * smoothstep(.56, .70, absf(q.x)), -smoothstep(-.34, -.20, q.y))
+			if not g.over and q.y > -1.60: var w := lerpf(.10, .37, smoothstep(-1.60, -1.25, q.y)); var by := signf(q.x) if absf(q.x) > .06 else g.side; push.x += by * smoothstep(w + .06, w - .02, absf(q.x)) * 1.2          # round the bag
+			elif g.over: push.x += (signf(q.x) if absf(q.x) > .02 else g.side) * smoothstep(-.60, -.48, q.y) * smoothstep(.34, .22, absf(q.x))          # and not into where it is open
 		elif q.y > SILL - .22: push.x = -signf(q.x) * smoothstep(.30, .42, absf(q.x))
 		if push.length() > .01: h = Vector2.from_angle(h).lerp(push.normalized(), minf(push.length(), 1.0) * .9).angle()
+		if q.y > SILL: # over one is all right, but round it is easier, and three on top of each other is enough
+			var here := _pile(g, q, h); if here > .012: var l := _pile(g, q, h - .75); var m := _pile(g, q, h + .75); if minf(l, m) < here - .006: h += (-.75 if l < m else .75) * smoothstep(.008, .045, here)
 		var most := minf(.36, step / (s.thick() * 2.6)); going += clampf(angle_difference(going, h), -most, most); var c := q + Vector2.from_angle(going) * step
 		q = c; L.append(Vector3(q.x, 0, q.y))
 	if L.size() < 2: return
-	var e := _settle(L, s.thick(), last, before); sn.on(s, e[0], e[1]); var sec := s.long() / maxf(g.usual, .03); for v in e[0]: if v.z > -1.80: _mark(v, s.thick(), sec)
+	var e := _settle(L, s.thick(), last, before, all.find(g), s.many); sn.on(s, e[0], e[1])
+## How high it would have to climb if it went that way.
+func _pile(g: Goer, q: Vector2, h: float) -> float:
+	var o := 0.0; var r := g.s.thick(); for k in 2: var c := q + Vector2.from_angle(h) * (.05 + .06 * k); o = maxf(o, rest(c.x, c.y, r) - _bed(c.x, c.y, r))
+	return o
 func _next(g: Goer) -> void:
 	if g.state == "flee":
 		if g.aim.y > -2.0: g.aim = Vector2(_r.randf_range(.8, 1.7) * (1.0 if _r.randf() < .5 else -1.0), -3.0)
 		else: g.aim = g.aim + Vector2(signf(g.aim.x) * .5, -1.6); if g.aim.y < -5.5: g.state = "gone"
 		return
 	if g.has_meta("then"): g.aim = g.get_meta("then"); g.remove_meta("then"); return
-	g.aim = _warm()
+	g.aim = _warm(g)
 
 ## Everything out, by the door.
 func flee(pace := 1.0) -> void:
@@ -116,7 +193,7 @@ func over(g: Goer, h: Hand, leave := Vector3.INF) -> void:
 	L.append_array([from - Vector3(0, .016, 0), c - f * .042, c, c + f * .045, to - Vector3(0, .018, 0)])
 	if leave == Vector3.INF:
 		var q := to; for i in 6: q += f * .035; q.y = maxf(q.y - .034, floor_at(q.x, q.z) + r * .86); L.append(q)
-	var many := s.many; sn.on(s, L); var best := INF
+	var many := s.many; sn.on(s, L); g.free = Vector2i(many - 1, s.many + 2); var best := INF
 	for i in range(many - 1, s.many): var e := s._p(i).distance_to(c); if e < best: best = e; g.at = i
 	g.hand = h; g.base = h.palm(); g.off = Vector3.ZERO; g.slipped = false; g.way = atan2(f.z, f.x)
 
@@ -141,7 +218,7 @@ func _look_for_hands(g: Goer) -> void:
 
 # ---------------------------------------------------------------- and all of it, every picture
 func _process(dt: float) -> void:
-	_t += dt; busy = 0.0
+	_t += dt; busy = 0.0; _look_at_one(); _look_at_one()
 	for g in all:
 		var s := g.s; if not s.shown: continue
 		g.rest -= dt; g.stay -= dt
@@ -149,7 +226,12 @@ func _process(dt: float) -> void:
 		var want := 0.0 if stopped or g.stay > 0.0 else g.want; g.pace = move_toward(g.pace, want, dt * (.9 if g.state != "flee" else 4.0))
 		if g.state in ["roam", "flee"] and s.left() < .30: _roam(g)
 		if not stopped and fmod(_t + s.row * .37, 1.0) < dt: _look_for_hands(g)
-		s.head = minf(s.head + g.pace * dt / s.step, s.many - 2.01); _held(g, dt); busy += g.pace * s.size
+		s.head = minf(s.head + g.pace * dt / s.step, s.many - 2.01)
+		if g.stamped < s.head - Snakes.LONG or g.stamped > s.many: g.stamped = int(s.head) - 1
+		while g.stamped < int(s.head): g.stamped += 1; g.since[posmod(g.stamped, Snakes.LONG)] = _t
+		_held(g, dt); busy += g.pace * s.size
+		if g.moving and g.state == "roam" and not stopped: _sink(g, dt)
+		if g.state == "roam" and not stopped and g.hand == null and not g.neck: var a := s.at(); var wet := 1.0 if a.z < -2.3 and a.y < Camp.WATER + .05 else 0.0; s.reach = .20; s.lift = s.lift.lerp(Vector3(0, .034 * wet, 0), 1.0 - exp(-dt * 3.0))          # it holds its head out of the water
 		if g.neck: s.held[2] = Vector4(g.neck_at, .34 / s.step, 1.0, 0.0); s.held[3] = s.held[3].lerp((p.eye() - g.neck_base).limit_length(.30), 1.0 - exp(-dt * 24.0)); if (s.head - g.neck_at) * s.step > s.long() + .3: g.neck = false; s.held[2] = Vector4.ZERO
 		if g.state == "led" and g.ends.is_valid() and s.left() < .02: var c := g.ends; g.ends = Callable(); c.call()
 		if g.state == "gone" and s.left() < .05: s.shown = false

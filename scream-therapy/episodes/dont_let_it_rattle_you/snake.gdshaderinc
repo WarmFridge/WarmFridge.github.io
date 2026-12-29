@@ -4,6 +4,7 @@ uniform sampler2D ways : filter_nearest, repeat_disable;     // two rows for eve
 uniform sampler2D now : filter_nearest, repeat_disable;      // one row for every snake, see Snakes in snakes.gd
 uniform vec4 jaw_at = vec4(0.0, 0.062, 1.05, 0.12);          // the hinge (y, z), how far open the mouth is in the model, and where the neck begins
 uniform vec4 fang_at = vec4(0.0, 0.0, 0.0, 0.0);             // y, z, and how long the head is
+uniform float veil = -99.0;                              // what is further away than this is under the cloth of the bag, and there is nothing of it to be seen
 const int LONG = 256;                                        // points in a path. It is a ring: new ones go over the oldest
 varying flat float skin_of; varying flat float stretched;
 
@@ -40,5 +41,5 @@ void bend(int r, inout vec3 v, inout vec3 n, inout vec3 t, vec4 part, float flat
 	float tw = clamp(1.0 - (s9.w * size - back) / max(s8.w, 0.001), 0.0, 1.0); p += s8.xyz * tw * tw * (3.0 - 2.0 * tw); f -= s8.xyz * 6.0 * tw * (1.0 - tw) * s0.y / max(s8.w, 0.001);
 	f = normalize(f); f = normalize(mix(f, s7.xyz, s6.z * smoothstep(neck * 2.4, neck, back)) + vec3(0.0, 1e-5, 0.0));
 	u = normalize(u - f * dot(u, f)); vec3 x = cross(f, u); mat3 m = mat3(x, u, -f);                                                        // the nose looks along f, and -z is the nose
-	v.y *= flat_; v.z = min(v.z - neck, 0.0); v = p + m * v; n = m * n; t = m * t;
+	v.y *= flat_; v.z = min(v.z - neck, 0.0); if (p.z < veil && p.z > -1.6) v = vec3(0.0); v = p + m * v; n = m * n; t = m * t;
 }

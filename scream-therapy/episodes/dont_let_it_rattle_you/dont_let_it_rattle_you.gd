@@ -1,9 +1,10 @@
 extends Episode
 ## DON'T LET IT RATTLE YOU. Ophidiophobia, about eight minutes, sitting on the floor with your legs out. What happens and why is in STORY.md.
 
-const EYE := Vector3(0, .62, 0)
+const EYE := Vector3(0, .80, 0)
 const FAR := Vector3(-1.4, 1.1, -11.0)                       # where he shouts from
-const DOOR := Vector3(0, .55, -2.05)
+const DOOR := Vector3(0, 1.10, -1.95)                       # where his voice comes from when he stands there
+const STAND := Vector2(.03, -1.97)                            # and his feet
 const SET := Vector3(.40, .078, -1.42)                       # the flashlight, by your feet
 const SHUT := -.125                                          # the slider at the top, and as far down as it has to go
 const OPEN := -.545
@@ -12,6 +13,11 @@ var camp := Camp.new()
 var sn := Snakes.new()
 var den := Den.new()
 var maw := Maw.new()
+var wes := Him.new()
+var outer: OmniLight3D                                       # the moon on what comes up the bank
+var _carried := false                                        # the flashlight is in his hand: where he holds it and what he shines it at
+var _aim_at := Vector3.ZERO
+var _aim_to := Vector3.ZERO
 var env: Environment
 var lamp: Node3D                                             # the flashlight: what it looks like, and its light
 var beam: SpotLight3D
@@ -85,25 +91,30 @@ func _build() -> void:
 	lamp = Node3D.new(); add_child(lamp); Build.model(lamp, "torch", Mat.baked("torch")); beam = SpotLight3D.new(); lamp.add_child(beam); beam.position.z = -.105; beam.spot_range = 5.0; beam.spot_angle = 58.0; beam.spot_attenuation = .7; beam.spot_angle_attenuation = .6; beam.shadow_enabled = true; beam.shadow_bias = .03; beam.shadow_normal_bias = 1.4; beam.shadow_blur = 1.2; beam.light_color = Color(1, .93, .80)
 	for g: GeometryInstance3D in lamp.find_children("*", "GeometryInstance3D", true, false): g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lens = glow(lamp, Vector3(0, 0, -.108), .30, Color(1, .95, .82), 1.0); warm = _omni(3.0); cold = _omni(3.4); cold.light_color = Color(.45, .60, .85); cold.position = Vector3(0, .95, -.7); lamp.visible = false
+	outer = _omni(2.1); outer.light_color = Color(.55, .70, .95); outer.position = Vector3(.30, .95, -3.05); outer.light_energy = .62
+	wes.process_priority = -1; add_child(wes); wes.setup(p, _his, "wes", "res://episodes/dont_let_it_rattle_you/says.json", Color(.50, .36, .29), ""); for h in wes.hands: h.shades(false)
 	eyes = ShaderMaterial.new(); eyes.shader = load("res://episodes/dont_let_it_rattle_you/eyes.gdshader"); _eyes_out_there()
 	# the root, and what it really is. It has been lying there all along
 	big = sn.add("python", "python", 1.1); big.lift = Vector3.ZERO; sn.lay(big, _under_path()); big.head = big.many - 2.0; big.shown = false
-	rattler = sn.add("viper", "diamondback", 1.12); sn.lay(rattler, _in_the_bag()); rattler.shown = false; rattler_goes = den.own(rattler, 0.0); cotton = sn.add("viper", "cottonmouth", .74); cotton.shown = false; sn.lay(cotton, PackedVector3Array([Vector3(1.6, 0, -3.9), Vector3(1.2, 0, -3.2)]))
+	rattler = sn.add("viper", "diamondback", 1.12); sn.lay(rattler, _in_the_bag()); rattler.shown = false; rattler_goes = den.own(rattler, 0.0); cotton = sn.add("viper", "cottonmouth", .74); cotton.shown = false; sn.lay(cotton, PackedVector3Array([Vector3(1.6, Camp.WATER, -3.9), Vector3(1.2, Camp.WATER, -3.2)]))
 	for i in 9: _shade(i)
 	# one lamp throws every shadow in here, so it may have a quarter of the picture to itself
 	var vp := get_viewport(); var size := vp.positional_shadow_atlas_size; var quad := vp.positional_shadow_atlas_quad_0; vp.positional_shadow_atlas_size = 4096; vp.positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1
 	tree_exiting.connect(func(): vp.positional_shadow_atlas_size = size; vp.positional_shadow_atlas_quad_0 = quad)
 	for s in shades: s[0].shown = false
 
+func _his(id: String) -> ShaderMaterial:
+	var q := ShaderMaterial.new(); q.shader = load("res://episodes/dont_let_it_rattle_you/wes.gdshader"); for k in ["a", "n", "r"]: q.set_shader_parameter("tex_" + k, load("res://art/%s_%s.png" % [id, k]))
+	camp.wild.append(q); return q
 func _omni(reach: float) -> OmniLight3D: var l := OmniLight3D.new(); add_child(l); l.omni_range = reach; l.omni_attenuation = 1.0; l.light_energy = 0.0; return l
 func _eyes_out_there() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 21; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; var q := QuadMesh.new(); q.size = Vector2(.030, .015); mm.mesh = q; mm.instance_count = 16
-	for i in 16: var z := r.randf_range(-2.5, -4.3); var x := r.randf_range(-1.0, 1.0) * (.35 + (-z - 1.8) * .45); mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, Camp.land(x, z) + r.randf_range(.03, .13), z))); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(r.randf(), i / 16.0, r.randf(), 0))
+	for i in 16: var z := r.randf_range(-2.5, -4.3); var x := r.randf_range(-1.0, 1.0) * (.35 + (-z - 1.8) * .45); mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, maxf(Camp.land(x, z), Camp.WATER) + r.randf_range(.03, .07), z))); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(r.randf(), i / 16.0, r.randf(), 0))
 	var g := MultiMeshInstance3D.new(); g.multimesh = mm; g.material_override = eyes; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; camp.parts.out.add_child(g)
 
 # ---------------------------------------------------------------- where everything begins
 func _sit(i: int) -> void:
-	p.place(EYE, Vector3(0, -.16, -1), Vector3.UP); p.limits = AABB(Vector3(-.40, .44, -.32), Vector3(.80, .42, .44)); p.narrow(0.0); p.breathing = true; p.pulse = 62.0
+	p.place(EYE, Vector3(0, -.16, -1), Vector3.UP); p.limits = AABB(Vector3(-.40, .66, -.32), Vector3(.80, .30, .44)); p.narrow(0.0); p.breathing = true; p.pulse = 62.0
 	p.hands[0].solids = [_solid]; p.hands[1].solids = [_solid]; camp.root = _roots(); big.shown = false
 	if i == 0: lit = 1.0; fire = 1.6; return
 	lit = 0.0; fire = .18; _loop("sn_night_loop", Vector3(0, 1.0, -4.0), -9.0, .5, 4.0)
@@ -148,14 +159,49 @@ func _wake() -> void:
 	Snd.play("sn_slide1", Vector3(0, .2, -1.3), 4.0, "World", .8, .8); await wait(1.4); p.tween_dark(1.0, 0.0, 1.0); p.tween_lids(0.0, 1.0, 3.2); await wait(4.5)
 	sn.on(rattler, _up_the_bag()); _go(.05, 7.0); await wait(5.0); p.pulse = 74.0
 	# a flashlight on the cloth, and then in the door
-	camp.cloth("beam_wide", .22); tween(1.0, func(u: float): camp.cloth("beam", Vector4(lerpf(-.62, -.10, u), .55 - .1 * u, -1.55, 2.2 * smoothstep(0, .2, u)))); Snd.play("sn_step1", DOOR, 0.0, "World", 1.6); await wait(.7); Snd.play("sn_step3", DOOR, 2.0, "World", 1.6); await _say("s_6", DOOR, .3)
-	Snd.play("sn_door", Vector3(0, .5, -1.78), 3.0, "World", 1.2); tween(2.3, _door, 0.0, 1.0, Tween.TRANS_LINEAR); await wait(.8); lamp.visible = true; _hand_torch(Vector3(.10, .70, -2.35), Vector3(0, .45, 0)); tween(1.3, func(u: float): power = u; camp.cloth("beam", Vector4(-.10, .45, -1.55, 2.2 * (1.0 - u)))); tween(2.6, func(u: float): _hand_torch(Vector3(.10 - .06 * u, .70 - .06 * u, -2.35 + .42 * u), Vector3(.05 * sin(u * 5.0), .42 - .16 * u, -.1 - .7 * u))); await wait(1.9)
-	camp.cloth("beam", Vector4.ZERO); await _say("s_7", DOOR, .5); _go(.10, 2.6); await wait(1.2); _rattle(2.4, .8); await wait(1.3); p.pulse = 92.0; await _say("s_8", DOOR, 1.2); await _say("s_9", DOOR, 1.0); await _say("s_10", DOOR, .7); await _say("s_11", DOOR, .8)
-	var a := lamp.transform; _said = Snd.length("s_12"); Snd.play("s_12", DOOR, 2.0, "Radio", 1.6); tween(1.5, func(u: float): lamp.transform = a.interpolate_with(_rest(), u)); await wait(1.45); Snd.play("sn_torch_set", SET, 0.0); await wait(Snd.length("s_12") - .8)
-	await _say("s_13", DOOR, .1); Snd.play("sn_run", Vector3(-.6, -.1, -3.2), 2.0, "World", 2.6); await wait(8.0)
+	wes.be("stand", _dry(STAND), 0.0); wes.crouch = .34; wes.bow = .80; wes.elbows[0] = Vector3(.9, -.5, -.3); wes.elbows[1] = Vector3(-.9, -.3, -.3); _carried = true; lamp.visible = true; power = 0.0; _aim_at = Vector3(.26, .78, -1.72); _aim_to = Vector3(0, .5, -.6); _reach(0.0)
+	camp.cloth("beam_wide", .22); tween(1.0, func(u: float): camp.cloth("beam", Vector4(lerpf(-.62, .16, u), .62 - .06 * u, -1.52, 2.2 * smoothstep(0, .2, u)))); Snd.play("sn_step1", Vector3(0, 0, -2.0), 0.0, "World", 1.6); await wait(.7); Snd.play("sn_step3", Vector3(0, 0, -2.0), 2.0, "World", 1.6); await _say("s_6", DOOR, .3)
+	Snd.play("sn_door", Vector3(0, .6, -1.6), 3.0, "World", 1.2); tween(3.0, func(u: float): _door(u); _reach(u), 0.0, 1.0, Tween.TRANS_LINEAR); await wait(1.0)
+	tween(1.3, func(u: float): power = u; camp.cloth("beam", Vector4(.16, .56, -1.52, 2.2 * (1.0 - u)))); tween(2.8, func(u: float): _aim_at = Vector3(.26 - .04 * u, .78 + .08 * u, -1.72 + .06 * u); _aim_to = Vector3(.05 * sin(u * 5.0), .42 - .16 * u, -.1 - .7 * u)); await wait(2.1)
+	# what he sees, and what he does with his hands while he says it
+	camp.cloth("beam", Vector4.ZERO); wes.crouch = .10; wes.bow = .74; _hand(Vector3(-.17, .66, -1.80), Vector3(.25, -.7, .6), Vector3(-.4, .5, .7)); _tell("s_7"); await _say("s_7", DOOR, .5); _go(.10, 2.6); await wait(1.2); _rattle(2.4, .8); await wait(.25)
+	var a0 := wes.position; wes.quick = 8.0; wes.bow = .40; _hand(Vector3(-.30, .98, -1.76), Vector3(.1, .7, .7), Vector3(-.1, .6, -.7)); tween(.30, func(u: float): wes.position = a0.lerp(_dry(STAND + Vector2(-.04, -.16)), u)); tween(.30, func(u: float): _aim_at = Vector3(.22 + .06 * u, .86 + .10 * u, -1.66 - .14 * u)); await wait(1.05); wes.quick = 3.2; p.pulse = 92.0
+	wes.bow = .66; _calm(.92); _tell("s_8"); await _say("s_8", DOOR, 1.2)
+	wes.held.erase(1); wes.bow = .30; wes.twist = -.55; tween(1.2, func(u: float): _aim_at = Vector3(.28, .96 + .06 * u, -1.80 - .04 * u)); _tell("s_9"); await _say("s_9", DOOR, 1.0)
+	wes.twist = 0.0; var a1 := wes.position; tween(.6, func(u: float): wes.position = a1.lerp(_dry(STAND), u); _aim_at = Vector3(.28 - .06 * u, 1.02 - .16 * u, -1.84 + .18 * u)); wes.bow = .74; wes.crouch = .10; _tell("s_10"); get_tree().create_timer(3.9).timeout.connect(_shows_you); await _say("s_10", DOOR, .7); _calm(.80); _tell("s_11"); await _say("s_11", DOOR, .8)
+	# he gets down, and puts it by your feet
+	wes.stare = true; wes.crouch = .56; wes.bow = .80; wes.nod = -.12; _hand(Vector3(-.30, .10, -1.70), Vector3(-.1, -.35, 1.0), Vector3(0, 1.0, .35)); _tell("s_12"); _said = Snd.length("s_12"); Snd.play("s_12", DOOR - Vector3(0, .30, 0), 2.0, "Radio", 1.6); var a := lamp.transform; var b := _rest(); var f0 := _aim_at; var t0 := _aim_to
+	tween(1.6, func(u: float): _aim_at = f0.lerp(SET, u) + Vector3(0, .10 * sin(u * PI), 0); _aim_to = t0.lerp(SET - b.basis.z * 1.2, u)); await wait(1.62); _carried = false; a = lamp.transform; tween(.12, func(u: float): lamp.transform = a.interpolate_with(b, u)); Snd.play("sn_torch_set", SET, 0.0); wes.held.erase(0); wes.fists.erase(0); await wait(.4); wes.held[0] = Him.wrist(true, Vector3(.20, .30, -1.74), Vector3(-.3, -.6, .7), Vector3(.5, .7, .4)); await wait(maxf(Snd.length("s_12") - 1.4, .1))
+	_tell("s_13"); await _say("s_13", DOOR - Vector3(0, .30, 0), .25); Snd.play("sn_run", Vector3(-.6, -.1, -2.6), 2.0, "World", 2.2); await _runs(); await wait(6.0)
 
-## Somebody is holding it, and hands are never still.
-func _hand_torch(at: Vector3, to: Vector3) -> void: lamp.look_at_from_position(at, to)
+## The ground where somebody stands.
+func _dry(q: Vector2) -> Vector3: return Vector3(q.x, Camp.land(q.x, q.y), q.y)
+func _tell(id: String) -> void: wes.says(id)
+## His right hand, by where the wrist is, where the fingers point and where its back looks.
+func _hand(at: Vector3, fingers: Vector3, back: Vector3) -> void: wes.held[1] = Him.wrist(false, at, fingers, back); wes.fists[1] = Hand.closed(.16, .28, .18, Him.REST_THUMB)
+## His hand on the zipper of the door: round the arch, from the left to the right.
+func _reach(u: float) -> void:
+	var a := clampf(u * 1.7 / .95, 0.0, 1.0); var th := (1.0 - a) * PI; var c := cos(th); var s := sin(th); var ro := pow(pow(absf(c), 3.0) + pow(s, 3.0), -1.0 / 3.0); var x := .56 * ro * c; var y := .055 + .90 * ro * s
+	var lo := .30; var hi := .999
+	for i in 12:
+		var m := (lo + hi) * .5
+		if Camp.skin(0, m, x / Camp.W).y > y: lo = m
+		else: hi = m
+	var q := Camp.skin(0, lo, x / Camp.W); wes.held[1] = Him.wrist(false, q + Vector3(-.02, .02, -.115), Vector3(.15, -.12, 1.0), Vector3(-.2, 1.0, .1)); wes.fists[1] = PINCH; wes.crouch = lerpf(.40, .06, smoothstep(0.0, .45, a)) + .26 * smoothstep(.70, 1.0, a)
+## Palm down, twice: easy.
+func _calm(y: float) -> void:
+	for k in 2: _hand(Vector3(-.20, y - .02 * k, -1.64), Vector3(.18, .06, 1.0), Vector3(-.12, 1.0, 0)); await wait(.55); _hand(Vector3(-.19, y - .10 - .02 * k, -1.63), Vector3(.18, -.10, 1.0), Vector3(-.12, 1.0, .1)); await wait(.62)
+## How to take the zipper down: from here to there, and slowly.
+func _shows_you() -> void: tween(2.8, func(u: float): _hand(Vector3(-.10, lerpf(1.00, .70, u), -1.63), Vector3(.20, -.15, 1.0), Vector3(-.5, .85, .1)); wes.fists[1] = PINCH, 0.0, 1.0, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+func _runs() -> void:
+	wes.stare = false; wes.quick = 7.0; wes.held.clear(); wes.fists.clear(); wes.crouch = 0.0; wes.bow = .22; await wait(.45); tween(.55, func(u: float): wes.rotation.y = -2.15 * u); var L := [Vector2(-.05, -2.06), Vector2(-.42, -2.22), Vector2(-.95, -2.60), Vector2(-1.7, -3.05), Vector2(-2.8, -3.7)]; var was := Vector2(wes.position.x, wes.position.z)
+	for i in L.size():
+		var a := was; var b: Vector2 = L[i]; was = b; await tween(a.distance_to(b) / [.8, 1.5, 2.3, 2.6, 2.6][i], func(u: float): wes.position = _dry(a.lerp(b, u)), 0.0, 1.0, Tween.TRANS_LINEAR).finished
+	wes.gone()
+## The flashlight goes where his hand goes, and hands are never still.
+func _in_his_hand() -> void:
+	var at := _aim_at + Vector3(.005 * sin(_now * 1.7), .004 * sin(_now * 2.3 + 1.0), .003 * sin(_now * 1.1)); var c := Transform3D(Basis.looking_at(_aim_to - at), at) * Grasp.hold("torch", true).affine_inverse()
+	wes.held[0] = Transform3D(c.basis * Basis.from_scale(Vector3(-1, 1, 1)), c.origin); wes.fists[0] = Grasp.fingers("torch"); lamp.global_transform = wes.hands[0].carry() * Grasp.hold("torch", true)
 func _rest() -> Transform3D: return Transform3D(Basis.IDENTITY, SET).looking_at(Vector3(-.12, .40, .12))
 func _torch_down(v: float) -> void: lamp.visible = true; power = v; lamp.transform = _rest()
 
@@ -216,17 +262,17 @@ func _out() -> void:
 	_in_bag = true; p.pulse = 98.0; var e := p.eye(); _loop("sn_crawl_loop", rattler_at(), -8.0, .5, .6)
 	sn.on(rattler, PackedVector3Array([Vector3(.004, camp.shirt(-.31) + .052, -.310), Vector3(.0, camp.shirt(-.27) + .075, -.268), Vector3(.0, camp.shirt(-.22) + .098, -.225)])); _go(.045, 1.0); await _until(rattler, .02, 7.0); _pace = 0.0
 	# it looks at you
-	rattler.reach = .30; tween(1.6, func(u: float): rattler.looks = .85 * u; rattler.lift = Vector3(0, .035 * u, -.045 * u)); await wait(4.2); _rattle(1.3, .35); await wait(3.4); tween(2.0, func(u: float): rattler.looks = .85 * (1.0 - u); rattler.lift = Vector3(0, .035, -.045) * (1.0 - u)); await wait(1.0)
-	var hand: Hand; for h in p.hands: if h.seen and h.palm().z < -.02 and h.palm().z > -.52 and absf(h.palm().x) < .42 and h.palm().y < .66 and h.palm().distance_to(rattler.at()) > .07: hand = h
+	rattler.reach = .30; tween(1.6, func(u: float): rattler.looks = .85 * u; rattler.lift = Vector3(0, .13 * u, -.030 * u)); await wait(4.2); _rattle(1.3, .35); await wait(3.4); tween(2.0, func(u: float): rattler.looks = .85 * (1.0 - u); rattler.lift = Vector3(0, .13, -.030) * (1.0 - u)); await wait(1.0)
+	var hand: Hand; for h in p.hands: if h.seen and h.palm().z < -.02 and h.palm().z > -.52 and absf(h.palm().x) < .42 and h.palm().y < .60 and h.palm().distance_to(rattler.at()) > .07: hand = h
 	var s := 1.0; if hand and hand.palm().x < 0.0: s = -1.0
 	if hand: den.over(rattler_goes, hand, Vector3.ZERO)
 	e = p.eye(); var a := rattler._p(rattler.many - 2); var L := PackedVector3Array(); var r := rattler.thick()
-	if hand: L.append(Vector3(lerpf(a.x, s * .20, .5), maxf(a.y - .02, .50), lerpf(a.z, -.10, .5)))
-	else: L.append(Vector3(s * .06, .545, -.150))
-	L.append_array([Vector3(s * .155, .555, -.075), Vector3(s * .170, .580, .010), Vector3(s * .172, .625, .10), Vector3(s * .165, .635 + r * .5, .20), Vector3(s * .150, .625 + r * .5, .30), Vector3(s * .11, .55, .43), Vector3(s * .06, .36, .50), Vector3(s * .02, .16, .55), Vector3(-s * .05, .07, .68), Vector3(-s * .22, .05, .62), Vector3(-s * .32, .05, .46), Vector3(-s * .24, .05, .34), Vector3(-s * .34, .06, .24), Vector3(-s * .44, .05, .40), Vector3(-s * .40, .05, .60)])
+	if hand: L.append(Vector3(lerpf(a.x, s * .20, .5), maxf(a.y - .02, .36), lerpf(a.z, -.10, .5)))
+	else: L.append(Vector3(s * .06, .37, -.165))
+	L.append_array([Vector3(s * .130, .455, -.110), Vector3(s * .158, .565, -.050), Vector3(s * .170, .630, .02), Vector3(s * .174, .655, .09), Vector3(s * .170, .640, .17), Vector3(s * .158, .615, .27), Vector3(s * .14, .600, .35), Vector3(s * .11, .51, .45), Vector3(s * .06, .36, .50), Vector3(s * .02, .16, .55), Vector3(-s * .05, .07, .68), Vector3(-s * .22, .05, .62), Vector3(-s * .32, .05, .46), Vector3(-s * .24, .05, .34), Vector3(-s * .34, .06, .24), Vector3(-s * .44, .05, .40), Vector3(-s * .40, .05, .60)])
 	# keep the part beside your head beside your head
-	var many := rattler.many; sn.on(rattler, L); var best := INF; for i in range(many - 1, rattler.many): var d := rattler._p(i).distance_to(Vector3(s * .170, .60, .04)); if d < best: best = d; rattler_goes.neck_at = i
-	rattler_goes.neck = true; rattler_goes.neck_base = EYE; _go(.075, 1.4); _loop("sn_ear_loop", Vector3(s * .15, .6, .05), -60.0, .1, .5)
+	var many := rattler.many; sn.on(rattler, L); var best := INF; for i in range(many - 1, rattler.many): var d := rattler._p(i).distance_to(Vector3(s * .172, .645, .05)); if d < best: best = d; rattler_goes.neck_at = i
+	rattler_goes.neck = true; rattler_goes.neck_base = EYE; _go(.075, 1.4); _loop("sn_ear_loop", Vector3(s * .15, .7, .05), -60.0, .1, .5)
 	while rattler.left() > .02: await get_tree().process_frame; var q: Vector3 = rattler._p(rattler_goes.neck_at) + rattler.held[3]; var past := (rattler.head - rattler_goes.neck_at) * rattler.step; if _loops.has("sn_ear_loop"): _loops["sn_ear_loop"].pos = q; _level("sn_ear_loop", -7.0 if past > -.15 and past < rattler.long() else -50.0); _in_bag = rattler.at(rattler.long()).z < -.32
 	_in_bag = false; _off("sn_ear_loop", 1.0); _pace = 0.0; p.pulse = 84.0; await wait(1.2); _rattle(1.6, .5); await wait(4.0)
 func _soft(to: float, sec: float) -> void: var a := _near_light; tween(sec, func(u: float): _near_light = lerpf(a, to, u))
@@ -264,21 +310,24 @@ func _until_in(g: Den.Goer, z: float, most: float) -> void: var t := 0.0; while 
 ## This one goes round your neck and past your face.
 func _necklace(g: Den.Goer) -> void:
 	await _until_in(g, -1.15, 11.0); var s := g.s; sn.halt(s); g.state = "led"; g.want = .15; g.stay = 0.0; var a := s._p(s.many - 2); var e := p.eye(); var r := s.thick(); var L := PackedVector3Array(); var n := 16
-	for i in range(1, n): var t := float(i) / n; var x := lerpf(a.x, -.10, t) + .045 * sin(t * 13.0) * (1.0 - t); var z := lerpf(a.z, -.22, t); L.append(Vector3(x, maxf(den._top(x, z) + r, lerpf(a.y, .0, t)), z))
-	L.append_array([Vector3(-.115, e.y - .125, -.13), e + Vector3(-.140, -.100, -.03), e + Vector3(-.146, -.090, .06), e + Vector3(-.085, -.085, .145), e + Vector3(.0, -.088, .165), e + Vector3(.085, -.085, .140), e + Vector3(.142, -.090, .06), e + Vector3(.132, -.104, -.03), e + Vector3(.085, -.120, -.105), e + Vector3(.0, -.128, -.160), e + Vector3(-.055, -.130, -.21)])
-	var q := Vector3(-.10, e.y - .125, -.27); L.append(q)
-	for i in 14: var t := (i + 1) / 14.0; var x := lerpf(-.12, -.52, t) + .03 * sin(t * 15.0); var z := lerpf(-.31, -.70, t); L.append(Vector3(x, maxf(den.floor_at(x, z) + r, lerpf(q.y, 0.0, t * 1.3)), z))
+	for i in range(1, n): var t := float(i) / n; var x := lerpf(a.x, -.10, t) + .045 * sin(t * 13.0) * (1.0 - t); var z := lerpf(a.z, -.20, t); L.append(Vector3(x, maxf(den.rest(x, z, r), lerpf(a.y, .0, t)), z))
+	L.append_array([Vector3(-.112, _chest(-.112, -.13, r), -.135), Vector3(-.122, _chest(-.122, -.07, r), -.085), Vector3(-.132, e.y - .165, -.045), e + Vector3(-.142, -.112, .01), e + Vector3(-.140, -.092, .075), e + Vector3(-.085, -.085, .145), e + Vector3(.0, -.088, .165), e + Vector3(.085, -.085, .140), e + Vector3(.140, -.094, .07), e + Vector3(.140, -.118, .005)])
+	L.append_array([Vector3(.128, e.y - .180, -.050), Vector3(.105, _chest(.105, -.075, r), -.090), Vector3(.070, _chest(.070, -.13, r), -.135), Vector3(.02, _chest(.02, -.18, r), -.185), Vector3(-.045, _chest(-.045, -.225, r), -.225)])
+	for i in 14: var t := (i + 1) / 14.0; var x := lerpf(-.07, -.52, t) + .03 * sin(t * 15.0); var z := lerpf(-.27, -.70, t); L.append(Vector3(x, den.rest(x, z, r), z))
 	var many := s.many; sn.on(s, L); var best := INF; for i in range(many - 1, s.many): var d := s._p(i).distance_to(e + Vector3(0, -.078, .165)); if d < best: best = d; g.neck_at = i
-	g.neck = true; g.neck_base = e; _soft(.75, 5.0); _loop("sn_ear_loop", e, -60.0, .1, .4); var t0 := 0.0; g.ends = func(): g.state = "roam"; g.way = 2.4; g.aim = Vector2(-.60, -1.0)
-	while (s.head - g.neck_at) * s.step < s.long() + .28 and t0 < 34.0: await get_tree().process_frame; t0 += get_process_delta_time(); var past := (s.head - g.neck_at) * s.step; _level("sn_ear_loop", -4.0 if past > -.24 else -50.0); if _loops.has("sn_ear_loop"): _loops["sn_ear_loop"].pos = s.at(clampf(past, 0.0, s.long())) if past > 0.0 else s.at(); p.pulse = 104.0; var y := clampf((past - .10) / .10, 0.0, 1.0) * clampf((.62 - past) / .12, 0.0, 1.0); y = y * y * (3.0 - 2.0 * y); s.reach = .26; s.lift = Vector3(.012 * sin(_now * 2.0), .098 * y, -.028 * y); s.looks = .75 * y; s.look = (p.eye() + Vector3(0, -.02, 0) - s.at()).normalized(); g.want = lerpf(.15, .055, y)
+	g.neck = true; g.neck_base = e; _soft(.75, 5.0); _loop("sn_ear_loop", e, -60.0, .1, .4); var t0 := 0.0; g.ends = func(): g.free = Vector2i(0, s.many); g.state = "roam"; g.way = 2.4; g.aim = Vector2(-.60, -1.0)
+	while (s.head - g.neck_at) * s.step < s.long() + .28 and t0 < 34.0: await get_tree().process_frame; t0 += get_process_delta_time(); var past := (s.head - g.neck_at) * s.step; _level("sn_ear_loop", -4.0 if past > -.24 else -50.0); if _loops.has("sn_ear_loop"): _loops["sn_ear_loop"].pos = s.at(clampf(past, 0.0, s.long())) if past > 0.0 else s.at(); p.pulse = 104.0; var y := clampf((past - .10) / .10, 0.0, 1.0) * clampf((.62 - past) / .12, 0.0, 1.0); y = y * y * (3.0 - 2.0 * y); s.reach = .30; s.lift = Vector3(.012 * sin(_now * 2.0), .170 * y, -.050 * y); s.looks = .75 * y; s.look = (p.eye() + Vector3(0, -.02, 0) - s.at()).normalized(); g.want = lerpf(.15, .055, y)
 	s.looks = 0.0; s.lift = Vector3.ZERO; _off("sn_ear_loop", 1.0); _soft(0.0, 5.0)
+
+## The front of you, from the side it can be climbed from.
+func _chest(x: float, z: float, r: float) -> float: return maxf(camp.ground(x, z), camp.shirt(z)) + r
 
 ## One comes across the roof, hangs down past the lantern until its head is as high as yours, has a look at you, and lets go.
 func _hanging() -> void:
 	var s := sn.add("colubrid", "racer", 1.45); var L := PackedVector3Array(); for i in 30: var t := i / 29.0; var x := lerpf(.56, .05, t); var z := lerpf(-.56, -.40, t * t) + .03 * sin(t * 12.0); L.append(Vector3(x, Camp.roof(x, z) - .045 - .012 * sin(t * 9.0), z))
 	L.append(Vector3(.018, 1.03, -.385)); L.append(Vector3(.006, .98, -.375)); sn.lay(s, L); var g := den.own(s, .14); s.head = s.long() / s.step * .46; g.pace = .14; g.want = .15; Snd.play("sn_slide0", Vector3(.3, .9, -.5), 4.0, "World", .8); _soft(.8, 5.0)
 	# straight down, and the last of it bent towards you
-	var D := PackedVector3Array(); for i in range(1, 14): var b := maxf(i - 5, 0.0); D.append(Vector3(.006 + .014 * sin(i * .75), .98 - i * .038 + b * b * .0025, -.375 + b * b * .0022))
+	var D := PackedVector3Array(); for i in range(1, 14): var b := maxf(i - 5, 0.0); D.append(Vector3(.006 + .014 * sin(i * .75), .98 - i * .0275 + b * b * .0025, -.375 + b * b * .0022))
 	sn.on(s, D); await _until(s, .45, 14.0); g.want = .09; Snd.play("sn_slide2", Vector3(.05, .9, -.4), 2.0, "World", .8); await _until(s, .03, 9.0); g.want = 0.0; p.pulse = 108.0
 	tween(4.6, func(u: float): var on := smoothstep(0.0, .22, u); s.reach = .42; s.looks = .60 * on; s.look = (p.eye() - s.at()).normalized(); s.lift = Vector3(.045 * sin(u * 8.0), .020 * on + .012 * sin(u * 13.0), .030 * on)); await wait(4.7)
 	# it lets go: every bit of it falls by itself, from as high as it was
@@ -320,7 +369,7 @@ func _down(s: Snakes.Snake) -> void: var a := s.heading(); s.look = (a + Vector3
 
 # ---------------------------------------------------------------- it is not a root
 func _under_path() -> PackedVector3Array: return PackedVector3Array([Vector3(-1.4, -.30, 3.2), Vector3(-.7, -.22, 2.5), Vector3(.3, -.16, 2.0), Vector3(.50, -.11, 1.4), Vector3(.14, -.085, .80), Vector3(.10, -.082, .30), Vector3(.30, -.080, -.15), Vector3(.16, -.080, -.60), Vector3(-.22, -.078, -.86), Vector3(-.60, -.072, -.98), Vector3(-.95, -.03, -1.20), Vector3(-1.22, .05, -1.62)])
-func _in_at_the_door() -> PackedVector3Array: return PackedVector3Array([Vector3(-1.18, .06, -2.02), Vector3(-.88, .05, -2.36), Vector3(-.42, .10, -2.44), Vector3(-.08, .20, -2.20), Vector3(.02, .27, -1.92), Vector3(.03, .335, -1.70), Vector3(.03, .385, -1.45), Vector3(.02, .34, -1.18)])
+func _in_at_the_door() -> PackedVector3Array: return PackedVector3Array([Vector3(-1.18, .06, -2.02), Vector3(-.90, .02, -2.40), Vector3(-.44, .10, -2.48), Vector3(-.08, .20, -2.24), Vector3(.02, .27, -1.92), Vector3(.03, .335, -1.70), Vector3(.03, .385, -1.45), Vector3(.02, .34, -1.18)])
 ## What of it lies under the floor just now. It is a muscle, so it is thicker in one place than in the next, and that travels.
 func _roots() -> PackedVector4Array:
 	var o := PackedVector4Array(); var back := 0.0; var most := big.long(); var started := false
@@ -344,7 +393,7 @@ func _root() -> void:
 func _until_big(z: float, most: float) -> void: var t := 0.0; while (big.at().z < z or big.at().x < -.3) and t < most: await get_tree().process_frame; t += get_process_delta_time()
 
 # ---------------------------------------------------------------- round you, and round you again
-const RING := [Vector3(.02, .315, -1.00), Vector3(.10, .35, -.80), Vector3(.32, .29, -.60), Vector3(.50, .24, -.28), Vector3(.56, .20, .12), Vector3(.46, .19, .52), Vector3(.10, .20, .74), Vector3(-.30, .21, .66), Vector3(-.52, .25, .32), Vector3(-.51, .31, -.06), Vector3(-.36, .37, -.33), Vector3(-.08, .410, -.425), Vector3(.20, .410, -.40), Vector3(.40, .41, -.34), Vector3(.53, .48, -.50), Vector3(.46, .58, -.74), Vector3(.26, .625, -.92), Vector3(.05, .645, -.92), Vector3(-.03, .66, -.76)]
+const RING := [Vector3(.02, .315, -1.00), Vector3(.10, .35, -.80), Vector3(.32, .29, -.60), Vector3(.50, .24, -.28), Vector3(.56, .20, .12), Vector3(.46, .19, .52), Vector3(.10, .20, .74), Vector3(-.30, .21, .66), Vector3(-.52, .25, .32), Vector3(-.51, .31, -.06), Vector3(-.36, .37, -.33), Vector3(-.08, .410, -.425), Vector3(.20, .410, -.40), Vector3(.40, .42, -.34), Vector3(.53, .52, -.50), Vector3(.47, .66, -.72), Vector3(.27, .755, -.88), Vector3(.05, .80, -.89), Vector3(-.03, .83, -.74)]
 func _coil() -> void:
 	sn.on(big, PackedVector3Array(RING)); _coiled = true; den.crossing = false; tween(2.0, func(u: float): _big_pace = .34 * u); _soft(1.0, 6.0); p.pulse = 116.0; _to("sn_big_loop", 0.0, 2.0); var k := 0; var t := 0.0
 	while big.left() > .05 and t < 36.0:
@@ -430,9 +479,11 @@ func _big_near() -> void:
 func _process(dt: float) -> void:
 	_now += dt; var e := p.eye()
 	if _zipping: _zipper(dt)
+	if _carried: _in_his_hand()
+	_swimmers()
 	# the rattlesnake
 	rattler_goes.want = _pace; rattler.rattle = _shake * (.55 if Engine.get_process_frames() % 2 == 0 else -.55); rattler.look = (e - rattler.at()).normalized()
-	if not maw.on: camp.under = _lump() if _in_bag else PackedVector4Array()
+	if not maw.on: camp.under = _lump() if _in_bag else PackedVector4Array(); _veil(camp.zip - .012 if _in_bag else -99.0)
 	if cotton.shown and cotton.looks < .95: cotton.look = (e - cotton.at()).normalized()
 	# the big one
 	if big.shown and not maw.on:
@@ -455,7 +506,7 @@ func _process(dt: float) -> void:
 	beam.light_energy = 3.2 * w; (lens.material_override as ShaderMaterial).set_shader_parameter("power", 1.1 * w); lens.visible = w > .01; cold.light_energy = .10 if _over < -8.0 or _gape else cold.light_energy
 	if lit > .01: warm.position = Camp.LANTERN - Vector3(0, .11, 0); warm.light_color = Color(1, .74, .42); warm.light_energy = .85 * lit
 	elif w > .01 or _near_light > 0.0:       # what the cloth throws back, and more of it from behind you for whatever comes close to your face
-		var q := lamp.position - lamp.basis.z * 1.0; var n := smoothstep(0.0, 1.0, _near_light); warm.position = Vector3(clampf(q.x, -.45, .45), .70 - .22 * _heave, clampf(q.z, -1.3, -.1)).lerp(Vector3(.10, .98, -.02), n); warm.light_color = Color(1, .81, .57); warm.light_energy = lerpf((_fill + .20 * _heave) * w, .60 * maxf(w, .4), n) * (1.0 - maw.room)
+		var q := lamp.position - lamp.basis.z * 1.0; var n := smoothstep(0.0, 1.0, _near_light); warm.position = Vector3(clampf(q.x, -.45, .45), .78 - .26 * _heave, clampf(q.z, -1.3, -.1)).lerp(Vector3(.10, 1.02, -.02), n); warm.light_color = Color(1, .81, .57); warm.light_energy = lerpf((_fill + .20 * _heave) * w, .60 * maxf(w, .4), n) * (1.0 - maw.room)
 	else: warm.position = Vector3(-.4, .5, -.9); warm.light_color = Color(1, .50, .20); warm.light_energy = .13 * fire * flick
 	if not maw.on:
 		var clear := 1.0                                     # a hand in front of it, and it does not dazzle you
@@ -466,6 +517,11 @@ func _process(dt: float) -> void:
 			else: _loops["sn_crawl_loop"].pos = Vector3(.1 * sin(_now * .3), .2, -.9); _level("sn_crawl_loop", linear_to_db(clampf(den.busy * .75, .001, 1.3)))
 	else: p.beam(Vector3.ZERO, 0.0); maw.beat = exp(-fmod(_now * .75, 1.0) * 5.0)
 	_said -= dt; _duck = move_toward(_duck, 1.0 if _said > 0.0 else 0.0, dt * 4.0); Snd.duck(-6.0 * _duck)
+## Of the one in the bag there is nothing to be seen but what has come out of it.
+var _veiled := -99.0
+func _veil(z: float) -> void:
+	if absf(z - _veiled) < .0005: return
+	_veiled = z; var m := sn.herd("viper").multimesh.mesh; for i in m.get_surface_count(): (m.surface_get_material(i) as ShaderMaterial).set_shader_parameter("veil", z)
 ## The hump in the bag.
 func _lump() -> PackedVector4Array:
 	var o := PackedVector4Array(); var n := rattler.long()
@@ -473,6 +529,13 @@ func _lump() -> PackedVector4Array:
 		var back := n * .92 * i / 11.0; var q := rattler.at(back); if q.z > camp.zip - .015: break
 		o.append(Vector4(q.x, q.y - .004, q.z, rattler.thick() * (.62 + .55 * sin(PI * clampf(back / n, 0.0, 1.0))) + .006))
 	return o
+## The water shows where they swim.
+func _swimmers() -> void:
+	var o: Array[Vector4] = []
+	for s in sn.all:
+		if o.size() == 6: break
+		if s.shown and s != big: var q := s.at(); if q.z < -2.35 and q.y < Camp.WATER + .06: var f := s.heading(.02); var h := Vector2(f.x, f.z).normalized(); o.append(Vector4(q.x, q.z, h.x, h.y))
+	camp.water.set_shader_parameter("swims", o.size()); o.resize(6); camp.water.set_shader_parameter("swim", o)
 func _nearest(s: Snakes.Snake, q: Vector3) -> float:
 	var b := INF; var k := 0; for i in range(maxi(s.many - 120, 0), s.many): var d := s._p(i).distance_to(q); if d < b: b = d; k = i
 	return k

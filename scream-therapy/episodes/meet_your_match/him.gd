@@ -67,26 +67,27 @@ var _saying: Array = []
 var _said := 0.0
 var _only := false
 
-func setup(who: Player, mats: Callable) -> void:
-	_p = who; _face = mats.call("him_head"); _face.set_shader_parameter("face", 1.0)
-	for k in ["body", "sit"]: var n := Build.model(self, "him_" + k, mats.call("him_" + k)); n.visible = false; _poses[k] = n; for q: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): q.custom_aabb = AABB(Vector3(-1.3, -.7, -1.3), Vector3(2.6, 2.7, 2.6))
-	_s = _poses.body.find_children("*", "Skeleton3D", true, false)[0]; _seat = _poses.sit.find_children("*", "Skeleton3D", true, false)[0]
+## whose: which head and body, and says: how his mouth goes with what he says.
+func setup(who: Player, mats: Callable, whose := "him", says_ := "res://episodes/meet_your_match/says.json", skin := Color(.44, .33, .28), hand := "pale") -> void:
+	_p = who; _face = mats.call(whose + "_head"); _face.set_shader_parameter("face", 1.0)
+	for k: String in ["body", "sit"] if whose == "him" else ["body"]: var n := Build.model(self, whose + "_" + k, mats.call(whose + "_" + k)); n.visible = false; _poses[k] = n; for q: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): q.custom_aabb = AABB(Vector3(-1.3, -.7, -1.3), Vector3(2.6, 2.7, 2.6))
+	_s = _poses.body.find_children("*", "Skeleton3D", true, false)[0]; _seat = _poses.sit.find_children("*", "Skeleton3D", true, false)[0] if _poses.has("sit") else null
 	for i in _s.get_bone_count(): var k := _s.get_bone_name(i); _b[k] = i; _r[k] = _s.get_bone_global_rest(i).origin
 	for k in ["bow", "crouch", "twist", "nod", "turn", "tilt", "sway"]: _slow[k] = Slow.new()
-	head = Node3D.new(); add_child(head); Build.model(head, "him_head", _face); var face := Node3D.new(); head.add_child(face); face.scale = Figure.HEAD
+	head = Node3D.new(); add_child(head); Build.model(head, whose + "_head", _face); var face := Node3D.new(); head.add_child(face); face.scale = Figure.HEAD
 	var em := ShaderMaterial.new(); em.shader = load("res://core/eye.gdshader"); em.set_shader_parameter("iris", Color(.34, .40, .42)); em.set_shader_parameter("sore", .30); em.set_shader_parameter("pupil", .20); var ball := SphereMesh.new(); ball.radius = Figure.BALL; ball.height = Figure.BALL * 2.0; ball.radial_segments = 26; ball.rings = 15
 	for sx: float in [1.0, -1.0]:
 		var c := Vector3(Figure.EYES_AT.x * sx, Figure.EYES_AT.y, Figure.EYES_AT.z); _eyes.append(Build.mesh(face, ball, c, em))
 		for sd: float in [1.0, -1.0]:
-			var m := ShaderMaterial.new(); m.shader = load("res://core/eyelid.gdshader"); m.set_shader_parameter("side", sd); m.set_shader_parameter("skin", Color(.44, .33, .28)); m.set_shader_parameter("radius", Figure.BALL * 1.10); m.set_shader_parameter("worn", .55)
+			var m := ShaderMaterial.new(); m.shader = load("res://core/eyelid.gdshader"); m.set_shader_parameter("side", sd); m.set_shader_parameter("skin", skin); m.set_shader_parameter("radius", Figure.BALL * 1.10); m.set_shader_parameter("worn", .55)
 			var g := PlaneMesh.new(); g.size = Vector2.ONE; g.subdivide_width = 16; g.subdivide_depth = 8; var l := Build.mesh(face, g, c, m); l.custom_aabb = AABB(Vector3.ONE * -.03, Vector3.ONE * .06); _lids.append(m)
-	for i in 2: var h := Hand.new(); add_child(h); h.setup(i == 0); h.tone("pale"); h.set_process(false); hands.append(h)
-	_says = JSON.parse_string(FileAccess.get_file_as_string("res://episodes/meet_your_match/says.json")); gone()
+	for i in 2: var h := Hand.new(); add_child(h); h.setup(i == 0); h.tone(hand); h.set_process(false); hands.append(h)
+	_says = JSON.parse_string(FileAccess.get_file_as_string(says_)); gone()
 
 func gone() -> void: pose = ""; held.clear(); fists.clear(); elbows.clear(); head.visible = false; _saying = []; for k in _poses: _poses[k].visible = false
 func be(what: String, at: Vector3, yaw: float) -> void:
 	pose = what; position = at; rotation = Vector3(0, yaw, 0); held.clear(); fists.clear(); elbows.clear(); bow = 0.0; crouch = 0.0; twist = 0.0; nod = 0.0; turn = 0.0; tilt = 0.0; stare = false; close = 0.0; wide = .35; quick = 3.2; head.visible = true; _now = true; _saying = []
-	_poses.body.visible = what == "stand"; _poses.sit.visible = what == "sit"; near_flame(false); only_shadow(false)
+	for k: String in _poses: (_poses[k] as Node3D).visible = k == {"stand": "body", "sit": "sit"}[what]; near_flame(false); only_shadow(false)
 func face_you() -> void: var d := _p.eye() - global_position; rotation.y = atan2(d.x, d.z)
 func mouth() -> Vector3: return head.global_transform * Vector3(0, -.065, .12)
 
@@ -95,7 +96,7 @@ func near_flame(yes: bool) -> void: for h in hands: h._mesh.layers = 2 if yes el
 ## Nothing to be seen of him but what he keeps the light from.
 func only_shadow(yes: bool) -> void:
 	_only = yes; var how := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if yes else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for n: Node in [_poses.body, _poses.sit, head]: for q: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): q.cast_shadow = how
+	for n: Node in _poses.values() + [head]: for q: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): q.cast_shadow = how
 	for h in hands: h._mesh.cast_shadow = how
 	for e in _eyes: e.visible = not yes
 	(_eyes[0].get_parent() as Node3D).visible = not yes

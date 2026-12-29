@@ -15,14 +15,14 @@ uniform vec4 beam = vec4(0.0);           // where a flashlight on the outside hi
 uniform float beam_wide = 0.22;
 uniform vec4 push[8]; uniform int pushes = 0;   // what leans against it from inside
 varying vec3 where; varying vec3 out_; varying vec2 flat_at;
-const float DOOR = 0.055;
-float arch(vec2 p) { return pow(abs(p.x) / 0.50, 3.0) + pow(max(p.y - DOOR, 0.0) / 0.66, 3.0); }
+const float DOOR = 0.055, WIDE = 0.56, TALL = 0.90;
+float arch(vec2 p) { return pow(abs(p.x) / WIDE, 3.0) + pow(max(p.y - DOOR, 0.0) / TALL, 3.0); }
 void vertex() {
 	vec3 p = VERTEX; flat_at = UV2; out_ = NORMAL;
 	if (part == 2) {
-		float h = max(UV2.y - DOOR, 0.0) / 0.66, a = 1.0 - atan(h + 0.001, UV2.x / 0.50) / 3.14159;                    // round the arch from the left to the right
-		float o = clamp((undone * 1.7 - a * 0.95 - 0.12 * (1.0 - h)) / 0.42, 0.0, 1.0); o = o * o * (3.0 - 2.0 * o); float turn = o * (1.75 + 0.35 * sin(UV2.x * 9.0)); float k = h * 0.62;
-		p.y = DOOR + k * cos(turn) * mix(1.0, 0.92, o); p.z -= (k * sin(turn) * 0.72 + 0.02 * o) ; p.y = max(p.y, 0.012 + 0.030 * h + 0.024 * o * (sin(UV2.x * 23.0 + h * 9.0) + 1.0) * h); p.z += o * 0.10 * h * 0.62;
+		float h = max(UV2.y - DOOR, 0.0) / TALL, a = 1.0 - atan(h + 0.001, UV2.x / WIDE) / 3.14159;                    // round the arch from the left to the right
+		float o = clamp((undone * 1.7 - a * 0.95 - 0.12 * (1.0 - h)) / 0.42, 0.0, 1.0); o = o * o * (3.0 - 2.0 * o); float turn = o * (1.75 + 0.35 * sin(UV2.x * 9.0)); float k = h * 0.86;
+		p.y = DOOR + k * cos(turn) * mix(1.0, 0.92, o); p.z -= (k * sin(turn) * 0.72 + 0.02 * o) ; p.y = max(p.y, 0.012 + 0.030 * h + 0.024 * o * (sin(UV2.x * 23.0 + h * 9.0) + 1.0) * h); p.z += o * 0.10 * h * 0.86;
 	}
 	for (int i = 0; i < pushes; i++) { vec3 d = p - push[i].xyz; float l = length(d), r = push[i].w; p += d / max(l, 0.001) * max(r - l, 0.0) * smoothstep(0.0, 0.10, p.y); }
 	p = shaken(p); where = p; VERTEX = p;
