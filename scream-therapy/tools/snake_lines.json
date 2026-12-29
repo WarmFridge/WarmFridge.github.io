@@ -1,0 +1,30 @@
+{
+  "about": "Don't Let It Rattle You. Wes is a good friend and does everything right, except that he leaves the door open. First through the wall of a tent, then whispering at the door of it, then shouting from a long way off, and in the end from the other side of something.",
+  "speakers": {
+    "wes": {"like": "am_michael", "speed": 0.95, "feel": 0.5, "hold": 0.45, "room": "canvas"},
+    "wes_low": {"like": "am_michael", "speed": 0.95, "feel": 0.55, "hold": 0.4, "room": "tenthush"},
+    "wes_far": {"like": "am_michael", "speed": 1.05, "feel": 1.15, "hold": 0.3, "room": "swamp"},
+    "wes_out": {"like": "am_michael", "speed": 1.0, "feel": 0.85, "hold": 0.35, "room": "gullet"}
+  },
+  "lines": {
+    "s_1": ["wes", "You still up? Yeah, me too. I can't get warm."],
+    "s_2": ["wes", "It's not supposed to get this cold down here. And the water's come up again. That's the only dry ground for miles, right there, and you're lying on it."],
+    "s_3": ["wes", "Sorry about that root under your mat, by the way. I looked for a flatter spot. There isn't one."],
+    "s_4": ["wes", "Hey, turn that lantern off, would you? You're pulling in every bug in Florida."],
+    "s_5": ["wes", "Thanks. Get some sleep. I'll be right out here."],
+    "s_6": ["wes_low", "Hey. Hey, wake up. Don't move."],
+    "s_7": ["wes_low", "There's something in there with you. In the bag. I saw it go in."],
+    "s_8": ["wes_low", "Okay. Okay. That's a rattlesnake. Don't move. Don't even talk."],
+    "s_9": ["wes_low", "There's no signal out here. I have to go and get somebody. It's twenty minutes. Fifteen, if I run."],
+    "s_10": ["wes_low", "It just wants to be warm. If it comes up to the top, let it out. Take the zipper down, real slow. If you hear it rattle, stop."],
+    "s_11": ["wes_low", "And keep your hands down. If it goes over them, let it."],
+    "s_12": ["wes_low", "I'm leaving you the light. And I'll leave this open, so it can get out."],
+    "s_13": ["wes_low", "I'm coming right back. I promise."],
+    "s_14": ["wes_far", "Hey! Hey, I've got somebody! Hold on!"],
+    "s_15": ["wes_far", "We can see the light! We're almost there!"],
+    "s_16": ["wes_out", "Hey, we're here. We're here, it's all right."],
+    "s_17": ["wes_out", "The bag's empty. Where did they go?"],
+    "s_18": ["wes_out", "Oh, God. Look at the size of that thing."],
+    "s_19": ["wes_out", "It's moving. Look at it. It's still moving."]
+  }
+}

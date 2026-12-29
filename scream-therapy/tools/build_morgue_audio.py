@@ -206,6 +206,16 @@ def place(x, room, dry=1.):
     elif room == 'tile': x = wet(lp(x, 9000, 1), .50, .19, 4600)                                                                                                             # a small tiled room, no mask
     elif room == 'wall': x = np.concatenate([np.zeros(200), x]); x = wet(through(x, 640) + .10 * bp(x, 900, 1700), .9, .40, 1500)                                             # next door, through plaster
     elif room == 'next': x = np.tanh(x / np.abs(x).max() * 3); x = boxed(through(np.concatenate([np.zeros(200), x]), 820), .5)                       # shouting, through a steel wall
+    elif room in ('canvas', 'tenthush'):                                                          # out of doors, through a sheet of nylon: soft on top, nothing coming back but a few trees
+        if room == 'tenthush': x = whisper(x, 1.25 * dry)
+        x = np.concatenate([x, np.zeros(int(.4 * SR))]); far = lp(x, 1300, 1); y = .8 * lp(hp(x, 140, 1), 3300 if room == 'canvas' else 4600, 1) + .2 * hp(lp(x, 5200, 1), 140, 1); add(y, far[:len(y) - int(.09 * SR)], .09, .05); add(y, far[:len(y) - int(.21 * SR)], .21, .03); x = y
+    elif room == 'swamp':                                                                        # shouted over a hundred metres of water: thin, late, and once more off the cypresses
+        x = np.tanh(x / np.abs(x).max() * 1.8); x = np.concatenate([x, np.zeros(int(1.5 * SR))]); n = len(x); b = bp(x, 380, 2300, 1); y = .75 * b
+        for i in range(46): t = .05 + 1.25 * R.rand() ** 1.5; add(y, lp(b, 1700, 1)[:n - int(t * SR)], t, .085 * np.exp(-t * 1.9) * (1 if i % 2 else -1))
+        for t, g in ((.42, .16), (.71, .10), (1.05, .05)): add(y, lp(b, 1200, 1)[:n - int(t * SR)], t, g)
+        x = y
+    elif room == 'gullet':                                                                       # shouted by somebody standing over you, and there is a snake between you and them
+        x = np.tanh(x / np.abs(x).max() * 1.6); x = np.concatenate([np.zeros(300), x, np.zeros(int(.2 * SR))]); x = lp(through(x, 420), 900, 1) + .10 * bp(x, 180, 520)
     else: x = wet(lp(x, 5200, 1), 1.5, .42, 3000)
     return x
 
