@@ -9,7 +9,7 @@ const SHUTS := 4.22
 var _m := ShaderMaterial.new()
 
 func show_to(p: Player) -> void:
-	top_level = true; process_priority = 30; cast_shadow = SHADOW_CASTING_SETTING_OFF; var q := QuadMesh.new(); q.size = Vector2(2.24, 1.40); mesh = q
+	top_level = true; process_priority = 30; cast_shadow = SHADOW_CASTING_SETTING_OFF; var q := QuadMesh.new(); q.size = Vector2(2.46, 1.5375); mesh = q
 	_m.shader = load("res://core/studio.gdshader"); _m.render_priority = 127; _m.set_shader_parameter("both", load("res://art/studio_a.png")); material_override = _m
 	var at := func() -> Transform3D: return p.cam.global_transform.orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(0, 0, -FAR))
 	global_transform = at.call(); await get_tree().create_timer(.5).timeout
