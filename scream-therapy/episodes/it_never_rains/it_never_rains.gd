@@ -7,6 +7,7 @@ const POST := Vector3(-.42, 0, -.46)
 const DRAIN := Vector3(.78, 0, -1.32)
 const PANE := Vector3(1.90, 1.81, -1.90)
 const REST := Transform3D(Basis(Vector3.UP, .16), Vector3(.640, .660, -.20))      # the remote control, on the arm of the sofa
+const LEAST := Color(.050, .042, .036)           # on your own hands, however dark it gets
 const BENCH := Transform3D(Basis(Vector3.UP, -1.02), Vector3(.760, .922, -.400))
 const AXLE := Vector3(.036, .062, .042)
 const HIGH := .98                        # as high as it has ever been: your waist
@@ -109,6 +110,7 @@ func _build() -> void:
 	var im: Image = (load("res://art/storm_film_light.png") as Texture2D).get_image(); if im.is_compressed(): im.decompress()
 	for i in im.get_width(): _colours.append(im.get_pixel(i, 0))
 	house.parts.remote.global_transform = house.DEN * REST; house.parts.lid.rotation.y = -.10
+	_radio_box = (house.parts.radio as MeshInstance3D).mesh.get_aabb(); _furniture(); for h in p.hands: h.walls = _solid.bind(h); h.stick = .010; h.least(LEAST); h.hit.connect(func(_at: Vector3, fast: float): if fast > .25: h.buzz(.12, .02))
 	# the car goes round with its lights on. Nobody is in it
 	var car: Node3D = twist.car; for x in [-.66, .66]: var l := glow(car, twist.nose + Vector3(x, 0, 0), 1.7, Color(1, .95, .82), 1.0); l.name = "lamp%d" % int(x > 0)
 
@@ -270,7 +272,7 @@ func _eye() -> void:
 func _end() -> void:
 	if from == "end": fair = 1.0; twist.turn = .08; twist.paper(); p.tween_dark(1.0, 0.0, 1.0); _loop("st_eye_loop", null, -8.0, 1.0); await wait(1.5)
 	# the television comes on by itself. Nothing in this street has any power
-	var tv: Node3D = house.parts.tv; Snd.play("tube_tick", tv, 3.0, "World", 2.0); show = 3; torn = .4; picture = 1.0; await wait(.7); show = 4; torn = .1; Snd.play("x_alarm", tv, 0.0, "Radio", 2.2); await wait(4.2); show = 6; await _say("x12", 1.3); show = 8; torn = .5; tween(.4, func(u: float): torn = lerpf(.5, .1, u)); await _say("x17", 1.6)
+	var tv: Node3D = house.parts.tv; Snd.play("tube_tick", tv, 3.0, "World", 2.0); show = 3; torn = .4; picture = 1.0; await wait(.7); show = 4; torn = .1; var al := Snd.play("x_alarm", tv, 0.0, "Radio", 2.2); await wait(3.9); Snd.fade(al, -50.0, .25, true); await wait(.45); show = 6; await _say("x12", 1.3); show = 8; torn = .5; tween(.4, func(u: float): torn = lerpf(.5, .1, u)); await _say("x17", 1.6)
 	# and it knows how long you have. It gets dark from the edge of the sky inwards, and the wall of it closes
 	twist.beast.w = 1.0; twist.beast.y = 4.6; show = 9; p.pulse = 96.0; _off("st_eye_loop", 6.0); _loop("st_yard_loop", null, -9.0, 5.0); _loop("st_howl_loop", null, -20.0, 6.0); await _say("x18", .35)
 	tween(9.8, func(u: float): twist.near = u; twist.over.set_shader_parameter("close", u); _dim(u), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); tween(9.8, func(u: float): twist.turn = lerpf(.08, 1.2, u * u); flood.chop = lerpf(.03, .6, u * u); flood.shiver = u; _press = .30 * u)
@@ -285,7 +287,7 @@ func _end() -> void:
 	await wait(.55); tween(1.5, func(u: float): doom = u); shards.hurts = 3; shards.rate = 1.0; twist.turn = turning; tween(1.2, func(u: float): twist.turn = lerpf(turning, 1.9, u); flood.chop = lerpf(.02, .9, u); flood.shiver = u); p.pulse = 150.0; show = 3; torn = .9
 	_storm_grip = true; _loop("st_train_loop", null, 1.0, 1.6); _loop("st_scream_loop", null, -3.0, 1.2); _loop("st_gale_loop", null, -6.0, .5); twist.orbit(true); _loop("st_horn_loop", twist.car, 4.0, 1.0, 5.0); await wait(1.0)
 	# it takes the walls
-	tween(2.6, func(u: float): pale = lerpf(.10, .42, u); gloom = lerpf(2.0, 1.52, u)); _storm = true; breaks.ready_to_go(); twist.rim.visible = false; for q in twist._pages: q.down = false; breaks.throw(q.n, randf() * .8, .1, Vector3(randf() - .5, 3.0, randf() - .5) * 2.0)
+	tween(2.6, func(u: float): pale = lerpf(.10, .42, u); gloom = lerpf(2.0, 1.52, u)); _storm = true; breaks.ready_to_go(); twist.rim.visible = false; tween(1.8, func(u: float): flood.top.set_shader_parameter("gone", u)); for q in twist._pages: q.down = false; breaks.throw(q.n, randf() * .8, .1, Vector3(randf() - .5, 3.0, randf() - .5) * 2.0)
 	for h in p.hands: h.hurt(true)
 	shards.rate = 1.7; shards.hurts += 6; dust.set_shader_parameter("up", 1.0); dust.set_shader_parameter("much", 1.0); flood.suck = 1.0; Snd.play("st_tv_falls", tv, -2.0); show = 0; breaks.throw(tv, 0.0, .15, Vector3(2, 5, -3)); breaks.throw(house.parts.ledge, .35, .10, Vector3(-1, 4, -4)); twist.rip(Twister.EDGE, .15); _bolt(1.6); await wait(.5)
 	Snd.play("st_wall_go", Vector3(1.8, 1.2, -1), 6.0, "World", 2.5); breaks.go("right", 1.3); for q in ["laundry", "well", "frame"]: breaks.throw(house.parts[q], .35 + .2 * randf(), .25, Vector3(3.5, 2.5, randf() - .5)); 
@@ -317,7 +319,7 @@ func _sky() -> void:
 	await _nailed(); await _taken()
 ## For starting in the sky: the basement has been taken apart already.
 func _gone_already() -> void:
-	doom = 1.0; for h in p.hands: h.hurt(true); shards.cuts[h] = true
+	doom = 1.0; flood.top.set_shader_parameter("gone", 1.0); for h in p.hands: h.hurt(true); shards.cuts[h] = true
 	shards.hurts = 5; shards.rate = 1.7; fair = 0.0; pale = .42; gloom = 1.52; twist.near = 1.0; twist.beast = Vector4(twist.beast.x, 1.0, twist.beast.z, 1.0); twist.turn = 1.9; twist.orbit(true); twist.rim.visible = false; breaks.ready_to_go(); flood.level = -.4; flood.suck = 1.0; for s in breaks.bits: for n in breaks.bits[s]: n.visible = false
 	for q in ["laundry", "well", "frame", "bulge", "props", "box", "lid", "heater", "shelf", "behind", "stairs", "bench", "tv"]: house.parts[q].visible = false
 	for i in 8: house.parts["jar%d" % i].visible = false
@@ -418,7 +420,7 @@ func _drop(h: Hand) -> void:
 	_has.erase(h); h.clasp = PackedVector3Array(); h.pinned = null
 	if Snd.trace: print("DROP %s %.1f" % [what, _now])
 	match what:
-		"remote": _remote_free = true; Snd.play("m_thud", house.DEN * REST.origin, -20.0, "World", .6, 1.8)
+		"remote": _remote_free = true; _lies = false; _rv = _rv.limit_length(4.0)
 		"peg": if pull.by == h and pull.let_go(): Snd.play("e_steel2", Pull.NAIL, -4.0, "World", .6); h.buzz(.4, .06)
 		"post": _grip_post.erase(h)
 func _take(h: Hand, what: String) -> void:
@@ -432,6 +434,25 @@ func _take(h: Hand, what: String) -> void:
 			h.clasp = Grasp.fingers("post"); var g := h.grip(); var out := Vector3(h.palm().x - POST.x, 0, h.palm().z - POST.z); out = out.normalized() if out.length() > .02 else Vector3(0, 0, 1); var y := out; var x := Vector3(0, 1, 0) if h.left else Vector3(0, -1, 0); var b := Basis(x, y, x.cross(y)); if h.left: b = b * Basis.from_scale(Vector3(-1, 1, 1))
 			_grip_post[h] = {"f": Transform3D(b, Vector3(POST.x, clampf(g.y, .2, 1.95), POST.z) - b * Grasp.middle(.046, .046)), "stay": false}; Snd.play("m_thud", g, -14.0, "World", .6, 1.3)
 
+## Nothing you can put a hand on is made of air: the sofa and the two tables, and downstairs the bench, the stairs, the washers, the radio and the post.
+var _den_things := Solid.new()
+var _things := Solid.new()
+func _furniture() -> void:
+	var air := AABB(Vector3(-6, -.5, -7), Vector3(12, 9, 12)); _den_things.rooms = [air]; _things.rooms = [air]
+	for q in [[-1.355, 0, -.375, -1.15, .645, .46], [.46, 0, -.375, .655, .645, .46], [-1.33, 0, -.35, .63, .450, .30], [-1.15, .40, .28, .45, .90, .50], [-.63, .385, -1.23, .39, .4215, -.73], [.75, .39, -.25, 1.21, .570, .21], [1.01, .57, 0, 1.07, .84, .06], [.87, .84, -.14, 1.21, 1.05, .20], [-5, -.5, -4, 3, 0, 2]]: _den_things.block(Vector3(q[0], q[1], q[2]), Vector3(q[3], q[4], q[5]))
+	for q in [[.53, 0, -.66, 1.02, .92, .16], [.57, .92, .01, .70, 1.07, .13], [1.19, 0, -2.43, 1.88, .91, -1.01], [-4, -.5, -4, 3, 0, 2]]: _things.block(Vector3(q[0], q[1], q[2]), Vector3(q[3], q[4], q[5]))
+func _solid(q: Vector3, near: float, h: Hand) -> Vector3:
+	if stage == "den": var d := StormHouse.DEN; return d.basis * _den_things.out(d.affine_inverse() * q, near)
+	if stage != "cellar" or doom > 0.0 or h.pinned != null or _pinned_by == h: return Vector3.ZERO
+	var push := _things.out(q, near); q += push
+	if q.x > -.62 - near and q.x < .30 + near and q.z < -.70:          # the stairs, as a slope
+		var n := Vector3(0, .726, .688); var deep := (q - Vector3(0, 0, -.76)).dot(n) - near; if deep < 0.0 and deep > -.25: push -= n * deep; q -= n * deep
+	var what: String = _has.get(h, "")
+	if what == "": var o: Transform3D = (house.parts.radio as Node3D).global_transform; var a := _radio_box.grow(near); var l := o.affine_inverse() * q; if a.has_point(l): var c := l - a.get_center(); var e := a.size * .5 - c.abs(); var k := e.min_axis_index(); var w := Vector3.ZERO; w[k] = e[k] * (1.0 if c[k] >= 0.0 else -1.0); push += o.basis * w; q += o.basis * w
+	if what != "post" and house.parts.post.visible and q.y < 2.08: var o := Vector3(q.x - POST.x, 0, q.z - POST.z); var r := o.length(); if r < .046 + near: push += (o / r if r > .002 else Vector3(0, 0, 1)) * (.046 + near - r)
+	return push
+var _radio_box := AABB()
+
 func _click() -> void:
 	Snd.play("st_remote", house.parts.remote, 0.0, "World", .6); if power < .5 or show == 0 or show > 3: return
 	show = show % 3 + 1; torn = 1.0; tween(.25, func(u: float): torn = 1.0 - u); var tv := house.DEN * StormHouse.SCREEN; Snd.play("tube_tick", tv, -5.0)
@@ -439,19 +460,37 @@ func _click() -> void:
 	for k in ["st_cartoon_loop", "st_forecast_loop", "st_static_loop"]: if k != on: _to(k, -60.0, .04)
 	_loop(on, tv, {"st_cartoon_loop": -7.0, "st_forecast_loop": -4.0, "st_static_loop": -10.0}[on], .05)
 
+var _rv := Vector3.ZERO                  # how fast the remote goes, in the living room's own directions
+var _r_at := Vector3.ZERO
+var _lies := true
+var _open_for := 0.0
+var _by_trigger := false
+## You let go of it: it drops onto whatever is under it, and stays there.
+func _falls(dt: float) -> void:
+	var r: Node3D = house.parts.remote; var t := house.DEN.affine_inverse() * r.global_transform; dt = minf(dt, .03); _rv.y -= 9.8 * dt; var o := t.origin + _rv * dt; var top := -.002
+	for b: Array in _den_things.blocks: var a: AABB = b[0]; if o.x > a.position.x and o.x < a.end.x and o.z > a.position.z and o.z < a.end.z and a.end.y < t.origin.y + .03: top = maxf(top, a.end.y)
+	var b := t.basis.orthonormalized(); var fwd := b.z; fwd.y = 0.0; fwd = fwd.normalized() if fwd.length() > .05 else Vector3(0, 0, 1); var flat := Basis(Vector3.UP.cross(fwd), Vector3.UP, fwd)
+	if o.y < top + .015:
+		o.y = top + .015; var hard := -_rv.y; if hard > .5: Snd.play("m_thud", house.DEN * o, -24.0 + minf(hard, 3.0) * 4.0, "World", .6, 1.9 if top < .3 else 1.5)
+		_rv = Vector3(_rv.x * .5, hard * .22 if hard > .9 else 0.0, _rv.z * .5) * (1.0 if hard > .2 else 0.0); b = b.slerp(flat, .6); if _rv.length() < .03 and b.y.y > .999: _lies = true
+	else: b = b.slerp(flat, 1.0 - exp(-dt * 5.0))
+	r.global_transform = house.DEN * Transform3D(b, o)
+
 func _hold(dt: float) -> void:
 	for h in p.hands:
 		var shut := h.seen and h.holding(); var what: String = _has.get(h, "")
 		if shut and not _was.get(h, false): _shut_at[h] = _now
 		if shut and what == "" and _now - _shut_at.get(h, -9.0) < .45: what = _near(h); if what != "": _take(h, what)          # a hand that closed a little too early still gets it
+		if h.holding(): _open_for = 0.0; _by_trigger = h.controller != null and h.controller.get_float("grip") < .4
+		elif what == "remote" and _by_trigger and _open_for < .22: _open_for += dt; continue          # held with the trigger alone: a quick let go and squeeze is a press of the button
 		if what != "" and not h.holding() and not (_grip_post.has(h) and _grip_post[h].stay): _drop(h); what = ""
 		_was[h] = shut
 		if _pinned_by == h and not _grip_post.has(h): h.clasp = Hand.closed(.42, .55, .35, [Vector3(-.024, -.014, -.028), Vector3(-.044, -.022, -.050), Vector3(-.060, -.036, -.066), Vector3(-.066, -.050, -.084)])
 	if not _remote_free:
 		for h in p.hands: if _has.get(h, "") == "remote":
 			Grasp.settle(house.parts.remote, h.carry() * Grasp.hold("remote", h.left), dt); var on := h.squeezing() or h.pinching(); h.clasp = Grasp.fingers("remote_down" if on else "remote"); if on and not _click_was: _click(); h.buzz(.35, .03)
-			_click_was = on
-	elif stage == "den": var r: Node3D = house.parts.remote; r.global_transform = r.global_transform.interpolate_with(house.DEN * REST, 1.0 - exp(-dt * 12.0))
+			_click_was = on; var at := house.DEN.affine_inverse() * (house.parts.remote as Node3D).global_position; _rv = _rv.lerp((at - _r_at) / maxf(dt, .001), 1.0 - exp(-dt * 18.0)); _r_at = at
+	elif stage == "den" and not _lies: _falls(dt)
 	var held := Vector3.ZERO
 	for h in p.hands:
 		match _has.get(h, ""):
@@ -491,7 +530,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, .1); _now += dt; _bolt_t += dt; if _storm and not _calm and _bolt_t > _next: _next = randf_range(.45, 1.5) * (1.0 - .55 * doom); _bolt(randf_range(.25, .8) + .5 * doom * randf())
 	var t := _bolt_t; _flash = _bolt_p * maxf(exp(-t * 16.0), maxf(.85 * exp(-(t - .14) * 11.0) * float(t > .14), .45 * exp(-(t - .36) * 6.0) * float(t > .36))); if _flash < .004: _flash = 0.0
 	_hold(dt); shards.update(dt); _light(dt); _tube(dt); _ears(dt); _weight(dt)
-	if stage != "den": flood.update(dt, p.hands, [], p.eye()); hail.update(dt)
+	if stage == "cellar": flood.update(dt, p.hands, [], p.eye()); hail.update(dt)
 	twist.update(dt); breaks.update(dt); dust.set_shader_parameter("now", _now); sparks.set_shader_parameter("now", _now)
 	var secs: Node3D = house.parts.second; if power > .5: secs.rotation.z -= dt * TAU / 60.0
 	_fan = lerpf(_fan, 9.0 * power, 1.0 - exp(-dt * (.55 if power < .5 else 3.0))); house.parts.fan.rotation.y += _fan * dt; house.parts.needle.rotation.z = lerpf(house.parts.needle.rotation.z, 1.25 * minf(gloom, 1.6), 1.0 - exp(-dt * .5))

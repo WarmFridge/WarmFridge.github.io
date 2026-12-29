@@ -90,8 +90,8 @@ func lay(s: Snake, line: PackedVector3Array, ups := PackedVector3Array()) -> voi
 	_put(s, p[-1] * 2.0 - p[-2], u[-1]); s.head = s.many - 2; _dirty = true
 ## And this is how it goes on from there.
 func on(s: Snake, line: PackedVector3Array, ups := PackedVector3Array()) -> void:
-	s.many -= 1; var last := s._p(s.many - 1); var L := PackedVector3Array([last]); L.append_array(line); var U := PackedVector3Array(); if ups.size() > 0: U.append(ups[0]); U.append_array(ups)
-	var e := _even(L, U, s.step); if s.kind != "python": e[0] = _ease(e[0], s._p(s.many - 2), s.step / (s.thick() * 2.3))
+	s.many -= 1; var last := s._p(s.many - 1); var L := PackedVector3Array([last]); L.append_array(line); var U := PackedVector3Array(); var was_up := s.ups[posmod(s.many - 1, LONG)]; if ups.size() > 0: U.append(ups[0]); U.append_array(ups)
+	var e := _even(L, U, s.step, was_up); if s.kind != "python": e[0] = _ease(e[0], s._p(s.many - 2), s.step / (s.thick() * 2.3))
 	for i in range(1, e[0].size()): _put(s, e[0][i], e[1][i])
 	_put(s, s._p(s.many - 1) * 2.0 - s._p(s.many - 2), s.ups[posmod(s.many - 1, LONG)]); _dirty = true
 ## Forget what lies ahead of its nose.
@@ -104,8 +104,8 @@ func move(s: Snake, i: int, p: Vector3, u: Vector3) -> void:
 	var k := posmod(i, LONG); s.pts[k] = p; s.ups[k] = u; s.to[k] = p.y; s.same = mini(s.same, i); var o := (s.row * 2 * LONG + k) * 4; var o2 := o + LONG * 4
 	_ways[o] = p.x; _ways[o + 1] = p.y; _ways[o + 2] = p.z; _ways[o + 3] = p.y; _ways[o2] = u.x; _ways[o2 + 1] = u.y; _ways[o2 + 2] = u.z; _dirty = true
 ## The same line with a point every so many metres, through the given ones without a corner.
-static func _even(line: PackedVector3Array, ups: PackedVector3Array, step: float) -> Array:
-	var P := PackedVector3Array(); var U := PackedVector3Array(); var n := line.size(); var owed := 0.0; var was := line[0]; P.append(was); U.append(ups[0] if ups.size() else Vector3.UP)
+static func _even(line: PackedVector3Array, ups: PackedVector3Array, step: float, first := Vector3.UP) -> Array:
+	var P := PackedVector3Array(); var U := PackedVector3Array(); var n := line.size(); var owed := 0.0; var was := line[0]; P.append(was); U.append(ups[0] if ups.size() else first)
 	for i in n - 1:
 		var a := line[maxi(i - 1, 0)]; var b := line[i]; var c := line[i + 1]; var d := line[mini(i + 2, n - 1)]; var many := maxi(ceili(b.distance_to(c) / step * 2.0), 1); var ub := ups[i] if ups.size() else Vector3.UP; var uc := ups[i + 1] if ups.size() else Vector3.UP
 		for k in range(1, many + 1):

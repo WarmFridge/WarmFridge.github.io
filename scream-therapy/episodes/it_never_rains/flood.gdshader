@@ -17,6 +17,7 @@ uniform vec4 rings[4];                   // your hands and what falls in: x, z, 
 uniform vec4 pours[2];                   // where it comes down: x, z, how wide, how hard
 uniform vec3 door = vec3(0.0);           // the light in the doorway at the top of the stairs, as it lies on the water
 uniform float lamp = 1.0;                // how much light there is for the foam
+uniform float gone = 0.0;                // what stood in it has gone, and the walls that held it
 uniform float open = 0.0;                // and the sky, once there is one
 uniform vec3 above = vec3(0.2, 0.4, 0.8);
 uniform vec3 mud = vec3(0.085, 0.066, 0.038);
@@ -39,7 +40,7 @@ void fragment() {
 	vec2 p = at.xz; float e = 0.02; vec2 s = vec2(top(p + vec2(e, 0.0)) - top(p - vec2(e, 0.0)), top(p + vec2(0.0, e)) - top(p - vec2(0.0, e))) / (2.0 * e);
 	vec4 a = texture(sea, p * 0.42 + now * vec2(0.021, 0.013)), b = texture(sea, p.yx * 1.25 - now * vec2(0.037, 0.026)), c = texture(sea, p * 3.4 + now * vec2(0.031, -0.047)); float live = 0.25 + chop * 0.8 + suck; s += ((a.rg - 0.5) * 0.18 + (b.rg - 0.5) * 0.22 + (c.rg - 0.5) * 0.14) * live;
 	float rim = min(min(p.x + 2.40, 1.85 - p.x), min(p.y + 3.70, 1.50 - p.y)), post = abs(length(p - vec2(-0.42, -0.46)) - 0.046); rim = min(rim, post);
-	vec4 fl = floor_(p); rim = min(rim, max(fl.a, 0.0)); float depth = 9.0, damp = 0.0, scum = 0.0;
+	vec4 fl = floor_(p); rim = mix(min(rim, abs(fl.a)), 9.0, step(0.5, gone)); float depth = 9.0, damp = 0.0, scum = 0.0;
 	if (puddle < 20.0) {
 		// a film of it, finding its way: a rounded edge that creeps over the dry concrete, ripples that run where it runs, and what it picked up on the way in front of it
 		float k = inside(fl); if (k < -0.10) discard;
@@ -47,6 +48,7 @@ void fragment() {
 		vec4 run = mix(texture(sea, p * 2.3 + up * ph * 0.55), texture(sea, p * 2.3 + 0.37 + up * pi * 0.55), abs(ph * 2.0 - 1.0)); s = s * mix(1.0, 0.45, film) + (run.rg - 0.5) * 0.55 * film + up * 0.75 * smoothstep(0.9, 0.0, k); s *= 1.0 - damp;
 		scum = smoothstep(0.0, 0.15, k) * smoothstep(1.5, 0.3, k) * smoothstep(0.46, 0.66, run.b * 0.6 + c.g * 0.4) * 0.55 + film * smoothstep(0.66, 0.80, run.b) * 0.25; rim = max(rim, 0.03 * film);
 	}
+	if (gone > 0.0) { float b = min(min(p.x + 2.40, 1.85 - p.x), min(p.y + 3.70, 1.50 - p.y)) - gone * (0.19 + 0.11 * sin(p.x * 2.3 + p.y * 1.7 + 0.4) + 0.07 * sin(p.y * 4.9 - p.x * 3.1 + 1.3) + 0.035 * sin(p.x * 9.7 + p.y * 7.3) + 0.12 * (c.b - 0.5)); if (b < 0.0) discard; rim = b * 0.6; }          // it runs out over the earth
 	vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET, d = normalize(at - eye), r = reflect(d, n); r.y = abs(r.y); float f = 0.03 + 0.97 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
 	// foam: churned up where it lands, carried outwards from there, in patches that thin out
 	float hit = 0.0, boil = 0.0; for (int i = 0; i < 2; i++) { vec2 q = p - pours[i].xy; float r = length(q), g = atan(q.y, q.x) * 0.31831; boil += pours[i].w * smoothstep(pours[i].z * 2.0, pours[i].z * 0.4, r); hit += pours[i].w * exp(-r * 1.25) * smoothstep(0.36, 0.66, texture(sea, vec2(g, r * 0.75 - now * 0.42)).b * 0.6 + texture(sea, vec2(g * 3.0, r * 1.9 - now * 0.75)).a * 0.4); }

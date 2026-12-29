@@ -37,9 +37,10 @@ void bend(int r, inout vec3 v, inout vec3 n, inout vec3 t, vec4 part, float flat
 	v.xy *= 1.0 + s7.w * exp(-pow(abs((z / s9.w - 0.30) / 0.14), 2.0)); v *= size; z *= size; neck *= size;
 	float back = max(z, neck), q = s0.x - back / s0.y; vec3 f, u; vec3 p = along(r, q, f, u);
 	for (int h = 0; h < 2; h++) { vec4 c = state(r, 2 + h * 2); if (c.z > 0.0) { float w = (q - c.x) / c.y; vec4 o = state(r, 3 + h * 2); p += o.xyz * c.z * exp(-w * w); f += o.xyz * c.z * exp(-w * w) * -2.0 * w / c.y; } }
+	if (veil > -9.0) { float w = clamp((p.z - veil + 0.03) / 0.17, 0.0, 1.0); p.y -= 0.060 * (1.0 - w * w * (3.0 - 2.0 * w)); f.y += 0.060 * 6.0 * w * (1.0 - w) / 0.17 * f.z; }        // out from under the two sides of the zipper
 	float hw = clamp(1.0 - back / max(s1.w, 0.001), 0.0, 1.0), h2 = hw * hw * (3.0 - 2.0 * hw); p += s1.xyz * h2; f += s1.xyz * 6.0 * hw * (1.0 - hw) * s0.y / max(s1.w, 0.001);
 	float tw = clamp(1.0 - (s9.w * size - back) / max(s8.w, 0.001), 0.0, 1.0); p += s8.xyz * tw * tw * (3.0 - 2.0 * tw); f -= s8.xyz * 6.0 * tw * (1.0 - tw) * s0.y / max(s8.w, 0.001);
 	f = normalize(f); f = normalize(mix(f, s7.xyz, s6.z * smoothstep(neck * 2.4, neck, back)) + vec3(0.0, 1e-5, 0.0));
 	u = normalize(u - f * dot(u, f)); vec3 x = cross(f, u); mat3 m = mat3(x, u, -f);                                                        // the nose looks along f, and -z is the nose
-	v.y *= flat_; v.z = min(v.z - neck, 0.0); if (p.z < veil && p.z > -1.6) v = vec3(0.0); v = p + m * v; n = m * n; t = m * t;
+	v.y *= flat_; v.z = min(v.z - neck, 0.0); if (p.z < veil - 0.03 && p.z > -1.6) v = vec3(0.0); v = p + m * v; n = m * n; t = m * t;
 }

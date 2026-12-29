@@ -62,6 +62,10 @@ var _foot_from := [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _swing := [-1.0, -1.0]
 var _hand := [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _mix := [0.0, 0.0]
+var _last: Array = [null, null]                  # where a hand was told to be, one picture ago
+var _from := [Transform3D.IDENTITY, Transform3D.IDENTITY]
+var _gone := [1.0, 1.0]                          # and how far it has come on its way to the new place
+var _takes := [.3, .3]
 var _says := {}
 var _saying: Array = []
 var _said := 0.0
@@ -135,17 +139,34 @@ func _stand(dt: float) -> Transform3D:
 		# arms
 		var sh: Vector3 = C * (_r["arm_" + k] - _r.chest); var go := .16 * sin(clampf(_swing[1 - i], 0.0, 1.0) * PI) - .10 * sin(clampf(_swing[i], 0.0, 1.0) * PI); var hang := sh + Vector3(out * (.050 + .004 * sin(_t * .9 + i)), -.488, .055 + .45 * go * minf(walk * 2.0, 1.0) + .006 * sin(_t * .63 + 2.0 * i))
 		var free := global_transform * wrist(i == 0, hang, Vector3(-.12 * out, -1, .16 + .5 * go), Vector3(out, 0, .12)); var to := free
-		_mix[i] = (1.0 if held.has(i) else 0.0) if _now else move_toward(_mix[i], 1.0 if held.has(i) else 0.0, dt * 2.4)
-		if held.has(i): _hand[i] = held[i]
+		var was: float = _mix[i]; _mix[i] = (1.0 if held.has(i) else 0.0) if _now else move_toward(_mix[i], 1.0 if held.has(i) else 0.0, dt * 2.4)
+		if held.has(i):
+			# a new place is somewhere he has to reach for
+			var h: Transform3D = held[i]
+			if _now or was <= 0.0 or _last[i] == null: _gone[i] = 1.0
+			else:
+				var l: Transform3D = _last[i]; var off_ := h.origin.distance_to(l.origin); var bent := maxf(h.basis.z.angle_to(l.basis.z), h.basis.y.angle_to(l.basis.y))
+				if off_ > maxf(.045, 6.0 * dt) or bent > maxf(.30, 26.0 * dt): _from[i] = _hand[i]; _gone[i] = 0.0; _takes[i] = clampf(.24 + .75 * _hand[i].origin.distance_to(h.origin) + .10 * bent, .26, .80) * 3.2 / maxf(quick, 3.2)
+			_last[i] = h; _gone[i] = minf(_gone[i] + dt / _takes[i], 1.0); var k_: float = _gone[i]; _hand[i] = h if k_ >= 1.0 else _between(_from[i], h, k_ * k_ * k_ * (10.0 - 15.0 * k_ + 6.0 * k_ * k_), i == 0)
 		if _mix[i] > 0.0: var m := smoothstep(0.0, 1.0, _mix[i]); to = _between(free, _hand[i], m, i == 0)
 		var W := inv * to; var fwd := (W.basis * Vector3(0, 0, -1)).normalized(); var end := W.origin + fwd * .014
 		var far := end - sh; if far.length() > .50: sh += far.normalized() * minf(far.length() - .50, .055)                                                   # the shoulder comes along
 		var past := sh.distance_to(end) - .516; if past > 0.0: var back := (end - sh).normalized() * past; end -= back; to.origin -= global_basis * back                                     # and no hand comes off its arm
-		var pole: Vector3 = C.basis * (elbows.get(i, Vector3(out * .55, -.9, -.50)) as Vector3); var el := _joint(sh, end, ARM, pole); d1 = _r["fore_" + k] - _r["arm_" + k]; d2 = _open(i) ; R1 = _arc(C.basis * d1, el - sh) * C.basis; R2 = _arc(R1 * d2, end - el) * R1
+		var pole: Vector3 = C.basis * (elbows.get(i, Vector3(out * .55, -.9, -.50)) as Vector3); var el := _elbow(i, sh, end, pole, fwd, C, dt); d1 = _r["fore_" + k] - _r["arm_" + k]; d2 = _open(i) ; R1 = _arc(C.basis * d1, el - sh) * C.basis; R2 = _arc(R1 * d2, end - el) * R1
 		var ax := (end - el).normalized(); var ref := (R2 * Vector3(out, 0, 0)); ref = (ref - ax * ref.dot(ax)).normalized(); var bk := W.basis * Vector3.UP; bk = (bk - ax * bk.dot(ax)); var roll := 0.0 if bk.length() < .1 else ref.signed_angle_to(bk.normalized(), ax)
 		_bone("arm_" + k, Transform3D(R1, sh), C); _bone("fore_" + k, Transform3D(R2, el), Transform3D(R1, sh)); _bone("cuff_" + k, Transform3D(Basis(ax, clampf(roll, -1.5, 1.5) * .7) * R2, el), Transform3D(R2, el))
 		hands[i].clasp = fists.get(i, Hand.closed(.24 + .04 * sin(_t * .8 + i), .42 + .05 * sin(_t * .53 + 2.0 * i), .24, REST_THUMB)) if held.has(i) or _mix[i] < .5 else hands[i].clasp; hands[i].pinned = to
 	return C * Transform3D(Basis.IDENTITY, NECK - _r.chest)
+## His elbow is where it was asked to be, unless his wrist would have to bend further than a wrist does: then the whole forearm comes round.
+var _round := [Slow.new(), Slow.new()]
+func _elbow(i: int, sh: Vector3, end: Vector3, pole: Vector3, fwd: Vector3, C: Transform3D, dt: float) -> Vector3:
+	var u := (end - sh).normalized(); var best := 0.0; var out := 1.0 if i == 0 else -1.0; var e0 := _joint(sh, end, ARM, pole); var bend := (end - e0).angle_to(fwd)
+	if bend > .85:
+		var least := INF
+		for k in range(-12, 13):
+			var a := k * .16; var e := _joint(sh, end, ARM, pole.rotated(u, a)); var w := (end - e).angle_to(fwd); var l := C.affine_inverse() * e; var c := pow(maxf(w - .55, 0.0), 2.0) + .035 * a * a + 6.0 * maxf(.12 - out * l.x, 0.0) * (1.0 if l.z < .12 else .2) + .25 * maxf(l.y - .20, 0.0) * 4.0
+			if c < least: least = c; best = a
+	return _joint(sh, end, ARM, pole.rotated(u, _round[i].go(best, 7.0, dt, _now)))
 static func _open(i: int) -> Vector3: return .237 * Vector3((1.0 if i == 0 else -1.0) * sin(.62), -cos(.62), .10)
 ## From one place to another, for a hand that may be a mirror of one.
 static func _between(a: Transform3D, b: Transform3D, k: float, left: bool) -> Transform3D:

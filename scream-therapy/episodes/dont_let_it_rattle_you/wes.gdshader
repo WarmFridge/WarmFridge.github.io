@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;               // behind a pocket or a sleeve there is the other side of the cloth, and not the night
 // Wes. The lamps in the tent light him like everything else, and the night outside does what it does to the grass.
 uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -21,5 +22,5 @@ void vertex() {
 	where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; way = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 void fragment() {
-	vec3 r = texture(tex_r, UV).rgb, c = texture(tex_a, UV).rgb; ALBEDO = c; NORMAL_MAP = texture(tex_n, UV).xyz; AO = r.r; AO_LIGHT_AFFECT = 0.4; ROUGHNESS = r.g; METALLIC = r.b; vec3 out_ = lit_here(where, way); EMISSION = c * r.r * (out_ + torch * (0.35 + 0.65 * max(way.z, 0.0)) * 4.2 * exp(-max(-1.7 - where.z, 0.0) * 0.8));          // the tent is one big lampshade
+	vec3 r = texture(tex_r, UV).rgb, c = texture(tex_a, UV).rgb; ALBEDO = c; NORMAL_MAP = texture(tex_n, UV).xyz; AO = r.r; AO_LIGHT_AFFECT = 0.4; ROUGHNESS = r.g; METALLIC = r.b; vec3 out_ = lit_here(where, way); if (!FRONT_FACING) { ALBEDO *= 0.10; NORMAL = -NORMAL; } EMISSION = (FRONT_FACING ? 1.0 : 0.06) * c * r.r * (out_ + torch * (0.35 + 0.65 * max(way.z, 0.0)) * 4.2 * exp(-max(-1.7 - where.z, 0.0) * 0.8));          // the tent is one big lampshade
 }

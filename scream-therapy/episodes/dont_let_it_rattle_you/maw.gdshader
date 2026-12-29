@@ -16,6 +16,8 @@ uniform vec4 shine[2];                   // a flashlight on the other side of th
 uniform vec3 last = vec3(0.0);           // what still comes in at the mouth
 uniform float beat = 0.0;
 uniform float front = 9.0;               // nothing of it before here, while you are still outside
+uniform vec3 line[9];                    // where its neck goes, every 0.2 of the way down
+uniform float bent = 0.0;                // the throat goes along with it
 varying vec3 loc; varying vec3 nl; varying vec2 q; varying float deep; varying float thin;
 float pleat(float z, float a) { return 0.5 + 0.5 * cos(a * 8.0 + 2.6 * sin(z * 3.1 + 0.8 * sin(a)) + 1.5 * sin(a * 2.0 + z * 5.0) + 0.9 * sin(a * 3.0 - z * 9.0)); }
 vec3 wall(float z, float a) {
@@ -31,6 +33,11 @@ vec3 wall(float z, float a) {
 void vertex() {
 	float a = UV.x * 6.2831853, z = VERTEX.z; vec3 o = wall(z, a), da = wall(z, a + 0.012) - o, dz = wall(z + 0.006, a) - o; vec3 n = normalize(cross(da, dz)); if (dot(n.xy, vec2(cos(a), sin(a))) > 0.0) n = -n;
 	float w = z - slid - cos(a) * 0.5 * (pull.y - pull.x); deep = 1.0 - pleat(w, a); q = vec2(UV.x * 5.0, w * 4.2); loc = o; nl = n; thin = 0.0; for (int i = 0; i < 5; i++) if (push[i].w > 0.0) thin += smoothstep(push[i].w * 1.7, push[i].w * 0.7, length(o - push[i].xyz));
+	if (bent > 0.0 && z < 0.0) {
+		float s = min(-z / 0.2, 7.999), f = fract(s); int i = int(s); vec3 b0 = line[i], c0 = line[i + 1], a0 = line[max(i - 1, 0)], d0 = line[min(i + 2, 8)], m0 = (c0 - a0) * 0.5, m1 = (d0 - b0) * 0.5, e = 2.0 * b0 - 2.0 * c0 + m0 + m1, g = -3.0 * b0 + 3.0 * c0 - 2.0 * m0 - m1;
+		vec3 c = ((e * f + g) * f + m0) * f + b0, back = -normalize((3.0 * e * f + 2.0 * g) * f + m0 + vec3(0.0, 0.0, -1e-5)), y = normalize(vec3(0.0, 1.0, 0.0) - back * back.y); mat3 m = mat3(cross(y, back), y, back); float on_ = max(-z - 0.16, 0.0);
+		vec3 w_ = c + m * vec3((o.xy - vec2(0.30, -0.62) * on_ * on_) * mix(1.0, 0.70, smoothstep(0.02, 0.40, -z)), 0.0); o = mix(o, w_, bent); n = normalize(mix(n, m * n, bent)); da = mix(da, m * da, bent);
+	}
 	VERTEX = o; NORMAL = n; TANGENT = normalize(da); BINORMAL = normalize(cross(n, TANGENT));
 }
 void fragment() {

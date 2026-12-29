@@ -296,7 +296,7 @@ def cellar():
     def over(x, z):
         """The sheet lies on what is under it: an engine, a deck, a handlebar that stands up behind."""
         q = lambda cx, cz, wx, wz, h_: h_ * np.exp(-(((x - cx) / wx) ** 4 + ((z - cz) / wz) ** 4)); y = max(q(.0, -.02, .30, .22, .36), q(-.02, -.02, .13, .12, .52), q(.0, .19, .27, .055, .70), .0); w = V(x * 3.1, z * 3.1, 1.7); return y + (.030 * (folds(w[None])[0] - .4) + .016 * (folds(w[None] * 2.3 + 4)[0] - .4)) * (1 if y > .03 else .5)
-    nx, nz = 31, 23; k.grid([[V(.10 + x, max(.012, over(x, z)) if max(abs(x) / .52, abs(z) / .33) < 1 else .004, 1.10 + z) for z in np.linspace(.335, -.335, nz)] for x in np.linspace(-.525, .525, nx)], 'sheety', 85, grain=0); facing(k.parts[-1], (0, 1, 0))
+    nx, nz = 31, 23; hem = lambda x, z, c: 1 + .16 * (np.sin(x * 9.1 + z * 6.3 + c) * .6 + np.sin(x * 21. - z * 17. + c * 2) * .4) * max(abs(x) / .525, abs(z) / .335) ** 6; k.grid([[V(.10 + x * hem(x, z, 1.), max(.026, over(x, z)) if max(abs(x) / .52, abs(z) / .33) < 1 else .009, 1.10 + z * hem(x, z, 4.)) for z in np.linspace(.335, -.335, nz)] for x in np.linspace(-.525, .525, nx)], 'sheety', 85, grain=0); facing(k.parts[-1], (0, 1, 0))
     with k.at(T(.95, 1.25, NEAR - .05) @ R('z', 1.45)): [k.box((0, s * .11, -.02), (1.0, .022, .030), 'sled', .005, 0) for s in (-1, 1)]; [k.box((0, .055 * q, .0), (.92, .046, .012), 'new', .003, 0) for q in (-1.5, -.5, .5, 1.5)]; [k.box((x, 0, -.010), (.035, .25, .014), 'sled', .003, 1) for x in (-.33, .30)]; [k.bolt((x, .055 * q, .006), (0, 0, 1), .004, 'nail') for x in (-.33, .30) for q in (-1.5, -.5, .5, 1.5)]
     # ---- the drain, the bulb, the ring the cord runs through
     k._node = 'mesh'; k._den = 1.
@@ -954,7 +954,7 @@ def adrift():
         for p in top + top[:1]: u = V(p[0] / .28 ** 2, 0, p[2] / .19 ** 2); u /= np.linalg.norm(u); P.append([p + u * a + V(0, b, 0) for a, b in lip])
         k.loft(P, 'tub', (False, False), 50); [k.box((x, .010, 0), (.009, .005, .285), 'tub', 0, 2) for x in np.linspace(-.18, .18, 9)]; [k.box((0, .013, z), (.42, .005, .009), 'tub', 0, 0) for z in np.linspace(-.11, .11, 5)]
         heap(k, (-.02, .10, .0), (.215, .145, .135), 'towel', 3, 34, 13, fold=.5); heap(k, (.075, .165, .02), (.125, .095, .095), 'denim', 8, 26, 10, fold=.5)
-        way = curve([V(-.09, .20, .06), V(-.09, .262, .145), V(-.09, .298, .184), V(-.092, .272, .2035), V(-.10, .19, .197), V(-.105, .125, .186)], 3); sheet(k, [[p + V(s * .058 + .006 * np.sin(i * 1.1), .004 * np.sin(s * 9 + i), .006 * np.sin(s * 11 + i * .5) * (i > 6)) for s in (-1, -.5, 0, .5, 1)][::-1] for i, p in enumerate(way)], .005, 'towel', None, None, 70)
+        way = curve([V(-.09, .235, .05), V(-.09, .278, .125), V(-.09, .313, .178), V(-.092, .290, .2090), V(-.10, .20, .2035), V(-.105, .125, .193)], 3); sheet(k, [[p + V(s * .058 + .006 * np.sin(i * 1.1), .004 * np.sin(s * 9 + i), .006 * np.sin(s * 11 + i * .5) * (i > 6)) for s in (-1, -.5, 0, .5, 1)][::-1] for i, p in enumerate(way)], .005, 'towel', None, None, 70)
     # ---- a gallon of bleach
     M['poly'] = soaked(plastic((.470, .462, .420), .40, .7, .6, .9, .45), 0, .6); M['cap'] = plastic((.050, .085, .270), .40, .9, .5)
     def bleach(d, W, H):

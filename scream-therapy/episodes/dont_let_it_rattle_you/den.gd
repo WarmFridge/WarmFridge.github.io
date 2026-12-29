@@ -103,7 +103,7 @@ func _look_at(j: Look, book: Book, new: Book) -> void:
 	var k := a
 	while k <= j.now:
 		if k < j.free.x or k > j.free.y: new.add(at[k - a], r, me, k, j.since[posmod(k, Snakes.LONG)] if k <= j.head else j.t)
-		k += 2
+		k += 1
 	if not j.roam: return
 	var to := PackedFloat32Array(); to.resize(n); var hi := PackedFloat32Array(); hi.resize(n)
 	for i in n: var q := at[i]; to[i] = q.y if a + i >= j.free.x and a + i <= j.free.y else _rest(book, q.x, q.z, r, me, a + i, INF if a + i > j.head + 1.0 else j.since[posmod(a + i, Snakes.LONG)])
@@ -118,7 +118,7 @@ func _look_at(j: Look, book: Book, new: Book) -> void:
 	if most > .0012: j.goal = hi
 
 ## Points on the ground, made into something a snake can do: up and down not too steeply, and its belly where the ground is.
-func _settle(line: PackedVector3Array, r: float, from: Vector3, before: Vector3, me := -1, k0 := 0) -> Array:
+func _settle(line: PackedVector3Array, r: float, from: Vector3, before: Vector3, me := -1, k0 := 0, up := Vector3.UP) -> Array:
 	var n := line.size(); var y := PackedFloat32Array(); y.resize(n)
 	for i in n: y[i] = rest(line[i].x, line[i].z, r, me, k0 + i)
 	# over every bump in a bow as tight as its body can go, and no tighter
@@ -132,7 +132,7 @@ func _settle(line: PackedVector3Array, r: float, from: Vector3, before: Vector3,
 		for i in n: var c := hi[mini(i + 1, n - 1)]; var v := (b + c) * .5; b = hi[i]; hi[i] = lerpf(b, v, .6)
 	for i in n: line[i].y = maxf(hi[i], y[i] - r * .3)
 	var u := PackedVector3Array()
-	for i in n: var a := line[maxi(i - 1, 0)]; var b := line[mini(i + 1, n - 1)]; var f := (b - a).normalized(); var e := .02; var g := Vector3(-(floor_at(line[i].x + e, line[i].z) - floor_at(line[i].x - e, line[i].z)) / (2.0 * e), 1.0, -(floor_at(line[i].x, line[i].z + e) - floor_at(line[i].x, line[i].z - e)) / (2.0 * e)).limit_length(2.0); u.append((g - f * g.dot(f)).normalized())
+	for i in n: var a := line[maxi(i - 1, 0)]; var b := line[mini(i + 1, n - 1)]; var f := (b - a).normalized(); var e := .02; var g := Vector3(clampf(-(floor_at(line[i].x + e, line[i].z) - floor_at(line[i].x - e, line[i].z)) / (2.0 * e), -.8, .8), 1.0, clampf(-(floor_at(line[i].x, line[i].z + e) - floor_at(line[i].x, line[i].z - e)) / (2.0 * e), -.8, .8)).normalized(); up -= f * up.dot(f); g -= f * g.dot(f); up = (up.normalized() + g * .22).normalized(); u.append(up)
 	return [line, u]
 
 # ---------------------------------------------------------------- coming in
@@ -183,7 +183,7 @@ func _roam(g: Goer) -> void:
 		var most := minf(.36, step / (s.thick() * 2.6)); going += clampf(angle_difference(going, h), -most, most); var c := q + Vector2.from_angle(going) * step
 		q = c; L.append(Vector3(q.x, 0, q.y))
 	if L.size() < 2: return
-	var e := _settle(L, s.thick(), last, before, all.find(g), s.many); sn.on(s, e[0], e[1])
+	var e := _settle(L, s.thick(), last, before, all.find(g), s.many, s.ups[posmod(s.many - 2, Snakes.LONG)]); sn.on(s, e[0], e[1])
 ## How high it would have to climb if it went that way.
 func _pile(g: Goer, q: Vector2, h: float) -> float:
 	var o := 0.0; var r := g.s.thick(); for k in 2: var c := q + Vector2.from_angle(h) * (.05 + .06 * k); o = maxf(o, rest(c.x, c.y, r) - _bed(c.x, c.y, r))
@@ -243,13 +243,13 @@ func _look_for_hands(g: Goer) -> void:
 # ---------------------------------------------------------------- and all of it, every picture
 func _process(dt: float) -> void:
 	_t += dt; busy = 0.0; if not stopped: _look(dt)
-	var ease_ := 1.0 - exp(-dt * 8.0); var planned := false
+	var ease_ := 1.0 - exp(-dt * 8.0); var planned := 0
 	for g in all:
 		var s := g.s; if not s.shown: continue
 		g.rest -= dt; g.stay -= dt
 		if g.state == "roam": g.calm -= dt; if g.calm <= 0.0: g.calm = _r.randf_range(1.2, 5.0); g.want = g.usual * (_r.randf_range(.55, 1.35) if _r.randf() > .22 or g.hand else .06)
 		var want := 0.0 if stopped or g.stay > 0.0 else g.want; g.pace = move_toward(g.pace, want, dt * (.9 if g.state != "flee" else 4.0))
-		if g.state in ["roam", "flee"] and s.left() < .30 and (not planned or s.left() < .10): planned = true; _roam(g)          # one of them in one picture, the others can wait for the next
+		if g.state in ["roam", "flee"] and s.left() < .30 and (planned == 0 or (planned < 2 if g.state == "flee" else s.left() < .10)): planned += 1; _roam(g)          # one of them in one picture, the others can wait for the next
 		if not stopped and fmod(_t + s.row * .37, 1.0) < dt: _look_for_hands(g)
 		s.head = minf(s.head + g.pace * dt / s.step, s.many - 2.01)
 		if g.stamped < s.head - Snakes.LONG or g.stamped > s.many: g.stamped = int(s.head) - 1

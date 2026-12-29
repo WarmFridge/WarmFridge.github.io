@@ -67,6 +67,11 @@ func setup(h: StormHouse) -> void:
 	for q in [[1, 1.0, .9, 2.0], [2, .3, 1.1, .4], [6, -1.0, -2.1, 1.1], [3, -1.1, 1.0, 2.6], [4, .7, -2.9, .2], [2, -.2, -2.5, 1.7], [6, 1.45, 1.05, .8], [0, -1.7, -1.8, 0.0]]:
 		var o: Dictionary = floats[q[0]]; var n: Node3D = (o.node as Node3D).duplicate(); add_child(n); var f: Dictionary = o.duplicate(); f.node = n; f.at = Vector2(q[1], q[2]); f.yaw = q[3]; floats.append(f)
 	for f in floats: for k in 60: f.at = _clear(f)
+	for k in 24:                                       # and nothing begins inside anything else
+		for f: Dictionary in floats: if f.rest > -5.0: for g: Dictionary in floats:
+			if is_same(f, g) or g.rest <= -5.0 or (f.at as Vector2).distance_to(g.at) > f.far + g.far: continue
+			for o in _points(f): var s := _side(g, (f.at as Vector2) + o); if s.z < EDGE: var n := Vector2(s.x, s.y) * (EDGE - s.z) * .3; f.at += n; g.at -= n
+		for f in floats: f.at = _clear(f)
 	house._take(all, "stake", m, self, "f_stake"); house.parts.page = all.find_child("page", true, false).mesh; all.free(); set_level(-.05)
 
 ## The same water with more corners in it, where it comes up out of the drain.
@@ -114,17 +119,29 @@ func float_it(n: Node3D, q: Vector2, wide: float, yaw: float, stay := true) -> D
 func drop_in(id: String, q: Vector2, from := Vector3.INF, yaw := 0.0) -> void:
 	for f in floats: if f.node == house.parts["f_" + id]: f.at = q; f.yaw = yaw; f.node.visible = true; f.up = true; if from != Vector3.INF: f.drop = 0.0; f.from = from
 
-## What it is like to bump into: a rounded bar, so many metres long and so many across, whichever way it lies.
+## What it is like to bump into: a box, whichever way it lies. It feels round its own edge with a row of points.
+const EDGE := .02
 func _shape(f: Dictionary, half: Vector2, mid: Vector2) -> void:
-	var r := clampf(minf(half.x, half.y) * .92, .045, .30); var l := maxf(maxf(half.x, half.y) - r, 0.0); f.r = r; f.l = l; f.along = Vector2(1, 0) if half.x >= half.y else Vector2(0, 1); f.mid = mid; f.n = 1 if l < .05 else mini(ceili(2.0 * l / (r * 1.7)) + 1, 6); f.heavy = maxf(l * l + r * r, .012) * .45
+	f.half = half; f.mid = mid; f.far = half.length(); f.heavy = maxf(half.length_squared() / 3.0, .010); var e := (half - Vector2.ONE * EDGE).max(Vector2.ONE * .005); var row := PackedVector2Array()
+	var nx := clampi(ceili(e.x * 2.0 / .26), 1, 5); var ny := clampi(ceili(e.y * 2.0 / .26), 1, 5)
+	for i in nx + 1: var x := lerpf(-e.x, e.x, i / float(nx)); row.append(mid + Vector2(x, -e.y)); row.append(mid + Vector2(x, e.y))
+	for i in range(1, ny): var y := lerpf(-e.y, e.y, i / float(ny)); row.append(mid + Vector2(-e.x, y)); row.append(mid + Vector2(e.x, y))
+	f.row = row
+## From a point to the side of such a box: which way out, and how far. Below 0: that far inside it.
+func _side(f: Dictionary, c: Vector2) -> Vector3:
+	var l := _turned(c - (f.at as Vector2), -float(f.yaw)) - (f.mid as Vector2); var q := l.abs() - (f.half as Vector2); var s := Vector2(1.0 if l.x >= 0.0 else -1.0, 1.0 if l.y >= 0.0 else -1.0); var n: Vector2; var d: float
+	if q.x > 0.0 and q.y > 0.0: d = q.length(); n = q / maxf(d, .0001) * s
+	elif q.x > q.y: d = q.x; n = Vector2(s.x, 0)
+	else: d = q.y; n = Vector2(0, s.y)
+	n = _turned(n, f.yaw); return Vector3(n.x, n.y, d)
 static func _turned(v: Vector2, yaw: float) -> Vector2: return Vector2(v.x * cos(yaw) + v.y * sin(yaw), -v.x * sin(yaw) + v.y * cos(yaw))
 func _points(f: Dictionary) -> PackedVector2Array:
-	var out := PackedVector2Array(); var n: int = f.n; var a := _turned(f.along, f.yaw); var c := _turned(f.mid, f.yaw); for i in n: out.append(c + a * (0.0 if n == 1 else lerpf(-f.l, f.l, i / float(n - 1))))
+	var out := PackedVector2Array(); for o: Vector2 in f.row: out.append(_turned(o, f.yaw))
 	return out
 func _gap(q: Vector2) -> float: var x := clampi(int((q.x + 2.40) * 20.0), 0, 84); var y := clampi(int((q.y + 3.70) * 20.0), 0, 103); var d := _solid.get_pixel(x, y).r; return d - (Vector2(maxf(maxf(-2.40 - q.x, q.x - 1.85), 0.0), maxf(maxf(-3.70 - q.y, q.y - 1.50), 0.0)).length())
 func _away(q: Vector2) -> Vector2: var d := Vector2(_gap(q + Vector2(.05, 0)) - _gap(q - Vector2(.05, 0)), _gap(q + Vector2(0, .05)) - _gap(q - Vector2(0, .05))); return d.normalized() if d.length() > .001 else Vector2(0, 1)
 func _clear(f: Dictionary) -> Vector2:
-	var q: Vector2 = f.at; for o in _points(f): var g := _gap(q + o); if g < f.r: q += _away(q + o) * minf(f.r - g, .05)
+	var q: Vector2 = f.at; for o in _points(f): var g := _gap(q + o); if g < EDGE: q += _away(q + o) * minf(EDGE - g, .05)
 	return q
 
 func update(dt: float, hands: Array[Hand], held: Array, eye: Vector3) -> void:
@@ -146,45 +163,61 @@ func update(dt: float, hands: Array[Hand], held: Array, eye: Vector3) -> void:
 
 ## Everything that floats has a shape, and nothing goes through anything: not through the stairs, not through each other, and not through you.
 func _drift(dt: float, held: Array, foot: Vector2, hands: Array[Hand]) -> void:
-	_knock -= dt; _bump -= dt; var pts := []; var live := []
+	_knock -= dt; _bump -= dt; var pts := []; var live := []; var lying := []
 	for i in floats.size():
 		var f: Dictionary = floats[i]; pts.append(null); if f.node in held or not f.node.visible: continue
 		if f.fly >= 0.0: _fly(f, dt); continue
 		if f.has("drop"): _drop(f, dt); continue
 		var q: Vector2 = f.at; var w := height(q); var rest: float = f.rest; var afloat: bool = w > rest or f.up; if f.has("home") and f.home != null: afloat = f.get("on", false)
 		if not afloat:
-			if not f.has("home"): f.node.global_transform = Transform3D(Basis(Vector3.UP, f.yaw), Vector3(q.x, rest, q.y))
+			if not f.has("home"): f.node.global_transform = Transform3D(Basis(Vector3.UP, f.yaw), Vector3(q.x, rest, q.y)); lying.append(i); pts[i] = _points(f)
 			continue
 		if not f.up: f.up = true; ring(q, .8)
 		pts[i] = _points(f); live.append(i)
+	# who touches whom. Every pair and every wall is looked at in every second frame: that is enough, and it has to be cheap
+	_tick += 1; var where := PackedVector2Array(); var far := PackedFloat32Array(); where.resize(floats.size()); far.resize(floats.size()); var all := []; all.resize(floats.size())
+	for i: int in live: where[i] = floats[i].at; far[i] = floats[i].far + EDGE; all[i] = []
+	for i: int in lying: where[i] = floats[i].at; far[i] = floats[i].far + EDGE; all[i] = []
+	for i: int in live: for j: int in lying: if ((i + j + _tick) & 1) == 0 and where[i].distance_to(where[j]) < far[i] + far[j]: _meet(i, j, where, far, pts, all); _meet(j, i, where, far, pts, all)
+	for a in live.size():
+		var i: int = live[a]; var q := where[i]; var fi := far[i]
+		for b in range(a + 1, live.size()):
+			var j: int = live[b]; if (i + j + _tick) & 1: continue
+			var reach := fi + far[j]; if q.distance_squared_to(where[j]) > reach * reach: continue
+			_meet(i, j, where, far, pts, all); _meet(j, i, where, far, pts, all)
 	for i: int in live:
-		var f: Dictionary = floats[i]; var q: Vector2 = f.at; var v: Vector2 = f.v; var spin: float = f.spin; var r: float = f.r; var heavy: float = f.heavy
+		var f: Dictionary = floats[i]; var q: Vector2 = f.at; var v: Vector2 = f.v; var spin: float = f.spin; var heavy: float = f.heavy
 		var flow := Vector2(sin(q.y * 2.1 + now * .23 + i), cos(q.x * 1.9 - now * .19 + i * 2.0)) * (.025 + .16 * chop); var push := q - foot; flow += push.normalized() * stairs * .55 * exp(-push.length() * .9); push = q - Vector2(1.90 - 1.1, PANE.z); flow += push.normalized() * jet * .6 * exp(-push.length() * 1.0); flow += (Vector2(-q.y - .9, q.x) * .5 - (q - Vector2(0, -.9)) * .15) * suck
-		if crowd > 0.0 and not f.has("home") and _you.x < 50.0: var to := _you - q; flow += to.normalized() * clampf(to.length() - BODY - r * .5, 0.0, .6) * (.42 + .16 * sin(now * .7 + i * 1.7)) * crowd
+		if crowd > 0.0 and not f.has("home") and _you.x < 50.0: var to := _you - q; flow += to.normalized() * clampf(to.length() - BODY - minf(f.half.x, f.half.y), 0.0, .6) * (.42 + .16 * sin(now * .7 + i * 1.7)) * crowd
 		if f.get("home") != null: flow += ((f.home as Vector2) - q) * .8
 		v += (flow - v) * dt * 1.1; spin += (v.x * .5 + sin(now * .3 + i) * .12 - spin) * dt * .8; var hit := 0.0; var by := -1
-		for o: Vector2 in pts[i]:
-			var c := q + o; var g := _gap(c); var hits := []
-			if g < r: hits.append([_away(c), r - g, Vector2.ZERO, 1.0, -1])
-			var d := c - _you; var need := BODY + r; if d.length() < need: hits.append([d.normalized(), need - d.length(), _you_v, 1.0, 2])
-			for k in 2:
-				var palm: Vector3 = _palm[k]; if palm.y > level + .16 or palm.y < level - .30 or hands[k].pinned != null: continue
-				d = c - Vector2(palm.x, palm.z); need = .055 + r; if d.length() < need: hits.append([d.normalized(), need - d.length(), _palm_v[k], .9, k])
-			for j: int in live:
-				if j == i: continue
-				var z: Dictionary = floats[j]; var reach: float = r + z.r + z.l; d = c - (z.at as Vector2); if absf(d.x) > reach + .3 or absf(d.y) > reach + .3: continue
-				for u: Vector2 in pts[j]: d = c - (z.at as Vector2) - u; need = r + z.r; if d.length() < need and d.length() > .0001: hits.append([d.normalized(), need - d.length(), z.v, .45, -1])
+		var hits: Array = all[i]
+		if (i + _tick) & 1: for o: Vector2 in pts[i]: var c := q + o; var g := _gap(c); if g < EDGE: hits.append([_away(c), EDGE - g, Vector2.ZERO, 1.0, -1, o])
+		for k in 2:
+			var palm: Vector3 = _palm[k]; if palm.y > level + .16 or palm.y < level - .30 or hands[k].pinned != null: continue
+			var c := Vector2(palm.x, palm.z); var s := _side(f, c); if s.z < .055: hits.append([-Vector2(s.x, s.y), .055 - s.z, _palm_v[k], .9, k, c - q])
+		if _you.x < 50.0: var s := _side(f, _you); if s.z < BODY: hits.append([-Vector2(s.x, s.y), BODY - s.z, _you_v, 1.0, 2, _you - Vector2(s.x, s.y) * s.z - q])
+		if not hits.is_empty():
+			var share := 1.0 / sqrt(float(hits.size()))
 			for z: Array in hits:
-				var n: Vector2 = z[0]; var arm := o.y * n.x - o.x * n.y; var close := (v + Vector2(o.y, -o.x) * spin - (z[2] as Vector2)).dot(n); var much := minf(z[1], .06)
-				q += n * much * minf(dt * 14.0, 1.0) * z[3]; f.yaw += arm * much / (heavy + arm * arm) * minf(dt * 10.0, 1.0) * z[3]
-				if close < 0.0: var jolt: float = -1.25 * close / (1.0 + arm * arm / heavy) * z[3]; v += n * jolt; spin += arm / heavy * jolt; f.tilt = (f.tilt as Vector2) + n * clampf(-close, 0.0, .8) * .10; if -close > hit: hit = -close; by = z[4]
+				var o: Vector2 = z[5]; var n: Vector2 = z[0]; var arm := o.y * n.x - o.x * n.y; var close := (v + Vector2(o.y, -o.x) * spin - (z[2] as Vector2)).dot(n); var much := minf(z[1], .12)
+				q += n * much * minf(dt * (34.0 if z[4] >= 0 else 44.0), 1.0) * float(z[3]) * share; f.yaw += arm * much / (heavy + arm * arm) * minf(dt * 26.0, 1.0) * float(z[3]) * share
+				if close < 0.0: var jolt: float = -1.2 * close / (1.0 + arm * arm / heavy) * z[3]; v += n * jolt; spin += arm / heavy * jolt; f.tilt = (f.tilt as Vector2) + n * clampf(-close, 0.0, .8) * .10; if -close > hit: hit = -close; by = z[4]
 		v = v.limit_length(1.6); spin = clampf(spin, -2.5, 2.5); q += v * dt; f.at = q; f.v = v; f.spin = spin; f.yaw += spin * dt
 		if by >= 0 and hit > .05 and _bump <= 0.0:
 			_bump = .28; ring(q.lerp(_you, .5) if by == 2 else q, .5 + hit); Snd.play("st_knock%d" % (randi() % 3), Vector3(q.x, level, q.y), -13.0 + 12.0 * minf(hit * 1.6, 1.0), "World", .7, randf_range(.80, 1.1))
 			for k in 2: if by == 2 or by == k: hands[k].buzz(clampf(.18 + hit * .8, 0.0, .8) * (.6 if by == 2 else 1.0), .07)
-		elif hit > .07 and _knock <= 0.0: _knock = randf_range(.9, 2.6); Snd.play("st_knock%d" % (randi() % 3), Vector3(q.x, level, q.y), -16.0 + 12.0 * minf(hit * 2.0, 1.0), "World", 1.0, randf_range(.85, 1.15))
-		var e := maxf(.10, f.l * .7); var tilt := Vector2(height(q + Vector2(e, 0)) - height(q - Vector2(e, 0)), height(q + Vector2(0, e)) - height(q - Vector2(0, e))) / (2.0 * e); f.tilt = (f.tilt as Vector2).lerp(tilt * .8 + Vector2(sin(now * 1.3 + i), cos(now * 1.1 + i)) * .03, 1.0 - exp(-dt * 3.0)); _lay(f, height(q) + .006 * sin(now * 1.7 + i))
+		elif hit > .07 and _knock <= 0.0 and _you.x < 50.0: _knock = randf_range(.9, 2.6); Snd.play("st_knock%d" % (randi() % 3), Vector3(q.x, level, q.y), -16.0 + 12.0 * minf(hit * 2.0, 1.0), "World", 1.0, randf_range(.85, 1.15))
+		var e := maxf(.10, maxf(f.half.x, f.half.y) * .6); var tilt := Vector2(height(q + Vector2(e, 0)) - height(q - Vector2(e, 0)), height(q + Vector2(0, e)) - height(q - Vector2(0, e))) / (2.0 * e); f.tilt = (f.tilt as Vector2).lerp(tilt * .8 + Vector2(sin(now * 1.3 + i), cos(now * 1.1 + i)) * .03, 1.0 - exp(-dt * 3.0)); _lay(f, height(q) + .006 * sin(now * 1.7 + i))
 var _bump := 0.0
+var _tick := 0
+## The edge of one in the sides of another. Each of them hears of it: [which way it is pushed, how far it is in, how fast the other goes, how much of it this one takes, who, where from its own middle]
+func _meet(i: int, j: int, where: PackedVector2Array, far: PackedFloat32Array, pts: Array, all: Array) -> void:
+	var at := where[i]; var to := where[j]; var near := far[j] * far[j]; var f: Dictionary = floats[j]
+	for o: Vector2 in pts[i]:
+		var c := at + o; if c.distance_squared_to(to) > near: continue
+		var s := _side(f, c); if s.z >= EDGE: continue
+		var n := Vector2(s.x, s.y); all[i].append([n, EDGE - s.z, f.v, .5, -1, o]); all[j].append([-n, EDGE - s.z, floats[i].v, .5, -1, c - to])
 func _lay(f: Dictionary, y: float) -> void:
 	var b := Basis(Vector3(0, 0, 1), f.tilt.x) * Basis(Vector3(1, 0, 0), -f.tilt.y) * Basis(Vector3.UP, f.yaw); if f.node.has_meta("size"): b = b.scaled(Vector3.ONE * float(f.node.get_meta("size")))
 	f.node.global_transform = Transform3D(b, Vector3(f.at.x, y, f.at.y))
