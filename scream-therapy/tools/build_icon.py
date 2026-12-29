@@ -3,75 +3,13 @@
 A real little scene, drawn with Cycles. Needs Blender as a module, and so an environment of its own:
   uv venv v && uv pip install --python v/bin/python bpy pillow scipy && v/bin/python tools/build_icon.py [size] [samples] [where to]
 It writes icon.png at 512, unless there are fewer than 100 samples: then it is only a look. One picture unit is half the icon: x to the right, z up, and the room is at y < 0."""
-import math, os, sys, tempfile
-import bpy, bmesh
-import numpy as np
-from mathutils import Matrix, Vector
-from PIL import Image, ImageDraw, ImageFilter
-from scipy import ndimage
-HERE = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(HERE, '..', 'art'); TMP = tempfile.mkdtemp()
+import sys
+from cycles_kit import *
 SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 1024; SPP = int(sys.argv[2]) if len(sys.argv) > 2 else 224; OUT = sys.argv[3] if len(sys.argv) > 3 else ''
 rnd = np.random.default_rng(11)
-bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 P = lambda x, y, z=0.: Vector(((x - 512) / 512, z, (512 - y) / 512))              # a place in the 1024 picture, z towards the sky
 
-# ---------------------------------------------------------------- materials
-def new(name):
-    m = bpy.data.materials.new(name); m.use_nodes = True; n = m.node_tree.nodes; return m, n, m.node_tree.links, n['Principled BSDF']
-def tex(n, path, colour=True, ext='REPEAT'):
-    t = n.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.abspath(path), check_existing=True); t.extension = ext
-    if not colour: t.image.colorspace_settings.name = 'Non-Color'
-    return t
-def plain(name, c, rough=.5, metal=0., **more):
-    m, n, l, b = new(name); b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
-    for k, v in more.items(): b.inputs[k.replace('_', ' ')].default_value = v
-    return m
-def ramp(n, l, src, lo, hi, a=(0, 0, 0, 1), b=(1, 1, 1, 1)):
-    r = n.new('ShaderNodeValToRGB'); e = r.color_ramp.elements; e[0].position, e[1].position = lo, hi; e[0].color, e[1].color = a, b; l.new(src, r.inputs[0]); return r.outputs[0]
-def noise(n, l, scale, detail=8., rough=.6, vec=None):
-    t = n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = scale; t.inputs['Detail'].default_value = detail; t.inputs['Roughness'].default_value = rough
-    if vec: l.new(vec, t.inputs['Vector'])
-    return t.outputs['Fac']
-def mix(n, l, f, a, b, how='MIX'):
-    m = n.new('ShaderNodeMix'); m.data_type = 'RGBA'; m.blend_type = how
-    for k, v in ((0, f), (6, a), (7, b)):
-        if hasattr(v, 'links') or isinstance(v, bpy.types.NodeSocket): l.new(v, m.inputs[k])
-        else: m.inputs[k].default_value = v
-    return m.outputs[2]
-def baked(name, lift=1., normal=1., only_a=False, rough=.5):
-    """name_a, name_n, name_r out of art/: colour, relief, and how rough (green) and how metal (blue) it is."""
-    m, n, l, b = new(name); a = tex(n, f'{ART}/{name}_a.png')
-    if lift != 1.: g = n.new('ShaderNodeGamma'); g.inputs[1].default_value = lift; l.new(a.outputs[0], g.inputs[0]); l.new(g.outputs[0], b.inputs['Base Color'])
-    else: l.new(a.outputs[0], b.inputs['Base Color'])
-    if only_a: b.inputs['Roughness'].default_value = rough; return m
-    t = tex(n, f'{ART}/{name}_n.png', False); k = n.new('ShaderNodeNormalMap'); k.inputs[0].default_value = normal; l.new(t.outputs[0], k.inputs[1]); l.new(k.outputs[0], b.inputs['Normal'])
-    r = tex(n, f'{ART}/{name}_r.png', False); s = n.new('ShaderNodeSeparateColor'); l.new(r.outputs[0], s.inputs[0]); l.new(s.outputs[1], b.inputs['Roughness']); l.new(s.outputs[2], b.inputs['Metallic']); return m
-def thing(name, verts, faces, mat, smooth=True, uv=None, bevel=0., seg=3):
-    me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in verts], [], [tuple(f) for f in faces]); me.validate(); g = bmesh.new(); g.from_mesh(me); bmesh.ops.recalc_face_normals(g, faces=g.faces); g.to_mesh(me); g.free(); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(mat)
-    for q in me.polygons: q.use_smooth = smooth
-    if uv is not None:
-        u = me.uv_layers.new(name='UVMap').data
-        for q in me.polygons:
-            for i in q.loop_indices: u[i].uv = uv(me.vertices[me.loops[i].vertex_index].co, q.normal)
-    if bevel: b = o.modifiers.new('b', 'BEVEL'); b.width = bevel; b.segments = seg; b.limit_method = 'ANGLE'
-    return o
-def lathe(name, prof, mat, n=64):
-    """prof: (radius, along). It turns about its own z."""
-    v, f = [], []
-    for r, h in prof: v += [(r * math.cos(a), r * math.sin(a), h) for a in np.arange(n) / n * 2 * math.pi]
-    for i in range(len(prof) - 1): f += [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for k in range(n)]
-    return thing(name, v, f, mat)
-def rod(a, b, r, mat, n=12, r1=None):
-    a, b = Vector(a), Vector(b); L = (b - a).length; o = lathe('bar', [(0, 0), (r, 0), (r if r1 is None else r1, L), (0, L)], mat, n); o.matrix_world = Matrix.Translation(a) @ (b - a).to_track_quat('Z', 'Y').to_matrix().to_4x4(); return o
-def model(name, mat):
-    bpy.ops.import_scene.gltf(filepath=os.path.abspath(f'{ART}/{name}.glb')); o = [q for q in bpy.context.selected_objects if q.type == 'MESH'][0]; o.data.materials.clear(); o.data.materials.append(mat); o.data.transform(o.matrix_world); o.matrix_world = Matrix(); o.parent = None
-    return o                                                                      # the importer turns y up into z up: (x, y, z) has become (x, -z, y)
-
 # ---------------------------------------------------------------- what is outside
-def fbm(n, k, o=7, seed=0):
-    r = np.random.default_rng(seed); s = np.zeros((n, n))
-    for i in range(o): m = min(k * 2 ** i, n); s += np.asarray(Image.fromarray(r.random((m + 2, m + 2)).astype(np.float32)).resize((n, n), Image.BICUBIC, box=(.5, .5, m + .5, m + .5)), float) * .5 ** i
-    return (s - s.min()) / (s.max() - s.min())
 n = 2048; y, x = np.mgrid[0:n, 0:n] / n; a, b = fbm(n, 3, 8, 3), fbm(n, 5, 8, 9); wx = np.clip(np.stack([(y + .10 * a) * n, (x + .16 * b) * n]), 0, n - 1); c = ndimage.map_coordinates(fbm(n, 4, 8, 21), wx, order=1, mode='mirror')
 d = np.hypot((x - .217) * 1.0, (y - .204)); moon = np.clip((.036 - d) / .0012, 0, 1); crater = np.clip(1.06 - .62 * np.clip((fbm(n, 34, 5, 5) - .46) * 3.2, 0, 1), 0, 1) * (1 - .35 * np.clip(d / .036, 0, 1) ** 4); veil = np.clip((c - .36) * 2.6, 0, 1); glow = np.exp(-(d / .10) ** 1.1) * .50 + np.exp(-(d / .30) ** 1.6) * .20
 low = np.exp(-(((x - .5) / .55) ** 2 + ((y - .80) / .17) ** 2)); lamp = np.exp(-(np.hypot(x - .702, y - .205) / .11) ** 1.3)
@@ -220,8 +158,6 @@ for x, y in ((150, 356), (884, 318), (128, 690), (868, 668)):                   
     o = lathe('nail', [(0, -.012), (.010, -.0115), (.0165, -.006), (.0165, -.002), (.006, 0), (.006, .05)], steel if x > 500 else rust, 32); o.matrix_world = Matrix.Translation(P(x, y, -.098)) @ Matrix.Rotation(-math.pi / 2 + rnd.uniform(-.12, .12), 4, 'X') @ Matrix.Rotation(rnd.uniform(-.12, .12), 4, 'Y')
 
 # ---------------------------------------------------------------- light, camera, picture
-def area(name, at_, to, size, watt, c):
-    L = bpy.data.lights.new(name, 'AREA'); L.energy = watt; L.color = c; L.size = size; o = bpy.data.objects.new(name, L); o.location = at_; o.rotation_euler = (Vector(to) - Vector(at_)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o); return o
 lamp_ = area('lamp', (-1.7, -2.3, 2.1), (0, 0, .05), .55, 104, (1., .84, .64)); area('fill', (2.4, -2.6, -.6), (0, 0, 0), 2.2, 13, (.55, .72, 1.))
 lamp_.visible_transmission = False; o = area('moon', (-.55, 1.35, 1.25), (-.35, .2, .4), .5, 15, (.72, .88, 1.)); o.visible_camera = False
 o = area('under', (.1, .95, -1.15), (.05, .1, -.62), 1.1, 11, (.62, .85, 1.)); o.visible_camera = False
