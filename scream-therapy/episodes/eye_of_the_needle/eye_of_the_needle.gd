@@ -24,7 +24,7 @@ const VEINS := [Vector3(.004, .0132, -.060), Vector3(-.013, .0141, -.052), Vecto
 const PEN := [Vector3(-.33, .30, -.88), Vector3(-.28, -.93, -.22), Vector3(-.56, .50, -.66), Vector3(-.70, -.71, .05)]      # how he holds it: by its tail, hand flat, coming a little from the outside, so that his wrist stays straight; and when it stands up steeply. For a right hand
 const HOOK := Vector3(-.62, 0, -.80)             # the stand for the bag, when it is your left hand
 const SHELF := .965                              # two rods on the stand, for the dish
-const GIVE := Vector3(-.50, .990, -.39)          # where she gives him things and he gives them back: above the arm of the chair, on the outside
+const GIVE := Vector3(-.49, .990, -.355)          # where she gives him things and he gives them back: above the arm of the chair, on the outside
 const HANGER := Vector3(1.866, 1.070, -1.22)     # the button at the end of its cable, on the wall by the window
 const PLUG := Vector3(1.880, .560, -1.27)        # and where the cable goes into the wall
 const SPARKS := [Vector2(-14, 6), Vector2(19, -5), Vector2(-27, -9), Vector2(4, 15), Vector2(28, 9), Vector2(-7, -14), Vector2(-33, 8), Vector2(13, 4), Vector2(31, -12), Vector2(-19, 16), Vector2(2, -4)]
@@ -203,7 +203,7 @@ func _lights() -> void:
 	walk(nurse, Vector3(.42, 0, -.92), -.16, 2.7); await wait(1.85); say("y7", nurse); hold(button, nurse, false, Vector3(0, -.01, 0), Vector3(.25, -.10, 1), Vector3(1, 0, 0), func(): return Transform3D(Basis(Vector3.BACK, .25), p.eye() * Vector3(1, 0, 1) + Vector3(.26, 1.075, -.42)), .9); await wait(.5); _offer = 1; var t := 0.0
 	while _offer == 1 and t < 11.0: await get_tree().process_frame; t += get_process_delta_time()
 	# Whoever does not take it has it put into their hand, or beside it.
-	if _offer == 1: var h := _nearest(); _have = h; _offer = 3; walk(nurse, Vector3(.49, 0, -.72), -.35, .9); tween(1.0, func(v): nurse.lean = v, nurse.lean, .40); take(button, nurse, false, Vector3(0, .01, 0), func(): return _in_palm(h), 1.3); await wait(1.4); _give(h)
+	if _offer == 1: var h := _nearest(); _have = h; _offer = 3; walk(nurse, Vector3(.10 if h.left else .49, 0, -.80 if h.left else -.72), -.35, 1.2 if h.left else .9); tween(1.0, func(v): nurse.lean = v, nurse.lean, .40); take(button, nurse, false, Vector3(0, .01, 0), func(): return _in_palm(h), 1.3); await wait(1.4); _give(h)
 	drop(button); _free(nurse, false); tween(1.0, func(v): nurse.lean = v, nurse.lean, 0.0); await wait(maxf(3.6 - t, .6))
 	nurse.look = Vector3(1.25, 1.3, -3.2); walk(nurse, Vector3(1.05, 0, -2.45), -.4, 2.6); Snd.play("switch", Vector3(1.2, 1.2, -3.2), 0.0)
 	tween(2.2, _stage, 0.0, 1.0); await wait(2.4)
@@ -300,7 +300,7 @@ func _snapped() -> void:
 		if i == 2: say("y46", doctor)
 	await wait(1.7)
 	# Tweezers: they lie in the dish she holds for him.
-	hold(tweezers, doctor, stick, Vector3(0, .006, .074), PEN[2], PEN[3], _tweeze, 1.7); _pull = -.030; _open = .11; await wait(1.75)
+	_keep_still(1.1); hold(tweezers, doctor, stick, Vector3(0, .006, .074), PEN[2], PEN[3], _tweeze, 1.7); _pull = -.030; _open = .11; await wait(1.75)
 	for i in 2:
 		tween(.9, func(v): _pull = v, _pull, -.004 if i == 0 else .004); await wait(1.0); _hurt(.8); await wait(.4); tween(.25, func(v): _open = v, _open, .006); await wait(.3); Snd.play("e_pick%d" % i, strap, 0.0); _hurt(1.0)
 		if i == 0: tween(.18, func(v): _pull = v, _pull, -.022, Tween.TRANS_QUAD); tween(.15, func(v): _open = v, _open, .10); Snd.play("e_pick1", strap, 2.0, "World", 1.0, 1.3); await wait(1.1)
@@ -310,7 +310,7 @@ func _snapped() -> void:
 	# Into the dish with it, and the tweezers after it.
 	var over := func(): return dish.global_transform * Transform3D(_tail(_dish_end() * .72 + Vector3(0, .70, 0), Vector3.UP), Vector3(0, .050, 0))
 	hold(tweezers, doctor, stick, Vector3(0, .006, .074), PEN[0], PEN[1], over, .9); await wait(.95)
-	_open = .10; _caught = false; var fell := dish.global_transform.affine_inverse() * stub.global_transform; tween(.09, func(v): _in_dish = fell.interpolate_with(Transform3D(Basis(Vector3.UP, .7), Vector3(.012, .0075, .004)), v), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); Snd.play("e_steel4", dish, 2.0); await wait(.5); hold(tweezers, doctor, stick, Vector3(0, .006, .074), PEN[0], PEN[1], _tweezers_home, .5); await wait(.55); drop(tweezers); _free(doctor, stick, .9); _free(doctor, feel, 1.0); _dish_over(false)
+	_open = .10; _caught = false; var fell := dish.global_transform.affine_inverse() * stub.global_transform; tween(.09, func(v): _in_dish = fell.interpolate_with(Transform3D(Basis(Vector3.UP, .7), Vector3(.012, .0075, .004)), v), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); Snd.play("e_steel4", dish, 2.0); await wait(.5); hold(tweezers, doctor, stick, Vector3(0, .006, .074), PEN[0], PEN[1], _tweezers_home, .5); await wait(.55); drop(tweezers); _free(doctor, stick, .9); _fine(doctor, feel, 0.0, .5); _free(doctor, feel, 1.0); _dish_over(false)
 
 ## And that is not a vein either.
 func _burst() -> void:
@@ -574,9 +574,10 @@ var _down := 0.0
 func _kneel(to: float, sec: float, at: Vector3) -> void: var a := _down; tween(sec, func(v): _down = lerpf(a, to, v); doctor.lean = lerpf(.38, .86, _down); doctor.position = at + Vector3(0, -.46, -.21) * _down)
 ## Where the hands of somebody who sits are when they have nothing to do: at the ends of the thighs, and never on your lap.
 func _at_side(who: Person, left: bool) -> Transform3D:
-	var g := who.global_transform; var s := 1.0 if left else -1.0; var at := g * Vector3(.280 * s, 1.055, .215); var beside := smoothstep(.06, .34, absf(g.origin.x)); var over := smoothstep(-.76, -.62, at.z) * float(absf(g.origin.x) < .6)
-	at.x = lerpf(at.x, .29 * lerpf(s, signf(g.origin.x), beside), over); at.z = lerpf(at.z, maxf(minf(at.z, -.50), g.origin.z + .13), over); at.y += .11 * sin(PI * beside) * over * float(s != signf(g.origin.x))      # when he moves over to one side, that hand comes along over your knees
-	var f := who.easy(left, at, Vector3.DOWN, Vector3.ZERO).basis.x; f.y = maxf(f.y, -.40 * Vector2(f.x, f.z).length()); return Person.grip(at, f, g.basis * Vector3(-.15 * s, -1, 0))
+	var g := who.global_transform; var s := 1.0 if left else -1.0; var beside := smoothstep(.06, .34, absf(g.origin.x)); var out := beside * float(s == signf(g.origin.x)); var at := g * Vector3(.280 * s, 1.055, .215).lerp(Vector3(.272 * s, .965, .075), out); var over := smoothstep(-.76, -.62, at.z) * float(absf(g.origin.x) < .6)
+	at.x = lerpf(at.x, lerpf(maxf(at.x * s, .29) * s, .29 * signf(g.origin.x), beside * float(s != signf(g.origin.x))), over); at.z = lerpf(at.z, maxf(minf(at.z, -.50), g.origin.z + .13), over); at.y += .11 * sin(PI * beside) * over * float(s != signf(g.origin.x))      # when he moves over to one side, that hand comes along over your knees
+	var f := who.easy(left, at, Vector3.DOWN, Vector3.ZERO).basis.x; f.y = maxf(f.y, -.40 * Vector2(f.x, f.z).length())                                   # and the other one, with nothing under it, hangs
+	return Person.grip(at, f.normalized().lerp(g.basis * Vector3(-.04 * s, -.92, .36), out), g.basis * Vector3(-.15 * s, -1, 0).lerp(Vector3(-s, -.10, -.20), out))
 func _hands_on(who: Person, at: Vector3, only_left := false) -> void:
 	who.fresh(); move_hand(who, true, _ease(who, true, at + Vector3(.06, -.02, .03)), .1); if not only_left: move_hand(who, false, _ease(who, false, at + Vector3(-.09, -.03, .04)), .1)
 func _hands_away(who: Person, sec: float) -> void: for left in [true, false]: _free(who, left, sec)
@@ -611,6 +612,7 @@ func _grip(left: bool, at: Vector3, fingers: Vector3, palm: Vector3) -> Transfor
 	var g := Person.grip(Vector3.ZERO, fingers, palm); g.origin = at - g.basis * (HOLD * Vector3(1, 1, 1 if left else -1)); return g
 ## Somebody picks a thing up, and it goes where at() says. The hand goes to the thing first, and then the thing goes with the hand. Says how long that takes: nobody is quicker than they can be.
 func hold(n: Node3D, who: Person, left: bool, at: Vector3, fingers: Vector3, palm: Vector3, to: Callable, sec: float) -> float:
+	if left and n == tweezers: fingers.x *= -1.0; palm.x *= -1.0
 	var g := _pen(left) if n == wings else _grip(left, at, fingers, palm); var known := n in [wings, tweezers, syringe, file, drops, dish]                # these have been tried out until wrist, elbow and shoulder were at ease
 	return _fetch_it(n, who, left, g if n == tweezers or n == wings else n.global_transform.orthonormalized().affine_inverse() * _from_there(who, left, n.global_transform.orthonormalized() * at, Vector3.DOWN), g if known else _easier(who, left, (to.call() as Transform3D).orthonormalized(), g, at), to, sec)
 ## How a thing is held is one half how it should look and the other how that wrist can bend.
@@ -882,7 +884,7 @@ func _run_cord() -> void:
 	cord.set_shader_parameter("pts", PackedVector3Array(k)); cord_mesh.visible = button.is_visible_in_tree()
 
 func _carry(dt: float) -> void:
-	if _held.has(wings) and _held[wings].who == doctor: var h: Dictionary = _held[wings]; h.grip = _pen(h.left)
+	if _held.has(wings) and _held[wings].who == doctor and _held[wings].left == (_at_arm > 0.0): var h: Dictionary = _held[wings]; h.grip = _pen(h.left)
 	for who: Person in _does:
 		for k: String in ["L", "R"]:
 			var e = _does[who].get(k); if e == null: continue
