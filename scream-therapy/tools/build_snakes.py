@@ -61,7 +61,7 @@ class Head:
         # the corner of the mouth: skin between the two, thin, and further back the throat
         f, r = s.swing(p); w = clamp(f / A, 0, 1); zf = s.hz - r; W = s.at('wide', np.maximum(zf, 0)); reach = s.web * L * (1 - .55 * np.sin(np.pi * w)); sheet = smax(smax(np.abs(np.abs(x) - W + .6 * t) - .6 * t, r - reach, .02 * L), np.maximum(-f, f - A) * r, .01 * L); soft = getattr(s, 'soft', .02); back = smax(smax(np.abs(x) - W + .3 * t, r - .13 * L, soft * L), np.maximum(-f, f - A) * r, .01 * L)
         neck = s.shell(p, True); neck = smax(neck, 1.0 * L - z, .10 * L); d = smin(smin(a, b, .018 * L), smin(sheet, back, .02 * L), .022 * L); d = smin(d, neck, .06 * L)
-        hole = np.minimum(capsule(p, (0, s.hy - .10 * L * np.sin(A * .5), s.hz - .10 * L), (0, s.hy + .01 * L, s.hz + .32 * L), s.hole * L), 9.); return smax(d, -hole, soft * L)              # soft: how round the way into the throat is
+        hole = np.minimum(capsule(p, (0, s.hy - .10 * L * np.sin(A * .5), s.hz - .10 * L), (0, s.hy + .01 * L, s.hz + .32 * L), s.hole * L), 9.); return smax(d, -hole, .02 * L)              # sharp, or it goes through the skin under the chin
     def features(s, p, d): return d
     def eyes(s, p):
         q = p.copy(); q[..., 0] = np.abs(q[..., 0]); return sphere(q, V(*s.eye) * s.L, s.eyer * s.L)

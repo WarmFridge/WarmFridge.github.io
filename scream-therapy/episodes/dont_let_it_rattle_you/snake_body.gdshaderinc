@@ -25,5 +25,8 @@ void fragment() {
 		float e = smoothstep(0.0, 0.12, k) * smoothstep(1.0, 0.93, k); r = vec3(mix(0.35 + 0.65 * e, 0.85, far), 0.34, 0.5); n = vec3(0.5, 0.5 + (1.0 - far) * (0.30 * smoothstep(0.80, 1.0, k) - 0.22 * smoothstep(0.16, 0.0, k)), 1.0); c *= mix(1.0, 0.72, smoothstep(0.75, 1.0, w)); gap = 0.0;
 	}
 	c = mix(c, vec3(0.62, 0.50, 0.44), clamp(stretched, 0.0, 0.8) * gap); ALBEDO = c * tint * mix(0.30, 1.0, r.r); NORMAL_MAP = n; NORMAL_MAP_DEPTH = 1.0; ROUGHNESS = clamp(r.g - 0.10, 0.18, 1.0); SPECULAR = 0.42; AO = mix(1.0, r.r, 0.6); AO_LIGHT_AFFECT = 0.5;
+#ifdef GULLET
+	EMISSION = ALBEDO * vec3(0.075, 0.068, 0.056) * mix(1.0, 0.45, belly);            // what light there is under the chin of one this size comes back up off the ground
+#endif
 	if (sheen > 0.0) { float f = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0); ALBEDO += sheen * (0.5 + 0.5 * cos(6.283 * (f * 1.6 + vec3(0.0, 0.33, 0.67)))) * f * (0.4 + r.b) * 0.035; }       // like petrol on water
 }
