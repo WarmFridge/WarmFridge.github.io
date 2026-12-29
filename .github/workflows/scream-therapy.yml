@@ -1,7 +1,7 @@
 name: Scream Therapy (Quest APK)
 
-# Builds the Quest game in scream-therapy/ whenever it changes and publishes the APK as a pre-release,
-# so Sunup's "latest release" download link keeps pointing at Sunup.
+# Builds the Quest game in scream-therapy/ whenever it changes and keeps the APK in a draft release:
+# only people who can push to this repository see it. There is no build artifact, because anybody with a GitHub account could fetch that.
 on:
   push:
     paths:
@@ -108,12 +108,7 @@ jobs:
           unzip -l "$apk" | grep -q lib/arm64-v8a/libopenxr_loader.so
           "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q com.oculus.intent.category.VR
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: scream-therapy-apk
-          path: scream-therapy/build/scream-therapy.apk
-
-      - name: Publish release
+      - name: Keep it in a draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -141,4 +136,4 @@ jobs:
             --target "${{ github.sha }}" \
             --title "Scream Therapy 0.4.${{ github.run_number }} (Quest)" \
             --notes-file notes.md \
-            --prerelease --latest=false
+            --draft --prerelease --latest=false

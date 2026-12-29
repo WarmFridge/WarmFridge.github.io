@@ -17,7 +17,7 @@ After the studio's picture you start in a room full of windows, one for each fea
 
 ## Install
 
-1. Download `scream-therapy.apk` from the newest *Scream Therapy* entry on the [releases page](https://github.com/WarmFridge/WarmFridge.github.io/releases).
+1. Get `scream-therapy.apk`. It is not public yet: testers are sent it.
 2. Turn on developer mode for your headset in the Meta Horizon phone app. This is a one-time step.
 3. Connect the headset to a computer and drop the APK onto [SideQuest](https://sidequestvr.com/).
 4. In the headset: Library, then *Unknown Sources*, then *Scream Therapy*.
