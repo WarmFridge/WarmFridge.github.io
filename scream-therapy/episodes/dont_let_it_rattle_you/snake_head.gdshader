@@ -7,9 +7,11 @@ uniform sampler2D tex_r : filter_linear_mipmap_anisotropic;                     
 uniform sampler2D skins : source_color, filter_linear_mipmap;
 uniform float by_skin = 0.0;                                                    // a grey head that is coloured like the back
 uniform float sheen = 0.0;
+varying vec3 raw;                                                               // where it is in the model, for the way down its throat
 #include "snake.gdshaderinc"
-void vertex() { int me = int(INSTANCE_CUSTOM.x + 0.5); skin_of = state(me, 0).w; stretched = state(me, 9).x; vec3 v = VERTEX, n = NORMAL, t = TANGENT; float g = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0; bend(me, v, n, t, COLOR, 1.0); VERTEX = v; NORMAL = n; TANGENT = t; BINORMAL = cross(n, t) * g; }
+void vertex() { raw = VERTEX; int me = int(INSTANCE_CUSTOM.x + 0.5); skin_of = state(me, 0).w; stretched = state(me, 9).x; vec3 v = VERTEX, n = NORMAL, t = TANGENT; float g = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0; bend(me, v, n, t, COLOR, 1.0); VERTEX = v; NORMAL = n; TANGENT = t; BINORMAL = cross(n, t) * g; }
 void fragment() {
+	if (stretched > 0.05 && raw.z > jaw_at.y + 0.10 * fang_at.z && length(raw.xy - vec2(0.0, jaw_at.x)) < 0.168 * fang_at.z) discard;       // the end of the throat opens
 	vec3 r = texture(tex_r, UV).rgb, c = texture(tex_a, UV).rgb;
 	if (by_skin > 0.5) { vec3 k = textureLod(skins, vec2((skin_of * 48.0 + 12.5) / 432.0, 0.03), 3.0).rgb; float red = c.r - c.b; k = mix(k, vec3(dot(k, vec3(0.33))), 0.15); c = mix(c * 1.35 * k, c, smoothstep(0.10, 0.2, red)); c = mix(c, texture(tex_a, UV).rgb * 0.6, r.b); }
 	else if (skin_of > 0.5 && skin_of < 1.5) c = texture(tex_b, UV).rgb;

@@ -89,6 +89,8 @@ func dark(v: float) -> void: darkness = clampf(v, 0.0, 1.0); _lids.set_shader_pa
 ## Take the sight of one eye away (0 left, 1 right), or give both back.
 var _lost := Vector2.ZERO
 func lose_eye(i: int, sec: float) -> void: _lids.set_shader_parameter("one_view", not xr); create_tween().tween_method(func(v): _lost[i] = v; _lids.set_shader_parameter("lost", _lost), 0.0, 1.0, sec)
+## The sides of your sight begin to go: 0 not at all, 1 a hole as big as a coin.
+func narrow(v: float) -> void: _lids.set_shader_parameter("narrow", clampf(v, 0.0, 1.0))
 func eyes_back() -> void: _lost = Vector2.ZERO; _lids.set_shader_parameter("lost", _lost)
 ## A light that blinds you more the straighter you look at it. 0 turns it off.
 func beam(at: Vector3, v: float, c := Color(1, .96, .87)) -> void: _lids.set_shader_parameter("beam", Vector4(at.x, at.y, at.z, maxf(v, 0.0))); _lids.set_shader_parameter("beam_tint", c)
