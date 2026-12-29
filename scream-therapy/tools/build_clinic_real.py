@@ -15,7 +15,7 @@ def room():
 
 def blood():
     x = zeros(1.5); add(x, cut(405662, .60, .30, .92, a=.004), 0, .9); add(x, cut(405662, 1.22, .24, .95, a=.003), .42, 1.); add(x, cut(405664, .16, .32, .9, a=.003), .86, .8); save('e_tape', x)
-    for i, (a, by) in enumerate(((.0, .80), (.25, .72), (.5, .86))): y = cut(371830, .1, 12., by); pk = events(y)[i * 2]; x = zeros(.6); add(x, y[max(pk - 200, 0):pk + 14000], 0, 1.); save(f'e_drip{i}', lp(x, 5200))
+    for i, (k, at, by) in enumerate(((166325, .29, .92), (166317, .26, 1.0), (351623, .505, .80))): x = zeros(.7); add(x, cut(k, at, .34, by, a=.002, d=.12), 0, 1.); save(f'e_drip{i}', wet(x, .35, .10), -4.)          # single drops, and you hear the bubble each of them leaves
 
 def mishaps():
     x = zeros(.5); add(x, cut(322415, .0, .45, .95, a=.001), 0, 1.); save('e_snap', hp(x, 900))
@@ -56,7 +56,8 @@ def steel():
     x = zeros(.5); add(x, hp(cut(431448, .0, .30, 1.5, tidy=True, a=.002, d=.12), 200), 0, 1.); add(x, cut(406428, .02, .16, 1.9), .015, .18); save('e_cap', x)
 
 def eye():
-    x = zeros(1.3); add(x, cut(34268, .41, .4, .8, a=.001), 0, 1.); add(x, lp(cut(34268, .41, .5, .42, a=.002), 700), .02, 1.6); save('e_drop', lp(x, 2600))
+    x = zeros(1.1); add(x, cut(166316, .165, .22, .94, a=.002, d=.09), 0, 1.); add(x, cut(351623, 1.075, .30, .82, a=.002, d=.12), .012, .30); save('e_drop', wet(x, .30, .08), -1.)          # in your own eye: big, round and near
+    for i, (at, by) in enumerate(((.165, 1.), (3.355, 1.04), (2.075, .97))): x = zeros(.5); add(x, cut(351623, at, .28, by, a=.0015, d=.10), 0, 1.); save(f'e_plip{i}', wet(x, .30, .08), -6.)          # off the point of a needle
     x = zeros(1.2); add(x, lp(cut(382673, 2.85, .16, .8, a=.001), 1700), 0, 1.); add(x, lp(cut(431448, .0, .35, .6, tidy=True, a=.02, d=.2), 1200), .05, .9); add(x, low(62, .10, .4), 0, .8); save('e_prick', x)
     x = zeros(3.4); add(x, lp(cut(137028, .03, .9, .42, a=.2, d=.8), 800), 0, 1.); add(x, lp(cut(137028, .2, .7, .34, a=.3, d=.8), 600), 1.1, .9); save('e_fill', x)
 

@@ -147,23 +147,28 @@ func _keep_head_in() -> void:
 		_bumped = false
 
 ## Leaving never needs a menu: cover your eyes for a moment, or hold B or Y. It gets dark while you do, so you can tell it is working.
-const HOLD := 1.9
+const HOLD := 1.5
 func _check_out(dt: float) -> void:
-	var over := 0
+	var over := 0; var to_eye := cam.global_transform.orthonormalized().affine_inverse()
 	for h in hands:
 		if h.seen:
-			var to := h.palm() - cam.global_position
-			var d := to.length(); var way := to / maxf(d, .001); var ahead := way.dot(-cam.global_basis.z); var facing := h.palm_normal().dot(-way)
-			h.near_eyes = d < .19 and ahead > .25 and facing > .35
-			h.closing = d < .36 and ahead > .45 and facing > .30
+			var q := to_eye * h.palm(); var facing := (to_eye.basis * h.palm_normal()).dot(-q.normalized())
+			h.near_eyes = _covers(q, facing, h.left, .05 if h.near_eyes else 0.0); h.closing = _covers(q, facing, h.left, .15)
 		elif h.closing: h.near_eyes = true            # a hand right in front of the headset covers its cameras too, so it was last seen on its way there
 		if h.near_eyes: over += 1
 	var held := over == 2 or _pads[0].is_button_pressed("by_button") or _pads[1].is_button_pressed("by_button") or Input.is_key_pressed(KEY_ESCAPE)
-	_out = _out + dt if held else maxf(_out - dt * 3.0, 0.0)
-	_lids.set_shader_parameter("cover", 1.0 if _out < -1.0 else smoothstep(.25, HOLD - .1, _out))
+	_out = _out + dt if held else maxf(_out - dt * 2.0, 0.0)
+	if held and _out > .1: for h in hands: h.buzz(.10 + .35 * _out / HOLD, .03)
+	_lids.set_shader_parameter("cover", 1.0 if _out < -1.0 else smoothstep(.10, HOLD - .1, _out))
 	if _out > HOLD:
 		_out = -1000.0
 		wants_out.emit()
+
+## Whether a hand is in front of your eyes: q is the middle of the palm, seen from between them. With a controller in it a hand cannot come as near as a bare one: there is
+## the headset, and then the controller, and nobody turns the palm quite flat. The better it faces you, the further off it may be. Somebody who is only looking at the back of a hand is not leaving.
+static func _covers(q: Vector3, facing: float, left: bool, more := 0.0) -> bool:
+	var side := -q.x if left else q.x
+	return q.z < -.01 + more * .3 and side > -.09 - more and side < .17 + more and q.y > -.15 - more and q.y < .14 + more and q.length() < lerpf(.165, .27, smoothstep(-.10, .40, facing)) + more
 
 func rearm() -> void:
 	_out = 0.0
