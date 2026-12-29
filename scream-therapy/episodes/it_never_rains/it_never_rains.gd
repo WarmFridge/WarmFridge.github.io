@@ -256,9 +256,10 @@ func _closer(to: float, sec: float) -> void: var a := near; tween(sec, func(u: f
 func _jammed(u: float) -> Transform3D:
 	var a := atan2(2.45 / 11.0, .235); var along := Vector3(0, -sin(a), cos(a)); var b := Basis(along, Vector3(1, 0, 0), along.cross(Vector3(1, 0, 0))); var v := lerpf(-2.3, 0.0, u); return Transform3D(b.scaled(Vector3.ONE * .90) * Basis(Vector3(0, 1, 0), .05 * u) * Basis(Vector3(1, 0, 0), .07 * u), Vector3(-.15, 1.84, -2.10) + along * v)
 
-## The television has stayed, on the last of the floor, with its feet over the edge.
+## The television has stayed: on its side of a piece of floor that is still nailed to one joist, with the corner knocked off it and its back open.
 func _telly_up() -> void:
-	var tv: Node3D = house.parts.tv; tv.reparent(self); tv.global_transform = Transform3D(Basis(Vector3.UP, -.36) * Basis(Vector3(1, 0, 0), .16), Vector3(.70, 2.315, -2.24)); tv.visible = true
+	var tv: Node3D = house.parts.tv; var at := Transform3D(Basis(Vector3.UP, -.36) * Basis(Vector3(1, 0, 0), .16), Vector3(.70, 2.315, -2.24)); var w: Node3D = house.parts.wreck; var l: Node3D = house.parts.ledge
+	house.parts.set.visible = false; tv.reparent(self); tv.global_transform = at; tv.visible = true; w.reparent(tv); w.transform = Transform3D.IDENTITY; l.global_transform = at; w.visible = true; l.visible = true
 
 func _eye() -> void:
 	if from == "eye": p.tween_dark(1.0, 0.0, 1.0)
@@ -286,7 +287,7 @@ func _end() -> void:
 	# it takes the walls
 	tween(2.6, func(u: float): pale = lerpf(.10, .42, u); gloom = lerpf(2.0, 1.52, u)); _storm = true; breaks.ready_to_go(); twist.rim.visible = false; for q in twist._pages: q.down = false; breaks.throw(q.n, randf() * .8, .1, Vector3(randf() - .5, 3.0, randf() - .5) * 2.0)
 	for h in p.hands: h.hurt(true)
-	shards.rate = 1.7; shards.hurts += 6; dust.set_shader_parameter("up", 1.0); dust.set_shader_parameter("much", 1.0); flood.suck = 1.0; Snd.play("st_tv_falls", tv, -2.0); show = 0; breaks.throw(tv, 0.0, .15, Vector3(2, 5, -3)); twist.rip(Twister.EDGE, .15); _bolt(1.6); await wait(.5)
+	shards.rate = 1.7; shards.hurts += 6; dust.set_shader_parameter("up", 1.0); dust.set_shader_parameter("much", 1.0); flood.suck = 1.0; Snd.play("st_tv_falls", tv, -2.0); show = 0; breaks.throw(tv, 0.0, .15, Vector3(2, 5, -3)); breaks.throw(house.parts.ledge, .35, .10, Vector3(-1, 4, -4)); twist.rip(Twister.EDGE, .15); _bolt(1.6); await wait(.5)
 	Snd.play("st_wall_go", Vector3(1.8, 1.2, -1), 6.0, "World", 2.5); breaks.go("right", 1.3); for q in ["laundry", "well", "frame"]: breaks.throw(house.parts[q], .35 + .2 * randf(), .25, Vector3(3.5, 2.5, randf() - .5)); 
 	_shake(1.0); tween(5.2, func(u: float): for h in p.hands: h.raw = .85 * u); tween(4.5, func(u: float): flood.level = lerpf(HIGH, -.4, u); house.every("wet", HIGH)); await wait(.9)
 	Snd.play("st_rip2", Vector3(0, 1.5, -3.5), 6.0, "World", 2.0); Snd.play("st_wall_go", Vector3(-.5, 1.2, -3.6), 5.0, "World", 2.5, 1.12); breaks.go("end", 1.2); for q in ["bulge", "props", "box", "lid", "heater"]: breaks.throw(house.parts[q], .2 + .5 * randf(), .2, Vector3(randf() - .5, 2.0, -3.0)); 

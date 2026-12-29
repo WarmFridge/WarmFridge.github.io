@@ -91,16 +91,16 @@ func _flutter(q: Dictionary, dt: float) -> void:
 	var at: Vector3 = q.at; var top := water.height(Vector2(at.x, at.z)) + .010; var gap := at.y - top; q.t = q.get("t", 0.0) + dt
 	if not q.has("wet"):
 		var w: float = q.t * 2.3 + q.s; var ease_: float = smoothstep(0.0, .45, gap); var swing := cos(w); var way := Vector3(cos(q.s * 3.0), 0, sin(q.s * 3.0)); var side := way.cross(Vector3.UP); var tip := .62 * swing * lerpf(.22, 1.0, ease_)
-		at += (way * sin(w) * .62 * ease_ + side * .05 * sin(w * .37)) * dt; at.y -= (.42 + .55 * absf(sin(w))) * lerpf(.45, 1.0, ease_) * dt; q.yaw = q.get("yaw", q.s) + dt * .35 * sin(w * .31 + q.s); q.tip = tip; q.way = side
+		at += (way * sin(w) * .62 * ease_ + side * .05 * sin(w * .37)) * dt; at.y -= (.42 + .55 * absf(sin(w))) * lerpf(.45, 1.0, ease_) * dt; q.yaw = q.get("yaw", q.s) + dt * .35 * sin(w * .31 + q.s); q.tip = tip; q.way = side; q.roll = .16 * sin(w * .63); q.go = way
 		if at.y <= top + .055 * absf(tip): q.wet = 0.0; q.v = way * sin(w) * .22; water.ring(Vector2(at.x, at.z), .25)
-		q.n.basis = Basis(side, tip) * Basis(way, .16 * sin(w * .63)) * Basis(Vector3.UP, q.yaw)
+		q.n.basis = Basis(side, tip) * Basis(way, q.roll) * Basis(Vector3.UP, q.yaw)
 	else:
 		q.wet += dt; var v: Vector3 = q.v; var c := Vector2(at.x, at.z); var g := water._gap(c); var push := Vector2.ZERO
 		if g < .14: push += water._away(c) * (.14 - g) * 3.0
 		var d := c - water._you; if d.length() < .34: push += d.normalized() * (.34 - d.length()) * 3.0
-		v = v.lerp(Vector3(sin(at.z * 2.1 + q.t * .23) * .035 + push.x, 0, cos(at.x * 1.9 - q.t * .19) * .035 + push.y), 1.0 - exp(-dt * 1.6)); q.v = v; at += v * dt; var lies := 1.0 - exp(-q.wet * 4.0); at.y = lerpf(at.y, water.height(Vector2(at.x, at.z)) + .010 - .004 * smoothstep(1.0, 9.0, q.wet), 1.0 - exp(-dt * 14.0)); q.tip = (q.tip as float) * exp(-dt * 5.0); q.yaw += dt * .06 * sin(q.s)
+		v = v.lerp(Vector3(sin(at.z * 2.1 + q.t * .23) * .035 + push.x, 0, cos(at.x * 1.9 - q.t * .19) * .035 + push.y), 1.0 - exp(-dt * 1.6)); q.v = v; at += v * dt; var lies := 1.0 - exp(-q.wet * 4.0); at.y = lerpf(at.y, water.height(Vector2(at.x, at.z)) + .010 - .004 * smoothstep(1.0, 9.0, q.wet), 1.0 - exp(-dt * 14.0)); q.tip = (q.tip as float) * exp(-dt * 5.0); q.roll = (q.roll as float) * exp(-dt * 5.0); q.yaw += dt * .06 * sin(q.s)
 		var e := .10; var slope := Vector2(water.height(Vector2(at.x + e, at.z)) - water.height(Vector2(at.x - e, at.z)), water.height(Vector2(at.x, at.z + e)) - water.height(Vector2(at.x, at.z - e))) / (2.0 * e) * lies
-		q.n.basis = Basis(Vector3(0, 0, 1), slope.x) * Basis(Vector3(1, 0, 0), -slope.y) * Basis(q.way, q.tip) * Basis(Vector3.UP, q.yaw) * Basis.from_scale(Vector3(1, lerpf(1.0, .30, lies), 1))
+		q.n.basis = Basis(Vector3(0, 0, 1), slope.x) * Basis(Vector3(1, 0, 0), -slope.y) * Basis(q.way, q.tip) * Basis(q.go, q.roll) * Basis(Vector3.UP, q.yaw) * Basis.from_scale(Vector3(1, lerpf(1.0, .30, lies), 1))
 	q.at = at; q.n.position = at
 
 var _going := true

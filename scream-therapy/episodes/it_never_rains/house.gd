@@ -41,6 +41,9 @@ func setup() -> void:
 	parts.shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; d.free()
 	var t := _open("storm_tele"); m = _mat("storm_tele"); var tv := Node3D.new(); den.add_child(tv); tv.position = TV; parts.tv = tv; _take(t, "set", m, tv); tube = _shader("tube"); tube.set_shader_parameter("film", load("res://art/storm_film.png")); tube.set_shader_parameter("cards", load("res://art/storm_cards.png")); tube.set_shader_parameter("count", load("res://art/storm_count.png")); _take(t, "screen", tube, tv)
 	for k in ["remote", "radio", "crank"]: _take(t, k, m, self)
+	# and what is left of it when the house has gone: see _telly_up
+	var w := _open("storm_wreck"); m = _mat("storm_wreck"); for k in ["tv", "ledge"]: _take(w, k, m, self, "wreck" if k == "tv" else k).visible = false
+	w.free()
 	parts.dome_mat = _mat("storm_tele"); _take(t, "dome", parts.dome_mat, parts.radio).transform = Transform3D.IDENTITY; t.free(); parts.dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parts.fridge = Build.model(den, "motel_fridge", _mat("motel_fridge", "", Vector3(1.0, .98, .92))); parts.fridge.transform = Transform3D(Basis(Vector3.UP, PI * .5), Vector3(-3.92, 0, -1.30)); _yard()
 

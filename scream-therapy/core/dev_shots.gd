@@ -97,7 +97,7 @@ func _process(dt: float) -> void:
 	if not walk.is_empty(): var w := _along(walk); p.cam.position = Vector3(w[1], w[2], w[3])
 	for k in 2:
 		var path: Array = reach if k == 1 else reach_left; if path.is_empty(): continue
-		var w := _along(path); var h := p.hands[k]; var b := Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK).rotated(Vector3.RIGHT, .25); var to := Vector3(w[1], w[2], w[3]); if k == 0: b = b * Basis.from_scale(Vector3(-1, 1, 1))
+		var w := _along(path); var h := p.hands[k]; var b := p.global_basis.orthonormalized() * Basis(Vector3.RIGHT, .25); var to := Vector3(w[1], w[2], w[3]); if k == 0: b = b * Basis.from_scale(Vector3(-1, 1, 1))
 		var form: Consent = get_parent().room._form if get_parent().room else null; var pen: bool = form != null and form._has.get(h, "") == "pen"      # with a pen in it, the path is the path of the point
 		if h.seen and (h.pinned == null or pen): _off[k] += (to - (form._point if pen else h.grip())).limit_length(.05) * .5
 		h.set_meta("pose", Transform3D(b, to + _off[k])); h.set_meta("hold", w[4] > .5); h.set_meta("curl", lerpf(.25, .95, minf(w[4], 1.0)))

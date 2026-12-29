@@ -23,7 +23,7 @@ static func hold(kind: String, left: bool) -> Transform3D:
 		"syringe": return _lay(Basis(Vector3(0, -s, 0), Vector3(0, 0, 1), Vector3(-s, 0, 0)), "syringe", Vector3(0, 0, .118))                             # the needle past your thumb
 		"candle": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "candle", Vector3(0, .075, 0))                              # upright in your fist, the flame past your thumb
 		"phone": return _lay(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), "phone", Vector3(0, 0, -.0318))                               # the ear end by your thumb, both cups looking out of the hand
-		"remote", "remote_down": var k := sqrt(.5); return Transform3D(Basis(Vector3(k * s, 0, k), Vector3(0, -1, 0), Vector3(-k * s, 0, k)), Vector3(-s * REMOTE.x, REMOTE.y, REMOTE.z))          # slantwise over your palm, pointing where you point, its buttons under your thumb
+		"remote", "remote_down": var k := sqrt(.5); return Transform3D(Basis(Vector3(k * s, 0, k), Vector3(0, -1, 0), Vector3(-k * s, 0, k)) * Basis(Vector3(0, 0, 1), -.55), Vector3(-s * REMOTE.x, REMOTE.y, REMOTE.z))          # slantwise in your fingers, pointing where you point, its buttons turned up to your thumb
 		"lighter", "lighter_down": return Transform3D(Basis(Vector3(0, 0, -s), Vector3(s, 0, 0), Vector3(0, -1, 0)), Vector3(s * ZIP.x, ZIP.y, ZIP.z))           # upright in your fingers, its wheel under your thumb
 	return Transform3D(Basis.IDENTITY, BAR)
 static func _lay(b: Basis, kind: String, at: Vector3) -> Transform3D: return Transform3D(b, middle(STICKS[kind][0], STICKS[kind][1]) - b * at)
@@ -65,15 +65,15 @@ static func round_box(kind: String, half: Vector3, thumb: Array) -> PackedVector
 			sum += bend; o[first + i] = y + Basis(Vector3.RIGHT, -sum) * bone
 	_made[kind] = o; return o
 const ZIP := Vector3(.010, -.0246, -.0905)       # the foot of a lighter, in your right hand
-const REMOTE := Vector3(-.028, -.0305, -.088)  # the middle of it, in your right hand
+const REMOTE := Vector3(-.026, -.0385, -.088)  # the middle of it, in your right hand
 const FLAT := Vector3(.0235, .0105, .084)
 static func middle(high: float, wide: float) -> Vector3: return Vector3(0, -.018 - high, -.095 + wide)
 
 ## The sticks there are: [half as high, half as wide, corner].
 const STICKS := {"clapper": [.014, .009, .003], "torch": [.0192, .0192, .0192], "phone": [.0105, .0135, .0085], "plank": [.034, .020, .007], "flat_plank": [.020, .034, .007], "syringe": [.0078, .0078, .0078], "candle": [.0122, .0122, .0122], "post": [.0460, .0460, .0460], "knob": [.0092, .0092, .0092], "peg": [.0142, .0142, .0142]}
 static func fingers(kind: String) -> PackedVector3Array:
-	if kind == "remote": return round_box(kind, FLAT, [Vector3(-.024, -.014, -.028), Vector3(-.052, -.030, -.044), Vector3(-.053, -.054, -.068), Vector3(-.045, -.0545, -.094)])
-	if kind == "remote_down": return round_box(kind, FLAT, [Vector3(-.024, -.014, -.028), Vector3(-.052, -.030, -.044), Vector3(-.052, -.056, -.067), Vector3(-.045, -.0505, -.092)])          # the thumb on a button
+	if kind == "remote": return round_box(kind, FLAT, [Vector3(-.024, -.014, -.028), Vector3(-.0582, -.0178, -.0387), Vector3(-.0564, -.0419, -.0626), Vector3(-.0511, -.0549, -.0859)])
+	if kind == "remote_down": return round_box(kind, FLAT, [Vector3(-.024, -.014, -.028), Vector3(-.0583, -.0185, -.0381), Vector3(-.0561, -.0436, -.0609), Vector3(-.0494, -.0507, -.0856)])          # the thumb on a button
 	if kind == "lighter": return round_box(kind, Vector3(.0182, .045, .0063), [Vector3(-.024, -.014, -.028), Vector3(-.051, -.018, -.049), Vector3(-.075, -.0200, -.0690), Vector3(-.0600, -.0246, -.0885)])
 	if kind == "lighter_down": return round_box(kind, Vector3(.0182, .045, .0063), [Vector3(-.024, -.014, -.028), Vector3(-.048, -.019, -.052), Vector3(-.067, -.0255, -.0760), Vector3(-.0500, -.0385, -.0880)])
 	return SHAPE[kind] if SHAPE.has(kind) else round_a(STICKS[kind][0], STICKS[kind][1], STICKS[kind][2])
