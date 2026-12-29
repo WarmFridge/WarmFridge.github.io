@@ -27,9 +27,10 @@ def main():
         if t == s: continue
         bad += 1; print(name)
         if '--check' not in sys.argv: open(f, 'w').write(t)
-    for name in BENT:
-        f = f'art/{name}.glb.import'; s = t = open(f).read()
-        for k, v in {'meshes/generate_lods': 'false', 'meshes/create_shadow_meshes': 'false', 'meshes/force_disable_compression': 'true'}.items(): t = re.sub(r'(?m)^%s=.*$' % re.escape(k), '%s=%s' % (k, v), t)
+    for f in sorted(glob.glob('art/*.glb.import')):
+        name = os.path.basename(f)[:-11]; s = t = open(f).read()
+        # a second copy of every model just for the shadows is a quarter of its size, and nothing shows it was there
+        for k, v in {'meshes/create_shadow_meshes': 'false', **({'meshes/generate_lods': 'false', 'meshes/force_disable_compression': 'true'} if name in BENT else {})}.items(): t = re.sub(r'(?m)^%s=.*$' % re.escape(k), '%s=%s' % (k, v), t)
         if t != s:
             bad += 1; print(name)
             if '--check' not in sys.argv: open(f, 'w').write(t)
