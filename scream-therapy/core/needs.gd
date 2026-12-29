@@ -28,6 +28,7 @@ static func of(root: Node) -> Array[String]:
 	var out := {}
 	for n: Node in root.find_children("*", "", true, false):
 		var s: Script = n.get_script(); if s and s.resource_path.begins_with("res://"): out[s.resource_path] = true
+		if n.has_meta("needs"): out[n.get_meta("needs")] = true                          # a copy of something no longer knows which file it came out of
 		if n is MultiMeshInstance3D and n.multimesh: _add(out, n.multimesh.mesh); _mesh(out, n.multimesh.mesh)
 		if n is MeshInstance3D: _add(out, n.mesh); _mesh(out, n.mesh); for i in n.get_surface_override_material_count(): _mat(out, n.get_surface_override_material(i))
 		if n is GeometryInstance3D: _mat(out, n.material_override); _mat(out, n.material_overlay)

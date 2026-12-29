@@ -22,7 +22,7 @@ const EPISODES := [
 		"lying": false, "first": "Sit down.", "how": "On your own bed, if you dare. Upright, with your legs out in front of you."},
 	{"name": "Astraphobia", "skin": "pale", "about": "It Never Rains... About seven minutes, sitting down.", "script": "res://episodes/it_never_rains/it_never_rains.gd", "window": "storm", "sound": "w_storm_loop",
 		"lying": false, "first": "Sit down.", "how": "With room to reach out in front of you and to both sides."},
-	{"name": "Ophidiophobia", "skin": "pale", "about": "Don't Let It Rattle You... About eight minutes, on the floor.", "script": "res://episodes/dont_let_it_rattle_you/dont_let_it_rattle_you.gd", "window": "snakes", "sound": "w_snakes_loop",
+	{"name": "Ophidiophobia", "skin": "pale", "about": "Don't Let It Rattle You... About eight minutes, sitting on the floor.", "script": "res://episodes/dont_let_it_rattle_you/dont_let_it_rattle_you.gd", "window": "snakes", "sound": "w_snakes_loop",
 		"lying": false, "first": "Sit on the floor or on your bed.", "how": "Legs out in front of you, and lean back against something."},
 ]
 

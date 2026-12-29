@@ -10,7 +10,7 @@ Rules for all of them: it could really happen, it is played straight, it starts 
 | 4 | Needles | **The Eye of the Needle.** An eye clinic, the last appointment of the day. A blood draw that goes wrong in every way it can, and then the eye. See below. | No |
 | 5 | Clowns | **No Laughing Matter.** A child's birthday. The booked clown rings to say he is running late. | No |
 | 6 | Bugs | **No Vacancy.** The last room in a dirty motel: first the kitchen, then the bathroom. You walk around for this one. See below. | Later |
-| 7 | Snakes | **Don't Let It Rattle You.** You wake up in a tent. Something heavy is in the sleeping bag with you, and you must not move. | Undecided |
+| 7 | Snakes | **Don't Let It Rattle You.** You wake up in a tent. Something heavy is in the sleeping bag with you. Undo the zipper, slowly. | No |
 | 8 | Birds | **Birds of a Feather...** Standing in for a scarecrow, arms out, in a field at dusk. Then a stone hut with two windows. See below. | No |
 | 9 | Trypophobia | **Hole in One.** The skin clinic, the room next to the eye clinic. A magnifier, tweezers, and your own hand. See below. | No |
 | 10 | Thalassophobia | **Out of Your Depth.** A rowing boat, a flat blue sea, and a friend on the radio. See below. | No |

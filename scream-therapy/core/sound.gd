@@ -86,7 +86,7 @@ var _enough := false
 
 func _read_all() -> void:
 	var ids: Array = Array(ResourceLoader.list_directory("res://audio")).filter(func(f): return f.ends_with(".ogg")).map(func(f): return f.trim_suffix(".ogg"))
-	var first := func(f: String) -> bool: return f.begins_with("w_") or f.begins_with("m_") or f.begins_with("spill") or f.begins_with("sash") or f.begins_with("shutter") or f == "attic_loop"
+	var first := func(f: String) -> bool: return f.begins_with("w_") or f.begins_with("m_") or f.begins_with("spill") or f.begins_with("sash") or f.begins_with("shutter") or f == "attic_loop" or f.begins_with("sn_slide")
 	ids.sort_custom(func(a, b): return first.call(a) and not first.call(b) if first.call(a) != first.call(b) else a < b)
 	for id in ids:
 		if _enough: return

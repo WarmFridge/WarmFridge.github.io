@@ -62,6 +62,7 @@ var _big_look := 0.0
 var _rise := Vector3.ZERO
 var _near_light := 0.0
 var _fill := .34
+var _clear := 1.0
 var _gape := false                                           # you can see down its throat
 
 func run() -> void:
@@ -84,6 +85,9 @@ func _build() -> void:
 	big = sn.add("python", "python", 1.1); big.lift = Vector3.ZERO; sn.lay(big, _under_path()); big.head = big.many - 2.0; big.shown = false
 	rattler = sn.add("viper", "diamondback", 1.12); sn.lay(rattler, _in_the_bag()); rattler.shown = false; rattler_goes = den.own(rattler, 0.0); cotton = sn.add("viper", "cottonmouth", .74); cotton.shown = false; sn.lay(cotton, PackedVector3Array([Vector3(1.6, 0, -3.9), Vector3(1.2, 0, -3.2)]))
 	for i in 9: _shade(i)
+	# one lamp throws every shadow in here, so it may have a quarter of the picture to itself
+	var vp := get_viewport(); var size := vp.positional_shadow_atlas_size; var quad := vp.positional_shadow_atlas_quad_0; vp.positional_shadow_atlas_size = 4096; vp.positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1
+	tree_exiting.connect(func(): vp.positional_shadow_atlas_size = size; vp.positional_shadow_atlas_quad_0 = quad)
 	for s in shades: s[0].shown = false
 
 func _omni(reach: float) -> OmniLight3D: var l := OmniLight3D.new(); add_child(l); l.omni_range = reach; l.omni_attenuation = 1.0; l.light_energy = 0.0; return l
@@ -198,7 +202,9 @@ func _zipper(dt: float) -> void:
 		if fast > .10: _tense += dt * (fast * 9.0)
 		if _tense > 1.0: _tense = 0.0; _angry = 3.6; _hold.buzz(1.0, .25); Snd.play("sn_hiss%d" % (randi() % 3), rattler.at(), 2.0, "World", .8); _rattle(3.0); p.pulse = 116.0; tween(.12, func(u: float): rattler.lift = Vector3(0, .045 * u, .03 * u)); get_tree().create_timer(2.6).timeout.connect(func(): tween(1.0, func(u: float): rattler.lift = Vector3(0, .045, .03) * (1.0 - u)))
 	else: _hold.buzz(.35 + .2 * sin(_now * 70.0), .03)
-	_hold.pinned = Transform3D(f.basis, _tab() - f.basis * mid)
+	# the bag gets higher towards you, so your wrist has to come up with it
+	var need := atan2(camp.seam(camp.zip + .11) - camp.seam(camp.zip), .11) + .26; var w := f.basis.z.normalized(); var over := clampf(need - asin(clampf(w.y, -1.0, 1.0)), 0.0, 1.2); var axis := w.cross(Vector3.UP)
+	var b := Basis(axis.normalized(), over) * f.basis if axis.length() > .05 else f.basis; _hold.pinned = Transform3D(b, _tab() + Vector3(0, .004, 0) - b * mid)
 
 # ---------------------------------------------------------------- and it comes out
 func _out() -> void:
@@ -412,7 +418,9 @@ func _process(dt: float) -> void:
 	elif w > .01: var q := lamp.position - lamp.basis.z * 1.0; warm.position = Vector3(clampf(q.x, -.45, .45), .70 - .22 * _heave, clampf(q.z, -1.3, -.1)); warm.light_color = Color(1, .82, .58); warm.light_energy = (_fill + .20 * _heave) * w
 	else: warm.position = Vector3(-.4, .5, -.9); warm.light_color = Color(1, .50, .20); warm.light_energy = .13 * fire * flick
 	if not maw.on:
-		var way := -lamp.basis.z; p.beam(lamp.position, .22 * w * smoothstep(.55, 1.0, way.dot((e - lamp.position).normalized())) if lamp.visible and not _coiled else 0.0); camp.outside("search", far_lights)
+		var clear := 1.0                                     # a hand in front of it, and it does not dazzle you
+		for h in p.hands: if h.seen: clear = minf(clear, smoothstep(.045, .085, Geometry3D.get_closest_point_to_segment(h.palm(), e, lamp.position).distance_to(h.palm())))
+		_clear = lerpf(_clear, clear, 1.0 - exp(-dt * 14.0)); var way := -lamp.basis.z; p.beam(lamp.position, .22 * _clear * w * smoothstep(.55, 1.0, way.dot((e - lamp.position).normalized())) if lamp.visible and not _coiled else 0.0); camp.outside("search", far_lights)
 		if _loops.has("sn_crawl_loop"):
 			if _in_bag or rattler.left() > .05: _loops["sn_crawl_loop"].pos = rattler.at(.2); _level("sn_crawl_loop", linear_to_db(clampf(rattler_goes.pace * 7.0, .001, .9)) + (2.0 if _in_bag else 0.0))
 			else: _loops["sn_crawl_loop"].pos = Vector3(.1 * sin(_now * .3), .2, -.9); _level("sn_crawl_loop", linear_to_db(clampf(den.busy * .75, .001, 1.3)))

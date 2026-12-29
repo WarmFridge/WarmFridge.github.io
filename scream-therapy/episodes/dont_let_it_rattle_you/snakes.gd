@@ -53,7 +53,7 @@ func setup(how_many: Dictionary) -> void:
 	for k: String in how_many:
 		var model: String = "colubrid" if k == "shade" else k; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = _mesh(model, k == "shade"); mm.instance_count = how_many[k]; mm.visible_instance_count = 0
 		for i in how_many[k]: mm.set_instance_transform(i, Transform3D.IDENTITY); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(row + i, 0, 0, 0))
-		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.custom_aabb = AABB(Vector3(-6, -3, -9), Vector3(12, 7, 14)); add_child(o); _herds[k] = [o, row, 0]; row += how_many[k]
+		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.set_meta("needs", "res://art/snake_%s.glb" % model); o.custom_aabb = AABB(Vector3(-6, -3, -9), Vector3(12, 7, 14)); add_child(o); _herds[k] = [o, row, 0]; row += how_many[k]
 		if k == "shade": o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func herd(k: String) -> MultiMeshInstance3D: return _herds[k][0]
@@ -85,7 +85,8 @@ func lay(s: Snake, line: PackedVector3Array, ups := PackedVector3Array()) -> voi
 ## And this is how it goes on from there.
 func on(s: Snake, line: PackedVector3Array, ups := PackedVector3Array()) -> void:
 	s.many -= 1; var last := s._p(s.many - 1); var L := PackedVector3Array([last]); L.append_array(line); var U := PackedVector3Array(); if ups.size() > 0: U.append(ups[0]); U.append_array(ups)
-	var e := _even(L, U, s.step); for i in range(1, e[0].size()): _put(s, e[0][i], e[1][i])
+	var e := _even(L, U, s.step); if s.kind != "python": e[0] = _ease(e[0], s._p(s.many - 2), s.step / (s.thick() * 2.3))
+	for i in range(1, e[0].size()): _put(s, e[0][i], e[1][i])
 	_put(s, s._p(s.many - 1) * 2.0 - s._p(s.many - 2), s.ups[posmod(s.many - 1, LONG)]); _dirty = true
 ## Forget what lies ahead of its nose.
 func halt(s: Snake) -> void: var n := ceili(s.head) + 1; if n < s.many - 1: s.many = n; _put(s, s._p(n - 1) * 2.0 - s._p(n - 2), s.ups[posmod(n - 1, LONG)])
@@ -103,6 +104,21 @@ static func _even(line: PackedVector3Array, ups: PackedVector3Array, step: float
 			was = q
 	if ups.size() == 0: _carry(P, U)
 	return [P, U]
+## No bend that is tighter than this many radians from one point to the next: it has a spine.
+static func _ease(P: PackedVector3Array, before: Vector3, most: float) -> PackedVector3Array:
+	var n := P.size(); var c := cos(most)
+	for k in 140:
+		var bad := 0; var a := P[0] - before
+		for i in range(0, n - 1):
+			var b := P[i + 1] - P[i]; var sharp := a.dot(b) < c * a.length() * b.length()
+			if sharp:
+				bad += 1
+				if i == 0: P[1] = P[1].lerp(P[0] + a.normalized() * b.length(), .4)
+				else: P[i] = P[i].lerp((P[i - 1] + P[i + 1]) * .5, .5)
+				b = P[i + 1] - P[i]
+			a = b
+		if bad == 0: break
+	return P
 ## Which way its back faces if nobody says: it keeps it as it is through every bend, and lets it come back up when it lies flat.
 static func _carry(P: PackedVector3Array, U: PackedVector3Array) -> void:
 	var u := U[0]

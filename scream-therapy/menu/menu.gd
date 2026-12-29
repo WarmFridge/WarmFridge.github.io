@@ -20,7 +20,7 @@ const TALL := 2.78
 const SIGN := 2.215                      # the middle of the name above each window
 const TOP := 2.42                        # the picture of the title hangs from here
 const ORDER: Array[int] = [11, 0, 10, 1, 9, 2, 8, 3, 7, 4, 6, 5]     # window number to wall, nearest the title first
-const LATER: Array[String] = ["w_clowns_loop", "w_snakes_loop", "w_spiders_loop"]
+const LATER: Array[String] = ["w_clowns_loop", "w_spiders_loop"]
 
 var p: Player
 var episodes: Array = []
@@ -346,6 +346,16 @@ func _window(i: int) -> void:
 				if sky.gloom > 1.05 and sky.next < 0.0 and not opened and _up > .5: sky.next = _r.randf_range(3.2, 6.0); sky.flash = _r.randf_range(.6, 1.0); m.set_shader_parameter("bolt", Vector3(PI * .5 + _r.randf_range(-.30, .30), 1.0, _r.randf() * 40.0)); get_tree().create_timer(_r.randf_range(.5, 1.2)).timeout.connect(func(): Snd.play("m_far%d" % (_r.randi() % 2), n.global_transform * Vector3(0, SILL + .8, -.4), -4.0, "World", 1.8, _r.randf_range(.9, 1.1)))
 				var fl: float = sky.flash * (.55 + .45 * signf(sin(t * 67.0))); var b: Vector3 = m.get_shader_parameter("bolt") if m.get_shader_parameter("bolt") != null else Vector3.ZERO; b.y = fl; m.set_shader_parameter("bolt", b); m.set_shader_parameter("flash", fl * .5); m.set_shader_parameter("gloom", sky.gloom); m.set_shader_parameter("blow", sky.blow); m.set_shader_parameter("awake", k)
 				var g: float = sky.gloom; l9.light_color = Color(.80, .90, 1.0).lerp(Color(.70, .92, .50), clampf(g, 0.0, 1.0)).lerp(Color(.62, .74, .80), clampf(g - 1.0, 0.0, 1.0)); l9.light_energy = _up * (lerpf(1.35, .42, clampf(g / 1.7, 0.0, 1.0)) + 5.0 * fl); g9.visible = _up > .5 and g < .7)
+
+		"snakes":
+			var m := ShaderMaterial.new(); m.shader = load("res://menu/snakes_window.gdshader"); m.set_shader_parameter("to_window", inv); m.set_shader_parameter("cloud", load("res://art/cloud.png")); m.set_shader_parameter("skins", load("res://art/snake_skins_a.png")); m.set_shader_parameter("tile_n", load("res://art/snake_smooth_n.png")); m.set_shader_parameter("tile_r", load("res://art/snake_smooth_r.png"))
+			Build.panel(n, Vector3(0, SILL + H * .5, -.135), Vector2(W + .02, H + .02), Vector3.BACK, Vector3.UP, m)
+			_glass.append(m); var l10 := Build.soft_light(n, Vector3(-.1, SILL + .85, .26), Color(.58, .74, .92), .4, 2.6); var is2 := {"was": 0.0, "slid": 0.0, "go": 0.0, "hum": 0.0, "next": 0.0}
+			_tell.append(func(k: float, t: float):
+				var dt: float = clampf(t - is2.was, 0.0, .1); is2.was = t; if opened: k = 1.0 if _looking == i else 0.0
+				var goes: bool = k > .62 and _up > .5; is2.go = move_toward(is2.go, 1.0 if goes else 0.0, dt * (.5 if goes else 1.4)); is2.slid += dt * float(is2.go) * (.15 + .05 * sin(t * .9)); is2.hum = move_toward(is2.hum, k, dt * .6); is2.next -= dt
+				if is2.go > .5 and is2.next < 0.0 and not opened: is2.next = _r.randf_range(2.4, 4.5); Snd.play("sn_slide%d" % (_r.randi() % 5), n.global_transform * Vector3(0, SILL + .3, -.15), -7.0, "World", 1.0, .82)
+				m.set_shader_parameter("awake", k); m.set_shader_parameter("slid", is2.slid); m.set_shader_parameter("hum", is2.hum); l10.light_energy = _up * .55)
 
 func _shuttered(i: int, pale: Material, trim: Material) -> void:
 	var n := _walls[ORDER[i]]; var r := RandomNumberGenerator.new(); r.seed = 40 + i; var s := Node3D.new(); n.add_child(s)

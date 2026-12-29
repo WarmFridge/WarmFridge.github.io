@@ -3,7 +3,7 @@ extends Node3D
 ## What comes in when you open a window. A taste of the thing, and no more than that. Everything is in the window's own measure: x along the sill, y up from the floor, z into the room.
 
 const DROP := preload("res://menu/blow.gdshader")
-const LASTS := {"sea": 4.7, "neon": 4.7, "height": 4.5, "feather": 4.6, "brick": 5.2, "needle": 4.9, "holes": 5.0, "match": 5.3, "storm": 5.4}
+const LASTS := {"sea": 4.7, "neon": 4.7, "height": 4.5, "feather": 4.6, "brick": 5.2, "needle": 4.9, "holes": 5.0, "match": 5.3, "storm": 5.4, "snakes": 5.8}
 
 var room: WindowRoom
 var kind := ""
@@ -26,11 +26,12 @@ func setup(of: WindowRoom, what: String) -> void:
 		"holes": _holes()
 		"match": _matches()
 		"storm": _tempest()
+		"snakes": _snakes()
 	visible = false; set_process(false)
 
 func go() -> void:
 	age = 0.0; visible = true; set_process(true)
-	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles", "holes": "spill_holes", "match": "spill_dark", "storm": "spill_storm"}[kind], global_transform * Vector3(0, sill + .3, .1), 3.0 if kind == "needle" else -1.0, "World", 1.7)
+	Snd.play({"sea": "spill_sea", "neon": "spill_bugs", "height": "spill_gust", "feather": "spill_birds", "brick": "spill_brick", "needle": "spill_needles", "holes": "spill_holes", "match": "spill_dark", "storm": "spill_storm", "snakes": "spill_snakes"}[kind], global_transform * Vector3(0, sill + .3, .1), 3.0 if kind == "needle" else -1.0, "World", 1.7)
 	for h in room.p.hands: h.buzz(.5, .25)
 
 func _process(dt: float) -> void:
@@ -47,6 +48,28 @@ func _drops(k: int, n: int, at: float, most: float, tone: Color, strong := 1.0) 
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = m; o.custom_aabb = AABB(Vector3(-3, -.2, -1), Vector3(6, 4, 6)); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); _blow.append([m, at])
 
 func _mesh_of(id: String) -> Mesh: var n: Node = load("res://art/%s.glb" % id).instantiate(); var m: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh; n.free(); return m
+
+# ---------------------------------------------------------------- snakes
+
+## They come over the sill, drop, and go off along the floor. The last one stays up there and has a look at you.
+func _snakes() -> void:
+	var sn := Snakes.new(); add_child(sn); var who := ["corn", "rat", "king", "coral", "water", "racer", "corn", "king", "rat"]; sn.setup({"colubrid": who.size()}); sn.set_process(false); var on: Array = []
+	for i in who.size():
+		var last: bool = i == who.size() - 1; var s := sn.add("colubrid", who[i], 2.3 if last else _r.randf_range(1.05, 1.7)); var r := s.thick(); var x := lerpf(-.28, .28, fmod(i * .618 + .1, 1.0)) if not last else .05; var y := sill + .036 + r
+		sn.lay(s, PackedVector3Array([Vector3(x * 1.4, sill - .95, -.50), Vector3(x * 1.2, sill - .25, -.44), Vector3(x, y + .035, -.20), Vector3(x, y, -.08)])); s.head = s.many - 2.0 - .22 / s.step; var L := PackedVector3Array([Vector3(x, y, .06)])
+		if last: L.append_array([Vector3(x - .06, y + .02, .15), Vector3(x - .03, y + .06, .24), Vector3(x + .01, y + .12, .33)])
+		else:
+			var a := _r.randf_range(-.85, .85); var q := Vector2(x + .02, .235); L.append_array([Vector3(x, y - .035, .135 + r), Vector3(x + .01, sill - .22, .175), Vector3(x + .015, .34, .185), Vector3(x + .018, .10, .195), Vector3(x + .02, r + .012, .24)])
+			for k in 60: var h := a + .85 * sin(k * .52 + i); q += Vector2(sin(h), cos(h)) * .045; q.x += a * .012; L.append(Vector3(q.x, r, q.y))
+		sn.on(s, L); on.append([s, .08 + .26 * i + _r.randf_range(0, .10) + (.35 if last else 0.0), last])
+	_move.append(func(t: float, dt: float):
+		for o in on:
+			var s: Snakes.Snake = o[0]; var go: float = t - o[1]; s.tongue = smoothstep(.75, .85, sin(t * 2.6 + s.row * 1.7)); s.flick = t * 34.0
+			if go < 0.0: continue
+			if o[2]: s.head = minf(s.head + dt * .85 / s.step, s.many - 2.02); var u := smoothstep(.9, 2.2, go); s.reach = .42; s.lift = Vector3(.025 * sin(t * 1.1), .13 * u, .04 * u); s.looks = .95 * u; s.look = (global_transform.affine_inverse() * room.p.eye() - s.at()).normalized()
+			else: s.head = minf(s.head + dt * lerpf(1.7, .62, smoothstep(.5, 1.5, go)) / s.step, s.many - 2.02)
+		sn.send())
+	sn.send()
 
 # ---------------------------------------------------------------- the sea
 

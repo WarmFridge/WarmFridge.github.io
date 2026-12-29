@@ -44,12 +44,19 @@ func _mark(q: Vector3, r: float, sec: float) -> void:
 		for b in range(-n, n + 1): var c := _cell(q.x + a * GRID, q.z + b * GRID); if c >= 0 and (a * a + b * b) * GRID * GRID <= r * r * 1.4: _high[c] = maxf(q.y + r * .8, _high[c] if _till[c] >= _t else -9.0); _till[c] = maxf(_till[c], _t + sec)
 
 ## Points on the ground, made into something a snake can do: up and down not too steeply, and its belly where the ground is.
-func _settle(line: PackedVector3Array, r: float, from: Vector3) -> Array:
+func _settle(line: PackedVector3Array, r: float, from: Vector3, before: Vector3) -> Array:
 	var n := line.size(); var y := PackedFloat32Array(); y.resize(n)
 	for i in n: y[i] = _top(line[i].x, line[i].z) + r * .86
-	for i in range(n - 2, -1, -1): var d := Vector2(line[i].x - line[i + 1].x, line[i].z - line[i + 1].z).length(); y[i] = maxf(y[i], y[i + 1] - d * 1.3)
-	var was := from
-	for i in n: var d := Vector2(line[i].x - was.x, line[i].z - was.z).length(); y[i] = maxf(y[i], was.y - d * 1.1); line[i].y = y[i]; was = line[i]
+	# over every bump in a bow as tight as its body can go, and no tighter
+	var k := .5 / (r * 3.0); var hi := y.duplicate()
+	for i in n:
+		for j in range(maxi(i - 6, 0), mini(i + 7, n)): var d := Vector2(line[i].x - line[j].x, line[i].z - line[j].z).length(); hi[i] = maxf(hi[i], y[j] - minf(k * d * d, 1.2 * d))
+	var rise := clampf((from.y - before.y) / maxf(Vector2(from.x - before.x, from.z - before.z).length(), .005), -1.2, 1.2); var gone := 0.0; var was := from
+	for i in n: gone += Vector2(line[i].x - was.x, line[i].z - was.z).length(); was = line[i]; var t := clampf(gone / (r * 7.0 + .04), 0.0, 1.0); hi[i] = lerpf(maxf(from.y + rise * gone * (1.0 - .5 * t), y[i] - r * .3), hi[i], t * t * (3.0 - 2.0 * t))
+	for t in 4:
+		var b := from.y
+		for i in n: var c := hi[mini(i + 1, n - 1)]; var v := (b + c) * .5; b = hi[i]; hi[i] = lerpf(b, v, .6)
+	for i in n: line[i].y = hi[i]
 	var u := PackedVector3Array()
 	for i in n: var a := line[maxi(i - 1, 0)]; var b := line[mini(i + 1, n - 1)]; var f := (b - a).normalized(); var e := .02; var g := Vector3(-(camp.ground(line[i].x + e, line[i].z) - camp.ground(line[i].x - e, line[i].z)) / (2.0 * e), 1.0, -(camp.ground(line[i].x, line[i].z + e) - camp.ground(line[i].x, line[i].z - e)) / (2.0 * e)).limit_length(2.0); u.append((g - f * g.dot(f)).normalized())
 	return [line, u]
@@ -72,12 +79,14 @@ func _roam(g: Goer) -> void:
 		var to := g.aim - q; if to.length() < .13: _next(g); to = g.aim - q
 		if g.state == "gone": break
 		g.way += clampf(angle_difference(g.way, to.angle()), -1.0, 1.0) * (.16 if g.state == "roam" else .30); g.bend += step / wave * TAU * .5
-		var h := g.way + g.curl * sin(g.bend); going += clampf(angle_difference(going, h), -.42, .42); var c := q + Vector2.from_angle(going) * step
-		if c.y > SILL + .02: c.x = clampf(c.x, -.70, .70); c.y = minf(c.y, -.13 if absf(c.x) < .24 else -.18)
-		elif c.y > SILL - .10: c.x = clampf(c.x, -.42, .42)
+		var h := g.way + g.curl * sin(g.bend); var push := Vector2.ZERO
+		if q.y > SILL + .02: push = Vector2(-signf(q.x) * smoothstep(.56, .70, absf(q.x)), -smoothstep(-.34, -.20, q.y))
+		elif q.y > SILL - .22: push.x = -signf(q.x) * smoothstep(.30, .42, absf(q.x))
+		if push.length() > .01: h = Vector2.from_angle(h).lerp(push.normalized(), minf(push.length(), 1.0) * .9).angle()
+		var most := minf(.36, step / (s.thick() * 2.6)); going += clampf(angle_difference(going, h), -most, most); var c := q + Vector2.from_angle(going) * step
 		q = c; L.append(Vector3(q.x, 0, q.y))
 	if L.size() < 2: return
-	var e := _settle(L, s.thick(), last); sn.on(s, e[0], e[1]); var sec := s.long() / maxf(g.usual, .03); for v in e[0]: if v.z > -1.80: _mark(v, s.thick(), sec)
+	var e := _settle(L, s.thick(), last, before); sn.on(s, e[0], e[1]); var sec := s.long() / maxf(g.usual, .03); for v in e[0]: if v.z > -1.80: _mark(v, s.thick(), sec)
 func _next(g: Goer) -> void:
 	if g.state == "flee":
 		if g.aim.y > -2.0: g.aim = Vector2(_r.randf_range(.8, 1.7) * (1.0 if _r.randf() < .5 else -1.0), -3.0)
@@ -98,8 +107,12 @@ func flee(pace := 1.0) -> void:
 static func top_of(h: Hand) -> Vector3: return h.palm() + Vector3(0, .017, 0)
 func over(g: Goer, h: Hand, leave := Vector3.INF) -> void:
 	var s := g.s; sn.halt(s); var a := s._p(s.many - 2); var r := s.thick(); var c := top_of(h) + Vector3(0, r * .9, 0); var d := Vector3(c.x - a.x, 0, c.z - a.z); if d.length() < .05: d = Vector3(.05, 0, 0)
-	var f := d.normalized(); var from := c - f * .085; var to := c + f * .090; var L := PackedVector3Array(); var gap := a.distance_to(from); var n := maxi(int(gap / .05), 1)
-	for i in range(1, n): var t := float(i) / n; var q := a.lerp(from, t); q.y = maxf(lerpf(a.y, from.y - .030, t * t), floor_at(q.x, q.z) + r * .86); L.append(q)
+	# across it, from one side to the other: lengthwise it would come out where your wrist ends
+	var f := d.normalized();
+	var side := Vector3(h.frame().basis.x.x, 0, h.frame().basis.x.z); if side.length() > .3: side = side.normalized(); f = (side * (1.0 if side.dot(f) >= 0.0 else -1.0) + f * .25).normalized()
+	var from := c - f * .085; var to := c + f * .090; var L := PackedVector3Array(); var gap := a.distance_to(from); var n := maxi(int(gap / .05), 1)
+	var h0 := (a - s._p(s.many - 4)); h0.y = 0.0; h0 = h0.normalized() * minf(gap, .35)
+	for i in range(1, n): var t := float(i) / n; var q := a.bezier_interpolate(a + h0 * .42, from - f * minf(gap, .35) * .42, from, t); q.y = maxf(lerpf(a.y, from.y - .030, t * t), floor_at(q.x, q.z) + r * .86); L.append(q)
 	L.append_array([from - Vector3(0, .016, 0), c - f * .042, c, c + f * .045, to - Vector3(0, .018, 0)])
 	if leave == Vector3.INF:
 		var q := to; for i in 6: q += f * .035; q.y = maxf(q.y - .034, floor_at(q.x, q.z) + r * .86); L.append(q)

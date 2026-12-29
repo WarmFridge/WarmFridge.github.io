@@ -150,6 +150,14 @@ def storm():
     for i, (k, a) in enumerate(((341945, 1.6), (336314, 1.2))): put_out(f'm_far{i}', lp(cut(k, a, 5.6, .86, a=.12, d=2.6), 900), 42)
     for i in range(3): y = zeros(.45); add(y, cut(248236, .61, .10, .62 + .13 * i, a=.0005, d=.04), 0, 1.); add(y, cut(248236, .61, .06, .95 + .1 * i, a=.0005, d=.03), .10 + .02 * i, .35); put_out(f'm_stone{i}', wet(y, .35, .10), 90)
 
+def snakes():
+    """The tenth window: what comes over the sill. One drop after another onto the boards, and scales on wood."""
+    d = 6.4; x = zeros(d); add(x, cut(97167, 3.9, 2.0, .85, tidy=True, a=.1, d=.6), .0, .9); add(x, lp(hp(cut(97171, 4.05, 2.3, .8, tidy=True, a=.2, d=.8), 300), 4200), .5, .8)
+    for i in range(8):
+        at = .08 + .26 * i + .05 + .47; k = BOARDS[i % len(BOARDS)]; add(x, lp(cut(k, 0, .18, rnd(.50, .72), a=.0008, d=.07), 1300), at, rnd(.45, .75)); add(x, low(rnd(60, 80), .05, .25), at, .28); add(x, hp(cut(97167, 7.98, .35, rnd(.8, 1.1), tidy=True, a=.002, d=.15), 250), at + .01, .5); add(x, lp(hp(cut(190463, 5.35, 1.5, rnd(.85, 1.05), tidy=True, a=.2, d=.6), 400), 5000), at + .1, .34)
+    add(x, cut(343928, .16, .70, .92, tidy=True, a=.05, d=.25), 4.1, .55); put_out('spill_snakes', wet(x, .6, .13), 45)
+
+BOARDS = (137080, 137081, 137082, 137084, 137085)
 def desk():
     """The consent form: a pen on paper, the board it lies on, and the catches of the windows when you have signed."""
     x = ring(np.concatenate([cut(392153, 7.4, 2.7, tidy=True, a=.02, d=.02), cut(392153, 9.2, 2.2, .94, tidy=True, a=.02, d=.02)]), 3.4, .4); put_out('pen_loop', x, 150)
@@ -163,5 +171,5 @@ def desk():
         x = zeros(1.1); add(x, cut(k, a, d, by, tidy=True, a=.002, d=.1), 0, .9); add(x, cut(421030, [5.0, 7.94, 3.42][i], .3, .8, tidy=True, a=.002, d=.15), [.36, .30, .34][i], .8); put_out(f'latch{i}', x, 90)
 
 if __name__ == '__main__':
-    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'storm', 'desk'): globals()[f]()
+    for f in sys.argv[1:] or ('record', 'strings', 'windows', 'shut', 'house', 'spills', 'needles', 'storm', 'snakes', 'desk'): globals()[f]()
     credits()
