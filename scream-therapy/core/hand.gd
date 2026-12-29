@@ -125,6 +125,8 @@ func hurt(on := true) -> void:
 	_mat.shader = load("res://core/hand_hurt.gdshader" if on else "res://core/hand.gdshader")
 	if on: for k in ["hurt_a", "hurt_b"]: _mat.set_shader_parameter(k, load("res://art/%s.png" % k))
 	if on: _mat.set_shader_parameter("spat_map", load("res://art/spat.png")); _mat.set_shader_parameter("tied", 0.0)
+## Where the light is hard and close, the coarse shadow a hand throws on itself looks like a hole in it.
+func shades(on: bool) -> void: _mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func wound(frame_of_it: Transform3D, how: Dictionary) -> void:
 	_mat.set_shader_parameter("tied", 1.0); _mat.set_shader_parameter("wound", frame_of_it.affine_inverse())
 	for k in how: _mat.set_shader_parameter(k, how[k])
@@ -344,7 +346,7 @@ func turned() -> Basis: return _palm(shown).orthonormalized()
 
 ## Back to an ordinary pair of hands between episodes.
 func reset() -> void:
-	solids.clear(); walls = Callable(); ghost = null; clasp = PackedVector3Array(); pinned = null; raw = 0.0; stick = .045; alive = 1.0; hurt(false); tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
+	shades(true); solids.clear(); walls = Callable(); ghost = null; clasp = PackedVector3Array(); pinned = null; raw = 0.0; stick = .045; alive = 1.0; hurt(false); tone(""); balance(Vector3.ONE); _mesh.material_override = _mat
 	for s in [hit, slid, scraped]:
 		for c in s.get_connections(): s.disconnect(c["callable"])
 

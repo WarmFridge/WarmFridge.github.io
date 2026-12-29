@@ -34,7 +34,7 @@ func setup(h: StormHouse) -> void:
 		var t: SurfaceTool = st[key]; t.generate_tangents(); var mesh := t.commit(); var c := mesh.get_aabb().get_center(); var hub := Node3D.new(); add_child(hub); hub.position = c; var g := Build.mesh(hub, mesh, -c, m); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bits[key[0]].append(hub)
 	for s in SIDES: bits[s].sort_custom(func(a, b): return a.position.y > b.position.y)
 	for n: MeshInstance3D in house.cellar.get_children(): if n.has_meta("wall") and n.get_meta("wall") == "block": flat.append(n)
-	_outside(r); visible = false
+	_outside(r); _burn(); visible = false
 
 func _block(t: SurfaceTool, o: Vector3, u: Vector3, n: Vector3, u0: float, b: Vector4, w: Array, span: float) -> void:
 	var at := func(x: float, y: float, z: float) -> Vector3: return o + u * (x - u0) + Vector3(0, y - o.y, 0) - n * z
@@ -48,7 +48,7 @@ func _block(t: SurfaceTool, o: Vector3, u: Vector3, n: Vector3, u0: float, b: Ve
 
 ## The street after the first half of it: mud, a slope where the walls were, houses that are not going to stay.
 func _outside(r: RandomNumberGenerator) -> void:
-	waste = Flood._shader("waste"); waste.set_shader_parameter("cloud", load("res://art/cloud.png")); house.skies.append(waste); var noise := FastNoiseLite.new(); noise.frequency = .35; noise.seed = 4
+	waste = Flood._shader("waste"); waste.set_shader_parameter("cloud", load("res://art/cloud.png")); house.skies.append(waste); waste.set_shader_parameter("fires", fires()); var noise := FastNoiseLite.new(); noise.frequency = .35; noise.seed = 4
 	high = func(x: float, z: float) -> float:
 		var d := Vector2(maxf(maxf(-2.55 - x, x - 2.0), 0.0), maxf(maxf(-3.85 - z, z - 1.65), 0.0)).length(); return -.25 + 1.62 * smoothstep(0.0, 4.5, d) + noise.get_noise_2d(x * 2.0, z * 2.0) * .32 * smoothstep(0.0, 1.0, d) + noise.get_noise_2d(x * .3, z * .3) * 1.1 * smoothstep(5.0, 20.0, d)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var rings := 34; var ways := 64
@@ -60,11 +60,20 @@ func _outside(r: RandomNumberGenerator) -> void:
 	var all := house._open("storm_yard"); var hm: Mesh = all.find_child("house", true, false).mesh; var pole: Mesh = all.find_child("pole", true, false).mesh; var wood := house._outside("storm_yard")
 	for q in [[Vector3(17, 1.0, -13), -.9, hm, .06], [Vector3(-19, 1.0, -9), 1.0, hm, -.10], [Vector3(-6, 1.0, 21), 3.2, hm, .12], [Vector3(9, .8, -17), .3, pole, .32], [Vector3(-10, .8, -15), -.2, pole, -.24], [Vector3(13, .8, 10), 1.2, pole, .20]]:
 		var n := Build.mesh(self, q[2], q[0], wood); n.basis = Basis(Vector3(0, 0, 1), q[3]) * Basis(Vector3.UP, q[1]); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; town.append(n)
+	var hot := Build.mesh(self, hm, Vector3(-27, 1.0, -23), wood); hot.rotation.y = .5; hot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	all.free()
 	var few := [[house.parts.f_plank0.mesh, 46, 1.0], [house.parts.f_plank1.mesh, 40, 1.1], [house.bits[1].mesh, 9, 1.0], [house.bits[9].mesh, 7, .8], [house.parts.f_sheet.mesh, 10, 1.4]]
 	for q in few:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = q[0]; mm.instance_count = q[1]; var g := MultiMeshInstance3D.new(); g.multimesh = mm; g.material_override = house._outside("storm_floor" if q[2] == 1.0 and q[1] < 10 or q[1] == 7 else "storm_adrift", Vector3.ONE * .7); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.custom_aabb = AABB(Vector3(-30, -2, -30), Vector3(60, 8, 60)); add_child(g); var c: Vector3 = (q[0] as Mesh).get_aabb().get_center()
 		for i in q[1]: var a := r.randf() * TAU; var f := 3.6 + 17.0 * pow(r.randf(), 1.4); var at := Vector3(cos(a) * f - .3, 0, sin(a) * f - 1.0); at.y = high.call(at.x, at.z) + r.randf_range(-.02, .12); var b := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3(1, 0, 0), r.randfn(0.0, .22)) * Basis(Vector3(0, 0, 1), r.randfn(0.0, .30)) * Basis.from_scale(Vector3.ONE * q[2] * r.randf_range(.8, 1.25)); mm.set_instance_transform(i, Transform3D(b, at - b * c))
+
+const FIRES := [[-27.0, -21.0, 8.0], [31.0, -30.0, 9.0], [-36.0, 16.0, 9.0], [16.0, 37.0, 8.0], [66.0, -92.0, 11.0], [-88.0, -66.0, 10.0], [-66.0, 58.0, 10.0], [110.0, 32.0, 11.0], [22.0, -154.0, 12.0], [-154.0, 20.0, 12.0], [176.0, -128.0, 13.0], [-132.0, -190.0, 13.0], [88.0, 156.0, 12.0], [-44.0, 218.0, 13.0], [220.0, 60.0, 14.0], [-220.0, -92.0, 14.0]]
+var blaze: ShaderMaterial
+func _burn() -> void:
+	blaze = Flood._shader("blaze"); blaze.set_shader_parameter("cloud", load("res://art/cloud.png")); house.skies.append(blaze); var q := QuadMesh.new(); q.size = Vector2(1, 1); q.center_offset = Vector3(0, .5, 0); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = q; mm.instance_count = FIRES.size()
+	for i in FIRES.size(): var f: Array = FIRES[i]; mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(f[2] * 1.9, f[2] * 2.3, 1.0)), Vector3(f[0], .6, f[1])))
+	var g := MultiMeshInstance3D.new(); g.multimesh = mm; g.material_override = blaze; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.custom_aabb = AABB(Vector3(-400, -5, -400), Vector3(800, 60, 800)); add_child(g)
+static func fires() -> Array: return FIRES.slice(0, 10).map(func(f): return Vector4(f[0], f[1], f[2], 1.0))
 
 ## From here on they can go.
 func ready_to_go() -> void: visible = true; for n in flat: n.visible = false

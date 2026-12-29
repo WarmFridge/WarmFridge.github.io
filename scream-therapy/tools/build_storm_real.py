@@ -108,10 +108,16 @@ def forecast():
         for j, m in enumerate(((0, 4, 7, 11), (9, 12, 16, 19), (2, 5, 9, 12), (7, 11, 14, 17))[i % 4]): add(tune, bell(220 * 2 ** (m / 12), 2.4), i * bar + j * bar / 4, .16); add(tune, bell(220 * 2 ** (m / 12) * 2, 1.2), i * bar + j * bar / 4 + bar / 8, .05)
     y = x + .55 * tune[:n]; save('st_forecast_loop', bp(np.tanh(y * 1.4), 240, 4600), -6.)
 
+def sharp():
+    """Things with a point: past your ear, into the post, and glass."""
+    for i, (k, at, sec, by) in enumerate([(394004, .42, .30, .80), (394004, 1.26, .26, .72), (394004, 2.02, .46, .78), (394004, .88, .26, .66)]): x = cut(k, at, sec / by, by, a=.02, d=.12); save('st_fly%d' % i, x + .5 * lp(x, 500), 0.)
+    for i, (k, at, sec, by) in enumerate([(196562, .07, .70, .80), (196563, .21, .45, .78), (181679, .0, .9, .74)]): x = cut(k, at, sec / by, by, a=.002, d=.25); add(x, low(92, .12, .5), 0., .7); save('st_stick%d' % i, x, 1.)
+    x = zeros(1.1); add(x, cut(127543, .05, .5, .9, a=.002, d=.2), 0., 1.); add(x, cut(203380, .0, .45, 1., a=.002, d=.2), .06, .7); add(x, cut(196563, .21, .4, .9, a=.002, d=.2), 0., .5); save('st_shatter', x, 0.)
+
 def radio():
     save('st_crank_loop', ring(cut(395042, .1, 6.4, 1.3, tidy=True, a=.02, d=.05), 4.2, .35) + .6 * ring(cut(328760, .6, 5.3, 1.1, tidy=True, a=.05, d=.05), 4.2, .4), -7.)
     s = 9; x = rough(s + 2, 500, 3600, .22, .45, 31) * .10; r = np.random.RandomState(5); [add(x, cut(232841, 3.1 + r.rand(), .04, 1.5, a=.0004, d=.01), r.uniform(0, s), r.uniform(.05, .3)) for _ in range(40)]; save('st_static_loop', ring(x, s, 1.), -13.)
     x = zeros(.6); add(x, cut(249931, .69, .14, 1.3, a=.0005), 0, 1.); add(x, rough(.4, 600, 4000, .1, .3, 5) * .1, .05, .5); save('st_radio_on', x, -6.)
     x = zeros(.5); add(x, cut(249931, .69, .10, 1.9, a=.0005), 0, 1.); add(x, cut(249931, .69, .05, 2.5, a=.0004, d=.02), .085, .6); save('st_remote', x, -2.)
-for f in sys.argv[1:] or ('day', 'thunder', 'house', 'hail', 'flood', 'still', 'twister', 'eye', 'ending', 'radio'): globals()[f]()
+for f in sys.argv[1:] or ('day', 'thunder', 'house', 'hail', 'flood', 'still', 'twister', 'eye', 'ending', 'sharp', 'radio'): globals()[f]()
 credits()

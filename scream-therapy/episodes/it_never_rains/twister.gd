@@ -18,6 +18,8 @@ var nose := Vector3(0, .62, -2.25)       # where they are
 var ahead := -1.0                        # which way it drives, along z
 var hold_car := false
 var near := 0.0                          # how much of the last one is over you
+var tall := 0.0                          # how high up in it you are: everything that goes round goes up with you
+var flung := 0.0                         # and at the top it lets go of all of it
 var far := []                            # whole houses, so far off that they are specks
 var beast := Vector4(-1.139, 4.4, .80, 0)  # the last one: which way, how far off, how wide, and whether it is there
 
@@ -64,15 +66,22 @@ func update(dt: float) -> void:
 	if not visible: return
 	# far off they are slow. Nearer, they are not
 	var out := beast.w > .5; var hub := Vector3(cos(beast.x), 0, sin(beast.x)) * 32.0; var wide := tan(asin(minf(beast.z * .66 / beast.y, .85))) * 32.0
-	for q in far:
+	if tall > 0.0: _rubble(dt)
+	for q in (far if tall <= 0.0 else []):
 		q.a += dt * (.34 if out else .30 + .20 * q.k) * minf(turn, 1.0); var b := Basis(q.axis, now * (.5 + q.k) + q.s).scaled(Vector3.ONE * q.size * (1.6 * smoothstep(.25, .7, near) if out else 1.0)); var at := Vector3(cos(q.a) * q.r, q.y, sin(q.a) * q.r)
 		if out: var r: float = wide * (1.02 + .55 * q.k * q.k) * (1.0 + .5 * q.y / 46.0); at = hub + Vector3(cos(q.a) * r, 2.0 + q.y * .42 + sin(now * .5 + q.s) * .8, sin(q.a) * r); if at.length() > hub.length() + wide * .2: b = Basis().scaled(Vector3.ONE * .0001)
 		elif not _going: b = Basis().scaled(Vector3.ONE * .0001)
 		q.mm.set_instance_transform(q.i, Transform3D(b, at - b * (q.c as Vector3)))
 	for q in _round:
 		if hold_car and q.hub == car: continue
-		q.a += dt * turn * 9.5 / (q.r + 1.0); var r: float = q.r * (1.0 + .10 * sin(now * .7 + q.s)); q.hub.transform = Transform3D(Basis(q.axis, now * q.spin + q.s).scaled(Vector3.ONE * q.size), Vector3(cos(q.a) * r, q.y + 1.2 * sin(now * .9 + q.s), -.9 + sin(q.a) * r))
+		q.a += dt * turn * 9.5 / (q.r + 1.0); var r: float = q.r * (1.0 + .10 * sin(now * .7 + q.s)) + 60.0 * flung * flung; q.hub.transform = Transform3D(Basis(q.axis, now * q.spin + q.s).scaled(Vector3.ONE * q.size), Vector3(cos(q.a) * r, q.y + 1.2 * sin(now * .9 + q.s) + (tall * 1.03 - 5.5 if tall > 0.0 else 0.0), -.9 + sin(q.a) * r))
 	for q in _pages: if q.down: _flutter(q, dt)
+
+## What flies about up there: whole trees and half floors, near enough to duck for. A house as small as those far off would look like a toy, so there are none of those.
+func _rubble(_dt: float) -> void:
+	for q in far:
+		var big: bool = q.size < .27 and q.mm.instance_count == 8; var r: float = 6.0 + 6.5 * q.k + 60.0 * flung * flung; var a: float = q.a + now * 9.5 / (r + 1.0); var y: float = fposmod(q.y * 2.3 + now * (1.0 + 2.0 * q.k) - tall * .35, 44.0) - 22.0
+		var b := Basis(q.axis, now * (1.0 + 2.0 * q.k) + q.s).scaled(Vector3.ONE * (.0001 if big else 1.0 if q.mm.instance_count == 18 else .75) * smoothstep(22.0, 17.0, absf(y))); var at := Vector3(cos(a) * r, tall + y, -.9 + sin(a) * r); q.mm.set_instance_transform(q.i, Transform3D(b, at - b * (q.c as Vector3)))
 
 func _somewhere(r: RandomNumberGenerator, y: float) -> Vector3:
 	var at := Vector3(0, y, 0); while Vector2(at.x, at.z).length() < .75 or at.x == 0.0: at = Vector3(r.randf_range(-1.9, 1.5), y, r.randf_range(-3.0, 1.1))

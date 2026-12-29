@@ -3,6 +3,7 @@ render_mode unshaded, shadows_disabled;
 // The television. The pictures come from tools/build_storm_cartoon.py.
 uniform sampler2D film : source_color, filter_linear, repeat_disable;
 uniform sampler2D cards : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D count : source_color, filter_linear_mipmap, repeat_disable;
 uniform int show = 1;                    // 0 off, 1 cartoon, 2 forecast, 3 snow, 4 the warning, 5 go to your basement, 6 replaced
 uniform float at = 0.0;                  // which picture of the film
 uniform float bright = 1.0;
@@ -19,6 +20,7 @@ void fragment() {
 	float line = floor(u.y * 240.0), bad = step(1.0 - torn * 0.35, h(vec2(floor(u.y * 13.0), tick))); u.x += torn * (h(vec2(line, tick)) - 0.5) * 0.035 + bad * (h(vec2(tick, 3.0)) - 0.5) * 0.30; u.y = fract(u.y + torn * step(0.97, h(vec2(floor(TIME * 3.0), 1.0))) * 0.35);
 	if (show == 1) c = cell(int(at), u);
 	else if (show == 2) c = texture(cards, vec2(u.x, u.y) * 0.5).rgb;
+	else if (show >= 8) { int i = show - 8; c = texture(count, (clamp(u, vec2(0.006), vec2(0.994)) + vec2(float(i % 4), float(i / 4))) * 0.25).rgb; }                 // 8 no shelter, 9 how long, 10 to 19 the count, 20 over
 	else if (show >= 4) { vec2 o = show == 4 ? vec2(0.5, 0.0) : show == 5 ? vec2(0.0, 0.5) : vec2(0.5); c = texture(cards, clamp(u, vec2(0.004), vec2(0.996)) * 0.5 + o).rgb; }
 	float snow = h(vec2(floor(u.x * 300.0) + tick * 7.0, line + tick * 3.0)); if (show == 3) c = vec3(snow * 0.62); c = mix(c, vec3(snow), torn * 0.35 + bad * 0.4);
 	float fine = clamp(1.6 - fwidth(s.y) * 240.0 * 1.4, 0.0, 1.0); c *= 1.0 - fine * 0.30 * (0.5 + 0.5 * cos(s.y * 240.0 * 6.2832)); c *= 0.94 + 0.06 * sin(s.y * 5.0 - TIME * 9.0);

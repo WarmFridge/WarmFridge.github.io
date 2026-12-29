@@ -67,6 +67,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [wood stove latch.wav](https://freesound.org/s/125343/) | adeluc4 |
 | [Door creak 2.wav](https://freesound.org/s/125956/) | Ryding |
 | [lightbulb_smash.wav](https://freesound.org/s/126465/) | pillonoise |
+| [Glass-Hit.wav](https://freesound.org/s/127543/) | romulofs |
 | [Ocean and Fog Horn.wav](https://freesound.org/s/128093/) | shepardr |
 | [Unlock and Lock the Front door.wav](https://freesound.org/s/128178/) | FunnyMan374 |
 | [Yogamat.10.wav](https://freesound.org/s/128316/) | Plexant |
@@ -135,6 +136,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [Moaning Chair.aif](https://freesound.org/s/175410/) | Housed1J |
 | [Ice Crack 8.wav](https://freesound.org/s/177214/) | ecfike |
 | [opening_door_using_keys.wav](https://freesound.org/s/181160/) | l4red0 |
+| [Knife throw.mp3](https://freesound.org/s/181679/) | Gingie |
 | [flag pole.wav](https://freesound.org/s/181895/) | supuhmagikarp |
 | [kitchen window 15 - 3.2.11.wav](https://freesound.org/s/182904/) | toiletrolltube |
 | [living room window 4 - 3.2.11.wav](https://freesound.org/s/182910/) | toiletrolltube |
@@ -159,12 +161,15 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [drill.wav](https://freesound.org/s/193059/) | Nomadyag |
 | [BreakingVase04.wav](https://freesound.org/s/194682/) | kingsrow |
 | [PieceofWoodonGlass01.wav](https://freesound.org/s/194698/) | kingsrow |
+| [Knife throw 1.aif](https://freesound.org/s/196562/) | kylepyke |
+| [Knife throw 2.aif](https://freesound.org/s/196563/) | kylepyke |
 | [Bubble Wrap Crumple](https://freesound.org/s/199925/) | thedapperdan |
 | [Hand Bell.wav](https://freesound.org/s/200318/) | WebbFilmsUK |
 | [rayjensen - thunder-crack 41k 16bit mono.wav](https://freesound.org/s/200990/) | rayjensen |
 | [Bees.wav](https://freesound.org/s/201613/) | peachmaster |
 | [breathing](https://freesound.org/s/202271/) | dragdark |
 | [Male breathing](https://freesound.org/s/202606/) | zogmachine |
+| [glass_shard_bounce_3.ogg](https://freesound.org/s/203380/) | C_Rogers |
 | [Candle flicker/ blown out x4](https://freesound.org/s/204531/) | peridactyloptrix |
 | [Matches.WAV](https://freesound.org/s/205096/) | jadend2 |
 | [Glassmovement44.wav](https://freesound.org/s/206153/) | ahill86 |
@@ -404,6 +409,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [WritingPen.wav](https://freesound.org/s/392153/) | vsipereck |
 | [Single Pistol Gunshot 3.3.wav](https://freesound.org/s/392229/) | morganpurkis |
 | [ZIPPER 7.wav](https://freesound.org/s/393458/) | rafaelawho |
+| [Arrows Fly By.mp3](https://freesound.org/s/394004/) | DigPro120 |
 | [thunder2.aif](https://freesound.org/s/394070/) | sophoclesarvanitis |
 | [thunder1.aif](https://freesound.org/s/394071/) | sophoclesarvanitis |
 | [Whip Crack Swish](https://freesound.org/s/394099/) | deleted_user_6479820 |

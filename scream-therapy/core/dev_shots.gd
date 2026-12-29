@@ -10,6 +10,7 @@ var look: Array[Vector2] = []
 var hand := Vector3.INF
 var hold := .6                            # --hold  how long each press lasts
 var grip := -1.0                          # --grip=sec  the hands stay closed until then
+var backs := false                       # --backs  you see the backs of them, not the palms
 var claw := false                        # --claw  the hands scratch back and forth
 var reach: Array = []                    # --reach=sec:x:y:z:shut,...  the right hand goes from point to point in the scene, open (0), closed (1) or closed and out of sight (2)
 var reach_left: Array = []               # --left=  the same for the left hand
@@ -43,6 +44,7 @@ func setup(player: Player, a: Dictionary) -> void:
 		for s in a.get("at", "1").split(","): at.append(float(s))
 	for s in a.get("look", "0:0").split(","):
 		var v: PackedStringArray = s.split(":"); look.append(Vector2(float(v[1]), float(v[0])) * PI / 180.0)
+	backs = a.has("backs")
 	if a.has("hands"):
 		var v: PackedStringArray = a["hands"].split(":"); hand = Vector3(float(v[0]), float(v[1]), float(v[2]))
 	for s in a.get("reach", "").split(",", false): reach.append(Array(s.split(":")).map(func(q): return float(q)))
@@ -84,7 +86,9 @@ func _process(dt: float) -> void:
 	if hand != Vector3.INF:
 		for i in 2:
 			var h := p.hands[i]; var s := 1.0 if i == 0 else -1.0
+			if backs: s = -s
 			var b := Basis(Vector3(-1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, 1)).rotated(Vector3.RIGHT, -.35)
+			if backs: b = Basis.IDENTITY.rotated(Vector3.RIGHT, .35)
 			if h.left: b = b * Basis.from_scale(Vector3(-1, 1, 1))
 			h.set_meta("pose", Transform3D(p.global_basis.orthonormalized() * b, p.eye() + p.global_basis.orthonormalized() * Vector3(hand.x * s, hand.y, hand.z) + (Vector3(sin(_t * .7) * .03, 0, sin(_t * 7.0 + i * 2.0) * .055) if claw else Vector3.ZERO)))
 			h.set_meta("curl", .62 if claw else (1.15 if _t < grip else .25)); h.set_meta("hold", _t < grip)

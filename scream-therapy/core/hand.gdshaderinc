@@ -25,6 +25,8 @@ uniform float blue = 0.0;
 uniform float swell = 0.0;
 uniform float full = 0.0;                                                       // the veins, with a band round your arm
 uniform float splash = 0.0;
+uniform vec4 cuts[8];                                                           // where something else has gone in, and how much has come out: 0 to 1
+uniform vec3 fall = vec3(0.0, -1.0, 0.0);                                       // which way is down for this hand
 uniform vec4 under = vec4(0.0);                                                // something long and thin in there: from here to here
 uniform float under_up = 0.0;                                                  // and how far it lifts the skin
 varying vec3 hq;
@@ -34,6 +36,15 @@ float egg(vec2 p) { vec2 d = (p - vec2(0.0042, -0.0495)) / vec2(0.0150, 0.0185);
 float lift(vec2 p, float vein) {
 	vec2 d = under.zw - under.xy; float r = length(p - under.xy - d * clamp(dot(p - under.xy, d) / max(dot(d, d), 1e-8), 0.0, 1.0));
 	return egg(p) * 0.0092 * swell + vein * 0.0011 * full * (1.0 - 0.8 * swell * egg(p)) + under_up * exp(-r * r / 3.4e-6);
+}
+// It wells up round whatever went in, then it finds the way down, in a thread or two that wander a little.
+float bleeds(vec3 q) {
+	float t = 0.0; for (int i = 0; i < 8; i++) {
+		float w = cuts[i].w; if (w <= 0.0) continue; float k = float(i) * 2.4; vec3 d = q - cuts[i].xyz; float r = length(d), way = atan(d.z, d.x); float a = 0.5 + 0.30 * sin(way * 2.0 + k) + 0.22 * sin(way * 3.0 - k * 1.7) + 0.14 * sin(way * 7.0 + k * 3.0 + r * 500.0);
+		t = max(t, smoothstep(0.0100, 0.0055, r + (a - 0.5) * 0.0056 + 0.0060 * (1.0 - min(w * 4.0, 1.0))) * (0.62 + 0.38 * smoothstep(0.0080, 0.0030, r)));
+		float along = dot(d, fall), run = w * 0.085; vec3 s = d - fall * along; vec3 x = normalize(cross(fall, vec3(0.31, 0.22, 0.92))); float off = abs(dot(s, x) + 0.0022 * sin(along * 160.0 + k) + 0.0009 * sin(along * 430.0 + k * 3.0)), thin = 0.0021 * (1.0 - 0.45 * along / max(run, 1e-4)); float out_ = abs(dot(s, cross(fall, x)));
+		t = max(t, smoothstep(thin, thin * 0.55, off) * step(0.0, along) * smoothstep(run, run - 0.004, along) * smoothstep(0.030, 0.020, out_) * (0.66 + 0.34 * exp(-(run - along) * (run - along) / 1.6e-5)));
+	} return t;
 }
 float runs(vec4 a, float second) { float to = second < 0.25 ? bled.x : (second < 0.75 ? bled.y : bled.z); return a.g * smoothstep(to + 0.012, to - 0.012, a.b) * (0.86 + 0.55 * exp(-pow(abs((to - a.b) / 0.045), 2.0)) * step(to, 0.97)); }
 #endif
@@ -104,6 +115,7 @@ void fragment() {
 		c = mix(c, w.rgb, wet * 0.93);
 	}
 #ifdef HURT
+	if (tied > 0.5) { float cut_ = bleeds(hq); c = in_blood(c, cut_); wet = max(wet, smoothstep(0.06, 0.30, cut_)); }
 	if (tied > 0.5 && UV2.y < 0.5 && hq.y > -0.016) {
 		vec2 p = hq.xz, uv = on_map(p); const float e = 0.0005; vec4 a0 = texture(hurt_a, uv), ax = texture(hurt_a, uv + vec2(e / 0.096, 0.0)), az = texture(hurt_a, uv + vec2(0.0, e / 0.104)), b0 = texture(hurt_b, uv);
 		float top = smoothstep(-0.016, -0.004, hq.y), h0 = lift(p, a0.r); vec2 g = vec2(lift(p + vec2(e, 0.0), ax.r), lift(p + vec2(0.0, e), az.r)) - h0;

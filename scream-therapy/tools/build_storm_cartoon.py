@@ -109,6 +109,11 @@ def cards():
         d.rectangle((0, h - 14, w, h), fill=(176, 20, 18)); return im
     A.paste(warn(['THIS IS NOT A TEST', '', 'EXTREME WEATHER IS', 'APPROACHING YOUR', 'LOCATION', 'TAKE SHELTER NOW']), (w, 0)); A.paste(warn(['IF YOU HAVE A', 'BASEMENT, PLEASE GO', 'TO YOUR BASEMENT', '', 'STAY AWAY FROM', 'WINDOWS']), (0, h)); A.paste(warn(['EVERY WARNING', 'HAS BEEN', 'REPLACED', '', '', '']), (w, h))
     A = A.filter(ImageFilter.GaussianBlur(.7)); A.save(os.path.join(ART, 'storm_cards.png'), optimize=True); print('cards')
+    # the last warning: four across, four down. No shelter, how long, ten to one, and then nothing any more
+    B = Image.new('RGB', (4 * w, 4 * h), (10, 10, 12))
+    def digit(n): im = warn(['THE STORM WILL', 'REACH YOU IN']); ImageDraw.Draw(im).text((w / 2, 268), str(n), font=font(196, True, 'Mono'), fill=(240, 240, 236), anchor='mm'); return im
+    for i, im in enumerate([warn(['SHELTER IS', 'NO LONGER', 'AVAILABLE AT', 'YOUR LOCATION']), warn(['THE STORM WILL', 'REACH YOU IN'])] + [digit(n) for n in range(10, 0, -1)] + [warn(['', 'THE WARNING FOR', 'YOUR LOCATION', 'HAS ENDED'])]): B.paste(im, (i % 4 * w, i // 4 * h))
+    B = B.filter(ImageFilter.GaussianBlur(.7)).resize((3 * w, 3 * h), Image.LANCZOS); B.save(os.path.join(ART, 'storm_count.png'), optimize=True)
 
 # ---------------------------------------------------------------- the tune: 16 bars of four, 160 to the minute, the same 24 seconds as the film
 def music():
