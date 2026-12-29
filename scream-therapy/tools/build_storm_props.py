@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The house in "It Never Rains...": python3 tools/build_storm_props.py [cellar floor den tele yard adrift rim shade]
+"""The house in "It Never Rains...": python3 tools/build_storm_props.py [cellar floor den tele wreck yard sofa adrift rim shade]
 The basement: you stand at the origin and look along -z up the stairs, at the door. The living room: you sit at the origin and look along -z at the television, with that same door left of it and the big window right of it.
 The flat walls of both are listed in walls(): episodes/it_never_rains/rooms.gd builds them out of rooms.json, with the shade out of art/storm_shade.png."""
 import json, os, sys
@@ -9,6 +9,7 @@ from hard import OUT, _grime, _o
 from build_motel_props import rrect, slab, panelled, hinge, knob, bottle, canister, crumple, load_tris, gloss, china, pull
 from build_clinic_props import quad
 from build_dark_props import ball, tiled, bakelite
+from things import *
 tau = 2 * np.pi; HERE = os.path.dirname(os.path.abspath(__file__)); hand_font = lambda s: __import__('PIL.ImageFont', fromlist=['x']).truetype(os.path.join(HERE, 'fonts', 'reenie_beanie.ttf'), s)
 # ---------------------------------------------------------------- the basement
 H, UP, N = 2.25, 2.45, 11; RISE, GO, FOOT = UP / N, .235, -.98; HEAD = FOOT - (N - 1) * GO
@@ -349,42 +350,314 @@ def den():
     see = [(x, y_, z) for x in (-.25, .0, .25) for y_ in (.95, 1.12, 1.35) for z in (-.35, .0)]
     k.bake('storm_den', 2048, mats, 40, .014, eyes=see, away=.40, walls=shell('den'), loose=('fan', 'lamp', 'shade', 'second', 'needle'))
 
-# ---------------------------------------------------------------- the television, its remote control, and the radio you wind yourself
+# ---------------------------------------------------------------- the television. Its origin is under its middle, on what it stands on; it looks to +z. The picture is drawn on a mesh of its own, "screen"
+TW, TH, TZ, SX, SY, SW, SH = .70, .56, .23, -.075, .30, .50, .395                     # how wide, how high, where its front is; the middle of the picture, and its size
+def facing(p, n): f = np.cross(p['v'][p['t'][:, 1]] - p['v'][p['t'][:, 0]], p['v'][p['t'][:, 2]] - p['v'][p['t'][:, 0]]).sum(0); p['t'] = p['t'] if f @ V(*n) > 0 else p['t'][:, ::-1]; return p
+def outward(p): v, t = p['v'], p['t']; q = v - v.mean(0); p['t'] = t if np.einsum('ij,ij->i', q[t[:, 0]], np.cross(q[t[:, 1]], q[t[:, 2]])).sum() > 0 else t[:, ::-1]; return p
+def glass_at(x, y): a, b = (x - SX) / ((SW + .004) / 2), (y - SY) / ((SH + .004) / 2); return TZ - .023 + .020 * (1 - .5 * a * a - .5 * b * b)
+def punched(pitch=5., hole=1.55, px=4):
+    """Holes for the sound to come out of."""
+    def f(d, W, H):
+        s = 2 * px; r = hole * s; [d.ellipse((x - r, y - r, x + r, y + r), fill=(3, 3, 3, 255)) for j, y in enumerate(np.arange(pitch * s * .6, H - r, pitch * s * .866)) for x in np.arange(pitch * s * (.6 if j % 2 else 1.1), W - r, pitch * s)]
+    return f
+def slots(n, w=.94, t=.42): return lambda d, W, H: [d.rounded_rectangle((W * (1 - w) / 2, H * (i + .5 - t / 2) / n, W * (1 + w) / 2, H * (i + .5 + t / 2) / n), H / n * t / 2, fill=(3, 3, 3, 255)) for i in range(n)]
+def tri_(d, x, y, r, up, fill): d.polygon([(x - r, y + r * .62 * up), (x + r, y + r * .62 * up), (x, y - r * .72 * up)], fill=fill)
+def telly(k, wreck=False):
+    """Gives back its parts by name, for whoever wants to break it."""
+    M = k.mats; W, H, fz = TW, TH, TZ; px = .267; pf = fz + .013; G = {}; pale = (196, 190, 172, 255); mark = lambda n, i: G.setdefault(n, []).extend(k.parts[i:]); up = R('x', 0)
+    M['veneer'] = scored(timber((.180, .098, .050), (.062, .030, .015), ring=.0042, crack=0, knots=0, wear=.2, gloss=.40, dents=.25), .35, .30); M['case'] = plastic((.047, .045, .044), .46, .35, 1.4, .8, 0); M['panel'] = plastic((.062, .060, .058), .50, .30, .8, .8, 0); M['key'] = plastic((.115, .112, .106), .52, .6, .4, .8, .1); M['gasket'] = flat((.012, .012, .013), .10, 0, .4); M['smoke'] = flat((.018, .015, .014), .09, 0, .3); M['steel'] = chrome(.25); M['foot'] = rubber()
+    with k.fine(.85): G['sleeve'] = [outward(k.loft([[V(x, .29 + y, z) for x, y in rrect(W - 2 * o, H - .02 - 2 * o, .012, 3)] for z, o in ((-.158, .003), (-.155, 0), (-.03, 0), (.10, 0), (.206, 0), (.210, .003))], 'veneer', (False, False), 40, grain=2))]
+    # ---- the front: a frame, a face that dips towards the picture, and the black edge of the glass
+    with k.fine(1.5):
+        i = len(k.parts); k.trim([(-W / 2 + .006, .026), (-W / 2 + .006, H - .006), (W / 2 - .006, H - .006), (W / 2 - .006, .026)], [(.004, fz - .024), (.004, fz + .004), (.001, fz + .0095), (-.006, fz + .0110), (-.0095, fz + .0095), (-.0095, fz + .0040), (-.0125, fz + .0030), (-.0125, fz - .024)], 'case', True, 40, 0); mark('frame', i)
+        n = 7; rr = lambda a, b, r, c=(SX, SY): [(c[0] + x, c[1] + y) for x, y in rrect(a, b, r, n)]; L = [[V(x, y, z) for x, y in q] for q, z in ((rr(.680, .518, .010, (0, .290)), fz + .006), (rr(SW + .064, SH + .064, .030), fz + .006), (rr(SW + .062, SH + .062, .032), fz + .0125), (rr(SW + .054, SH + .054, .038), fz + .0132), (rr(SW + .046, SH + .046, .042), fz + .0100), (rr(SW + .014, SH + .014, .054), fz - .0060), (rr(SW + .004, SH + .004, .058), fz - .0118))]
+        G['face'] = [facing(k.loft(L, 'case', (False, False), 34, grain=0), (0, 0, 1))]; Q = [L[-1]] + [[V(x, y, glass_at(x, y) + e) for x, y in rr(SW - s, SH - s, .060)] for s, e in ((.004, .0022), (.014, .0016), (.018, .0004))]; G['gasket'] = [facing(k.loft(Q, 'gasket', (False, False), 70, grain=0), (0, 0, 1))]
+    # ---- what you work it with
+    with k.fine(2.2):
+        i = len(k.parts); lab = lambda t, y, x=0, w=.05, h=.0068, s=.62: P_(art(int(w * 9000), int(h * 9000), lambda d, A, B: block(d, (A / 2, B / 2), t, B * s, pale, .85, 1.15, 2.2)), w, h, T(px + x, y, pf), age=.1, rough=.6)
+        k.box((px, .297, fz + .008), (.122, .476, .010), k.on('panel', P_(art(400, 820, punched()), .100, .205, T(px, .1715, pf), rough=.95, age=0, tall=-.0016), lab('CHANNEL', .4635), lab('VOLUME', .4205), lab('POWER', .3425, -.026, .036), lab('TONE', .3425, .028, .036)), .0025, 1); G['panel'] = k.parts[i:]; i = len(k.parts)
+        k.box((px, .497, pf), (.086, .036, .004), 'case', .0015, 0); k.box((px, .497, pf + .0014), (.076, .026, .0024), k.on('smoke', P_(art(300, 104, lambda d, A, B: (block(d, (A * .42, B * .5), '03', B * .52, (150, 24, 14, 255), .9, 1., 2.4), d.ellipse((A * .82, B * .42, A * .87, B * .58), fill=(24, 96, 30, 255)))), .076, .026, T(px, .497, pf + .0026), age=0, rough=.09)), .0008, 0)
+        sym = lambda s: art(140, 90, lambda d, A, B: tri_(d, A / 2, B / 2, B * .30, s, pale) if s in (1, -1) else (d.rectangle((A * .34, B * .44, A * .66, B * .56), fill=pale), s == '+' and d.rectangle((A * .455, B * .24, A * .545, B * .76), fill=pale)))
+        for y, a, b in ((.446, -1, 1), (.403, '-', '+')):
+            for x, s in ((-.023, a), (.023, b)):
+                k.box((px + x, y, pf + .0004), (.040, .023, .0020), 'gasket', .0005, 0)
+                with k.at(T(px + x, y, pf)): slab(k, .036, .019, .004, ((0, -.001), (0, .0044), (.0008, .0056), (.0022, .0060)), k.on('key', P_(sym(s), .030, .0193, T(0, 0, .0060), age=.45, rough=.7)), 3, False, 40)
+        with k.at(T(px - .026, .365, pf)): slab(k, .034, .024, .0045, ((0, -.001), (0, .0030), (.0010, .0044), (.0026, .0048)), 'key', 3, False, 40); k.rod((.024, 0, -.002), (.024, 0, .0016), .0028, 'red', 12)
+        with k.at(T(px + .028, .369, pf) @ R('x', np.pi / 2)): k.lathe([(0, .0215), (.0098, .0213), (.0112, .0200), (.0116, .0040), (.0150, .0022), (.0156, .0002)], k.on('key', P_(art(60, 90, lambda d, A, B: d.rectangle((A * .4, 0, A * .6, B), fill=pale)), .012, .012, T(0, .0214, -.006) @ R('x', -np.pi / 2), age=.2)), 24); [k.box((.0116 * np.cos(a), .0118, .0116 * np.sin(a)), (.0016, .0150, .0016), 'key', .0004, 1, R('y', -a)) for a in np.arange(16) / 16 * tau]
+        k.box((px, .305, pf + .0004), (.106, .030, .0030), k.on('panel', P_(art(560, 150, lambda d, A, B: (block(d, (A * .46, B / 2), 'COLOR  TINT  BRIGHT', B * .22, pale, .8, 1.05, 2.), tri_(d, A * .93, B * .5, B * .10, -1, pale))), .100, .0268, T(px, .305, pf + .0019), age=.35)), .0008, 0); mark('keys', i)
+        i = len(k.parts); k.box((SX, .0445, fz + .0068), (.096, .0165, .0028), k.on('steel', P_(art(760, 130, lambda d, A, B: block(d, (A / 2, B / 2), 'CLEARVIEW', B * .56, (22, 22, 24, 255), 1.05, 1.25, 2.4)), .092, .0157, T(SX, .0445, fz + .0082), age=.15, rough=.5, metal=0., tall=-.0002)), .0008, 0); mark('badge', i)
+    # ---- the back of it, that nobody dusts
+    with k.fine(.9):
+        i = len(k.parts); bk = k.on('case', P_(art(700, 330, slots(13)), .30, .150, T(0, .335, -.286) @ R('y', np.pi), age=0, rough=.95, tall=-.0022, deep=.015), P_(art(900, 120, slots(4)), .46, .060, T(0, .505, -.170) @ R('y', np.pi) @ R('x', -.5), age=0, rough=.95, tall=-.0020, deep=.02), P_(art(620, 360, lambda d, A, B: (d.rectangle((0, 0, A, B), fill=(168, 164, 150)), block(d, (A * .5, B * .12), 'CLEARVIEW', B * .11, (26, 26, 28), 1.1, 1.2), [d.text((A * .06, B * (.24 + .135 * j)), t, fill=(30, 30, 32), font=font(B * .115, 'type')) for j, t in enumerate(('Model 25-C   120 V  60 Hz', 'Serial 0417 733', 'WARNING. High voltage', 'inside. No parts you can', 'mend yourself.'))])), .130, .0755, T(.0, .175, -.286) @ R('y', np.pi), age=.4, rough=.6, deep=.015))
+        q = lambda s, a, b, z: [V(x, .29 + s + y, z) for x, y in rrect(a, b, .020, 3)]; G['back'] = [outward(k.loft([q(0, .690, .530, -.150), q(0, .690, .530, -.158), q(-.002, .668, .505, -.166), q(-.010, .600, .440, -.200), q(-.026, .520, .350, -.236), q(-.032, .490, .325, -.250), q(-.033, .478, .312, -.284), q(-.033, .470, .304, -.288)], bk, (False, True), 34, grain=0))]
+        [k.bolt((x, y, -.1605), (0, 0, -1), .0042, 'steel') for x in (-.325, .325) for y in (.045, .285, .535)]; k.box((-.185, .235, -.289), (.052, .034, .006), 'gasket', .001, 0); [k.bolt((-.185 + x, .235 + y, -.292), (0, 0, -1), .0036, 'steel') for x in (-.016, .016) for y in (-.009, .009)]; mark('rear', i)
+    for x in (-.29, .29):
+        for z in (-.12, .185):
+            with k.at(T(x, 0, z)): k.lathe([(.0135, .0225), (.0165, .0190), (.0180, .004), (.0165, .0004), (0, .0002)], 'foot', 14); mark('feet', len(k.parts) - 1)
+    return G
+def ears_(k, m=np.eye(4)):
+    """Rabbit ears: a foot with a loop, on its bit of crochet."""
+    H = TH
+    with k.at(m):
+        k.lathe([(0, H + .034), (.012, H + .0335), (.022, H + .030), (.030, H + .022), (.036, H + .012), (.0415, H + .0085), (.0430, H + .0030), (.0420, H + .0012), (0, H + .0012)], 'case', 26); k.parts[-1]['v'] += V(.02, 0, -.06); k.tube([V(.02 + .042 * np.cos(a), H + .068 + .042 * np.sin(a), -.075) for a in np.linspace(-1.35, 4.49, 20)], .0016, 'steel', 6)
+        k.rod((.02, H + .0215, -.026), (.02, H + .0215, -.018), .0085, 'key', 14)
+        for s_ in (-1, 1):
+            a, b = V(.02 + s_ * .010, H + .020, -.06), V(.02 + s_ * .36, H + .46, -.10); f = b - a; k.add(ball(.0072, 12, 8)[0] + a + V(0, .010, 0), ball(.0072, 12, 8)[1], 'case', 80); [k.rod(a + f * p, a + f * q, r, 'steel', 8, .0004) for p, q, r in ((.02, .30, .0036), (.295, .56, .0028), (.555, .80, .0021), (.795, .985, .0015))]; k.add(ball(.0044, 10, 7)[0] + b, ball(.0044, 10, 7)[1], 'steel', 80)
 def tele():
-    k = Kit(); w, h, d = .70, .56, .46; k.pivot = dict(set=V(0, 0, 0), screen=V(0, 0, 0), remote=V(2, 0, 0), radio=V(3, 0, 0), crank=V(4, 0, 0), dome=V(3, 0, 0)); sx, sy, sw, sh = -.075, .30, .50, .395
+    k = Shop(); M = k.mats; k.pivot = dict(set=V(0, 0, 0), screen=V(0, 0, 0), remote=V(2, 0, 0), radio=V(3, 0, 0), crank=V(4, 0, 0), dome=V(3, 0, 0)); M['red'] = plastic((.36, .030, .022), .42, .4, .2, .8); pale = (206, 200, 184, 255)
     with k.node('set'):
-        k.loft([[V(x, .02 + h / 2 + y, z) for x, y in rrect(w * s_ - 2 * o, (h - .02) * s_ - 2 * o, .020, 4)][::-1] for z, s_, o in ((-d / 2 - .06, .60, .01), (-d / 2 - .05, .62, 0), (-d / 2 + .04, .72, 0), (-d / 2 + .10, .97, 0), (-d / 2 + .12, 1., 0), (d / 2 - .02, 1., 0), (d / 2 - .005, 1., .002), (d / 2, 1., .008))][::-1], 'veneer', (False, True), 40, grain=2)
-        fz = d / 2; k.trim([(-w / 2 + .008, .028), (-w / 2 + .008, h - .008), (w / 2 - .008, h - .008), (w / 2 - .008, .028)], [(0, fz - .01), (0, fz + .010), (-.004, fz + .013), (-.012, fz + .013), (-.016, fz + .004), (-.016, fz - .01)], 'silver', True, 40)
-        out = lambda a, b, r, n=6: [V(sx + x, sy + y, 0) for x, y in rrect(a, b, r, n)]; R_s = [(sw + .070, sh + .070, .040, fz + .004), (sw + .060, sh + .060, .045, fz + .012), (sw + .030, sh + .030, .055, fz + .006), (sw + .002, sh + .002, .060, fz - .014)]; k.loft([[V(q[0], q[1], z) for q in out(a, b, r)] for a, b, r, z in R_s], 'black', (False, False), 50)
-        k.box((sx + sw / 2 + .092, .30, fz + .004), (.120, .47, .014), 'panel', .003, 1); px = sx + sw / 2 + .092
-        for y, m in ((.475, 'dialnum'), (.360, 'dialnum')): k.rod((px, y, fz + .010), (px, y, fz + .014), .046, m, 30); k.rod((px, y, fz + .012), (px, y, fz + .036), .021, 'chrome', 24); k.box((px, y + .008, fz + .037), (.005, .022, .004), 'black', .0005, 1)
-        for i in range(12): k.box((px, .245 - i * .0135, fz + .0125), (.092, .0060, .004), 'gap', 0, 0)
-        k.rod((px + .032, .285, fz + .01), (px + .032, .285, fz + .022), .008, 'chrome', 12); k.box((px - .012, .285, fz + .0125), (.050, .013, .003), 'maker', .0005, 0)
-        [k.rod((x, 0, z), (x, .024, z), .016, 'black', 10) for x in (-.28, .28) for z in (-.16, .18)]; k.lathe([(0, h + .032), (.026, h + .030), (.040, h + .012), (.044, h), (0, h)], 'black', 22); k.parts[-1]['v'] += V(.02, 0, -.06)
-        for s_ in (-1, 1): a, b = V(.02 + s_ * .010, h + .020, -.06), V(.02 + s_ * .36, h + .46, -.10); k.rod(a, a + (b - a) * .5, .0032, 'chrome', 7); k.rod(a + (b - a) * .48, b, .0022, 'chrome', 6); k.add(ball(.0048, 8, 6)[0] + b, ball(.0048, 8, 6)[1], 'chrome', 80)
-        k.box((-.30, h + .003, -.02), (.0, .0, .0) if False else (.09, .006, .13), 'lace', .001, 2)
+        telly(k); ears_(k)
+        def lace(d, A, B):
+            c = A / 2
+            for i in range(24): a = i / 24 * tau; [d.ellipse((c + np.cos(a + o) * c * r - s * c, c + np.sin(a + o) * c * r - s * c, c + np.cos(a + o) * c * r + s * c, c + np.sin(a + o) * c * r + s * c), fill=(40, 30, 22, 235)) for r, s, o in ((.88, .055, 0), (.70, .062, .13), (.52, .045, 0), (.36, .032, .13))]
+        M['lace'] = textile((.44, .405, .325), 3., .25, .95, .8)
+        with k.fine(1.3): n = 60; r = lambda i: .112 * (1 + .035 * abs(np.sin(i / n * tau * 6))); z0 = -.012; lm = k.on('lace', P_(art(420, 420, lace), .228, .228, T(.02, TH + .001, z0) @ R('x', -np.pi / 2), age=0, tall=-.0006, rough=.95)); k.grid([[V(.02 + r(i) * q * np.cos(i / n * tau), TH + e, z0 + r(i) * q * np.sin(i / n * tau)) for i in range(n)] for q, e in ((1., .0002), (.995, .0014), (.5, .0014), (1e-3, .0014))], lm, 60, True, False); facing(k.parts[-1], (0, 1, 0))
+        k.tube(curve([V(-.185, .240, -.2925), V(-.15, .32, -.2905), V(-.06, .43, -.262), V(.0, .545, -.180), V(.012, TH + .0035, -.150), V(.02, TH + .006, -.098)], 4), .0021, 'case', 5); k.tube(curve([V(.17, .125, -.284), V(.172, .110, -.288), V(.18, .05, -.287), V(.181, .026, -.287), V(.182, .012, -.287), V(.183, .001, -.287)], 4), .0033, 'case', 6)
     with k.node('screen'):
-        n, m = 20, 16; A, B = (sw + .004) / 2, (sh + .004) / 2; cap = lambda x, y: V(sx + x * A, sy + y * B, fz - .013 + .020 * (1 - .5 * x * x - .5 * y * y) - .010)
-        k.grid([[cap(2 * i / n - 1, 2 * j / m - 1) for i in range(n + 1)] for j in range(m + 1)], 'tube', 80)
-        p = k.parts[-1]; v = p['v']; no = np.cross(v[p['t'][0, 1]] - v[p['t'][0, 0]], v[p['t'][0, 2]] - v[p['t'][0, 0]]); p['t'] = p['t'] if no[2] > 0 else p['t'][:, ::-1]
-    with k.node('remote'), k.at(T(2, 0, 0)):                                                            # points along -z, buttons up
-        k.loft([[V(x, y, z) for x, z in rrect(.052 - 2 * o, .172 - 2 * o, .010, 4)][::-1] for y, o in ((-.011, .004), (-.008, 0), (.006, 0), (.0095, .0025), (.0105, .006))], 'black', (True, True), 45, grain=2); k.box((0, .0106, .062), (.034, .0008, .016), 'maker', 0, 0)
-        k.rod((-.014, .009, -.066), (-.014, .0135, -.066), .0052, 'red', 14); [k.box((x, .0118, -.040 + j * .014), (.0095, .0046, .0085), 'grey', .0015, 0) for x in (-.014, 0, .014) for j in range(3)]
-        for x in (-.011, .011): k.box((x, .0122, .016), (.0125, .0056, .030), 'grey', .003, 2)
-    # the radio: stands on its base, looks to +z. The crank is on its own, at the origin of its axle
-    with k.node('radio'), k.at(T(3, 0, 0)):
-        k.loft([[V(x, .068 + y, z) for x, y in rrect(.190 - 2 * o, .128 - 2 * o, .016, 5)] for z, o in ((-.034, .010), (-.030, .003), (-.024, 0), (.024, 0), (.030, .003), (.034, .010))], 'orange', (True, True), 45, grain=0)
-        for x in (-.088, .088): k.box((x, .068, 0), (.022, .134, .074), 'rubber', .008, 1)
-        k.box((0, .004, 0), (.14, .010, .058), 'rubber', .003, 0); k.rod((-.036, .072, .031), (-.036, .072, .0365), .038, 'black', 30); [k.box((-.036 + q * .0105, .072, .0368), (.0042, 2 * np.sqrt(max(.033 ** 2 - (q * .0105) ** 2, 1e-6)), .0012), 'gap', 0, 1) for q in range(-3, 4)]
-        k.box((.036, .105, .0345), (.068, .022, .0020), 'dialplate', .0005, 0); k.box((.024, .105, .0360), (.0014, .020, .0012), 'red', 0, 1); k.rod((.036, .062, .030), (.036, .062, .042), .017, 'black', 22); k.lathe([(.036, .150), (.040, .148), (.042, .132), (.0, .130)], 'rubber', 26); k.rod((-.076, .13, -.020), (-.076, .34, -.050), .0020, 'chrome', 6); k.add(ball(.0038, 8, 6)[0] + V(-.076, .342, -.050), ball(.0038, 8, 6)[1], 'chrome', 80)
-        k.tube(curve([V(-.088, .125, 0), V(-.082, .162, 0), V(-.062, .182, 0), V(.062, .182, 0), V(.082, .162, 0), V(.088, .125, 0)], 5), .0062, 'rubber', 9)
-    with k.node('dome'), k.at(T(3, 0, 0)): k.lathe([(0, .176), (.014, .1745), (.026, .168), (.034, .156), (.0355, .147)], 'frost', 26, 80)
-    with k.node('crank'), k.at(T(4, 0, 0)): k.rod((0, 0, -.004), (0, 0, .010), .0095, 'chrome', 16); k.box((0, .028, .0075), (.012, .066, .0055), 'chrome', .002, 1); k.rod((0, .054, .009), (0, .054, .044), .0088, 'black', 16, .003)
-    def dialnum(im, d): W_, H_ = im.size; c = W_ / 2; d.rectangle((0, 0, W_, H_), fill=(196, 194, 184)); [d.text((c + np.sin(a) * W_ * .39, c - np.cos(a) * W_ * .39), str(i + 2), fill=(30, 30, 32), font=fnt(44), anchor='mm') for i, a in enumerate(np.arange(12) / 12 * tau)]
-    def dialplate(im, d): W_, H_ = im.size; d.rectangle((0, 0, W_, H_), fill=(24, 26, 28)); [d.line((x, 8, x, 30 if i % 5 else 44), fill=(220, 214, 190), width=3) for i, x in enumerate(range(24, W_ - 20, 18))]; [d.text((40 + i * 78, 72), t, fill=(220, 214, 190), font=fnt(34), anchor='mm') for i, t in enumerate(('54', '70', '90', '120', '160'))]; d.text((W_ - 60, 104), 'WEATHER', fill=(236, 120, 50), font=fnt(22), anchor='mm')
-    maker = lambda im, d: (d.rectangle((0, 0, *im.size), fill=(40, 40, 42)), d.text((im.size[0] / 2, im.size[1] / 2), 'CLEARVIEW', fill=(214, 208, 190), font=fnt(40, True), anchor='mm'))
-    mats = dict(veneer=wood((.230, .125, .062), (.095, .048, .025), wear=.35, gloss=.40, crack=.1, fine=1.), silver=paint((.40, .39, .36), .3, (.20, .19, .18), 0, .35), black=flat((.026, .025, .026), .42), panel=paint((.24, .235, .22), .2, (.1, .1, .1), 0, .4), chrome=chrome(.2), gap=flat((.006, .006, .006), .95, 0, 0), dialnum=image((512, 512, dialnum), .4, .3), maker=image((330, 84, maker), .35, .2), tube=flat((.030, .036, .034), .08, 0, 0), grey=flat((.30, .30, .29), .6), red=flat((.46, .040, .030), .4), lace=cloth((.52, .48, .38), 900.), orange=paint((.62, .165, .025), .25, (.40, .10, .02), 0, .45, .1, .9, 0), rubber=rubber(), dialplate=image((420, 136, dialplate), .2, .2), frost=flat((.62, .60, .54), .5, 0, .1))
-    k.bake('storm_tele', 1024, mats, 40, .008, loose=('set', 'remote', 'radio', 'crank', 'dome'), keep=('screen',), eyes=[(0, .5, 2)])
+        n, m = 20, 16; A, B = (SW + .004) / 2, (SH + .004) / 2; k.grid([[V(SX + x * A, SY + y * B, glass_at(SX + x * A, SY + y * B)) for x in np.linspace(-1, 1, n + 1)] for y in np.linspace(-1, 1, m + 1)], 'tube', 80); facing(k.parts[-1], (0, 0, 1))
+    # ---- the remote control, held up to your eyes: points along -z, buttons up
+    M['lower'] = scored(plastic((.052, .050, .049), .42, .8, 1.2, 1.3, 0), .5, .35); M['upper'] = scored(plastic((.070, .068, .066), .40, .9, 1.0, 1.3, 0), .6, .45); M['plate'] = scored(plastic((.170, .165, .155), .38, .5, .3, 1.1, 0), .6, .5); M['rub'] = plastic((.060, .058, .056), .66, .5, .6, 1.4, 0); M['rubred'] = plastic((.40, .034, .024), .55, .5, .5, 1.5, 0); M['tape'] = plastic((.36, .29, .165), .30, .8, .4, 1.4, .5); M['lens'] = flat((.030, .004, .005), .10, 0, .3)
+    flat_up = lambda x, y, z: T(x, y, z) @ R('x', -np.pi / 2); flat_dn = lambda x, y, z: T(x, y, z) @ R('x', np.pi / 2)
+    with k.node('remote'), k.at(T(2, 0, 0)), k.fine(3.6):
+        belly = lambda z: 1 - .055 * np.exp(-((z - .012) / .035) ** 2); shell_ = lambda P, m, caps: outward(k.loft([[V(x * belly(z), y, z) for x, z in rrect(.052 - 2 * o, .172 - 2 * o, .0105 - o * .5, 6)] for y, o in P], m, caps, 45, grain=2))
+        def under(d, A, B): d.rectangle((A * .06, B * .04, A * .94, B * .96), outline=(4, 4, 4, 255), width=int(A * .012)); [d.rounded_rectangle((A * .28, B * (.10 + .028 * j), A * .72, B * (.114 + .028 * j)), A * .02, fill=(4, 4, 4, 255)) for j in range(6)]; d.polygon([(A * .43, B * .31), (A * .57, B * .31), (A * .5, B * .35)], fill=(4, 4, 4, 255))
+        def sticker(d, A, B): d.rounded_rectangle((0, 0, A, B), A * .02, fill=(176, 170, 150)); block(d, (A * .5, B * .17), 'BATTERIES 2 X AA', B * .13, (24, 24, 26), .9, 1.); [(d.rounded_rectangle((A * .16, B * y, A * .80, B * (y + .20)), B * .03, outline=(24, 24, 26), width=int(B * .025)), d.rectangle((A * .80, B * (y + .06), A * .83, B * (y + .14)), fill=(24, 24, 26)), block(d, (A * (.27 if s else .69), B * (y + .10)), '+', B * .09, (24, 24, 26)), block(d, (A * (.69 if s else .27), B * (y + .10)), '-', B * .09, (24, 24, 26))) for y, s in ((.32, 0), (.60, 1))]
+        def scrawl(d, A, B): d.text((A / 2, B * .44), "Dad's", fill=(30, 40, 96, 235), font=font(B * .95, 'hand'), anchor='mm')
+        low = k.on('lower', P_(art(460, 860, under), .0440, .0830, flat_dn(0, -.011, .036), age=0, rough=.9, tall=-.0006, deep=.003), P_(art(470, 330, sticker), .0300, .0210, flat_dn(0, -.011, -.040), age=.6, rough=.55, deep=.003), P_(art(60, 60, lambda d, A, B: (d.ellipse((2, 2, A - 2, B - 2), fill=(3, 3, 3)), d.ellipse((A * .22, B * .22, A * .78, B * .78), fill=(96, 94, 90)), d.line((A * .3, B * .3, A * .7, B * .7), fill=(8, 8, 8), width=6), d.line((A * .7, B * .3, A * .3, B * .7), fill=(8, 8, 8), width=6))), .0056, .0056, flat_dn(0, -.011, -.072), age=0, rough=.5, tall=-.0004, deep=.003))
+        shell_(((-.0010, .0011), (-.0012, .0002), (-.0020, 0), (-.0070, 0), (-.0092, .0009), (-.0105, .0026), (-.0110, .0050)), low, (False, True)); shell_(((-.0012, .0010), (.0004, .0010)), 'lower', (False, False)); shell_(((.0002, .0011), (.0004, .0002), (.0012, 0), (.0068, 0), (.0088, .0008), (.0100, .0024), (.0104, .0042)), 'upper', (False, True))
+        def legends(d, A, B):
+            p = lambda x, z: (A * (.5 + x / .0420), B * (.5 + z / .1580)); t = lambda s, x, z, h, f=(20, 20, 21, 255), g=1.05: block(d, p(x, z), s, B * h / .158, f, g, 1.05, 1.9); t('POWER', -.0118, -.0752, .0024, (150, 34, 20, 255)); t('CHANNEL', 0, -.0492, .0024); t('VOL', -.011, -.0024, .0024); t('CH', .011, -.0024, .0024); d.line((*p(-.0185, -.0545), *p(.0185, -.0545)), fill=(40, 39, 38, 255), width=int(A * .008)); d.line((*p(-.0185, .0385), *p(.0185, .0385)), fill=(40, 39, 38, 255), width=int(A * .008)); t('CLEARVIEW', 0, .0600, .0042, (20, 20, 21, 255), 1.2); t('REMOTE CONTROL', 0, .0668, .0019, (40, 39, 38, 255), .9)
+        k.loft([[V(x * belly(z), y, z) for x, z in rrect(.0440 - 2 * o, .1610 - 2 * o, .006, 5)] for y, o in ((.0100, 0), (.0106, 0), (.01085, .0003))], k.on('plate', P_(art(760, 2860, legends, up=1), .0420, .1580, flat_up(0, .01085, 0), age=.10, rough=.6, deep=.002)), (False, True), 40, grain=2); outward(k.parts[-1])
+        def key(x, z, w, h, r, top, m, dish=.0): k.loft([[V(x + a, y, z + b) for a, b in rrect(w - 2 * o, h - 2 * o, r, 4)] for y, o in ((.0104, -.0002), (.0112, 0), (top - .0007, .0002), (top - .0001, .0007), (top - dish, .0020))], m, (False, True), 50, grain=0); outward(k.parts[-1])
+        ink = (232, 226, 208, 255)
+        for j in range(3):
+            for i, x in enumerate((-.014, 0, .014)): d_ = str(j * 3 + i + 1); key(x, -.040 + j * .014, .0095, .0085, .0018, .0141, k.on('rub', P_(art(150, 134, lambda d, A, B, s=d_: block(d, (A / 2, B / 2), s, B * .56, (214, 208, 192, 255), 1.05, 1.)), .0085, .0076, flat_up(x, .0141, -.040 + j * .014), age=.46 if d_ in '35' else .12, rough=.8, deep=.002)), .00025)
+        for x, a, b in ((-.011, '+', '-'), (.011, 1, -1)):
+            def rock(d, A, B, a=a, b=b): f = (214, 208, 192, 255); [(tri_(d, A / 2, B * y, A * .22, s, f) if s in (1, -1) else (d.rectangle((A * .28, B * y - A * .055, A * .72, B * y + A * .055), fill=f), s == '+' and d.rectangle((A * .445, B * y - A * .22, A * .555, B * y + A * .22), fill=f))) for y, s in ((.20, a), (.80, b))]; d.line((A * .2, B * .5, A * .8, B * .5), fill=(150, 146, 134, 255), width=3)
+            key(x, .016, .0125, .030, .0040, .0150, k.on('rub', P_(art(190, 460, rock), .0110, .0266, flat_up(x, .0150, .016), age=.15, rough=.8, deep=.003)), .0006); k.parts[-1]['v'][:, 1] -= .0011 * np.exp(-((k.parts[-1]['v'][:, 2] - .016) / .004) ** 2) * (k.parts[-1]['v'][:, 1] > .0142)
+        k.lathe([(.0068, .0108), (.0066, .0114), (.0060, .0116), (.0056, .0110)], 'lower', 22); k.parts[-1]['v'] += V(-.014, 0, -.066)
+        def pw(d, A, B): c = A / 2; d.arc((A * .22, B * .24, A * .78, B * .80), -55, 235, fill=ink, width=int(A * .085)); d.line((c, B * .16, c, B * .50), fill=ink, width=int(A * .085))
+        k.lathe([(0, .01350), (.0024, .01342), (.0042, .01300), (.0050, .01230), (.0052, .0106)], k.on('rubred', P_(art(160, 160, pw), .0072, .0072, flat_up(-.014, .0133, -.066), age=.35, rough=.7, deep=.003)), 22); k.parts[-1]['v'] += V(-.014, 0, -.066); k.lathe([(0, .0117), (.0010, .0116), (.0015, .0110), (.0016, .0100)], 'rubred', 10); k.parts[-1]['v'] += V(.014, 0, -.0715)
+        k.loft([[V(x, y, z) for x, y in ((-.0135, -.0055), (.0135, -.0055), (.0125, .0052), (-.0125, .0052))][::-1] for z in (-.0840, -.0866, -.0872)], 'lens', (False, True), 40); outward(k.parts[-1])
+        # it has been dropped before: a strip of tape keeps the lid on
+        tp = [V(.0268, .0040, 0), V(.0266, -.0050, 0), V(.0246, -.0098, 0), V(.020, -.0113, 0), V(.0, -.01145, 0), V(-.020, -.0113, 0), V(-.0246, -.0098, 0), V(-.0266, -.0050, 0), V(-.0268, .0020, 0)]; k.grid([[q * V(belly(z), 1, 1) + V(.0002 * np.sin(z * 900 + q[0] * 300), 0, z + (.0008 * np.sin(q[0] * 700) if e else 0)) for q in tp][::1] for z, e in ((.058, 1), (.064, 0), (.0705, 1))], k.on('tape', P_(art(300, 150, scrawl), .024, .012, flat_dn(-.002, -.01145, .0642), age=.2, deep=.003)), 60, grain=0); facing(k.parts[-1], (0, -1, 0))
+    # ---- the radio you wind up: stands on its base, looks to +z. The crank is on its own, at the origin of its axle
+    M['orange'] = scored(plastic((.500, .175, .034), .44, 1.0, 1.0, 1.1, .3), .7, .40); M['bump'] = plastic((.028, .028, .029), .72, .7, 1.6, 1.2, 0); M['dial'] = flat((.030, .031, .032), .22, 0, .4)
+    M['frost'] = plastic((.60, .585, .52), .38, .3, .3, .6, .4)
+    with k.node('radio'), k.at(T(3, 0, 0)), k.fine(1.9):
+        half = lambda s: [[V(x, .068 + y, s * z) for x, y in rrect(.190 - 2 * o, .128 - 2 * o, .016, 5)] for z, o in ((.0006, .0010), (.0010, .0002), (.0020, 0), (.0240, 0), (.0290, .0025), (.0325, .0070), (.0340, .0110))]; grille = (-.036, .072); lb = lambda t, x, y, w=.05, h=.0056, f=(222, 214, 190, 255): P_(art(int(w * 9000), int(h * 9000), lambda d, A, B: block(d, (A / 2, B / 2), t, B * .66, f, .95, 1.1, 2.)), w, h, T(x, y, .034), age=.12, rough=.6)
+        front = k.on('orange', lb('TUNING', .036, .0835), lb('VOL', .0745, .0835, .02), lb('STORMGUARD', -.036, .1215, .070, .0066), lb('FM  AM  WX', .046, .0275, .056, .0050)); outward(k.loft(half(1), front, (False, True), 45, grain=0))
+        def how(d, A, B): d.rounded_rectangle((0, 0, A, B), A * .02, fill=(182, 176, 154)); block(d, (A * .5, B * .10), 'IN CASE OF STORM', B * .085, (150, 34, 22), 1.1); [d.text((A * .05, B * (.18 + .105 * j)), t, fill=(30, 30, 32), font=font(B * .098, 'type')) for j, t in enumerate(('1. Turn the crank for one', '   minute. The light comes on.', '2. Tune in to the weather', '   band and stay below ground.', '3. Listen. Do what it says.', '4. Do not go outside when it', '   turns quiet.'))]
+        back = k.on('orange', P_(art(700, 420, how), .092, .055, T(-.018, .085, -.034) @ R('y', np.pi), age=.15, rough=.6, deep=.004), P_(art(420, 260, lambda d, A, B: (d.rounded_rectangle((6, 6, A - 6, B - 6), 16, outline=(6, 4, 3, 255), width=7), [d.rectangle((A * .36, B * (.12 + .07 * j), A * .64, B * (.145 + .07 * j)), fill=(6, 4, 3, 255)) for j in range(4)])), .070, .034, T(.020, .031, -.034) @ R('y', np.pi), age=0, tall=-.0006, rough=.9, deep=.004)); outward(k.loft(half(-1), back, (False, True), 45, grain=0)); outward(k.loft([[V(x, .068 + y, z) for x, y in rrect(.187, .125, .015, 5)] for z in (-.0012, .0012)], 'bump', (False, False), 45))
+        for x in (-1, 1):
+            k.box((x * .088, .068, 0), (.022, .134, .074), 'bump', .007, 1); [k.box((x * .0985, .068 + y, 0), (.0024, .0052, .060), 'bump', .001, 2) for y in np.linspace(-.048, .048, 9)]; [k.bolt((x * .088, .068 + y, s * .0368), (0, 0, s), .0032, 'steel', 'dome') for y in (-.056, .056) for s in (-1, 1)]
+        k.box((0, .004, 0), (.14, .010, .058), 'bump', .003, 0); gx, gy = grille
+        with k.at(T(gx, gy, 0) @ R('x', np.pi / 2)): k.lathe([(0, .0346), (.0335, .0346), (.0340, .0354), (.0350, .0370), (.0385, .0372), (.0400, .0355), (.0405, .0330)], k.on('bump', P_(art(560, 560, punched(3.6, 1.05, 4)), .070, .070, T(0, .0346, 0) @ R('x', -np.pi / 2), age=0, tall=-.0012, rough=.95)), 40)
+        for q in range(-3, 4): b = 2 * np.sqrt(max(.0345 ** 2 - (q * .0098) ** 2, 1e-6)); k.box((gx, gy + q * .0098, .0366), (b, .0034, .0032), 'bump', .0010, 0)
+        def scale(d, A, B): d.rectangle((0, 0, A, B), fill=(196, 186, 150)); [d.line((A * x, B * .47, A * x, B * (.34 if i % 5 else .28)), fill=(28, 28, 30), width=4) for i, x in enumerate(np.linspace(.05, .95, 41))]; [block(d, (A * (.09 + .205 * i), B * .16), t, B * .14, (28, 28, 30), 1.) for i, t in enumerate(('88', '94', '100', '104', '108'))]; [block(d, (A * (.09 + .205 * i), B * .62), t, B * .14, (150, 34, 22), 1.) for i, t in enumerate(('54', '70', '90', '120', '160'))]; block(d, (A * .5, B * .87), 'WX  1  2  3  4  5  6  7', B * .12, (24, 66, 110), 1., 1.3)
+        k.box((.037, .1055, .0345), (.076, .030, .0040), 'bump', .0012, 0); k.box((.037, .1055, .0360), (.069, .0235, .0020), k.on('dial', P_(art(1100, 375, scale), .068, .0230, T(.037, .1055, .0371), age=.06, rough=.10)), .0004, 0); k.box((.0245, .1055, .0374), (.0011, .0222, .0008), 'rubred', 0, 1)
+        for x, y, r_, L in ((.036, .0585, .0175, .0145), (.0745, .0585, .0090, .0105)):
+            with k.at(T(x, y, .0335) @ R('x', np.pi / 2)): n = 40; k.loft([[V((r_ - o + (e if i % 2 else 0)) * np.cos(i / n * tau), y_, (r_ - o + (e if i % 2 else 0)) * np.sin(i / n * tau)) for i in range(n)][::-1] for y_, o, e in ((0, -.0015, 0), (.0020, -.0012, 0), (.0024, 0, .0007), (L - .0015, .0003, .0007), (L, .0014, 0), (L - .0006, .0040, 0))], k.on('bump', P_(art(40, 60, lambda d, A, B: d.rectangle((0, 0, A, B), fill=(222, 214, 190, 255))), .0014, r_ * .55, T(0, L - .0004, -r_ * .52) @ R('x', -np.pi / 2), age=.1)), (False, True), 40); outward(k.parts[-1])
+        for x in (.030, .046, .062): k.box((x, .0360, .0350), (.0110, .0060, .0050), 'bump', .0012, 0)
+        k.lathe([(.0350, .1500), (.0385, .1490), (.0402, .1450), (.0420, .1435), (.0428, .1330), (0, .1300)], 'bump', 32); k.box((0, .1335, 0), (.070, .004, .050), 'orange', .001, 0)
+        # the crank's hub, the aerial in its clip, the grip you carry it by
+        k.rod((-.076, .126, -.022), (-.076, .150, -.0245), .0046, 'steel', 12); a, b = V(-.076, .150, -.0245), V(-.076, .34, -.050); f = b - a; [k.rod(a + f * p, a + f * q, r, 'steel', 8, .0003) for p, q, r in ((0, .30, .0027), (.295, .56, .0021), (.555, .80, .0016), (.795, .99, .0011))]; k.add(ball(.0036, 10, 7)[0] + V(-.076, .342, -.050), ball(.0036, 10, 7)[1], 'steel', 80)
+        way = curve([V(-.088, .125, 0), V(-.082, .162, 0), V(-.062, .182, 0), V(.062, .182, 0), V(.082, .162, 0), V(.088, .125, 0)], 5); k.tube(way, .0058, 'bump', 9)
+        [k.rod((x - .0017, .1822, 0), (x + .0017, .1822, 0), .0072, 'bump', 12, .0007) for x in np.linspace(-.042, .042, 13)]
+    with k.node('dome'), k.at(T(3, 0, 0)), k.fine(1.4): k.lathe([(0, .1765), (.0100, .1757), (.0190, .1728), (.0270, .1672), (.0325, .1595), (.0350, .1520), (.0355, .1470)], 'frost', 32, 80); [k.tube([V(.0356 * np.cos(b) * np.cos(a), .1472 + .0300 * np.sin(b), .0356 * np.cos(b) * np.sin(a)) for b in np.linspace(.05, 1.5, 8)], .0008, 'frost', 4, False) for a in np.arange(8) / 8 * tau]
+    with k.node('crank'), k.at(T(4, 0, 0)), k.fine(2.2):
+        k.rod((0, 0, -.004), (0, 0, .0095), .0095, 'steel', 22, .0009); k.bolt((0, 0, .0100), (0, 0, 1), .0042, 'steel'); C = [(-.0070, -.004), (-.0052, -.0095), (.0052, -.0095), (.0070, -.004), (.0052, .054), (.0040, .0600), (0, .0622), (-.0040, .0600), (-.0052, .054)]; k.prism(C, .0052, 'steel', .0010, 40, 1); k.parts[-1]['v'] += V(0, 0, .0075)
+        with k.at(T(0, .054, 0) @ R('x', np.pi / 2)): k.lathe([(0, .0440), (.0050, .0437), (.0078, .0420), (.0090, .0380), (.0092, .0300), (.0084, .0230), (.0080, .0170), (.0088, .0125), (.0082, .0105), (0, .0103)], 'bump', 22)
+    M['tube'] = flat((.030, .036, .034), .08, 0, 0)
+    k.bake('storm_tele', 2048, None, 40, .006, loose=('set', 'remote', 'radio', 'crank', 'dome'), keep=('screen',), eyes=[(0, .5, 2)], fine_n=4)
+
+# ---------------------------------------------------------------- the television after the twister, and the piece of the house it still stands on
+def wreck():
+    """Two nodes, tv and ledge, both with their origin under the middle of the television. tv takes the place of "set" in storm_tele: its picture tube is in the same place."""
+    k = Shop(); M = k.mats; rs = np.random.RandomState(21); O = V(4, 0, 0); k.pivot = dict(tv=V(0, 0, 0), ledge=O); HP = np.pi / 2
+    corner = V(.350, .560, .200); M['chip'] = chipboard(); M['burst'] = plastic((.150, .145, .138), .60, 1., 1.5, .8, 0); M['inside'] = plastic((.036, .035, .034), .62, .3, 1., 1.2, 0); M['red'] = plastic((.36, .030, .022), .42, .4, .2, .8)
+    M['copper'] = (lambda g: (mix(np.tile(V(.40, .155, .055), (len(g.q), 1)), V(.12, .045, .020), .6 * (np.sin(np.arctan2(g.w[:, 0] - SX, g.w[:, 1] - SY) * 150) * .5 + .5) + .5 * (1 - g.cav)), np.full(len(g.q), .38), np.full(len(g.q), .75)), lambda g: .0010 * np.sin(np.arctan2(g.w[:, 0] - SX, g.w[:, 1] - SY) * 150)); M['funnel'] = scored(flat((.034, .036, .040), .42, .1, .9, .1, .0004), .4, .25); M['neck'] = flat((.115, .125, .120), .06, 0, .5); M['ferrite'] = flat((.040, .040, .043), .75, .2); M['fibre'] = plastic((.235, .135, .050), .55, .4, .3, 1.); M['bare'] = iron((.42, .20, .09), .12); M['zinc'] = chrome(.55); M['blue'] = plastic((.040, .070, .170), .40, .3, .2, .7); M['white'] = plastic((.42, .41, .37), .5, .3, .2, 1.); M['yellow'] = plastic((.44, .30, .040), .5, .3, .2, 1.); M['black'] = plastic((.022, .022, .022), .5, .4, .2, .8); M['green'] = plastic((.040, .150, .055), .5, .3, .2, .8)
+    M['wool'] = batt((.390, .305, .150))
+    # ---- the set itself, broken in three places: a corner, a side, and a hole in the grille
+    with k.node('tv'):
+        G = telly(k, True); hit = lambda p, r=.118, s=0: np.linalg.norm((p - corner) * V(1, 1, .80), axis=1) - r - .046 * jag(p, 3 + s, 17, 60)
+        side = lambda p: np.where(p[:, 0] > .333, np.maximum(np.abs(p[:, 1] - .275) - .185, np.abs(p[:, 2] - .015) - .125) + .030 * jag(p, 1, 14, 75), .5)
+        smash(k, G['sleeve'][0], lambda p: np.minimum(hit(p, .160), side(p)), .012, 'chip', 'chip', .026, .10, .006)
+        smash(k, G['frame'][0], lambda p: hit(p, .135, 1), .0035, 'inside', 'burst', .019, .06, .001); smash(k, G['face'][0], lambda p: hit(p, .140, 2), .0032, 'inside', 'burst', .021, .07, .001)
+        gr = V(.292, .152); smash(k, G['panel'][0], lambda p: np.minimum(hit(p, .128, 4), np.linalg.norm(p[:, :2] - gr, axis=1) - .032 - .016 * jag(p, 6, 30, 110)), .0030, 'inside', 'burst', .010, .06, .001)
+        smash(k, G['back'][0], lambda p: np.linalg.norm((p - V(.26, .42, -.17)) * V(1, 1, .6), axis=1) - .085 - .035 * jag(p, 8, 16, 60), .0032, 'inside', 'burst', .024, .07, .001)
+        gone = [p for p in G['keys'] if np.linalg.norm(p['v'].mean(0)[:2] - V(.290, .446)) < .03 or np.linalg.norm(p['v'].mean(0)[:2] - V(.241, .365)) < .02 or (p['v'].mean(0)[1] > .475)]; k.parts[:] = [p for p in k.parts if not any(p is q for q in gone)]; G['keys'] = [p for p in G['keys'] if not any(p is q for q in gone)]
+        # what is left of the corner is bent outwards, white where it gave way; the panel leans out of its place
+        def bent(p): d = np.exp(-(np.maximum(hit(p, .130), 0) / .060) ** 2)[:, None]; return p + d * V(.012, -.010, .022)
+        warp(G['frame'] + G['face'], bent); warp(G['frame'] + G['face'] + G['sleeve'], lambda p: p + np.exp(-(np.linalg.norm(p - V(-.35, .02, .23), axis=1) / .075) ** 2)[:, None] * V(.026, .016, -.034)); pan = lambda p: put(T(.21, .06, TZ) @ R('y', -.10) @ R('z', -.045) @ R('x', .055) @ T(-.21, -.06, -TZ), p); warp([p for p in k.parts if any(p is q for q in G['panel'] + G['keys'])], pan)
+        for (a, b, z, s) in (((.300, .440), (.318, .418), .262, .5), ((.255, .395), (.262, .345), .259, -.3)): k.tube(curve([V(a[0], a[1], z - .04), V(a[0] + .012, a[1] - .01, z), V(b[0] + .010, b[1], z + .012), V(b[0], b[1] - .025, z + .008)], 4), .0011, 'red' if s > 0 else 'yellow', 4)
+        with k.at(T(.263, .318, .270) @ R('z', .7) @ R('x', .5)): slab(k, .036, .019, .004, ((0, -.001), (0, .0044), (.0008, .0056), (.0022, .0060)), 'key', 3, True, 40)
+        # the side, torn half off: it still hangs on by its lower edge
+        n, m = 15, 11; P = []
+        for i in range(n):
+            u = i / (n - 1); row = []
+            for j in range(m):
+                v = j / (m - 1); z = lerp(.150, -.130, u); L = .330 * v * (1 - .24 * max(0, u - .55) / .45 - .10 * jag(V(u * .5, 1., .3)[None], 4, 9, 40)[0] * (v > .95)); a = .22 + .62 * v ** 1.4 + .16 * (u - .5); z += .016 * jag(V(v * .4, u, .7)[None], 7, 12, 50)[0] * (i in (0, n - 1)); row.append(V(.346 + sum(np.sin(.22 + .62 * (v * q / 8) ** 1.4 + .16 * (u - .5)) for q in range(1, 9)) * L / 8, .082 + sum(np.cos(.22 + .62 * (v * q / 8) ** 1.4 + .16 * (u - .5)) for q in range(1, 9)) * L / 8, z + .02 * v * (u - .4)))
+            P.append(row)
+        sheet(k, P, .012, 'veneer', 'chip', 'chip', 40, grain=0)
+        # the veneer lets go of the boards
+        for x0, wd, L, up_, s in ((-.27, .046, .150, .075, 1), (.05, .030, .110, .055, 2), (.14, .022, .075, .050, 3)):
+            Q = [[V(x0 + e * wd / 2 * (1 - .55 * t) + .010 * np.sin(t * 5 + s) * t, TH + .0012 + up_ * t ** 1.8 * (1 - .25 * t), .200 - L * (t - .42 * t * t)) for e in (-1, 0, 1)] for t in np.linspace(0, 1, 8)]; sheet(k, Q, .0009, 'veneer', 'chip', 'chip', 70, out=(0, 1, 0))
+        # ---- its insides: the back of the tube, its coils, the boards
+        rg = lambda a, b, r, z: [V(SX + x, SY + y, z) for x, y in rrect(a, b, r, 6)]; ci = lambda r, z: [V(SX + r * np.cos(a), SY + r * np.sin(a), z) for a in (np.linspace(0, HP, 7)[None] + np.arange(4)[:, None] * HP).ravel()]
+        with k.fine(.8): outward(k.loft([rg(.498, .393, .05, .196), rg(.500, .395, .05, .168), rg(.470, .370, .07, .130), rg(.370, .295, .10, .070), rg(.215, .185, .085, .012), ci(.060, -.030), ci(.040, -.052)], 'funnel', (True, False), 60))
+        outward(k.loft([ci(.040, -.052), ci(.0205, -.072), ci(.0180, -.085), ci(.0180, -.186), ci(.0140, -.190), ci(.0050, -.191)], 'neck', (False, True), 60)); outward(k.loft([rg(.508, .403, .05, .190), rg(.510, .405, .05, .189), rg(.510, .405, .05, .172), rg(.506, .401, .05, .171)], 'zinc', (False, False), 40)); k.tube([V(*q[:2], q[2] + .004 * np.sin(i)) for i, q in enumerate(rg(.440, .350, .08, .112))], .0085, 'black', 6, closed=True)
+        with k.at(T(SX, SY, 0) @ R('x', HP)):
+            k.lathe([(.060, .012), (.088, .010), (.092, .002), (.080, -.012), (.064, -.036), (.052, -.054), (.054, -.066), (.040, -.070), (.022, -.069)], 'copper', 34); k.lathe([(.070, -.010), (.082, -.012), (.078, -.030), (.066, -.048), (.056, -.050)], 'ferrite', 26); k.lathe([(.024, -.092), (.034, -.093), (.034, -.104), (.024, -.105)], 'white', 18); k.lathe([(.024, -.112), (.031, -.113), (.031, -.120), (.024, -.121)], 'ferrite', 18)
+        def traces(d, A, B):
+            r = np.random.RandomState(6); d.rectangle((0, 0, A, B), fill=(150, 104, 52)); 
+            for _ in range(60): x, y = r.rand(2); a = r.choice((0, 1)); l = r.uniform(.05, .25); d.line([(A * x, B * y), (A * (x + l * a), B * (y + l * (1 - a))), (A * (x + l * a + .04), B * (y + l * (1 - a) + .05))], fill=(176, 112, 58), width=int(A * .006))
+            for _ in range(160): x, y = r.rand(2); d.ellipse((A * x - 5, B * y - 5, A * x + 5, B * y + 5), fill=(196, 190, 176))
+            for i in range(26): block(d, (A * r.rand(), B * r.rand()), r.choice(['C41', 'R7', 'Q12', 'D3', 'L2', 'T4', 'R88', 'C9']), B * .022, (222, 214, 190), .9)
+        bm = T(-.02, .058, .0) @ R('z', .02); bd = k.on('fibre', P_(art(900, 500, traces), .56, .27, bm @ R('x', -HP), age=.15, deep=.006), P_(art(300, 300, traces), .078, .072, T(SX, SY, -.187) @ R('y', np.pi), age=.1, deep=.006)); k.box((SX, SY, -.1862), (.078, .072, .0018), bd, .0003, 0)
+        with k.at(bm):
+            k.box((0, 0, 0), (.56, .0020, .27), bd, .0003, 0)
+            for x, z, r_, h_, m_ in ((.19, .05, .011, .034, 'blue'), (.225, .02, .008, .026, 'black'), (.245, .06, .013, .040, 'blue'), (.15, .10, .007, .020, 'black'), (.11, .02, .009, .030, 'black'), (.255, -.03, .006, .016, 'yellow'), (.16, -.02, .006, .015, 'green'), (.03, .11, .010, .026, 'blue'), (-.2, .1, .012, .03, 'black')): k.rod((x, .001, z), (x, h_, z), r_, m_, 12, .0010)
+            for x, z in ((.205, -.085), (.10, -.095)): k.box((x, .026, z), (.060, .050, .003), 'zinc', .0006, 0); [k.box((x - .027 + .0135 * i, .026, z - .009), (.0014, .050, .016), 'zinc', 0, 1) for i in range(5)]
+            k.box((.262, .024, -.085), (.040, .046, .044), 'black', .003, 1); k.rod((.262, .022, -.115), (.262, .022, -.055), .0165, 'white', 14); k.box((.262, .055, -.085), (.014, .010, .060), 'ferrite', .001, 2); [k.box((.02 + .02 * i, .006, .05 - .04 * (i % 3)), (.012, .010, .005), ('fibre', 'white', 'black')[i % 3], .001, 0) for i in range(9)]
+        # the red lead from the coil to the tube, and its cup
+        with k.at(look((SX + .150, SY + .095, .078), (.50, .55, -.62))): k.loft([[V(r_ * np.cos(a), r_ * np.sin(a), z) for a in np.arange(16) / 16 * tau] for r_, z in ((.026, -.004), (.024, .004), (.012, .010), (.007, .016))], 'red', (False, True), 60)
+        k.tube(curve([V(SX + .158, SY + .104, .066), V(.13, .44, .035), V(.215, .40, .0), V(.262, .27, -.05), V(.250, .12, -.080)], 5), .0030, 'red', 6)
+        with k.at(T(.272, .165, 0)):                                                                    # the loudspeaker behind the hole
+            for m_, P_l in (('zinc', [(.050, .222), (.0505, .218), (.040, .196), (.024, .176), (.0, .176)]), ('ferrite', [(.028, .1755), (.028, .160), (.0, .160)])):
+                with k.at(R('x', HP)): k.lathe(P_l, m_, 24)
+            with k.at(R('x', HP)): k.lathe([(0, .206), (.012, .202), (.0125, .196), (.040, .216), (.046, .2185), (.050, .2185)], 'paper', 24); facing(k.parts[-1], (0, 0, 1))
+        M['paper'] = textile((.060, .055, .050), 3., .5)
+        # ---- what hangs out of it
+        def wire(P, m_, r=.0019, bare=.012, n=5): Q = curve([V(*q) for q in P], 4); k.tube(Q, r, m_, n); f = Q[-1] - Q[-2]; f /= np.linalg.norm(f); [k.tube([Q[-1], Q[-1] + f * bare * .5 + V(*rs.randn(3)) * .0012, Q[-1] + f * bare + V(*rs.randn(3)) * .004], .00045, 'bare', 3, False) for _ in range(3 if bare else 0)]
+        wire([(.18, .10, .04), (.30, .16, .05), (.40, .19, .07), (.455, .10, .10), (.462, .02, .115)], 'red'); wire([(.18, .09, .02), (.31, .19, .01), (.43, .23, .02), (.50, .13, .03), (.497, .035, .045)], 'yellow'); wire([(.17, .10, .0), (.30, .13, -.02), (.42, .15, -.03), (.47, .05, .00), (.470, -.0, .02), (.46, .003, .09)], 'blue'); wire([(.18, .09, -.03), (.31, .23, -.04), (.425, .285, -.03), (.52, .235, .01), (.548, .125, .035)], 'white'); wire([(.16, .12, .06), (.31, .30, .08), (.385, .33, .12), (.41, .24, .16), (.40, .15, .19)], 'green', .0016); wire([(.26, .46, .06), (.315, .53, .10), (.352, .555, .17), (.375, .505, .235), (.365, .425, .262)], 'red', .0017); wire([(.25, .45, .03), (.30, .55, .06), (.337, .597, .13), (.352, .570, .222), (.340, .500, .268)], 'black', .0022); wire([(.24, .44, .05), (.33, .50, .08), (.39, .49, .13), (.402, .40, .18)], 'yellow', .0015)
+        with k.at(T(.352, .420, .262) @ R('z', .4) @ R('x', 1.2) @ R('y', .3)): k.box((0, 0, 0), (.040, .0016, .026), bd, 0, 0); [k.rod((x, 0, z), (x, .012, z), .004, m_, 8) for x, z, m_ in ((-.01, .004, 'blue'), (.008, -.004, 'black'))]
+        # its lead, torn out of the wall
+        cord = curve([V(.17, .125, -.286), V(.20, .06, -.310), V(.29, .008, -.335), V(.42, .0055, -.27), V(.520, .0050, -.12), V(.500, .0050, .03), V(.545, .0052, .15), V(.520, .006, .26), V(.470, .020, .315)], 5); k.tube(cord, .0036, 'black', 6); f = cord[-1] - cord[-2]; f /= np.linalg.norm(f)
+        for s_, m_ in ((-1, 'white'), (1, 'black')): q = cord[-1] + f * .020 + V(.006 * s_, .008 + .003 * s_, 0); k.tube([cord[-1] - f * .002, cord[-1] + f * .010 + V(.002 * s_, .003, 0), q], .0014, m_, 5); [k.tube([q, q + f * .006 + V(*rs.randn(3)) * .0016, q + f * .011 + V(*rs.randn(3)) * .0040], .0004, 'bare', 3, False) for _ in range(6)]
+        # ---- the aerial: one ear bent, the other gone but for a stump
+        i0 = len(k.parts); k.lathe([(0, TH + .034), (.012, TH + .0335), (.022, TH + .030), (.030, TH + .022), (.036, TH + .012), (.0415, TH + .0085), (.0430, TH + .0030), (.0420, TH + .0012), (0, TH + .0012)], 'case', 26); k.parts[-1]['v'] += V(.02, 0, -.06); k.tube([V(.02 + .042 * np.cos(a) * 1.15, TH + .066 + .030 * np.sin(a), -.075 + .022 * np.sin(a)) for a in np.linspace(-1.35, 4.2, 18)], .0016, 'steel', 6)
+        a = V(.012, TH + .030, -.06); [k.rod(q0, q1, r_, 'steel', 8, .0004) for q0, q1, r_ in zip((a, a + V(-.080, .118, -.005), a + V(-.165, .205, .010)), (a + V(-.081, .120, -.005), a + V(-.166, .206, .010), a + V(-.215, .200, .060)), (.0036, .0028, .0021))]; P = [a + V(-.215, .200, .060), a + V(-.232, .186, .078), a + V(-.236, .150, .092), a + V(-.250, .070, .118)]; k.tube(curve(P, 4), .0015, 'steel', 6); k.add(ball(.0044, 10, 7)[0] + P[-1], ball(.0044, 10, 7)[1], 'steel', 80); k.rod((.028, TH + .030, -.06), (.066, TH + .090, -.064), .0036, 'steel', 8, .0003, .0030); [k.add(ball(.0072, 12, 8)[0] + V(.02 + s_ * .010, TH + .030, -.06), ball(.0072, 12, 8)[1], 'case', 80) for s_ in (-1, 1)]; warp(k.parts[i0:], lambda p: put(T(.02, TH, -.06) @ R('z', .16) @ R('x', -.10) @ T(-.02, -TH, .06), p))
+        # ---- what came down on it: wet insulation, straw, a leaf or two
+        heap(k, (.140, TH - .004, .040), (.075, .036, .060), 'wool', 9, 22, 8, sink=.2, fold=.35, freq=1.6)
+        bt = [[V(-.215 + .115 * q * (1 - .16 * t) + .020 * np.sin(t * 6), TH + .024 + .010 * np.sin(q * 5 + t * 7) * (t < .7) - (0 if t < .68 else (t - .68) * .28 + .010 * np.sin(q * 9)), -.150 + .405 * min(t, .68) / .68 + (.030 * np.sin((t - .68) * 6) if t > .68 else 0) + .030 * jag(V(q, .3, .1)[None], 5, 3, 9)[0] * (t < .02)) - V(0, .075 * jag(V(q * .5, .6, .1)[None], 8, 6, 24)[0] * (t > .98), 0) for q in np.linspace(-1, 1, 11)] for t in np.linspace(0, 1, 15)]; sheet(k, bt, .042, 'wool', None, None, 80, out=(0, 1, .3))
+        M['straw'] = timber((.42, .32, .15), (.25, .17, .07), ring=.002, knots=0, crack=0); M['leaves'] = leaves(); M['leaves2'] = leaves((.135, .150, .050), .75)
+        slivers(k, [(V(x, TH + .002, z), V(x + np.cos(a) * L, TH + .004 + L * u, z + np.sin(a) * L), .0014) for x, z, a, L, u in zip(rs.uniform(-.3, .2, 16), rs.uniform(-.12, .19, 16), rs.rand(16) * 6.3, rs.uniform(.05, .14, 16), rs.uniform(0, .35, 16))], 'straw', 3, 3); leaf(k, (.05, TH + .003, .15), (.6, .05, .5), (0, 1, 0), .075, 'leaves', .15); leaf(k, (-.05, TH + .045, .03), (-.4, .3, .7), (0, 1, 0), .068, 'leaves2', .35); leaf(k, (SX + .19, .052, .2445), (.5, .4, .06), (-.1, .1, 1), .060, 'leaves', .1)
+        # ---- cracks, and mud over all of it
+        def crack(d, A, B):
+            r = np.random.RandomState(4)
+            def run(x, y, a, L, w):
+                q = [(x, y)]; 
+                for s_ in range(int(L / .02)): a += r.normal(0, .38); x += np.cos(a) * .02; y += np.sin(a) * .02; q.append((x, y)); (s_ > 2 and r.rand() < .16 and w > 1.6) and run(x, y, a + r.choice((-1, 1)) * r.uniform(.5, 1.1), L * .35, w * .6)
+                Q = [(A * (.5 + u / .70), B * (.5 - (v - .28) / .56)) for u, v in q]; d.line(Q, fill=(4, 4, 4, 255), width=max(int(w * A / 1400), 1)); d.line([(u + w * A / 1400, v + 1) for u, v in Q], fill=(150, 146, 138, 200), width=1)
+            for a in ((.22, .535, 3.35, .70, 6.), (.235, .48, 4.2, .30, 5.), (.300, .42, -1.7, .30, 5.), (.20, .10, 2.4, .20, 4.), (-.335, .06, 1.2, .40, 5.), (-.30, .045, .25, .30, 4.), (.285, .20, 1.9, .10, 3.5), (-.345, .50, -.7, .16, 4.)): run(*a)
+        cr = P_(art(1400, 1120, crack, up=1), .70, .56, T(0, .28, TZ + .006), age=0, rough=.95, tall=-.0012, deep=.030); seen = {}
+        for p in k.parts:
+            b = p['mat'].split('~')[0]
+            if b in ('case', 'panel'):
+                if p['mat'] not in seen: seen[p['mat']] = k.on(p['mat'], {**cr, 'at': np.eye(4) @ cr['at']})
+                p['mat'] = seen[p['mat']]
+        for p in k.parts:
+            b = p['mat'].split('~')[0]
+            if b in ('veneer', 'case', 'panel', 'gasket', 'key', 'chip', 'inside', 'burst', 'steel', 'funnel'): q = p['mat'] + '#'; M.setdefault(q, muddy(M[p['mat']], .50 if b not in ('gasket', 'funnel') else .25, .5)); p['mat'] = q
+        for p in k.parts: p['den'] *= 1.25
+    # ================================================================ what carries it. Built at one side, because the two must not hide one another
+    pine = dict(tone=(.330, .235, .145), dark=(.150, .092, .050)); BZ = -.27
+    M['joist'] = timber(**pine, ring=.0070, grey=.25, crack=.6, knots=3, saw=.8, dents=.8, dirt=1.1); M['raw'] = timber((.560, .425, .255), (.360, .245, .130), ring=.0050, crack=1., gloss=.92, wear=0); M['deck'] = timber((.300, .205, .120), (.130, .078, .042), ring=.0050, grey=.15, crack=.7, knots=2, saw=.5, dirt=1.2, dents=.8); M['nail'] = iron((.150, .130, .110), .75)
+    def pile(g): p = g.w; return fbm(p * 420, 2), fbm(p * V(9, 9, 9), 4), noise(p * 130)
+    def rug(g):
+        a, b, c = pile(g); p = g.w - O; C = V(.105, .050, .024) * (.45 + .75 * a + .45 * b)[:, None]; C = mix(C, V(.150, .085, .042), step(.55, .75, c) * .45); wet = step(.50, .60, fbm(p * 5 + 3, 4) + .10 * p[:, 2]); C = mix(C, C * .52, wet * .8); d = step(.50, .66, fbm(p * 8 + 9, 5) + .06 * np.abs(p[:, 0])); C = mix(C, V(.300, .275, .230) * (.6 + .6 * fbm(p * 60, 2))[:, None], d * .62 * (1 - .5 * wet)); u = step(.42, .27, np.maximum(np.abs(p[:, 0]) - .02, np.abs(p[:, 2] + .01) + .08)) * step(-.03, .0, p[:, 1]); C = C * (1 - .50 * u)[:, None]; C = mix(C, V(.128, .098, .062), step(.56, .64, fbm(p * 4 + 15, 4)) * .6); return C, .95 - .25 * wet, np.zeros(len(a))
+    M['rug'] = (rug, lambda g: .0032 * pile(g)[0] + .0012 * pile(g)[2]); M['jute'] = textile((.215, .160, .098), .0110, .4, .95, 1.); M['foam'] = textile((.30, .27, .20), 9., .6, .95, 1.2)
+    M['girder'] = coated((.205, .052, .034), iron((.080, .070, .064), .95), .62, (.150, .085, .055), .62, .4); M['mortar'] = stone((.33, .32, .295), .0, 1.2)
+    def cmu(g):
+        p = g.w - O; f = fbm(p * 190, 2); a = fbm(p * 6, 4); C = V(.300, .290, .262) * (.52 + .50 * f + .55 * a)[:, None]; C = mix(C, V(.44, .43, .40), step(.62, .74, fbm(p * 150 + 5, 2)) * .5); C = mix(C, V(.40, .385, .335) * (.8 + .4 * a)[:, None], step(.50, .53, fbm(p * 15 + 2, 5) + .5 * np.clip(g.n[:, 2], 0, 1) - .28) * .8 * (g.n[:, 2] > .5)); C = mix(C, V(.135, .115, .085), step(.48, .66, fbm(p * V(9, 2.2, 9) + 8, 4)) * .6); C, r = _grime(g, C, np.full(len(p), .95), 1.); return C, r, np.zeros(len(p))
+    M['block'] = (cmu, lambda g: .0030 * fbm(g.w * 190, 2) + .0045 * fbm(g.w * 42, 3) - .0050 * step(.030, .006, np.abs(noise(g.w * V(5, 7, 5) + 2) - .5)) * step(.42, .56, fbm(g.w * 2.3, 2)))
+    with k.node('ledge'), k.at(T(*O)):
+        # carpet: it lies flat under the set, and hangs down over the edge in front where it was torn off
+        nx, nt = 47, 26; X = np.linspace(-.755, .750, nx); fz = lambda x: .455 + .045 * jag(V(x * .5, 2., .4)[None], 5, 7, 30)[0]; hang = lambda x: max(.012, .055 + .34 * np.exp(-((x + .41) / .115) ** 4) + .20 * np.exp(-((x - .40) / .115) ** 4) + .22 * np.exp(-((x + .75) / .07) ** 2) + .055 * jag(V(x, .7, .1)[None], 9, 8, 38)[0]); P = []
+        for i, x in enumerate(X):
+            z1, h_ = fz(x), hang(x); z0 = -.545 + .030 * jag(V(x, 1.4, .2)[None], 2, 7, 30)[0]; row = []; rad = .035
+            for j in range(nt):
+                t = j / (nt - 1); e = (abs(x) / .75) ** 8 * .022 * jag(V(t * 1.2, x, .3)[None], 11, 8, 34)[0] * np.sign(x)
+                if t < .62: u = t / .62; z = lerp(z0, z1, u ** .9); far = max(0, max(abs(x) / .43, abs(z + .01) / .34) - 1); y = .0085 * min(far * 2.2, 1) * jag(V(x, .1, z)[None], 13, 6, 17, .3)[0] - .002 * min(far, 1); row.append(V(x + e, y, z))
+                else:
+                    s = (t - .62) / .38 * (h_ + rad); a = min(s / (rad * 1.35), HP * 1.02); d_ = max(0, s - rad * 1.35 * HP); wv = .020 * np.sin(x * 23 + d_ * 6) * min(d_ / .1, 1) + .016 * np.sin(x * 9 + 2) * min(d_ / .15, 1); row.append(V(x + e + .012 * np.sin(d_ * 14 + x * 20) * min(d_ / .1, 1), -rad * (1 - np.cos(a)) - d_ * .985, z1 + rad * np.sin(a) + wv))
+            P.append(row)
+        n_ = len(k.parts); flat_ = [q[:18] for q in P]
+        with k.fine(.9): sheet(k, flat_, .0085, 'rug', 'jute', 'jute', 75, (1, 1, 1, 0), 0, .4, (0, 1, .2))
+        with k.fine(1.15): sheet(k, [q[17:] for q in P], .0085, 'rug', 'jute', 'jute', 75, (1, 1, 0, 1), 0, .6, (0, .2, 1))
+        warp(k.parts[n_:], lambda p: p - V(0, .0043, 0)); frng = [q[-1] for q in P][::1]
+        k_ = [V(*q) - V(0, .0043, 0) for q in frng]; way = [(a + (b - a) * u, L) for a, b in zip(k_, k_[1:]) for u, L in zip(rs.rand(2), rs.uniform(.012, .055, 2))]; [k.tube([q + V(0, 0, 0), q + V(rs.randn() * .004, -L * .5, .004 + rs.randn() * .003), q + V(rs.randn() * .010, -L, rs.randn() * .008)], .0007, 'jute', 3, False) for q, L in way]
+        # the boards it was nailed on, side by side, each broken where it liked
+        zs = np.arange(-.525, .50, .0905); rr = np.random.RandomState(12)
+        for i, z in enumerate(zs):
+            a, b = -.745 + rr.uniform(-.045, .09) * (1 if 0 < i < 11 else 2), .745 - rr.uniform(-.045, .09); L = b - a; ez = max(0, i - 9)
+            if i == len(zs) - 1: a, b = -.70, -.12; L = b - a
+            with k.at(T((a + b) / 2, -.0225 - .002 * rr.rand(), z)), k.fine(.75): board(k, L, .088, .019, 'deck', 'raw', (rr.uniform(.02, .07), rr.uniform(.02, .07)), (rr.uniform(.2, .8), rr.uniform(.03, .16)), 7, 5, 30 + i, .0, .0022); slivers(k, [(V(s * (L / 2 - .05), rr.uniform(-.006, .006), rr.uniform(-.035, .035)), V(s * (L / 2 + rr.uniform(.0, .05)), rr.uniform(-.02, .010), rr.uniform(-.045, .045)), .0050) for s in (-1, 1, 1)], 'raw', i)
+        with k.at(T(.36, -.0225, .463) @ R('y', -.12) @ R('z', -.16)): board(k, .42, .088, .019, 'deck', 'raw', (.05, .03), (.4, .08), 7, 5, 77, .0, .0022)
+        # joists, towards you, snapped off
+        J = ((-.60, .47, 41, 0.), (-.205, .60, 42, .02), (.195, .40, 43, -.01), (.595, .545, 44, .03)); JY = -.124
+        for x, z1, sd, dr in J:
+            z0 = -.80; L = z1 - z0
+            with k.at(T(x, JY, (z0 + z1) / 2) @ R('y', -HP) @ R('x', HP)): board(k, L, .180, .040, 'joist', 'raw', (.006, .115), (rr.uniform(.25, .7), .24), 9, 7, sd, .0, .0025); slivers(k, [(V(L / 2 - .12, rr.uniform(-.012, .012), rr.uniform(-.075, .075)), V(L / 2 + rr.uniform(-.02, .075), rr.uniform(-.026, .026), rr.uniform(-.09, .09)), rr.uniform(.006, .011)) for _ in range(7)], 'raw', sd)
+        for (x, z, a) in ((-.402, .12, 0), (-.005, -.02, 0), (.395, .09, 0)):                       # bridging between them
+            for s in (-1, 1): k.box((x, JY, z + s * .022), (.385, .030, .018), 'joist', .0015, 0, R('z', s * .40))
+        # nails that held something once
+        for x, z, h_, b in ((-.60, .40, -.05, .8), (-.205, .48, -.045, -.5), (-.205, .36, -.18, .6), (.195, .33, -.06, .9), (.595, .43, -.05, -.8), (.595, .35, -.17, .4)): nail(k, (x + .021, h_, z), (1, .1, .2), .045, b, side=(0, .3, 1)); nail(k, (x - .021, h_ - .02, z - .03), (-1, .1, .2), .040, -b, side=(0, .3, 1))
+        # ---- the sill, the wall it lies on, the beam that comes out of the wall
+        k.box((-.15, -.2335, -.700), (1.16, .036, .140), 'joist', .003, 0); BW, BH = .390, .190
+        tops = (-.352, -.552, -.752, -.952)
+        def cmu_(x, y, z, wd, dp, bad, sd, rot=0.):
+            """One hollow block, or what is left of it. bad: a plane it broke off along (point, way that is gone), or None."""
+            with k.at(T(x, y, z) @ R('y', rot + rr.uniform(-.006, .006))): k.box((0, 0, 0), (wd, BH, dp), 'block', .006, 0); p = k.parts[-1]
+            if bad is not None: c, n_ = V(*bad[0]) + O, V(*bad[1]); n_ = n_ / np.linalg.norm(n_); smash(k, p, lambda q: -((q - c) @ n_) + .045 * jag(q, sd, 11, 48, .4), .034, 'block', 'block', .058, .30, .012)
+        WZ = -.700
+        for c_, y in enumerate(tops):
+            off = .0 if c_ % 2 else .20; end = (.50, .36, .20, .02)[c_]
+            for i in range(4):
+                x = -.700 + BW / 2 + i * .400 - off
+                a, b = max(x - BW / 2, -.700), x + BW / 2
+                if a > end or b - a < .05: continue
+                wd = b - a; bad = ((end, y, WZ), (1, .45 * (-1) ** c_, 0)) if b > end - .06 else ((x, -1.005, WZ), (.15 * (-1) ** i, -1, 0)) if c_ == 3 else None; cmu_((a + b) / 2, y, WZ, wd, .190, bad, c_ * 5 + i)
+            k.box(((-.690 + min(end, .5) - .10) / 2, y + .1, WZ), (min(end, .5) - .10 + .690, .012, .176), 'mortar', .001, 0) if c_ else None
+            [k.box((-.700 + .400 * i - off + (.395 if 1 else 0), y, WZ), (.012, BH - .004, .174), 'mortar', .001, 1) for i in range(3) if -.68 < -.700 + .400 * i - off + .395 < end - .12]
+        # the short wall that comes forward, with the beam lying in a pocket of it
+        XW = -.605
+        for c_, (y, z1) in enumerate(((-.352, -.360), (-.552 + .070, -.02), (-.752 + .070, -.10), (-.952 + .070, -.24))):
+            z = -.600; i = 0
+            while z < z1 - .02:
+                L = .390 if (i + c_) % 2 else .190; b = min(z + L, z1 + .02); last = z + L + .01 >= z1; dp = b - z; bad = ((XW, y, z1 - .03), (0, .35 * (-1) ** c_, 1)) if last and c_ else None
+                cmu_(XW, y, (z + b) / 2, dp, .190, None if bad is None else bad, 60 + c_ * 3 + i, HP); z += L + .010; i += 1
+            if c_: k.box((XW, y + .1, (-.600 + z1 - .09) / 2), (.176, .012, z1 - .09 + .600), 'mortar', .001, 2)
+        I_ = [(-.050, 0), (.050, 0), (.050, -.010), (.0045, -.014), (.0045, -.136), (.050, -.140), (.050, -.150), (-.050, -.150), (-.050, -.140), (-.0045, -.136), (-.0045, -.014), (-.050, -.010)]; TB = -.2165; way = []
+        for t in np.linspace(0, 1, 15): x = lerp(-.690, .640, t); d_ = max(0, x - .26); way.append((x, -.9 * d_ ** 2, 1.55 * d_, 1.4 * d_ ** 1.5))
+        outward(k.loft([[V(x - np.sin(b) * y * 1. + (.030 * jag(V(z * 4, y * 3, .3)[None], 5, 12, 50)[0] if i == 14 else 0), TB + s + (y * np.cos(tw) - z * np.sin(tw)), BZ + z * np.cos(tw) + y * np.sin(tw) + .12 * max(0, x - .26) ** 1.3) for z, y in I_] for i, (x, s, b, tw) in enumerate(way)], 'girder', (True, True), 35, grain=0))
+        k.box((XW, -.3795, BZ + .02), (.185, .012, .150), 'girder', .001, 0); [k.bolt((x, TB - .0105 - .0, BZ + s * .032), (0, -1, 0), .0080, 'girder', 'hex') for x in (-.42, -.38, .175, .215) for s in (-1, 1)]; [k.bolt((-.62, TB - .1395, BZ + s * .033), (0, 1, 0), .008, 'girder', 'hex') for s in (-1, 1)]
+        for x in (-.205, .195): k.box((x + .034, TB + .040, BZ), (.004, .090, .055), 'girder', .001, 1); k.box((x + .018, TB + .0015, BZ), (.036, .004, .055), 'girder', .001, 0)
+        # iron bars out of the broken wall, wires, a socket box that dangles
+        [k.tube(curve([V(*q) for q in P], 4), .0060, 'girder', 6) for P in ([(.20, -.44, -.70), (.42, -.45, -.69), (.56, -.50, -.62), (.60, -.60, -.56)], [(.02, -.84, -.70), (.20, -.85, -.70), (.33, -.80, -.64)], [(-.60, -.80, -.30), (-.60, -.80, -.12), (-.57, -.86, .0)])]
+        M['cable'] = plastic((.42, .41, .36), .55, .4, .3, 1.2, .3)
+        for P, r_ in (([(-.40, -.06, -.5), (-.40, -.09, .10), (-.385, -.16, .36), (-.37, -.38, .43), (-.40, -.60, .40)], .0048), ([(-.02, -.05, -.5), (0, -.10, .10), (.02, -.20, .30), (.05, -.42, .33), (.02, -.55, .31), (.045, -.66, .335)], .0048), ([(.40, -.05, -.4), (.41, -.10, .15), (.43, -.17, .38), (.445, -.33, .43)], .0048), ([(-.70, -.05, .1), (-.73, -.08, .30), (-.72, -.25, .37), (-.70, -.41, .35)], .0040)):
+            Q = curve([V(*q) for q in P], 5); k.tube(Q, r_, 'cable', 7); f = Q[-1] - Q[-2]; f /= np.linalg.norm(f)
+            for j, m__ in enumerate(('black', 'white', 'bare')): s = V(np.cos(j * 2.1), .2, np.sin(j * 2.1)); q = [Q[-1] - f * .003 + s * .0015, Q[-1] + f * .018 + s * .006, Q[-1] + f * .034 + s * (.012 + .004 * j)]; k.tube(q, .0013, m__, 5, False); k.tube([q[-1], q[-1] + f * .010 + s * .002], .0006, 'bare', 4, False)
+        with k.at(T(.447, -.375, .432) @ R('z', .3) @ R('y', .6)): [k.box(c, s, 'zinc', .001, 1) for c, s in (((0, 0, -.022), (.052, .095, .002)), ((-.026, 0, 0), (.002, .095, .044)), ((.026, 0, 0), (.002, .095, .044)), ((0, .047, 0), (.052, .002, .044)), ((0, -.047, 0), (.052, .002, .044)))]; k.box((0, 0, .010), (.034, .068, .020), 'white', .002, 1); [k.box((sx_, sy_, .0205), (.0025, .009, .001), 'black', 0, 1) for sx_ in (-.006, .006) for sy_ in (-.018, .018)]
+        # insulation that slid down between the joists
+        with k.at(T(-.40, -.100, .24) @ R('x', np.pi)): heap(k, (0, 0, 0), (.165, .215, .185), 'wool', 15, 26, 9, sink=.25, fold=.35, freq=1.5)
+        with k.at(T(.39, -.105, .02) @ R('x', np.pi)): heap(k, (0, 0, 0), (.165, .150, .200), 'wool', 17, 24, 8, sink=.25, fold=.35, freq=1.5)
+        # ---- crumbs: plaster, glass, splinters, all round the set
+        M['gyp'] = stone((.52, .50, .45), 0., .8); M['pane_'] = flat((.12, .15, .145), .05, .1, .3)
+        for i in range(34):
+            x, z = rr.uniform(-.70, .70), rr.uniform(-.48, .42); s = rr.uniform(.005, .017) * (1.5 if i < 5 else 1)
+            if abs(x) < .37 and -.30 < z < .26: z = rr.uniform(.27, .42)
+            v, t = ball(s, 5, 3); k.add(v * V(1, .55, .8) * (1 + .5 * (noise(v * 90 + i)[:, None] - .5)) + V(x, .0010 + s * .28, z), t, 'gyp', 30)
+        for i in range(16):
+            x, z = rr.uniform(-.62, .55), rr.uniform(.27, .43); s = rr.uniform(.010, .030); a = rr.rand(3) * 1.2 + np.arange(3) * 2.1
+            with k.at(T(x, .0035, z) @ R('y', rr.rand() * 6) @ R('x', rr.uniform(-.16, .16)) @ R('x', -HP)): k.prism([(s * np.cos(b), s * np.sin(b) * .8) for b in a], .0022, 'pane_', 0, 30)
+        slivers(k, [(V(x, .003, z), V(x + np.cos(a) * L, .004 + rr.uniform(0, .010), z + np.sin(a) * L), rr.uniform(.0015, .0040)) for x, z, a, L in zip(rr.uniform(-.65, .6, 18), rr.uniform(.27, .42, 18), rr.rand(18) * 6.3, rr.uniform(.03, .10, 18))], 'raw', 5); leaf(k, (.52, .002, .33), (.5, .02, .6), (0, 1, 0), .075, 'leaves2', -.1); leaf(k, (-.50, .002, .22), (.7, .02, .3), (0, 1, 0), .070, 'leaves', -.1)
+    for p in k.parts:
+        if p['node'] == 'ledge': p['den'] *= {'block': .62, 'mortar': .35, 'joist': .85, 'foam': .5, 'jute': 1.25}.get(p['mat'].split('~')[0], 1.)
+    k.bake('storm_wreck', 2048, None, 40, .010, loose=('tv', 'ledge'), fine_n=4)
+    if 'SHARES' not in os.environ: home('storm_wreck', 'ledge')
 
 # ---------------------------------------------------------------- across the road: one house, seen three times over, a fence, a mailbox, a pole. The house stands with its front wall at z = 0 and looks to +z
 def yard():
@@ -433,51 +706,194 @@ def sofa():
     k.bake('storm_sofa', 1024, dict(plaid=(plaid, None), walnut=wood((.150, .080, .040), (.060, .030, .016), wear=.4, gloss=.35, crack=.2, fine=1.), old=old((.330, .240, .150), .5), gauze=cloth((.045, .042, .040), 500.), steel=iron((.24, .22, .20), .5)), 40, .014, loose=('sofa',), eyes=[(0, 0, 0)])
 
 # ---------------------------------------------------------------- what floats, and what flies. Each on its own origin, at the height of the water
+def snapshot(im_w=400, im_h=490, old_=.6):
+    """The house, the year they moved in: a print from a cheap camera, gone brown and soft. The four of them stand in front of it."""
+    r = np.random.RandomState(8)
+    def f(d, W, H):
+        sky = np.linspace(0, 1, H)[:, None, None]; A = (np.array((150, 178, 196)) * (1 - sky) + np.array((232, 224, 204)) * sky); im = Image.fromarray(np.tile(A, (1, W, 1)).astype(np.uint8)).convert('RGB'); d = ImageDraw.Draw(im)
+        q = lambda *a: [(x * W, y * H) for x, y in a]; [d.ellipse((W * x - W * w, H * y - H * w * .5, W * x + W * w, H * y + H * w * .5), fill=(228, 226, 216)) for x, y, w in ((.18, .10, .16), (.32, .12, .12), (.80, .07, .20))]
+        for x, y, s in ((.02, .36, .20), (.96, .33, .24), (.86, .40, .15)): [d.ellipse((W * (x + a) - W * b, H * (y + c) - H * b * .8, W * (x + a) + W * b, H * (y + c) + H * b * .8), fill=tuple(int(k * u) for k in (74, 88, 52))) for a, c, b, u in zip(r.randn(40) * s * .4, r.randn(40) * s * .35, r.rand(40) * s * .24, .7 + .5 * r.rand(40))]
+        d.polygon(q((0, .62), (1, .60), (1, 1), (0, 1)), fill=(122, 128, 74)); d.polygon(q((.44, .66), (.56, .66), (.72, 1), (.34, 1)), fill=(168, 158, 138)); d.rectangle(q((.14, .38), (.86, .66)), fill=(214, 206, 186)); [d.line(q((.14, y), (.86, y)), fill=(188, 180, 160), width=2) for y in np.arange(.39, .66, .016)]; d.polygon(q((.09, .40), (.17, .25), (.83, .25), (.91, .40)), fill=(96, 72, 62)); [d.line(q((.10, y), (.90, y)), fill=(82, 60, 52), width=2) for y in np.arange(.27, .40, .018)]; d.rectangle(q((.70, .17), (.77, .30)), fill=(128, 66, 50))
+        for x in (.21, .33, .64, .76): d.rectangle(q((x - .012, .43), (x + .072, .555)), fill=(232, 226, 210)); d.rectangle(q((x, .44), (x + .06, .545)), fill=(58, 66, 72)); d.line(q((x + .03, .44), (x + .03, .545)), fill=(222, 216, 200), width=4); d.line(q((x, .49), (x + .06, .49)), fill=(222, 216, 200), width=4); d.polygon(q((x, .44), (x + .06, .44), (x, .50)), fill=(120, 136, 142))
+        d.rectangle(q((.455, .43), (.545, .66)), fill=(104, 44, 34)); d.polygon(q((.40, .42), (.50, .355), (.60, .42)), fill=(108, 82, 70)); [d.rectangle(q((x, .42), (x + .012, .66)), fill=(232, 226, 210)) for x in (.41, .578)]
+        for x, h, top, leg, hair in ((.36, .33, (92, 108, 134), (66, 62, 70), (62, 44, 32)), (.485, .30, (176, 104, 78), (120, 108, 92), (110, 72, 42)), (.60, .20, (206, 176, 92), (72, 82, 112), (140, 100, 58)), (.68, .165, (150, 62, 62), (180, 172, 158), (96, 62, 38))):
+            y = .90; w = h * .17; d.ellipse(q((x - w * 1.2, y - .010), (x + w * 1.9, y + .012)), fill=(88, 92, 54)); [d.line(q((x + s * w * .32, y - h * .48), (x + s * w * .38, y)), fill=leg, width=int(W * w * .62)) for s in (-1, 1)]; d.rounded_rectangle(q((x - w * .72, y - h * .84), (x + w * .72, y - h * .44)), W * .02, fill=top); [d.line(q((x + s * w * .70, y - h * .80), (x + s * w * 1.05, y - h * .46)), fill=top, width=int(W * w * .36)) for s in (-1, 1)]; d.ellipse(q((x - w * .40, y - h * 1.02), (x + w * .40, y - h * .84)), fill=(206, 164, 134)); d.chord(q((x - w * .46, y - h * 1.04), (x + w * .46, y - h * .85)), 170, 370, fill=hair)
+        im = im.filter(ImageFilter.GaussianBlur(W * .0042)); A = np.asarray(im, float); g = A.mean(-1, keepdims=True); A = A * (1 - old_) + g * V(1.06, .96, .78) * old_; A = A * .82 + 26; y, x = np.mgrid[0:H, 0:W]; A = A * (1 - .30 * (((x / W - .5) ** 2 + (y / H - .5) ** 2) * 2))[..., None] + r.randn(H, W, 1) * 5; return Image.fromarray(clamp(A, 0, 255).astype(np.uint8)).convert('RGBA')
+    return art(im_w, im_h, f)
 def adrift():
-    k = Kit(); rs = np.random.RandomState(9); names = []
+    k = Shop(); rs = np.random.RandomState(9); names = []
     def at(n): k.pivot[n] = V(len(names) * 4., 0, 0); names.append(n); return T(*k.pivot[n])
-    m = at('ball')
-    with k.node('ball'), k.at(m @ T(0, .06, 0)): k.add(*ball(.115, 28, 18), 'ball', 80)
-    for n, L in (('plank0', 1.25), ('plank1', .82)):
-        m = at(n)
-        with k.node(n), k.at(m): k.box((0, .006, 0), (L, .036, .14), 'old', .004, 0); [k.tube([V(x, .02, z), V(x + .004, .052, z)], .0022, 'steel', 5) for x, z in ((L * .42, .03), (L * .42, -.04))]
-    m = at('stake')                                                                                          # a stud snapped off lengthwise. The point is at -z, 0 is where it goes in
-    with k.node('stake'), k.at(m):
-        tip = lambda t, q: V(.019 * (1 - .93 * t ** 1.3) * q[0] + .012 * t * (1 + .4 * np.sin(t * 9)), .044 * (1 - .95 * t ** .9) * q[1] - .020 * t, .26 - t * .46); C = [(-1, -1), (0, -1.03), (1, -1), (1.03, 0), (1, 1), (0, 1.03), (-1, 1), (-1.03, 0)]
-        k.loft([[tip(t, q) + V(.0022 * np.sin(17 * t + 3 * j), .0030 * np.sin(23 * t + 5 * j), .010 * np.sin(4 * j) * t) for j, q in enumerate(C)] for t in np.linspace(0, .44, 7)], 'new', (False, False), 28, grain=2); k.loft([[tip(t, q) + V(.0022 * np.sin(17 * t + 3 * j), .0030 * np.sin(23 * t + 5 * j), .010 * np.sin(4 * j) * t) for j, q in enumerate(C)] for t in np.linspace(.44, 1, 9)], 'bloody', (False, True), 28, grain=2)
-        k.loft([[V(.019 * q[0], .044 * q[1], z) for q in C] for z in (.86, .26)][::-1], 'new', (False, True), 40, grain=2)
-        for x, y, L, a_, m_ in ((.012, .020, .20, .20, 'bloody'), (-.010, -.026, .24, -.16, 'bloody'), (.004, .034, .15, .32, 'new'), (-.014, .010, .13, -.34, 'new')): k.loft([[V(x + (1 - t) * .0045 * np.cos(q), y + (1 - t) * .0065 * np.sin(q), .10 - t * L) + V(np.sin(a_) * t * t * .06, a_ * t * .09, 0) for q in np.arange(5) / 5 * tau] for t in (0, .3, .6, .85, .99)], m_, (True, True), 40, grain=2)
-    m = at('basket')
-    with k.node('basket'), k.at(m @ T(0, -.10, 0)):
-        for i in range(6): y, g = .02 + i * .050, .82 + i * .035; P = [V(x * g, y, z * g) for x, z in rrect(.56, .38, .08, 6)]; k.tube(P, .0095, 'basket', 7, closed=True)
-        for q in np.arange(26) / 26 * tau: r_ = lambda g: V(.28 * g * np.sign(np.cos(q)) * abs(np.cos(q)) ** .6, 0, .19 * g * np.sign(np.sin(q)) * abs(np.sin(q)) ** .6); k.tube([r_(.80) + V(0, .012, 0), r_(.99) + V(0, .285, 0)], .0072, 'basket', 6)
-        k.box((0, .012, 0), (.44, .012, .30), 'basket', .004, 0); crumple(k, (.0, .20, .0), V(.21, .09, .13), 'linen', rs, 20, 12, .30); crumple(k, (.06, .26, .02), V(.12, .06, .09), 'stripe', rs, 16, 10, .30)
-    m = at('jug')
-    with k.node('jug'), k.at(m @ T(0, .045, 0) @ R('z', np.pi / 2 - .12) @ T(0, -.15, 0)): bottle(k, .075, .30, 'jug', 'blue')
-    m = at('tin')
-    with k.node('tin'), k.at(m @ T(0, -.09, 0) @ R('x', .16)): canister(k, .082, .19, 'can')
-    m = at('carton')
-    with k.node('carton'), k.at(m @ T(0, -.02, 0) @ R('x', .06)): k.box((0, .04, 0), (.42, .24, .30), 'cardboard', .006, 0); k.box((0, .055, .1508), (.32, .12, .001), 'xmas', .0002, 1); [k.box((0, .165 + .05, s * .20), (.42, .003, .15), 'cardboard', .001, 0, R('x', s * .9)) for s in (-1, 1)]
-    m = at('picture')
-    with k.node('picture'), k.at(m @ R('x', -np.pi / 2)): k.box((0, 0, .006), (.26, .32, .004), 'photo', .0004, 1); k.trim([(-.13, -.16), (-.13, .16), (.13, .16), (.13, -.16)], [(.004, 0), (.004, .012), (-.004, .017), (-.018, .020), (-.026, .014), (-.026, 0)], 'walnut', True, 35)
-    m = at('chair')
-    with k.node('chair'), k.at(m @ T(0, -.45, 0)):
-        for x in (-.18, .18): k.tube(curve([V(x, 0, .18), V(x * .97, .22, .175), V(x * .95, .44, .17)], 4), .016, 'chair', 9); k.tube(curve([V(x * 1.06, 0, -.23), V(x, .44, -.175), V(x * .98, .70, -.20), V(x * .94, .94, -.250)], 4), .0165, 'chair', 9)
-        k.loft([[V(x, y_, z) for x, z in rrect(.42 - 2 * o, .40 - 2 * o, .05, 4)][::-1] for y_, o in ((.436, .008), (.442, .0), (.456, .0), (.462, .008))], 'chair', (True, True), 40, grain=0); [k.box((0, y_, z), (.34, .055, .014), 'chair', .004, 0) for y_, z in ((.91, -.246), (.79, -.219), (.67, -.197))]; [k.rod(a_, b, .0085, 'chair', 7) for a_, b in (((-.17, .20, .175), (.17, .20, .175)), ((-.176, .23, .175), (-.183, .23, -.20)), ((.176, .23, .175), (.183, .23, -.20)))]
-    m = at('sheet')
-    with k.node('sheet'), k.at(m): k.grid([[V((i / 14 - .5) * 1.5, .05 * np.sin(i * 1.3 + j * .4) + .12 * np.sin(i * .35), (j / 10 - .5) * .9) for i in range(15)] for j in range(11)], 'tin', 40); p = k.parts[-1]; k.parts.append({**p, 't': p['t'][:, ::-1], 'v': p['v'] - V(0, .003, 0)})
-    m = at('limb')
-    with k.node('limb'), k.at(m):
-        k.tube(curve([V(-1.3, 0, 0), V(-.5, .06, .04), V(.3, .0, -.05), V(1.1, .16, .05)], 4), list(np.linspace(.085, .022, 13)), 'bark', 9)
-        for i in range(9): x = -.6 + i * .19; a = i * 2.3; d_ = V(.35, np.cos(a) * .5, np.sin(a) * .5); p0 = V(x, .03, 0); k.tube(curve([p0, p0 + d_ * .5 + V(0, .03, 0), p0 + d_], 3), list(np.linspace(.020, .006, 7)), 'bark', 6); crumple(k, p0 + d_ * 1.05, V(.20, .13, .20), 'leaves', rs, 9, 6, .5)
-    m = at('page')
-    with k.node('page'), k.at(m): k.grid([[V((i / 6 - .5) * .21, .012 * np.sin(i * .9) + .01 * np.sin(j * .8), (j / 6 - .5) * .29) for i in range(7)] for j in range(7)], 'page', 60); p = k.parts[-1]; k.parts.append({**p, 't': p['t'][:, ::-1], 'v': p['v'] - V(0, .0006, 0)})
-    def photo(im, d): W_, H_ = im.size; d.rectangle((0, 0, W_, H_), fill=(156, 186, 206)); d.rectangle((0, H_ * .62, W_, H_), fill=(104, 138, 72)); d.rectangle((W_ * .18, H_ * .36, W_ * .82, H_ * .70), fill=(226, 218, 198)); d.polygon([(W_ * .12, H_ * .38), (W_ * .5, H_ * .18), (W_ * .88, H_ * .38)], fill=(112, 62, 52)); d.rectangle((W_ * .44, H_ * .48, W_ * .56, H_ * .70), fill=(96, 48, 40)); [d.rectangle((W_ * x, H_ * .46, W_ * (x + .12), H_ * .56), fill=(70, 84, 96)) for x in (.25, .63)]
-    def page(g): x = g.q; C = np.tile(V(.64, .62, .54), (len(x), 1)); ln = step(.35, .30, np.abs((x[:, 2] / .012) % 1 - .5)) * (np.abs(x[:, 1]) < .085) * step(.42, .5, noise(x * V(0, 260, 0) + np.floor(x[:, 2:3] / .012) * 3.7)); C = mix(C, V(.12, .11, .12), ln * .75); return C, np.full(len(x), .95), np.zeros(len(x))
-    def ball_(g): d = g.q / np.maximum(np.linalg.norm(g.q, axis=1), 1e-6)[:, None]; C = np.where((np.abs(d[:, 1:2]) < .24), V(.62, .60, .54), np.where(np.sin(np.arctan2(d[:, 0], d[:, 2]) * 3)[:, None] > 0, V(.48, .045, .035), V(.05, .14, .38))); C, r = _grime(g, C, np.full(len(d), .35), .6); return C, r, np.zeros(len(d))
-    jug = lambda im, d: (d.rectangle((0, 0, *im.size), fill=(228, 226, 218)), [(d.rectangle((x + 20, 130, x + 200, 330), fill=(40, 70, 150)), d.text((x + 110, 200), 'BLEACH', fill=(240, 236, 224), font=fnt(38), anchor='mm'), d.text((x + 110, 262), 'whiter', fill=(250, 210, 70), font=fnt(34), anchor='mm')) for x in (20, 276)])
-    mats = dict(new=wood((.560, .420, .250), (.400, .280, .150), wear=.15, gloss=.8, crack=.4, fine=.7), bloody=wood((.230, .022, .014), (.105, .008, .006), wear=.1, gloss=.18, crack=.3, fine=.7), ball=(ball_, None), old=old((.330, .240, .150), .5), steel=iron((.24, .24, .24), .3), basket=flat((.42, .44, .40), .45, 0, .9), linen=cloth((.52, .50, .45), 900.), stripe=cloth((.17, .22, .30), 800.), jug=image((512, 480, jug), .4, .2), blue=flat((.05, .10, .36), .4), can=paint((.17, .22, .15), .6, (.27, .27, .26), .8, .42), cardboard=flat((.24, .165, .095), .9, 0, 1.0), xmas=image((512, 200, lambda im, d: (d.rectangle((0, 0, *im.size), fill=(136, 100, 62)), d.text((256, 100), 'XMAS', fill=(30, 26, 30), font=hand_font(190), anchor='mm'))), .9, .7), photo=image((400, 490, photo), .25, .5), walnut=wood((.270, .150, .075), (.110, .055, .028), wear=.3, gloss=.42), chair=old((.270, .155, .080), .6), tin=tin((.40, .40, .40), .5), bark=wood((.17, .14, .11), (.06, .05, .04), grey=.5, crack=1.), leaves=flat((.065, .115, .035), .9, 0, 1.2, 0, .015), page=(page, None))
-    k.bake('storm_adrift', 1024, mats, 32, .012, loose=tuple(names), eyes=[(0, 1, 0)])
+    M = k.mats; pine = dict(tone=(.330, .235, .145), dark=(.150, .092, .050))
+    # ---- a child's ball: six panels and a band, welded along the seams, a plug to blow it up by
+    def ball_(g):
+        d = g.w - k.pivot['ball'] - V(0, .06, 0); d = d / np.linalg.norm(d, axis=1)[:, None]; f = np.arctan2(d[:, 0], d[:, 2]); s = np.abs(np.sin(f * 3)) * np.sqrt(np.maximum(1 - d[:, 1] ** 2, 0)); band = np.abs(d[:, 1]) < .20; C = np.where(band[:, None], V(.52, .48, .38), np.where(np.sin(f * 3)[:, None] > 0, V(.315, .058, .042), V(.060, .115, .215))); C = np.where((d[:, 1] > .955)[:, None], V(.52, .48, .38), C)
+        st = frac(f / tau * 12); star = band & (np.hypot((st - .5) * .5, d[:, 1]) < .085 + .035 * np.cos(5 * np.arctan2((st - .5) * .5, d[:, 1]))); C = np.where(star[:, None], V(.38, .050, .035), C); seam = np.minimum(np.minimum(s / 3 + 9 * band, np.abs(np.abs(d[:, 1]) - .20)), np.abs(d[:, 1] - .955) * .6); return C, seam
+    def ballc(g): C, s = ball_(g); p = _o(g); C = C * (.80 + .30 * fbm(p * 7, 3))[:, None]; C = mix(C, C * .55 + .16, step(.42, .75, fbm(p * 5 + 4, 4)) * .45); C = mix(C, C * .55, step(.030, .012, s) * .55); C, r = _grime(g, C, .34 + .25 * fbm(p * 12, 3), .8); return C, r, np.zeros(len(p))
+    k.mat((ballc, lambda g: .0011 * step(.026, .012, ball_(g)[1]) - .0006 * step(.010, .004, ball_(g)[1]) + .0009 * fbm(_o(g) * 16, 3)), 'b'); M['ball'] = soaked(scored(M.pop('b~%d' % (len(M) - 1)), .5, .5), 0, .55)
+    with k.node('ball'), k.at(at('ball') @ T(0, .06, 0)): k.add(*ball(.1145, 36, 22), 'ball', 80); k.lathe([(.0, .1165), (.0045, .1165), (.0055, .1155), (.0060, .1145), (.0115, .1140), (.0125, .1125)], 'ball', 12)
+    # ---- boards out of a floor that was
+    for n, L, ends, split, holes, seed in (('plank0', 1.25, (.035, .075), (.30, .20), ((-.55, .035), (-.545, -.040), (.02, .038), (.025, -.036), (.47, .03), (.47, -.04)), 3), ('plank1', .82, (.090, .030), (.68, .13), ((-.05, .040), (-.04, -.034), (.33, .03), (.33, -.035)), 11)):
+        M['w' + n] = soaked(timber(**pine, ring=.0060, grey=.45, crack=.8, knots=3, saw=.6, raw=.030, holes=holes, dents=.9), 0, .55); M['r' + n] = timber((.500, .375, .225), (.330, .225, .125), ring=.004, crack=1., gloss=.92, wear=0)
+        with k.node(n), k.at(at(n) @ T(0, .006, 0)):
+            board(k, L, .138, .034, 'w' + n, 'r' + n, ends, split, 8, 5, seed); h = L / 2; x0, x1 = holes[-2], holes[-1]; nail(k, (x0[0], .017, x0[1]), (.10, 1, 0), .034, -.5); nail(k, (x1[0] + .02, .017, x1[1]), (-.1, 1, .1), .036, .9, side=(.5, 0, -1))
+            slivers(k, (((-h + ends[0] * 1.5, .004, .030), (-h - .004, .012, .036), .0062), ((h - ends[1] * 1.5, .006, -.034), (h - .002, .016, -.044), .0060), ((h - ends[1] * 1.5, -.004, .045), (h - .004, -.010, .040), .0058)), 'r' + n, seed)
+    # ---- a stud snapped off lengthwise. The point is at -z, 0 is where it goes in
+    def stab(m):
+        def c(g): C, r, z = m[0](g); p = g.w - k.pivot['stake']; f = fbm(p * V(70, 70, 12), 4); e = .075 + .10 * (fbm(p * V(60, 60, 4) + 3, 3) - .44) * 2; w = step(e + .02, e - .03, p[:, 2]); t = step(.40, .62, f + .5 * w); C = mix(C, V(.135, .012, .008), w * (.55 + .45 * t)); C = mix(C, V(.045, .006, .004), w * step(.55, .70, f) * .7); return C, r * (1 - w) + (.20 + .35 * f) * w, z
+        return c, m[1]
+    M['stud'] = stab(timber((.500, .370, .215), (.330, .215, .110), ring=.0050, crack=.3, knots=2, saw=1., wear=.2, holes=((.20, .01),))); M['torn'] = stab(timber((.560, .425, .255), (.360, .245, .130), ring=.0032, crack=1., knots=0, wear=0, gloss=.9))
+    with k.node('stake'), k.at(at('stake')):
+        C = [(-.6, -1), (-1, -.88), (-1, -.4), (-1, .1), (-1, .5), (-1, .88), (-.6, 1), (.6, 1), (1, .88), (1, .45), (1, -.1), (1, -.5), (1, -.88), (.6, -1)]; n = lambda *q: noise(V(*q)[None])[0] - .5
+        def tip(t, q, j): s = 1 - .95 * t ** (.85 + .5 * abs(n(j * 1.7, 2., 5.))); w = .30 * t * (1 - t) * 4; return V(.019 * s * q[0] * (1 + w * n(j * 3.1, t * 7, 1.) * 2) + .012 * t * (1 + .4 * np.sin(t * 9)), .044 * s * q[1] * (1 + w * n(j * 2.3, t * 9, 4.) * 1.6) - .020 * t, .26 - t * .46 + .05 * n(j * 1.9, .3, 8.) * (t < .02) + .012 * n(j * 4.7, t * 5, 2.) * t)
+        k.loft([[V(.019 * q[0], .044 * q[1], z) for q in C] for z in (.86, .60, .42)] + [[tip(0, q, j) for j, q in enumerate(C)]], 'stud', (True, False), 40, grain=2); k.loft([[tip(t, q, j) for j, q in enumerate(C)] for t in np.linspace(0, 1, 13)], 'torn', (False, True), 24, grain=2)
+        slivers(k, (((.012, .024, .16), (.034, .058, -.02), .0055), ((-.012, -.030, .19), (-.030, -.044, .02), .0050), ((.006, .036, .22), (.018, .060, .07), .0045), ((-.014, .012, .14), (-.028, .016, .01), .0040), ((.014, -.020, .12), (.020, -.040, -.03), .0040)), 'torn', 4)
+    # ---- the laundry basket: a moulded one, ribs between hoops, a rolled lip, a grip in either end
+    M['tub'] = soaked(plastic((.235, .335, .390), .46, .8, 1., 1.0, .5), 0, .8); M['towel'] = soaked(textile(lambda q: mix(np.tile(V(.44, .41, .35), (len(q), 1)), V(.27, .075, .055), ((np.abs(frac(q[:, 0] / .085) - .5) < .10) | (np.abs(frac(q[:, 0] / .085) - .28) < .02)) * 1.), terry=1., crumple=.7), 0, .6); M['denim'] = textile(lambda q: V(.085, .125, .195) * (.8 + .4 * noise(q * V(900, 1, 900)))[:, None], crumple=1.1)
+    with k.node('basket'), k.at(at('basket') @ T(0, -.10, 0)), k.fine(.85):
+        def hoop(g, y, n=72): q = rrect(.56 * g, .38 * g, .085 * g, 6); return [V(x, y, z) for x, z in even(np.vstack([q, q[:1]]), n + 1)[:-1]]
+        lo, hi = hoop(.80, .014), hoop(.955, .238); mid = lambda t: [a + (b - a) * t for a, b in zip(lo, hi)]; bar = lambda Q, w, h: k.loft([[p + u * a + V(0, b, 0) for a, b in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))] for p, u in ((p, V(p[0] / .28 ** 2, 0, p[2] / .19 ** 2) / np.linalg.norm(V(p[0] / .28 ** 2, 0, p[2] / .19 ** 2))) for p in Q + Q[:1])], 'tub', (False, False), 40)
+        bar(lo, .006, .018); bar(mid(.36)[::1], .0045, .011); bar(mid(.70), .0045, .011); bar(mid(.985), .0050, .012); grip = lambda i: abs(hi[i][2]) < .052
+        L_ = [(look(a - V(0, .002, 0), b - a, V(a[0] / .078, 0, a[2] / .036)) @ S(1, 1, np.linalg.norm(b - a))) for i, (a, b) in enumerate(zip(lo, hi)) if i % 2 == 0]
+        with k.many(L_): k.loft([[V(x, y, z) for x, y in ((-.0050, -.0016), (.0050, -.0016), (.0036, .0022), (-.0036, .0022))] for z in (0, .5, 1)], 'tub', (False, False), 40, grain=2)
+        top = hoop(.975, .284); idx = [i for i in range(72) if not grip(i)]
+        cuts = [j + 1 for j in range(len(idx) - 1) if idx[j + 1] != idx[j] + 1]; seg = [idx[a:b] for a, b in zip([0] + cuts, cuts + [len(idx)])]; seg = [seg[-1] + seg[0], *seg[1:-1]]
+        for sg in seg: sheet(k, [[hi[i] + (top[i] - hi[i]) * t for t in (0, 1)] for i in sg], .0036, 'tub')
+        lip = ((-.002, -.004), (-.002, .003), (.003, .0065), (.010, .0055), (.0145, .000), (.0150, -.012), (.0125, -.013), (.0110, -.002), (.004, .0015), (.003, -.004)); P = []
+        for p in top + top[:1]: u = V(p[0] / .28 ** 2, 0, p[2] / .19 ** 2); u /= np.linalg.norm(u); P.append([p + u * a + V(0, b, 0) for a, b in lip])
+        k.loft(P, 'tub', (False, False), 50); [k.box((x, .010, 0), (.009, .005, .285), 'tub', 0, 2) for x in np.linspace(-.18, .18, 9)]; [k.box((0, .013, z), (.42, .005, .009), 'tub', 0, 0) for z in np.linspace(-.11, .11, 5)]
+        heap(k, (-.02, .10, .0), (.215, .145, .135), 'towel', 3, 34, 13, fold=.5); heap(k, (.075, .165, .02), (.125, .095, .095), 'denim', 8, 26, 10, fold=.5)
+        way = curve([V(-.09, .20, .06), V(-.09, .262, .145), V(-.09, .298, .184), V(-.092, .272, .2035), V(-.10, .19, .197), V(-.105, .125, .186)], 3); sheet(k, [[p + V(s * .058 + .006 * np.sin(i * 1.1), .004 * np.sin(s * 9 + i), .006 * np.sin(s * 11 + i * .5) * (i > 6)) for s in (-1, -.5, 0, .5, 1)][::-1] for i, p in enumerate(way)], .005, 'towel', None, None, 70)
+    # ---- a gallon of bleach
+    M['poly'] = soaked(plastic((.470, .462, .420), .40, .7, .6, .9, .45), 0, .6); M['cap'] = plastic((.050, .085, .270), .40, .9, .5)
+    def bleach(d, W, H):
+        d.rounded_rectangle((0, 0, W, H), W * .06, fill=(34, 56, 104)); d.polygon([(0, H * .60), (W, H * .40), (W, H * .56), (0, H * .76)], fill=(226, 170, 40)); d.polygon([(0, H * .64), (W, H * .44), (W, H * .52), (0, H * .72)], fill=(238, 232, 214)); block(d, (W / 2, H * .13), 'WHITEWELL', H * .085, (238, 232, 214), .95); block(d, (W / 2, H * .31), 'BLEACH', H * .165, (226, 220, 200), 1.25, .85); d.text((W / 2, H * .86), 'whiter than you remember', fill=(238, 232, 214), font=font(H * .085, 'italic'), anchor='mm')
+    def danger(d, W, H): d.rectangle((0, 0, W, H), fill=(228, 224, 210)); d.rectangle((0, 0, W, H * .22), fill=(168, 30, 26)); block(d, (W / 2, H * .11), 'DANGER', H * .12, (238, 232, 214), 1.2); [d.text((W * .06, H * (.27 + .087 * i)), t, fill=(40, 38, 40), font=font(H * .070, 'type')) for i, t in enumerate(('Harmful if swallowed.', 'Do not mix with other', 'cleaners. Keep away from', 'children. Do not breathe', 'the fumes. In case of', 'flood: get upstairs.', '      ONE GALLON'))]
+    m = at('jug') @ T(0, .045, 0) @ R('z', np.pi / 2 - .12) @ T(0, -.15, 0)
+    with k.node('jug'), k.at(m), k.fine(1.6):
+        h = .30; jr = ((0, .064, .064, .043), (.012, .071, .071, .0495), (.05, .075, .075, .0525), (.13, .0745, .0745, .0522), (.16, .075, .075, .0525), (.42, .075, .075, .0525), (.47, .075, .0725, .0525), (.53, .0745, .057, .051), (.60, .073, .042, .049), (.68, .067, .034, .045), (.76, .054, .030, .038), (.815, .038, .026, .030), (.85, .025, .022, .022), (.87, .0195, .0195, .0195), (.905, .0195, .0195, .0195))
+        nm = k.on('poly', P_(art(300, 330, bleach), .098, .108, T(-.004, .094, .052), rough=.30, age=.45, deep=.02), P_(art(300, 330, danger), .098, .108, T(-.004, .094, -.052) @ R('y', np.pi), rough=.5, age=.5, deep=.02), P_(art(260, 60, lambda d, W, H: block(d, (W / 2, H / 2), '1 GAL  3.78 L', H * .55, (150, 148, 138), .9)), .070, .016, T(-.02, .188, .0485) @ R('x', -.05), tall=.0007, age=0, deep=.012))
+        k.loft([[V((a if np.cos(q) < 0 else b) * np.sign(np.cos(q)) * abs(np.cos(q)) ** .72, y * h, c * np.sign(np.sin(q)) * abs(np.sin(q)) ** .72) for q in np.arange(32) / 32 * tau] for y, a, b, c in jr], nm, (True, True), 60, grain=1)
+        with k.fine(.7): k.tube(curve([V(.018, .243, 0), V(.040, .249, 0), V(.060, .236, 0), V(.067, .205, 0), V(.066, .170, 0), V(.058, .146, 0), V(.042, .130, 0)], 3), .0118, 'poly', 10, False, 70, (0, 0, 1))
+        k.lathe([(.0215, .2745), (.0245, .2735), (.0245, .2700), (.0200, .2690)], 'poly', 22); q = np.arange(56) / 56 * tau; rc = lambda s: [.0238 + (.0010 if i % 2 else 0) - s for i in range(56)]; k.loft([[V(r_ * np.cos(a), y, r_ * np.sin(a)) for a, r_ in zip(q, rc(s))] for y, s in ((.2765, .0004), (.3020, .0004), (.3042, .0022), (.3046, .0060))], 'cap', (True, True), 35, grain=1); k.lathe([(0, .3056), (.0095, .3056), (.0105, .3045)], 'cap', 18)
+    # ---- what is left of a gallon of paint
+    def paintcan(k, r_, h, mat, lid, label, dent=((.9, .55, .010), (3.9, .3, .006)), n=32, handle=True, ears=True):
+        """A tin with a pressed lid, a seam down the back, two ears and a wire to carry it by."""
+        def wob(p):
+            a = np.arctan2(p[:, 0], p[:, 2]); d = np.zeros(len(p))
+            for b, y, w in dent: u = (np.abs((a - b + np.pi) % tau - np.pi) * r_) / (r_ * .50); d += w * np.exp(-u * u) * np.exp(-((p[:, 1] - y * h) / (h * .16)) ** 2)
+            s = 1 - d / np.maximum(np.hypot(p[:, 0], p[:, 2]), 1e-3); return p * np.stack([s, np.ones(len(p)), s], -1)
+        y = lambda q: h * q; R_ = r_; k.lathe([(R_ - .0005, h - .0055), (R_, h - .008), *[(R_, y(t)) for t in (.86, .72, .58, .44, .30, .16)], (R_, .011), (R_ + .0004, .0095), (R_ + .0018, .0080), (R_ + .0018, .0025), (R_, .0004), (R_ - .0035, .0004), (R_ - .0045, .005), (0, .005)], label or mat, n, 40, wob if dent else None)
+        k.lathe([(0, h - .0018), (R_ * .30, h - .0018), (R_ * .64, h - .0022), (R_ * .68, h - .0038), (R_ * .84, h - .0040), (R_ * .865, h - .0005), (R_ * .89, h - .0005), (R_ * .905, h - .0046), (R_ * .925, h - .0046), (R_ * .945, h + .0006), (R_ * .975, h + .0022), (R_ + .0010, h + .0012), (R_ + .0022, h - .0012), (R_ + .0018, h - .0044), (R_ - .0004, h - .0060)], lid, n, 35)
+        k.box((0, h * .50, -R_ - .0002), (.007, h * .90, .0014), mat, .0005, 1)
+        if ears:
+            [(k.rod((s * (R_ - .001), h * .80, 0), (s * (R_ + .0035), h * .80, 0), .0105, mat, 14, .0012), k.rod((s * (R_ + .003), h * .80, 0), (s * (R_ + .0065), h * .80, 0), .0030, 'wire', 8)) for s in (-1, 1)]
+            if handle: a = np.linspace(-np.pi / 2, np.pi / 2, 17); k.tube([V((R_ + .0052) * np.sin(b), h * .80 - .055 * np.cos(b) ** .8, (R_ + .005) * np.cos(b) ** .9) for b in a], .0015, 'wire', 5)
+    M['wire'] = iron((.20, .195, .185), .45); M['nail'] = iron((.150, .130, .110), .75); M['can'] = soaked(tin((.40, .40, .395), .45), 0, .6)
+    def barn(d, W, H):
+        d.rectangle((0, 0, W, H), fill=(216, 204, 170)); d.rectangle((0, 0, W, H * .09), fill=(118, 26, 20)); d.rectangle((0, H * .91, W, H), fill=(118, 26, 20))
+        for o in (0, .5):
+            c = W * (.25 + o); q = lambda *a: [(c + x * H, y * H) for x, y in a]; d.ellipse((c - H * .44, H * .16, c + H * .44, H * .58), fill=(226, 176, 74)); d.polygon(q((-.44, .58), (.44, .58), (.44, .48), (.1, .43), (-.44, .50)), fill=(112, 122, 66)); d.polygon(q((-.17, .55), (-.17, .34), (-.11, .24), (0, .18), (.11, .24), (.17, .34), (.17, .55)), fill=(138, 32, 24)); d.line(q((-.17, .34), (-.11, .24), (0, .18), (.11, .24), (.17, .34)), fill=(236, 226, 200), width=int(H * .016)); d.rectangle(q((-.06, .38), (.06, .55)), fill=(236, 226, 200)); d.line(q((-.055, .385), (.055, .545)), fill=(138, 32, 24), width=int(H * .012)); d.line(q((.055, .385), (-.055, .545)), fill=(138, 32, 24), width=int(H * .012))
+            block(d, (c, H * .67), 'BARN RED', H * .092, (118, 26, 20), 1.25); d.text((c, H * .77), 'exterior oil paint', fill=(52, 42, 34), font=font(H * .078), anchor='mm'); block(d, (c, H * .855), 'ONE GALLON', H * .042, (52, 42, 34), .9)
+    def runs(d, W, H):
+        r = np.random.RandomState(5); red = (112, 20, 15); d.rectangle((0, 0, W, H * .035), fill=(*red, 255))
+        for x in np.r_[r.rand(9) * .34 + .10, r.rand(4)]: w = W * r.uniform(.006, .020); y = H * r.uniform(.10, .75) * (1 if .12 < x < .42 else .4); d.rectangle((x * W - w / 2, 0, x * W + w / 2, y), fill=(*red, 255)); d.ellipse((x * W - w * .8, y - w * 1.2, x * W + w * .8, y + w * 1.0), fill=(*red, 255)); d.polygon([(x * W - w * 2.2, 0), (x * W + w * 2.2, 0), (x * W + w * .5, H * .06), (x * W - w * .5, H * .06)], fill=(*red, 255))
+    def lidm(g): C, r, z = M['can'][0](g); p = _o(g); a = np.hypot(*(g.q[:, [0, 1]].T)); w = step(.50, .58, fbm(p * 21, 4) + .5 * np.exp(-((a - .0745) / .0055) ** 2)); return mix(C, V(.30, .030, .022) * (.7 + .5 * fbm(p * 60, 2))[:, None], w), r * (1 - w) + .42 * w, z * (1 - w)
+    M['lid'] = (lidm, lambda g: M['can'][1](g) + .0006 * step(.50, .58, fbm(_o(g) * 21, 4)))
+    with k.node('tin'), k.at(at('tin') @ T(0, -.09, 0) @ R('x', .16)), k.fine(1.35): r_ = .0800; lab = k.on('can', P_(art(1000, 330, barn), tau * r_ * .985, .165, T(0, .096, 0), r=r_, rough=.62, age=.42, metal=0.), P_(art(700, 240, runs), tau * r_, .172, T(0, .102, 0), r=r_, rough=.35, age=.12, tall=.0005, metal=0.)); paintcan(k, r_, .190, 'can', 'lid', lab)
+    # ---- a box of Christmas, open
+    M['box'] = soaked(carton(y=0.), 0, .35); M['flute'] = flute(); M['news'] = textile((.42, .405, .355), 9., 1.3)
+    for n_, c_ in (('bau0', (.36, .028, .024)), ('bau1', (.42, .29, .070)), ('bau2', (.055, .16, .075))): M[n_] = flat(c_, .14, .35, .6)
+    def xmas(d, W, H): f = font(H * .95, 'hand'); [d.text((W / 2 + o, H * .50 + o), 'XMAS', fill=(26, 24, 30, 255), font=f, anchor='mm', stroke_width=int(H * .022), stroke_fill=(26, 24, 30, 235)) for o in (0,)]
+    def up_(d, W, H): c = (92, 40, 26, 235); [(d.polygon([(W * x, H * .30), (W * (x - .12), H * .52), (W * (x + .12), H * .52)], fill=c), d.rectangle((W * (x - .05), H * .50, W * (x + .05), H * .74), fill=c)) for x in (.28, .72)]; block(d, (W / 2, H * .12), 'THIS SIDE UP', H * .13, c, 1.0); d.rectangle((W * .06, H * .82, W * .94, H * .88), fill=c)
+    tp = lambda d, W, H: (d.rectangle((0, 0, W, H * .97), fill=(150, 116, 62, 205)), [d.line((0, H * q, W, H * q), fill=(120, 88, 44, 160), width=3) for q in (.2, .55, .8)])
+    with k.node('carton'), k.at(at('carton') @ T(0, -.02, 0) @ R('x', .06)), k.fine(.85):
+        w, h, d = .21, .12, .15; y0, y1 = .04 - h, .04 + h; bend = lambda u, v, s: .0055 * np.sin(u * 5 + s) * np.sin(v * np.pi); th = .0042
+        for s, a, n_ in ((1, 0, 6), (-1, np.pi, 6), (2, np.pi / 2, 5), (-2, -np.pi / 2, 5)):
+            hw, off = (w, d) if abs(s) == 1 else (d, w)
+            with k.at(R('y', a)):
+                base = 'box' if abs(s) > 1 else k.on('box', P_(art(420, 180, xmas), .33, .140, T(0, .045, off), rough=.6, age=.25), P_(art(120, 120, tp), .046, .060, T(.01, y1 - .030, off), rough=.25, age=.2)); base = base if s != 2 else k.on('box', P_(art(240, 200, up_), .13, .11, T(0, .055, off), rough=.8, age=.35))
+                sheet(k, [[V(x, lerp(y0, y1, v), off - th / 2 + bend(x * 6, v, s) * (1 - abs(x) / hw) ** .3 * 1.3) for v in (0, .33, .66, 1.)] for x in np.linspace(-hw + (0 if abs(s) == 1 else th), hw - (0 if abs(s) == 1 else th), n_)], th, base, 'flute', 'box', grain=1, less=.45, sides=(1, 1, 0, 1))
+        k.box((0, y0 + .003, 0), (2 * w - .008, .005, 2 * d - .008), 'box', .001, 0)
+        def flap(m_, half, P, base='box'):
+            with k.at(m_): sheet(k, [[V(x * (1 - .03 * i), y + .004 * np.sin(x * 14 + i), z) for i, (z, y) in enumerate(P)][::-1] for x in np.linspace(-half, half, 6)], th, base, 'flute', 'box', less=.8, grain=2)
+        flap(T(0, y1, d), w, ((-.001, .000), (.018, .022), (.052, .052), (.090, .072))); flap(T(0, y1, -d) @ R('y', np.pi), w, ((-.001, .000), (.026, .010), (.060, .003), (.086, -.028))); flap(T(w, y1, 0) @ R('y', np.pi / 2), d - .004, ((-.001, 0), (-.028, .030), (-.066, .052), (-.110, .060))); flap(T(-w, y1, 0) @ R('y', -np.pi / 2), d - .004, ((-.001, 0), (-.030, .013), (-.080, .004), (-.125, -.016)))
+        k.grid([[V(lerp(-.203, .203, i / 15), .060 + .050 * folds(V(i * .21, j * .23, 3.3)[None])[0] * (.55 + .45 * np.sin(np.pi * i / 15)), lerp(-.143, .143, j / 11)) for j in range(12)][::-1] for i in range(16)], 'news', 40)
+        for i, (x, y, z, r_, m_) in enumerate(((.045, .118, .050, .036, 'bau0'), (-.055, .116, -.015, .034, 'bau1'), (.085, .112, -.045, .034, 'bau2'), (-.030, .110, .085, .030, 'bau2'), (.020, .112, -.070, .032, 'bau0'), (.115, .108, .070, .030, 'bau1'), (-.120, .108, .040, .031, 'bau0'))):
+            with k.at(T(x, y, z) @ R('x', .7 + i) @ R('z', i * 1.3)): k.add(*ball(r_, 14, 9), m_, 80); k.lathe([(0, r_ + .008), (.0055, r_ + .008), (.0065, r_ + .006), (.0072, r_ - .001)], 'wire', 9); k.tube([V(.0035 * np.cos(a), r_ + .010 + .0035 * np.sin(a), 0) for a in np.arange(7) / 7 * tau], .0007, 'wire', 4, closed=True)
+        way = curve([V(-.17, .115, .10), V(-.11, .140, .06), V(-.09, .150, .115), V(-.02, .145, .13), V(.03, .165, .145), V(.06, .175, .165), V(.09, .125, .172), V(.10, .06, .166)], 4); k.tube(way, .0020, 'cord', 4); M['cord'] = plastic((.040, .110, .055), .5, .3)
+        for i, j in enumerate(range(2, len(way) - 1, 4)): p = way[j]; f = V(np.sin(i * 2.4), .55, abs(np.cos(i * 2.4))); f /= np.linalg.norm(f); turned(k, p, p + f * .026, ((0, .0034), (.30, .0040), (.34, .0046), (.60, .0042), (.88, .0018), (1, .0004)), ('bau0', 'bau1', 'bau2')[i % 3], 7)
+    # ---- a picture off the wall: the frame has taken knocks, the glass is cracked, the damp is in under it
+    M['gilt'] = coated((.300, .215, .085), timber((.330, .250, .165), (.18, .12, .07), ring=.004, knots=0), .62, (.180, .060, .035), .42); M['frame'] = scored(coated((.105, .055, .028), timber((.330, .235, .145), (.17, .11, .06), ring=.004, knots=0), .50, None, .36), .5, .4)
+    def glass(d, W, H):
+        r = np.random.RandomState(12); c = (W * .70, H * .30)
+        for a in np.arange(9) / 9 * tau + r.rand(9) * .5:
+            q = [c]; x, y = c; b = a
+            for _ in range(14): b += r.normal(0, .13); x += np.cos(b) * W * .07; y += np.sin(b) * W * .07; q.append((x, y))
+            d.line(q, fill=(236, 240, 236, 235), width=max(int(W * .0045), 1)); d.line([(x + 3, y + 3) for x, y in q], fill=(30, 34, 34, 150), width=2)
+        for s in (.07, .13): d.line([(c[0] + np.cos(a) * W * s * r.uniform(.8, 1.2), c[1] + np.sin(a) * W * s * r.uniform(.8, 1.2)) for a in np.arange(11) / 10 * tau], fill=(236, 240, 236, 190), width=2)
+        d.ellipse((c[0] - 7, c[1] - 7, c[0] + 7, c[1] + 7), fill=(240, 240, 236, 255)); y, x = np.mgrid[0:H, 0:W]; im = np.asarray(d._image); e = fbm(np.stack([x / W * 3, y / H * 3, 0 * x + 2.], -1).reshape(-1, 3), 4).reshape(H, W); f = 1 - y / H * 1.15 + .35 * (e - .45); t = clamp((.20 - f) * 9, 0, 1); rim_ = np.exp(-((f - .20) / .012) ** 2); return Image.alpha_composite(Image.fromarray(np.stack([0 * t + 92, 0 * t + 70, 0 * t + 44, np.maximum(t * 120, rim_ * 190)], -1).astype(np.uint8), 'RGBA'), Image.fromarray(im, 'RGBA'))
+    M['card'] = flat((.40, .37, .30), .10, 0, .7, 0, .00004); M['back'] = soaked(carton((.235, .180, .120), .8), 0, .3)
+    with k.node('picture'), k.at(at('picture') @ R('x', -np.pi / 2)):
+        with k.fine(1.7): k.box((0, 0, .0075), (.262, .322, .003), k.on('card', P_(snapshot(), .206, .266, T(0, 0, .009), age=.12, rough=.12), P_(art(400, 500, glass), .256, .316, T(0, 0, .009), age=0, rough=.25, tall=.0002)), .0003, 1)
+        k.box((0, 0, .003), (.256, .316, .004), 'back', .0005, 1); path = [(-.13, -.16), (-.13, .16), (.13, .16), (.13, -.16)]
+        k.trim(path, [(.004, .000), (.004, .0095), (-.001, .0145), (-.0045, .0135), (-.0070, .0170), (-.0140, .0200), (-.0200, .0185), (-.0235, .0130), (-.0260, .0110), (-.0260, .000)][::1], 'frame', True, 35); k.trim(path, [(-.0235, .007), (-.0235, .0130), (-.0262, .0142), (-.0295, .0122), (-.0300, .007)], 'gilt', True, 35)
+        k.tube([V(-.10, .085, -.0008), V(0, .115, -.0014), V(.10, .085, -.0008)], .0009, 'wire', 4); [k.bolt((s * .118, .085, .0005), (0, 0, -1), .0045, 'wire') for s in (-1, 1)]
+    # ---- a kitchen chair somebody painted twice
+    seat = lambda w: 1.0 * np.exp(-((w[:, 0] - k.pivot['chair'][0]) / .13) ** 2 - ((w[:, 2] + .0) / .12) ** 2) * (np.abs(w[:, 1] - .005) < .03)
+    M['chair'] = soaked(coated((.175, .255, .215), timber((.300, .195, .110), (.140, .080, .042), ring=.0045, knots=1, wear=.7), .60, (.46, .42, .32), .42, bald=seat), 0, .6)
+    with k.node('chair'), k.at(at('chair') @ T(0, -.45, 0)):
+        leg = ((0, .0100), (.012, .0128), (.03, .0132), (.10, .0150), (.22, .0188), (.34, .0168), (.385, .0140), (.392, .0186), (.415, .0200), (.438, .0186), (.445, .0142), (.47, .0150), (.62, .0212), (.78, .0205), (.86, .0165), (.868, .0195), (.89, .0205), (.91, .0190), (.918, .0155), (1, .0145))
+        with k.many([S(1), S(-1, 1, 1)]):
+            turned(k, (.182, .002, .182), (.168, .440, .165), leg, 'chair', 12); post = curve([V(.190, .002, -.232), V(.182, .22, -.196), V(.178, .44, -.175), V(.175, .68, -.196), V(.168, .900, -.236)], 4); k.tube(post, [float(np.interp(p[1], (0, .03, .20, .24, .40, .46, .60, .80, .90), (.0105, .0135, .0185, .0170, .0190, .0185, .0170, .0160, .0140))) for p in post], 'chair', 11)
+            f = post[-1] - post[-2]; turned(k, post[-1] - f * .05, post[-1] + f / np.linalg.norm(f) * .046, ((0, .0138), (.05, .0170), (.16, .0174), (.22, .0120), (.34, .0104), (.42, .0142), (.66, .0168), (.86, .0120), (1, .003)), 'chair', 11)
+            turned(k, (.176, .150, .176), (.186, .150, -.205), ((0, .0078), (.25, .0098), (.5, .0118), (.75, .0098), (1, .0078)), 'chair', 9); turned(k, (.173, .255, .172), (.181, .255, -.190), ((0, .0078), (.25, .0096), (.5, .0112), (.75, .0096), (1, .0078)), 'chair', 9)
+        for y in (.195, .300): turned(k, (-.176, y, .175), (.176, y, .175), ((0, .0080), (.10, .0095), (.28, .0100), (.31, .0135), (.35, .0105), (.42, .0130), (.50, .0165), (.58, .0130), (.65, .0105), (.69, .0135), (.72, .0100), (.90, .0095), (1, .0080)), 'chair', 9)
+        turned(k, (-.180, .200, -.200), (.180, .200, -.200), ((0, .0080), (.5, .0112), (1, .0080)), 'chair', 9)
+        rr = lambda o: rrect(.420 - 2 * o, .395 - 2 * o, .060 - o * .5, 5); S0 = [[V(x, y_, z - .004) for x, z in rr(o)][::-1] for y_, o in ((.434, .016), (.438, .004), (.446, .0), (.455, .0), (.4605, .004), (.4615, .012))]; k.loft(S0, 'chair', (True, False), 40, grain=2); ed = rr(.012)[::-1]; k.grid([[V(x * t, .4615 - .0125 * (1 - t ** 3) * (1 + .3 * np.exp(-(x * t / .02) ** 2) * (z > 0) * -1.5), z * t - .004) for x, z in ed] for t in (1, .86, .66, .42, .2, 1e-3)], 'chair', 70, True, True, 2)
+        for y_, z, hh, cr in ((.870, -.228, .070, .014), (.752, -.209, .052, .006), (.640, -.193, .050, .005)):
+            sheet(k, [[V(x, y_ + (v - .5) * hh + (cr * (1 - (x / .17) ** 2) if v > .5 else -.004 * (1 - (x / .17) ** 2)), z - .026 * (1 - (x / .17) ** 2) - .012 * (v - .5)) for v in (0, .5, 1)][::1] for x in np.linspace(-.171, .171, 9)], .0115, 'chair', None, None, 60, grain=0)
+    # ---- a sheet of iron off a shed
+    hl = [(a, b) for a in (-.66, -.02, .60) for b in np.arange(-.405, .41, .180)]; M['iron_'] = soaked(zinc((.40, .415, .42), rust=.34, holes=hl), 0, .5, .25); M['under'] = soaked(zinc((.255, .26, .26), .8, holes=hl), 0, .6, .25)
+    with k.node('sheet'), k.at(at('sheet')):
+        P = []
+        for i in range(17):
+            u = i / 16; row = []
+            for j in range(41):
+                v = j / 40; z = (v - .5) * .90; x = (u - .5) * 1.5; tr = .055 * noise(V(v * 7, .3, 2.)[None])[0] + .05 * max(0, .16 - v) * 6 * noise(V(v * 31, 5., 1.)[None])[0]; x = x - (tr if i == 16 else 0) + (.030 * noise(V(v * 9, 2., 6.)[None])[0] if i == 0 else 0)
+                y = .118 * np.sin(u * 14 * .35) + .030 * np.sin(u * 14 * 1.3 + v * 4) - .0 + .0095 * np.cos(z / .090 * tau) * (1 - .75 * np.exp(-((u - .42 - .3 * (v - .5)) / .035) ** 2)); c = max(0, (u - .82) / .18) * max(0, (.30 - v) / .30); y += .17 * c ** 1.3; x -= .07 * c; row.append(V(x, y, z))
+            P.append(row[::-1])
+        with k.fine(.62): sheet(k, P, .0014, 'iron_', None, 'under', 80, less=.65, grain=0)
+    # ---- half a tree
+    M['bark'] = soaked(bark((.165, .135, .105), 1.5), 0, .3); M['twig'] = bark((.150, .110, .080), .55, .1); M['heart'] = timber((.560, .430, .265), (.360, .245, .135), ring=.0065, crack=1., knots=0, gloss=.92, wear=0); M['leaves'] = leaves(); M['leaves2'] = leaves((.135, .150, .050), .75)
+    with k.node('limb'), k.at(at('limb')), k.fine(.62):
+        def branch(a, b, r0, r1, mat, bow, n, m_, seed, caps=(False, True), knob=.12):
+            a, b = V(*a), V(*b); L = np.linalg.norm(b - a); r = np.random.RandomState(seed); s = r.rand(3) * 9; M_ = look(a, b - a); path = [V(bow * L * np.sin(np.pi * t) + .3 * bow * L * np.sin(t * 7 + seed), .5 * bow * L * np.sin(t * 5 + seed) * t, t * L) for t in np.linspace(0, 1, m_)]
+            with k.at(M_): k.loft([[p + (r0 + (r1 - r0) * t ** .85) * (1 + knob * 2 * (noise(V(np.cos(q) * 1.6 + s[0], np.sin(q) * 1.6 + s[1], t * L * 7 + s[2])[None])[0] - .5)) * V(np.cos(q), np.sin(q), 0) for q in np.arange(n) / n * tau] for t, p in zip(np.linspace(0, 1, m_), path)], mat, caps, 70, grain=2)
+            return [put(M_, p) for p in path]
+        J = [V(-1.24, .0, 0), V(-.55, .055, .04), V(.30, .0, -.05), V(1.02, .13, .04)]; r = [.084, .062, .043, .024]; rr = np.random.RandomState(3); trunk = curve(J, 5); R_ = np.interp(np.arange(16), (0, 5, 10, 15), r); n = 13; ring = []
+        for i, p in enumerate(trunk): f = trunk[min(i + 1, 15)] - trunk[max(i - 1, 0)]; m_ = look(p, f); ring.append([put(m_, R_[i] * (1 + .30 * (noise(V(np.cos(q) * 1.7, np.sin(q) * 1.7, i * .55)[None])[0] - .5) + (.22 * np.exp(-((i - 5.2) / .7) ** 2) if 1 < q < 3 else 0)) * V(np.cos(q), np.sin(q), 0) + V(0, 0, (-.075 * noise(V(np.cos(q) * 3, np.sin(q) * 3, 7.)[None])[0] if i == 0 else 0))) for q in np.arange(n) / n * tau])
+        k.loft(ring, 'bark', (False, True), 70, grain=0); c0 = trunk[0]; e_ = V(-1, .02, 0); k.loft([ring[0], [q + e_ * .003 + (c0 - q) * .16 for q in ring[0]], [c0 + (q - c0) * .55 + e_ * (.060 * noise((q * 40)[None])[0]) for q in ring[0]], [c0 + (q - c0) * .10 + e_ * .02 for q in ring[0]]][::1], 'heart', (False, True), 30, grain=0)
+        slivers(k, [(c0 + V(.05, np.cos(a) * .050, np.sin(a) * .050), c0 + V(-.045 - .035 * rr.rand(), np.cos(a) * .062, np.sin(a) * .062), .021) for a in np.arange(9) / 9 * tau + rr.rand(9) * .4], 'heart', 2)
+        ends = []
+        for i in range(9):
+            t = .24 + i * .083; p0 = trunk[int(t * 15)]; a = i * 2.4 + .4; d_ = V(.44, np.cos(a) * .57, np.sin(a) * (.78 if np.sin(a) > 0 else .34)) * (1.05 - .25 * rr.rand()) * (1.0 if i % 3 else .8); rad = float(np.interp(t * 15, np.arange(16), R_)); q = branch(p0 - d_ * .02, p0 + d_ * .86, rad * .46, .0085, 'bark' if i < 4 else 'twig', .055 * (-1) ** i, 7, 6, i + 5, knob=.16)
+            for j, (u, s_) in enumerate(((2, 1), (3, -1), (4, 1), (5, -1))): b = q[u]; w = d_ / np.linalg.norm(d_); sd = np.cross(w, V(.3, 1, .2) if j % 2 else V(1, .1, -.4)); sd /= np.linalg.norm(sd); e = b + (w * .75 + sd * s_ * .8) * (.17 + .07 * rr.rand()); branch(b, e, .0060, .0022, 'twig', .07, 4, 4, i * 7 + j, knob=.05); ends.append((b, e))
+        [branch(trunk[int(t)], trunk[int(t)] + V(*d_) * .10, .020, .015, 'bark', .02, 8, 3, 40 + i) for i, (t, d_) in enumerate(((3, (.4, .9, .5)), (8, (.3, -.8, .7))))]
+        [k.loft([[p + V(*f) * o + .014 * s_ * (np.cos(q) * V(0, 0, 1) + np.sin(q) * np.cross(V(0, 0, 1), V(*f))) for q in np.arange(8) / 8 * tau] for o, s_ in ((0, 1.), (.004, .5), (.010, .1))], 'heart', (False, True), 30) for p, f in ((trunk[3] + V(.4, .9, .5) * .10, (.36, .81, .45)), (trunk[8] + V(.3, -.8, .7) * .10, (.27, -.72, .63)))]
+        spots = []
+        for b, e in ends:
+            w = e - b; w /= np.linalg.norm(w)
+            for j in range(5): u = (.40, .60, .80, .98, 1.02)[j]; a = rr.rand() * tau; x = np.cross(w, V(.31, .9, .2)); x /= np.linalg.norm(x); y = np.cross(w, x); f = w * (.55 if j < 4 else 1.6) + (np.cos(a) * x + np.sin(a) * y); f = f / np.linalg.norm(f) + V(0, -.25, 0); spots.append((look(b + (e - b) * min(u, 1), f, V(rr.randn() * .4, 1, rr.randn() * .4)) @ S(rr.uniform(.75, 1.25)), rr.rand()))
+        for m_, lot in (('leaves', [q for q, u in spots if u < .60]), ('leaves2', [q for q, u in spots if u >= .60])):
+            with k.many(lot), k.fine(1.5): leaf(k, (0, 0, 0), (0, 0, 1), (0, 1, 0), .155, m_, .30, 1.)
+    # ---- a letter
+    def letter(d, W, H):
+        d.rectangle((0, 0, W, H), fill=(196, 189, 166)); ink = (44, 42, 46); block(d, (W * .10, H * .075), 'HEARTLAND MUTUAL', H * .026, (120, 34, 28), 1.1, anchor='l'); d.line((W * .10, H * .105, W * .90, H * .105), fill=(120, 34, 28), width=5); f = font(H * .0215, 'type')
+        L = ('Dear Mr. and Mrs. Mercer,', '', 'We have looked into your claim and into', 'your basement. As stated on page 14 of', 'your policy, your home is insured against', 'fire, hail, lightning, falling aircraft', 'and wind.', '', 'It is not insured against water.', '', 'We are sorry for the inconvenience and', 'wish you a dry summer.', '', 'Yours truly,'); [d.text((W * .11, H * (.17 + .040 * i)), t, fill=ink, font=f) for i, t in enumerate(L)]; d.text((W * .14, H * .74), 'R. Dunn', fill=(30, 40, 110), font=font(H * .070, 'hand')); d.text((W * .11, H * .83), 'Claims, third floor', fill=ink, font=f); t_ = Image.new('RGBA', (int(W * .55), int(H * .10)), (0, 0, 0, 0)); u = ImageDraw.Draw(t_); u.rectangle((6, 6, t_.width - 7, t_.height - 7), outline=(150, 28, 24, 210), width=8); block(u, (t_.width / 2, t_.height / 2), 'NOT COVERED', t_.height * .46, (150, 28, 24, 210), 1.15); d._image.alpha_composite(turn(t_, 14), (int(W * .40), int(H * .74)))
+    M['paper'] = textile((.385, .370, .320), 9., .55, .9, .5)
+    with k.node('page'), k.at(at('page')), k.fine(2.):
+        P = [[V((i / 9 - .5) * .21, .010 * np.sin(i * .62) + .009 * np.sin(j * .66) + .006 * np.sin(i * .9 + j * .8) + .012 * max(0, i + j - 14) * .5, (j / 10 - .5) * .29) for i in range(10)][::1] for j in range(11)]; fr = k.on('paper', P_(art(640, 883, letter), .21, .29, R('x', -np.pi / 2), rough=.9, age=.12, deep=.06)); k.grid(P, fr, 70, grain=2); k.grid([[q - V(0, .0006, 0) for q in r_] for r_ in P], 'paper', 70, flip=True, grain=2)
+    k.bake('storm_adrift', 2048, None, 36, .008, loose=tuple(names), keep=('page',), eyes=[(0, 1, 0)])
 
 # ---------------------------------------------------------------- what is left standing round the hole afterwards
 def rim():
@@ -543,4 +959,4 @@ def shade():
     os.makedirs(os.path.join(HERE, '..', 'episodes', 'it_never_rains'), exist_ok=True); json.dump(dict(span=span, walls=[[w[0], w[1], w[2], *[list(map(float, q)) for q in w[3:6]], w[6], w[7], list(map(float, w[8])), *at[i]] for i, w in enumerate(W)]), open(os.path.join(HERE, '..', 'episodes', 'it_never_rains', 'rooms.json'), 'w')); print('shade', span, im[got].min(), im[got].mean())
 
 if __name__ == '__main__':
-    for k_ in sys.argv[1:] or ['cellar', 'floor', 'den', 'tele', 'yard', 'sofa', 'adrift', 'rim', 'shade']: globals()[k_]()
+    for k_ in sys.argv[1:] or ['cellar', 'floor', 'den', 'tele', 'wreck', 'yard', 'sofa', 'adrift', 'rim', 'shade']: globals()[k_]()
