@@ -59,9 +59,9 @@ class Head:
         q = s.turn(p, A); lq = s.at('lip', np.maximum(q[..., 2], 0)); lo = s.shell(q, True); b = smax(lo, q[..., 1] - lq, .012 * L); floor = lq - s.floor * L * ease(.02, .25, q[..., 2] / L)
         hollow = smax(smax(s.shell(q, True) + t, floor - q[..., 1], .02 * L), q[..., 2] - .97 * L, .02 * L); b = smax(b, -hollow, .010 * L); b = smax(b, q[..., 2] - 1.12 * L, .05 * L)
         # the corner of the mouth: skin between the two, thin, and further back the throat
-        f, r = s.swing(p); w = clamp(f / A, 0, 1); zf = s.hz - r; W = s.at('wide', np.maximum(zf, 0)); reach = s.web * L * (1 - .55 * np.sin(np.pi * w)); sheet = smax(smax(np.abs(np.abs(x) - W + .6 * t) - .6 * t, r - reach, .02 * L), np.maximum(-f, f - A) * r, .01 * L); back = smax(smax(np.abs(x) - W + .3 * t, r - .13 * L, .02 * L), np.maximum(-f, f - A) * r, .01 * L)
+        f, r = s.swing(p); w = clamp(f / A, 0, 1); zf = s.hz - r; W = s.at('wide', np.maximum(zf, 0)); reach = s.web * L * (1 - .55 * np.sin(np.pi * w)); sheet = smax(smax(np.abs(np.abs(x) - W + .6 * t) - .6 * t, r - reach, .02 * L), np.maximum(-f, f - A) * r, .01 * L); soft = getattr(s, 'soft', .02); back = smax(smax(np.abs(x) - W + .3 * t, r - .13 * L, soft * L), np.maximum(-f, f - A) * r, .01 * L)
         neck = s.shell(p, True); neck = smax(neck, 1.0 * L - z, .10 * L); d = smin(smin(a, b, .018 * L), smin(sheet, back, .02 * L), .022 * L); d = smin(d, neck, .06 * L)
-        hole = np.minimum(capsule(p, (0, s.hy - .10 * L * np.sin(A * .5), s.hz - .10 * L), (0, s.hy + .01 * L, s.hz + .32 * L), s.hole * L), 9.); return smax(d, -hole, .02 * L)
+        hole = np.minimum(capsule(p, (0, s.hy - .10 * L * np.sin(A * .5), s.hz - .10 * L), (0, s.hy + .01 * L, s.hz + .32 * L), s.hole * L), 9.); return smax(d, -hole, soft * L)              # soft: how round the way into the throat is
     def features(s, p, d): return d
     def eyes(s, p):
         q = p.copy(); q[..., 0] = np.abs(q[..., 0]); return sphere(q, V(*s.eye) * s.L, s.eyer * s.L)
@@ -93,7 +93,7 @@ H = {
      down=[.02, .055, .075, .095, .110, .130, .150, .165, .165, .165, .175, .190, .205], lip=[-.005, -.006, -.010, -.018, -.022, -.018, -.004, .012, .015, .005, 0, 0, 0], round=2.3, lipt=.040, roof=.075, floor=.055, gape=1.05, web=.36, hole=.085, eye=(.188, .108, .345), eyer=.062, end=1.95),
  'colubrid': Colubrid(L=.027, z=[0, .02, .06, .14, .25, .42, .60, .80, .95, 1.10, 1.30, 1.60, 2.0], wide=[.04, .100, .140, .185, .220, .258, .290, .310, .300, .270, .245, .240, .250], top=[.04, .095, .130, .165, .190, .210, .218, .215, .205, .200, .205, .220, .235],
      down=[.03, .055, .075, .090, .105, .125, .140, .155, .160, .170, .185, .205, .225], lip=[-.01, -.01, -.012, -.018, -.020, -.014, -.004, .005, .006, 0, 0, 0, 0], round=2.15, lipt=.045, roof=.06, floor=.05, gape=.9, web=.36, hole=.08, eye=(.190, .095, .400), eyer=.080, end=1.95),
- 'python': Python(L=.215, z=[0, .015, .045, .10, .20, .35, .55, .78, .95, 1.10, 1.30, 1.60, 2.0], wide=[.035, .085, .120, .150, .185, .230, .290, .335, .325, .290, .275, .290, .335], top=[.03, .080, .112, .140, .165, .185, .200, .205, .205, .205, .215, .240, .285],
+ 'python': Python(L=.215, soft=.075, z=[0, .015, .045, .10, .20, .35, .55, .78, .95, 1.10, 1.30, 1.60, 2.0], wide=[.035, .085, .120, .150, .185, .230, .290, .335, .325, .290, .275, .290, .335], top=[.03, .080, .112, .140, .165, .185, .200, .205, .205, .205, .215, .240, .285],
      down=[.02, .050, .068, .085, .100, .115, .135, .155, .165, .175, .195, .225, .270], lip=[-.005, -.006, -.010, -.016, -.022, -.022, -.010, .006, .010, .004, 0, 0, 0], round=2.35, lipt=.045, roof=.090, floor=.055, gape=1.15, web=.40, hole=.155, eye=(.166, .105, .260), eyer=.044, end=1.75)}
 
 # what every scale on the head looks like: small ones that lie like tiles, a row of long ones along the lips, a few big plates

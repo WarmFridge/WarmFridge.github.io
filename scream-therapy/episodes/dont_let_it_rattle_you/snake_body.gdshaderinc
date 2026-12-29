@@ -14,6 +14,8 @@ void fragment() {
 #ifdef GULLET
 	if (down > 0.5 && in_there((gullet * INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) discard;
 #endif
+	// where it turns its head sharply the skin faces another way than the ring it belongs to: there, go by the skin itself
+	vec3 skin = cross(dFdx(VERTEX), dFdy(VERTEX)); skin *= sign(dot(skin, VIEW)) / max(length(skin), 1e-9); NORMAL = normalize(mix(NORMAL, skin, smoothstep(0.75, 0.25, dot(NORMAL, skin))));
 	float b = count.w, u = UV.x, belly = step(u, b) + step(1.0 - b, u); vec2 q = vec2((u - b) / (1.0 - 2.0 * b) * count.x, UV.y * count.y); float far = smoothstep(0.35, 0.9, max(fwidth(q.x), fwidth(q.y)));
 	vec2 id = floor(texture(tile_id, vec2(q.x * 0.5, q.y)).rg * vec2(4.0, 8.0) + 0.5) - vec2(1.0, 3.0), cell = vec2(floor(q.x * 0.5) * 2.0, floor(q.y)) + vec2(id.x, id.y * 0.5);
 	vec2 at = vec2((clamp(cell.x, 0.0, count.x - 1.0) + 0.5) / count.x * count.z, (cell.y + 0.25) / count.y), at2 = vec2(clamp(q.x / count.x, 0.0, 1.0) * count.z, UV.y); float o = skin_of * WIDE + 2.0;

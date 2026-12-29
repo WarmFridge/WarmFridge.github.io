@@ -30,7 +30,7 @@ def bag_point(side, z, a, shrink=0.):
     z, a = np.broadcast_arrays(np.asarray(z, float), np.asarray(a, float)); w, t = bag_w(z) - shrink, bag_t(z) - shrink; x = w * np.sin(a * np.pi / 2) ** .90; y = t * np.maximum(np.cos(a * np.pi / 2), 0) ** .66; y = y - valley(z) * np.exp(-(x / .062) ** 2)
     p = np.stack([x * side, y, z], -1); wr = .010 * (fbm((p * V(7, 7, 13) + 5).reshape(-1, 3), 3).reshape(z.shape) - .45) * step(.01, .06, x) if not shrink else 0; k = puff(z, x) + wr if not shrink else 0 * z; e = a * np.pi / 2; p[..., 0] += side * k * np.sin(e); p[..., 1] += k * np.cos(e) * (a < .995); p[..., 0] += side * .0012; return p
 def you_t(z): return prof(z, [.07, .03, -.02, -.10, -.20, -.32, -.45, -.60, -.80, -.95, -1.00], [.610, .585, .520, .330, .240, .205, .192, .180, .175, .180, .172])
-def you_w(z): return prof(z, [.07, .03, -.02, -.10, -.20, -.32, -.45, -.60, -.80, -.95, -1.00], [.050, .110, .185, .200, .200, .205, .210, .205, .185, .178, .17])
+def you_w(z): return prof(z, [.07, .03, -.02, -.10, -.20, -.32, -.45, -.60, -.80, -.95, -1.00], [.165, .188, .198, .200, .200, .205, .210, .205, .185, .178, .17])
 
 def cloth_(tone, line=None, shine=.62, dirt=.6):
     """Thin nylon, puckered along its seams."""
@@ -80,7 +80,10 @@ def bag():
             with k.fine(.6): k.grid(bag_point(sd, ZL[:, None], np.linspace(0, .62, 11)[None, :], .020), 'lining', 60, flip=sd < 0, grain=2)
             a_ = np.linspace(0, 1, 26); rim = bag_point(sd, np.full(26, -.10), a_) + V(0, -.004, .004); w_ = .0125 * (.35 + .65 * step(0, .10, a_)) * (1 + .07 * np.sin(a_ * 70 + sd) + .05 * np.sin(a_ * 31)); spun(rim, w_, k, 'hem', 9); k.tube([p + V(0, .013, .006) for p in rim], .0022, 'cord', 5, True)
             top = lambda z, x: float(np.interp(-z, -tz, ty)); tz = np.linspace(0, -.9, 400); ty = bag_point(sd, tz, np.zeros(400))[:, 1] + .0035
-            zt = np.linspace(ZIP[0], ZIP[1] - .012, 90); C_ = np.array([V(0, top(z, 0), z) for z in zt]); f_ = np.gradient(C_, axis=0); N_ = np.cross(np.tile(V(1, 0, 0), (len(zt), 1)), f_); N_ *= np.sign(N_[:, 1:2]); ribbon(k, C_, N_, sorted([(sd * x, dy) for x, dy in ((.0034, .0012), (.0060, .0018), (.0128, .0008), (.0180, -.0008))]), 'tape', 40)
+            zt = np.linspace(ZIP[0], ZIP[1] - .012, 90); C_ = np.array([V(0, top(z, 0), z) for z in zt]); f_ = np.gradient(C_, axis=0); N_ = np.cross(np.tile(V(1, 0, 0), (len(zt), 1)), f_); N_ *= np.sign(N_[:, 1:2]); N_ /= np.linalg.norm(N_, axis=1, keepdims=True)
+            cl = bag_point(sd, Z[:62, None], A[None, :]); over_ = lambda x: np.interp(-zt, -Z[:62], [np.interp(x, np.abs(r_[:, 0]), r_[:, 1]) for r_ in cl])                      # the tape lies on the cloth, and the cloth rises on both sides of it
+            tp = [(x, over_(x), dy) for x, dy in ((.0034, .0012), (.0060, .0018), (.0095, .0014), (.0128, .0008), (.0155, .0002), (.0180, -.0008))]
+            k.grid([[V(sd * x, max(C_[i, 1], y_[i] + .0030) if x < .01 else y_[i] + .0030, zt[i]) + N_[i] * dy for x, y_, dy in tp] for i in range(len(zt))], 'tape', 40, flip=sd > 0, grain=1)
             for i in range(126): z = ZIP[0] - i * .00500 - (.0025 if sd > 0 else 0); y_ = top(z, 0) + .0016; k.box((sd * .0040, y_, z), (.0052, .0030, .0026), 'teeth', 0, 0); k.box((sd * .0004, y_ + .0002, z), (.0034, .0040, .0031), 'teeth', 0, 0)
         for z, w_, l_ in ((ZIP[1] - .015, .034, .016),):                                                                                                                                    # where the zipper ends it is sewn over
             for sd in (-1, 1): q = [[V(sd * x, float(np.interp(-(z + b), -tz, ty)) + .0030 - .35 * max(0, x - .010) ** 1.3, z + b) for x in np.linspace(.0008, w_ / 2, 5)] for b in np.linspace(l_ / 2, -l_ / 2, 5)]; k.grid(q, 'hem', 60, flip=sd > 0, grain=2)
@@ -97,6 +100,7 @@ def bag():
             a = np.linspace(-np.pi / 2, np.pi / 2, m); w, t = float(you_w(z)) + out, float(you_t(z)) + out; x = w * np.sin(a) * np.maximum(np.abs(np.sin(a)), 1e-3) ** -.12; y = t * np.maximum(np.cos(a), 0) ** .60 - .045 * step(-.40, -.66, z) * np.exp(-(w * np.sin(a) / .05) ** 2); p = np.stack([x, y, np.full(m, z)], -1)
             f = fbm(p * V(9, 9, 24) + V(2 * z, 0, 0), 3) - .42; g = np.sin(z * 62 + 9 * x + 5 * noise(p * 6)) * np.exp(-((z + .24) / .13) ** 2); k_ = (.011 * f + .0045 * g) if out else (.008 * f + .004 * np.sin(z * 40 - 12 * np.abs(x)) * np.exp(-((z + .47) / .08) ** 2)); p[:, 1] += k_ * np.maximum(np.cos(a), 0) ** .3; p[:, 0] += k_ * np.sin(a); return p
         S_ = [row(z, .0065) for z in Z_(np.linspace(D_(.035), D_(-.405), 78))]; low = S_[-1].copy(); low[:, 2] += .010 * np.sin(np.linspace(0, 9, 41)) + .006 * np.sin(np.linspace(0, 31, 41)); S_[-1] = low; under_ = low.copy(); under_[:, 1] -= .007; under_[:, 2] += .004
+        hem_ = lambda q, y, z: np.stack([q[:, 0] * 1.04, np.minimum(q[:, 1], y), np.full(len(q), z)], -1); up_ = row(.070, .0065); S_ = [hem_(up_, 0., .175), hem_(up_, .30, .160), hem_(up_, .52, .120), up_, row(.052, .0065)] + S_                     # round the shoulders and down your back, so that it does not end where you can see it
         with k.fine(1.15): k.grid(S_ + [under_], 'shirt', 60, flip=True, grain=2)
         with k.fine(.6): k.grid([row(z, 0.) for z in np.linspace(-.385, -1.0, 60)], 'pants', 60, flip=True, grain=2)
         def on_(x, z, up=0.): r_ = row(z, .0065, 161); i = np.argsort(r_[:, 0]); return V(x, float(np.interp(x, r_[i, 0], r_[i, 1])) + up, z)

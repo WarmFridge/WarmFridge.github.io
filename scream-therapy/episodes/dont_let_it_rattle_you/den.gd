@@ -28,11 +28,27 @@ class Goer:
 	var free := Vector2i(1 << 30, -1)    # the part of its path where it does not lie on the ground: over your hand, round your neck
 	var since := PackedFloat32Array(); var stamped := 0          # when its nose came by each point of its path
 
-func setup(c: Camp, q: Snakes, player: Player) -> void: camp = c; sn = q; p = player; _r.seed = 11
+func setup(c: Camp, q: Snakes, player: Player) -> void: camp = c; sn = q; p = player; _r.seed = 11; _raise(LH)
 
 # ---------------------------------------------------------------- the ground they go over
+# The big one under the floor lifts the bag, and whatever lies on it. How far, in squares, and only worked out anew when it moves: other cores read this too.
+const LX := -1.0; const LZ := -1.85; const LS := .05; const LW := 41; const LH := 50
+var _lift := PackedFloat32Array(); var _lift_of := PackedVector4Array(); var _lift_row := 0; var _lift_new := PackedFloat32Array()
+func _raise(rows: int) -> void:
+	if _lift_row == 0:
+		if camp.root == _lift_of: return
+		_lift_of = camp.root.duplicate(); _lift_new = PackedFloat32Array(); _lift_new.resize(LW * LH)
+	for k in rows:
+		if _lift_of.size() > 1:
+			for i in LW: _lift_new[_lift_row * LW + i] = camp.lift(LX + i * LS, LZ + _lift_row * LS)
+		_lift_row += 1
+		if _lift_row >= LH: _lift = _lift_new; _lift_row = 0; return
+func _lift_at(x: float, z: float) -> float:
+	var g := _lift; if g.is_empty() or z < LZ or z > .59 or absf(x) > .99: return 0.0
+	var u := (x - LX) / LS; var v := (z - LZ) / LS; var i := int(u); var j := int(v); var k := j * LW + i; return lerpf(lerpf(g[k], g[k + 1], u - i), lerpf(g[k + LW], g[k + LW + 1], u - i), v - j)
+
 func floor_at(x: float, z: float) -> float:
-	var y := camp.flat(x, z); if absf(x) < .55: var d := (z - SILL) / .05; y = maxf(y, .060 * exp(-d * d))
+	var y := camp.flat(x, z) + _lift_at(x, z); if absf(x) < .55: var d := (z - SILL) / .05; y = maxf(y, .060 * exp(-d * d))
 	return maxf(y, Camp.log_at(x, z)) if z < -2.2 else y
 ## Where the middle of something this thick is when it lies there and nothing is under it. In the water it swims, with its back out.
 func _bed(x: float, z: float, r: float) -> float: var y := floor_at(x, z) + r * .86; return maxf(y, Camp.WATER - .004) if z < -1.9 else y
@@ -77,6 +93,7 @@ func _look(dt: float) -> void:
 		if not WorkerThreadPool.is_task_completed(_task): return
 		WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _found()
 	if all.is_empty(): return
+	_raise(1)
 	for i in clampi(roundi(dt * 72.0), 1, 4):
 		_whose += 1
 		if _whose >= maxi(all.size(), 14):

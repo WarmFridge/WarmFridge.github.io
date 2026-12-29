@@ -40,7 +40,7 @@ void fragment() {
 	vec2 p = at.xz; float e = 0.02; vec2 s = vec2(top(p + vec2(e, 0.0)) - top(p - vec2(e, 0.0)), top(p + vec2(0.0, e)) - top(p - vec2(0.0, e))) / (2.0 * e);
 	vec4 a = texture(sea, p * 0.42 + now * vec2(0.021, 0.013)), b = texture(sea, p.yx * 1.25 - now * vec2(0.037, 0.026)), c = texture(sea, p * 3.4 + now * vec2(0.031, -0.047)); float live = 0.25 + chop * 0.8 + suck; s += ((a.rg - 0.5) * 0.18 + (b.rg - 0.5) * 0.22 + (c.rg - 0.5) * 0.14) * live;
 	float rim = min(min(p.x + 2.40, 1.85 - p.x), min(p.y + 3.70, 1.50 - p.y)), post = abs(length(p - vec2(-0.42, -0.46)) - 0.046); rim = min(rim, post);
-	vec4 fl = floor_(p); rim = mix(min(rim, abs(fl.a)), 9.0, step(0.5, gone)); float depth = 9.0, damp = 0.0, scum = 0.0;
+	vec4 fl = floor_(p); rim = mix(rim, 9.0, step(0.5, gone)); float depth = 9.0, damp = 0.0, scum = 0.0;
 	if (puddle < 20.0) {
 		// a film of it, finding its way: a rounded edge that creeps over the dry concrete, ripples that run where it runs, and what it picked up on the way in front of it
 		float k = inside(fl); if (k < -0.10) discard;
@@ -54,7 +54,8 @@ void fragment() {
 	float hit = 0.0, boil = 0.0; for (int i = 0; i < 2; i++) { vec2 q = p - pours[i].xy; float r = length(q), g = atan(q.y, q.x) * 0.31831; boil += pours[i].w * smoothstep(pours[i].z * 2.0, pours[i].z * 0.4, r); hit += pours[i].w * exp(-r * 1.25) * smoothstep(0.36, 0.66, texture(sea, vec2(g, r * 0.75 - now * 0.42)).b * 0.6 + texture(sea, vec2(g * 3.0, r * 1.9 - now * 0.75)).a * 0.4); }
 	if (well > 0.0) boil += well * 0.8 * smoothstep(0.13, 0.03, length(p - SINK));
 	float grain = texture(sea, p * 7.5 + now * vec2(0.05, -0.03)).g, patch_ = smoothstep(0.54, 0.76, a.b * 0.55 + b.b * 0.45) * smoothstep(0.38, 0.62, c.b * 0.6 + grain * 0.4);
-	float froth = clamp(patch_ * (0.10 + 0.55 * chop + 0.4 * suck) + scum + hit * (0.35 + 0.9 * smoothstep(0.35, 0.65, grain)) + boil * (0.45 + 0.6 * grain) + smoothstep(0.030, 0.004, rim) * (0.20 + 0.5 * c.g) * (0.35 + chop), 0.0, 1.0);
+	float near = smoothstep(0.11, 0.0, abs(fl.a)) * smoothstep(0.52, 0.74, c.b * 0.5 + grain * 0.5) * 0.16 * step(gone, 0.5);          // what stands in it gathers scum, in flecks and not in a line
+	float froth = clamp(near + patch_ * (0.10 + 0.55 * chop + 0.4 * suck) + scum + hit * (0.35 + 0.9 * smoothstep(0.35, 0.65, grain)) + boil * (0.45 + 0.6 * grain) + smoothstep(0.030, 0.004, rim) * (0.20 + 0.5 * c.g) * (0.35 + chop), 0.0, 1.0);
 	float t = (-3.44 - at.z) / min(r.z, -0.001); vec3 q = at + r * t; float lit = step(0.0, t) * smoothstep(-0.60, -0.50, q.x) * smoothstep(0.30, 0.20, q.x) * smoothstep(2.40, 2.52, q.y) * smoothstep(4.46, 4.34, q.y);
 	vec3 u = open > 0.0 ? mix(sky(r), above, step(1.5, open)) : vec3(0.0); float thick = smoothstep(0.002, 0.045, depth); vec3 body = mud * (0.7 + 0.6 * a.b); if (depth < 1.0) body = mix(texture(slab, p * 0.5).rgb * vec3(0.74, 0.65, 0.53), body, thick);
 	ALBEDO = mix(body, vec3(0.40, 0.36, 0.28), froth * 0.75); ROUGHNESS = mix(mix(0.055, 0.7, froth), 0.42, damp); SPECULAR = 0.5; METALLIC = 0.0;

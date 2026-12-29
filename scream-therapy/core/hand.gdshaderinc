@@ -161,7 +161,7 @@ void fragment() {
 	ROUGHNESS = 0.92;
 #endif
 	AO = mix(r.r, 1.0, UV2.y); AO_LIGHT_AFFECT = 0.35; SPECULAR = 0.4;
-	EMISSION = ALBEDO * least * mix(0.45, 1.0, r.r) * (0.70 + 0.30 * dot(NORMAL, VIEW_MATRIX[1].xyz));
+	EMISSION = ALBEDO * least * (1.0 + 1.8 * UV2.y) * mix(mix(0.45, 1.0, r.r), 1.0, UV2.y) * (0.70 + 0.30 * dot(NORMAL, VIEW_MATRIX[1].xyz));
 #ifndef WRAP
 	ROUGHNESS = mix(mix(mix(r.g, 0.34, t.g * 0.6), 0.40, tight * 0.7), 0.13, wet);
 #endif
