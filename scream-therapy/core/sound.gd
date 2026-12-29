@@ -107,6 +107,7 @@ func length_of(s: AudioStream) -> float: return INF if s is AudioStreamOggVorbis
 
 ## at: Vector3, Node3D or null for a sound inside your own head.
 var trim := 0.0                          # an episode that is too loud next to its voices turns everything else down by this
+var _written := 0.0
 var trace: Node                          # the developer tool, when it wants a log of what plays when
 
 func play(id: String, at = null, vol := 0.0, out := "World", ref := 1.0, pitch := 1.0) -> Voice:
@@ -148,6 +149,9 @@ func stop_all(sec := 0.0) -> void:
 		else: stop(v)
 
 func _process(dt: float) -> void:
+	if trace and trace.get("mix"): _written += dt
+	if _written > .2:
+		_written = 0.0; for v in _live: print("MIX %.2f %s %.1f %s" % [trace._t, v.player.stream.resource_path.get_file().trim_suffix(".ogg"), minf(v.vol + v.gain - (20.0 * log(maxf(ear.global_position.distance_to(v.pos), .10) / v.ref) / log(10.0) if v.delay and ear else 0.0), 14.0), v.player.bus if v.bus < 0 else AudioServer.get_bus_send(v.bus)])
 	for i in range(_live.size() - 1, -1, -1):
 		var v := _live[i]
 		if not v.player.playing:

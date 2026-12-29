@@ -11,6 +11,7 @@ var hand := Vector3.INF
 var hold := .6                            # --hold  how long each press lasts
 var grip := -1.0                          # --grip=sec  the hands stay closed until then
 var backs := false                       # --backs  you see the backs of them, not the palms
+var mix := false                         # --mix  with --log: every sound that can be heard, and how loud, five times a second
 var claw := false                        # --claw  the hands scratch back and forth
 var reach: Array = []                    # --reach=sec:x:y:z:shut,...  the right hand goes from point to point in the scene, open (0), closed (1) or closed and out of sight (2)
 var reach_left: Array = []               # --left=  the same for the left hand
@@ -34,6 +35,7 @@ var spy: Camera3D                       # --cam=x:y:z:tx:ty:tz:fov  look from an
 
 func setup(player: Player, a: Dictionary) -> void:
 	if a.has("log"): Snd.trace = self
+	mix = a.has("mix")
 	if a.has("fetch"): Needs.fetch(get_parent()._folder(int(a.get("episode", "0"))))      # --fetch  the way it goes when you come from the menu
 	Warm.skip = a.has("cold")                 # --cold  straight into the scene, nothing got ready first
 	p = player; dir = a.get("shots", "")

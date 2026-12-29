@@ -540,7 +540,7 @@ func _tube(dt: float) -> void:
 func _ears(dt: float) -> void:
 	_said -= dt; var c := p.cam.global_transform.orthonormalized().affine_inverse(); var on := true
 	for i in 2: var q: Vector3 = c * p.hands[i].palm(); on = on and absf(q.x) > .05 and absf(q.x) < .20 and absf(q.y + .01) < .13 and q.z > -.09 and q.z < .14 and _has.get(p.hands[i], "") == ""
-	_deaf = move_toward(_deaf, 1.0 if on else 0.0, dt * 4.0); _duck = move_toward(_duck, 1.0 if _said > 0.0 else 0.0, dt * 5.0); Snd.muffle(20000.0 * pow(.022, _deaf) * pow(.05, _press)); Snd.duck(-16.0 * _deaf - 7.0 * _press - 6.0 * _duck)
+	_deaf = move_toward(_deaf, 1.0 if on else 0.0, dt * 4.0); _duck = move_toward(_duck, 1.0 if _said > 0.0 else 0.0, dt * 5.0); Snd.muffle(20000.0 * pow(.022, _deaf) * pow(.05, _press)); Snd.duck(-16.0 * _deaf - 7.0 * _press - (17.0 if show == 20 else 6.0) * _duck)
 
 ## It pulls at you too. Hold on to the post and it does not get you off the floor.
 func _weight(dt: float) -> void:
