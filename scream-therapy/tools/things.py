@@ -116,9 +116,9 @@ def nail(k, at, way, L=.03, bend=0., mat='nail', r=.0018, head=.0046, side=(1, 0
     """Sticking out of something, bent over or not."""
     f = V(*way) / np.linalg.norm(way); s = V(*side); at = V(*at); P = [at - f * .003, at + f * L * .45, at + f * L * (.80 - .12 * abs(bend)) + s * bend * L * .30, at + f * L * (1 - .45 * abs(bend)) + s * bend * L * .75]; k.tube(P, r, mat, 5, False); d = P[-1] - P[-2]; d /= np.linalg.norm(d); k.rod(P[-1] - d * .0004, P[-1] + d * .0010, head, mat, 8, .0003)
 def nails(k, spots, mat='nail', n=(0, 1, 0), r=.0042): [k.bolt(q, n, r, mat) for q in spots]
-def sheet(k, P, th, mat, edge=None, back=None, angle=60, sides=(1, 1, 1, 1), grain=None, less=1.):
-    """A grid of points with a thickness. The front is where i x j points. sides: which edges it shows (first i, last i, first j, last j). less: how much finer or coarser its back is painted."""
-    P = np.asarray(P, float); N = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1)); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9); A, B = P + N * th / 2, P - N * th / 2; k.grid(A, mat, angle, grain=grain); q = k.parts[-1]
+def sheet(k, P, th, mat, edge=None, back=None, angle=60, sides=(1, 1, 1, 1), grain=None, less=1., out=None):
+    """A grid of points with a thickness. The front is where i x j points. sides: which edges it shows (first i, last i, first j, last j). less: how much finer or coarser its back is painted. out: a way its front looks, if you do not want to count."""
+    P = np.asarray(P, float); N = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1)); P, N = (P[::-1], -N[::-1]) if out is not None and (N @ V(*out)).sum() < 0 else (P, N); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9); A, B = P + N * th / 2, P - N * th / 2; k.grid(A, mat, angle, grain=grain); q = k.parts[-1]
     with k.fine(less): k.grid(B, back or mat, angle, flip=True, grain=grain)
     for s, a, b in zip(sides, (A[0], A[-1][::-1], A[::-1, 0], A[:, -1]), (B[0], B[-1][::-1], B[::-1, 0], B[:, -1])):
         if s: k.grid([b, a], edge or mat, 40)
@@ -142,6 +142,46 @@ def leaf(k, at, way, up, L, mat, curl=.25, wide=1., n=5):
     """One leaf, folded along its rib, seen from both sides."""
     f = V(*way); f = f / np.linalg.norm(f); u = V(*up); s = np.cross(f, u); s /= np.linalg.norm(s); u = np.cross(s, f); T_ = np.linspace(0, 1, n); W = np.interp(T_, *zip(*[(a, b) for a, b in LEAF])); P = [[V(*at) + L * (f * t + u * (-curl * t * t + (.10 if e else 0)) + s * e * w * wide * .62) for e in (-1, 0, 1)] for t, w in zip(T_, W)]
     k.grid(P, mat, 80, grain=2); p = k.parts[-1]; q = np.array([[e * w * wide * .62 * L, 0, (t - .5) * L] for t, w in zip(T_, W) for e in (-1, 0, 1)]); p['q'] = q; p['half'] = V(L * .3, .001, L / 2); k.parts.append({**p, 't': p['t'][:, ::-1], 'v': p['v'] - u * .0004})
+
+# ---------------------------------------------------------------- breaking things
+def crisp(p, part):
+    """Its vertices, each only once, and only those that are used."""
+    ix, tt = np.unique(p['t'], return_inverse=True); part.update(v=p['v'][ix], q=p['q'][ix], t=tt.reshape(-1, 3)); return part
+def smash(k, part, f, th=.003, inner=None, raw=None, size=.03, depth=.12, rough=.0):
+    """Takes away what lies where f(points) < 0, and gives what is left a thickness: its inside, down to depth from the break, and the raw broken rim. size: how finely the break is cut."""
+    v, t, q = part['v'], part['t'], part['q']
+    for _ in range(9):                                                               # smaller triangles, but only where the break runs
+        F = f(v)[t]; e = np.stack([np.linalg.norm(v[t[:, (i + 1) % 3]] - v[t[:, i]], axis=1) for i in range(3)], 1); long = e.max(1); near = (np.abs(F).min(1) < long * .8) | ((F > 0).any(1) & (F <= 0).any(1)); go = near & (long > size)
+        if not go.any(): break
+        nv, nq, nt, mid = list(v), list(q), [], {}
+        for i, tr in enumerate(t):
+            if not go[i]: nt.append(tr); continue
+            j = int(np.argmax(e[i])); a_, b_, c_ = tr[j], tr[(j + 1) % 3], tr[(j + 2) % 3]; h = tuple(sorted((tuple(np.round(v[a_], 6)), tuple(np.round(v[b_], 6))))) + (min(a_, b_), max(a_, b_))
+            if h not in mid: mid[h] = len(nv); nv.append((v[a_] + v[b_]) / 2); nq.append((q[a_] + q[b_]) / 2)
+            m = mid[h]; nt += [(a_, m, c_), (m, b_, c_)]
+        v, q, t = np.array(nv), np.array(nq), np.array(nt, int)
+    F = f(v); f3 = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); same = np.unique(np.round(v, 6), axis=0, return_inverse=True)[1].ravel(); N = np.zeros((same.max() + 1, 3)); [np.add.at(N, same[t[:, i]], f3) for i in range(3)]; N = N[same]; N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
+    nv, nq, nn, nf, nt, cut, rim = list(v), list(q), list(N), list(F), [], {}, []
+    def at(a, b):
+        h = (min(a, b), max(a, b))
+        if h not in cut: w = F[a] / (F[a] - F[b]); cut[h] = len(nv); nv.append(v[a] + (v[b] - v[a]) * w); nq.append(q[a] + (q[b] - q[a]) * w); nn.append(N[a] + (N[b] - N[a]) * w); nf.append(0.)
+        return cut[h]
+    for tr in t:
+        s = F[tr] > 0; c = int(s.sum())
+        if c == 3: nt.append(tuple(tr))
+        elif c: j = int(np.argmax(s)) if c == 1 else (int(np.argmin(s)) + 1) % 3; a_, b_, c_ = tr[j], tr[(j + 1) % 3], tr[(j + 2) % 3]; x, y = (at(a_, b_), at(c_, a_)) if c == 1 else (at(b_, c_), at(c_, a_)); nt += [(a_, x, y)] if c == 1 else [(a_, b_, x), (a_, x, y)]; rim.append((x, y))
+    v, q, N, F, t = np.array(nv), np.array(nq), np.array(nn), np.array(nf), np.array(nt, int).reshape(-1, 3); crisp(dict(v=v, q=q, t=t), part)
+    if not len(rim): return part
+    was, xf = k._m, k._xf; k._m, k._xf = np.eye(4), None; low = v - N * th; near = F[t].min(1) < depth; ix, tt = np.unique(t[near], return_inverse=True); p = k.add(low[ix], tt.reshape(-1, 3)[:, ::-1], inner or part['mat'], part['angle'])
+    a, b = np.array(rim).T; w = np.random.RandomState(len(rim)).rand(len(v), 3) - .5; mid_ = (v + low) / 2 + w * rough; P = np.concatenate([v[a], v[b], mid_[a], mid_[b], low[a], low[b]]); n = len(a); i = np.arange(n); T_ = np.concatenate([np.stack(z, 1) for z in ((i + n, i, i + 2 * n), (i + n, i + 2 * n, i + 3 * n), (i + 3 * n, i + 2 * n, i + 4 * n), (i + 3 * n, i + 4 * n, i + 5 * n))]); k.add(P, T_, raw or inner or part['mat'], 50); k._m, k._xf = was, xf; return part
+def warp(parts, f):
+    for p in parts: p['v'] = f(p['v'])
+def home(name, *nodes):
+    """Modelled apart from each other, but their origins are where the model's is."""
+    import struct
+    f = os.path.join(OUT, name + '.glb'); b = open(f, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; g = json.loads(b[20:20 + n]); [q.pop('translation', None) for q in g['nodes'] if q['name'] in nodes]; js = json.dumps(g, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
+    open(f, 'wb').write(struct.pack('<4sII', b'glTF', 2, len(b) - n + len(js)) + struct.pack('<I4s', len(js), b'JSON') + js + b[20 + n:])
+def jag(p, seed=0, big=9., small=45., k=.5): p = p + seed * 3.17; return (noise(p * big) - .5) * 2 + k * (noise(p * small + 5) - .5) * 2
 
 # ---------------------------------------------------------------- what things are made of
 def _sh(g, a=1.): return g.seed[:, None] * V(17.3, 31.7, 11.9) * a
@@ -231,3 +271,18 @@ def scored(m, much=.5, tone=.45, wide=1.):
     def s(g): p = _o(g); return clamp(sum(step(.018 * wide, .004, np.abs(noise(np.stack([(p[:, 0] + a * p[:, 2]) * 150, p[:, 1] * 150, (p[:, 2] - a * p[:, 0]) * 5 + 9 * a], -1)) - .5)) * step(.50, .62, fbm(p * 8 + 7 * a, 3)) for a in (.12, -.35, .9)), 0, 1) * much
     def c(g): C, r, z = m[0](g); k = s(g); return mix(C, C * .5 + tone * .5, k * .7), clamp(r + .2 * k, .05, 1), z
     return c, lambda g: (m[1](g) if m[1] else 0) - .0003 * s(g)
+def chipboard(tone=(.420, .305, .185)):
+    """Glued flakes, as it looks where it broke or got wet."""
+    def fl(g): p = _o(g); a = noise(p * V(210, 420, 210)); b = noise(p * V(420, 210, 300) + 9); return a, b
+    def c(g): a, b = fl(g); C = np.asarray(tone) * (.45 + .75 * a + .35 * b)[:, None]; C = mix(C, V(.150, .090, .045), step(.62, .75, b) * .7); C = mix(C, V(.56, .45, .30), step(.66, .78, a) * .6); C, r = _grime(g, C, np.full(len(a), .95), .7); return C, r, np.zeros(len(a))
+    return c, lambda g: .0022 * fl(g)[0] + .0014 * fl(g)[1]
+def muddy(m, much=.5, lie=.6, tint=(.128, .098, .062), low=None):
+    """Thrown mud: spots and runs, and more of it where it can lie. low: the height below which it was dragged through it."""
+    def d(g): p = g.w; s = step(.60, .72, fbm(p * 38, 3) + .10 * much) * .9; b = step(.52, .62, fbm(p * V(7, 5, 7) + 4, 5) + .22 * (much - .5) + lie * .10 * (g.n[:, 1] - .3) + (0 if low is None else .5 * step(.10, 0, p[:, 1] - low))); r = step(.60, .70, fbm(p * V(60, 3.5, 60) + 7, 2)) * step(.46, .56, fbm(p * 6 + 4, 4)) * (np.abs(g.n[:, 1]) < .6); return clamp(np.maximum(np.maximum(s * step(.40, .55, fbm(p * 5 + 9, 3)), b), r * .8), 0, 1) * min(1, much * 1.7)
+    def c(g): C, r, z = m[0](g); k = d(g); return mix(C, np.asarray(tint) * (.65 + .8 * fbm(g.w * 50, 3))[:, None], k * .92), r * (1 - k) + (.62 + .3 * fbm(g.w * 20, 2)) * k, z * (1 - k)
+    return c, lambda g: (m[1](g) if m[1] else 0) * (1 - .7 * d(g)) + .0011 * d(g) * (.5 + fbm(g.w * 70, 3))
+def batt(tone=(.480, .385, .190)):
+    """Glass wool that got wet: matted fibres, tufts, dirt that ran down it."""
+    def f(g): p = _o(g); a = np.abs(noise(p * V(34, 150, 150) + 2 * noise(p * 21)[:, None]) - .5) * 2; b = np.abs(noise(p * V(150, 40, 150) + 7 + 2 * noise(p * 17)[:, None]) - .5) * 2; return np.minimum(a, b), fbm(p * 30, 4)
+    def c(g): a, b = f(g); C = np.asarray(tone) * (.62 + .55 * a + .5 * (b - .4))[:, None]; C = mix(C, V(.56, .50, .36) * (.8 + .4 * a)[:, None], step(.45, .7, b) * .6); C = mix(C, V(.140, .105, .068) * (.7 + .6 * a)[:, None], step(.46, .70, fbm(g.w * 11 + 4, 4)) * .85); C, r = _grime(g, C, np.full(len(a), .98), 1.1); return C, r, np.zeros(len(a))
+    return c, lambda g: .0030 * f(g)[0] + .0100 * f(g)[1]
