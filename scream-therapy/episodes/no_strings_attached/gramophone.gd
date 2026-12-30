@@ -19,6 +19,7 @@ var arm: Node3D
 var crank: Node3D
 var speed := 0.0                                          # 1 is how fast it ought to turn
 var vol := 0.0
+var over := true                                          # nobody has put a record on, or it has stopped
 var _v: Snd.Voice
 var _t := 0.0                                             # how far into the song
 var _dying := -1.0
@@ -32,23 +33,23 @@ func setup(mat: Material) -> Gramophone:
 
 ## It has been playing for a while when you come in, or somebody has just put the needle down.
 func play(at := 0.0, loud := 0.0) -> void:
-	hush(); vol = loud; _t = at; _dying = -1.0; speed = 1.0; _v = Snd.play("dl_record", to_global(MOUTH), vol, "World", 1.1)
+	hush(); over = false; vol = loud; _t = at; _dying = -1.0; speed = 1.0; _v = Snd.play("dl_record", to_global(MOUTH), vol, "World", 1.1)
 	if at > 0.0 and _v != null: _v.player.seek(at)
 ## The needle jumps to the last line, and the spring gives out. `died` when it stands still.
 func die() -> void:
-	if _dying >= 0.0: return
+	if _dying >= 0.0 or over: return
 	if _v != null: Snd.fade(_v, -40.0, .05, true)
 	_dying = 0.0; _t = SONG; _v = Snd.play("dl_record_dies", to_global(MOUTH), vol, "World", 1.1)
 func hush(sec := .05) -> void:
 	if _v != null: Snd.fade(_v, -50.0, sec, true)
-	_v = null; speed = 0.0; _dying = -1.0
+	_v = null; speed = 0.0; _dying = -1.0; over = true
 
 func _process(dt: float) -> void:
 	if speed <= 0.0 and _dying < 0.0: return
 	_t += dt * speed
 	if _dying >= 0.0:
 		_dying += dt; speed = _fast(_dying)
-		if _dying > float(DIES[-1][0]): _dying = -1.0; speed = 0.0; died.emit()
+		if _dying > float(DIES[-1][0]): _dying = -1.0; speed = 0.0; over = true; died.emit()
 	elif _t > SONG: die()
 	_a = fposmod(_a + TURN * speed * dt, TAU); _place()
 

@@ -47,7 +47,9 @@ func _as_if(i: int) -> void:
 	_turned = 1.0; _sign_done = true; shop.sign_.rotation.y = 0.0; shop.down = 1.0; _blind_done = true; _wound = true
 	if i == 2: shop.gram.play(100.0, LOUD)
 	if i > 2: nine.all[Nine.ROSE].wear("doll_rose_broken")
-	if i > 4: shop.on = 0.0; for d in nine.all: d.visible = false
+	if i > 4:
+		shop.on = 1.0 if i > 7 else 0.0
+		for d in nine.all: d.visible = false
 
 # ================================================================ 1. Closing up
 
@@ -55,7 +57,7 @@ const LOUD := -9.0
 const _AWAY := PI - .42                          # Penny sits with her back to you, so that you see the key
 
 func _evening() -> void:
-	shop.day = 1.0; shop.gram.play(52.0, LOUD); _loop("clock", "dl_clock_loop", CLOCK, -17.0, 1.2); tween(3.4, func(v): _black = v, 1.0, 0.0)
+	shop.day = 1.0; shop.gram.play(14.0, LOUD); _loop("clock", "dl_clock_loop", CLOCK, -17.0, 1.2); tween(3.4, func(v): _black = v, 1.0, 0.0)
 	tween(150.0, func(v): shop.day = v, 1.0, .22, Tween.TRANS_LINEAR)
 	gran.be("stand", Vector3(.80, 0, -.62), 0.0); gran.face_you(); gran.stare = true; gran.rest_hands(true); await wait(3.0)
 	await tell("dl_g1"); await wait(.7)
@@ -79,7 +81,7 @@ func _closing() -> void:
 		await Clock.frame
 		if _busy_since > since: since = _busy_since
 		var idle := _now - since; _hint = smoothstep(9.0, 12.0, idle)
-		if idle > 26.0:                                                          # you are not doing it. Then somebody else does
+		if idle > 21.0:                                                          # you are not doing it. Then somebody else does
 			since = _now
 			if not _sign_done: Snd.play("dl_bell", shop.bell, -16.0, "World", 1.0); await _flip()
 			elif not _blind_done: Snd.play("dl_blind0", shop.pull, -4.0); await _drops_it()
@@ -184,7 +186,7 @@ func _rolled(h: Hand) -> float: var k := shop.key.global_basis.orthonormalized()
 # ================================================================ 2. One falls
 
 func _falls() -> void:
-	await wait(1.6); shop.gram.die(); await wait(11.0); tween(3.0, func(v): shop.swing = v, .004, .012); await shop.gram.died
+	await wait(1.6); shop.gram.die(); await wait(11.0); tween(3.0, func(v): shop.swing = v, .004, .012); await _until(func(): return shop.gram.over, 14.0)
 	# Nothing but the clock.
 	await wait(2.6); var d := nine.all[Nine.ROSE]; await _until(func(): return _off_sight(d.global_position + Vector3(0, .25, 0)) > .75, 5.0)
 	d.wear("doll_rose_broken"); await wait(d.fall(Vector3.RIGHT, .15)); _may_carry = d; p.pulse = 74.0; var since := _now; var had := false
@@ -507,7 +509,10 @@ func _eight() -> void:
 	for d in nine.all: if d != _broken: left.append(d)
 	await _blinks(.7, func() -> void:
 		var spots := [Vector3(-.62, 0, -.52), Vector3(-.76, 0, .02), Vector3(-.60, 0, .62), Vector3(1.05, 0, -.38), Vector3(1.10, 0, .22), Vector3(.95, 0, .72), Vector3(.35, 0, .88), Vector3(-.28, 0, .90)]
-		for i in left.size(): var at: Vector3 = spots[i]; var off := at - _under_you(); if off.length() < .62: at = _on_floor(_under_you() + off.normalized() * .70); nine.put_looking(left[i], at, _under_you()); left[i].look = _broken.global_position)
+		for i in left.size():
+			var at: Vector3 = spots[i]; var off := at - _under_you()
+			if off.length() < .62: at = _on_floor(_under_you() + off.normalized() * .70)
+			nine.put_looking(left[i], at, _under_you()); left[i].look = _broken.global_position)
 	nine.penny.look = _broken.global_position; await wait(2.8); for d in left: d.quick = 30.0
 	Snd.play("dl_necks", p.eye() + Vector3(0, -.8, .5), 3.0, "World", 1.4); for d in left: d.look = p.eye()
 	nine.penny.look = p.eye(); await wait(1.3); await tell("dl_p11"); await wait(1.3); await tell("dl_p12"); await wait(.7)
@@ -539,12 +544,12 @@ func _knee() -> void:
 	_eye_ball.visible = false; if _broken == null: _broken = nine.all[Nine.MOURNING]
 	_broken.visible = false; nine.penny.rotation.y = 0.0; nine.penny.look = Vector3.INF; _phone = 0; _have.clear(); shop.hang_up(); shop.swing = .004
 	# You are on her knee, and everything is twice as large as it was.
-	_larger(LAP + Vector3(0, -.27, 0), Vector3.BACK); for h in p.hands: h.wooden(1.0)
+	shop.under.position = Vector3(-.55, 1.50, -1.70); shop.below = .55; _larger(LAP + Vector3(0, -.12, 0), Vector3.BACK); for h in p.hands: h.wooden(1.0)
 	gran.be("stand", DollShop.STOOL * Vector3(1, 0, 1) + Vector3(0, .13, 0), 0.0); gran.sit(true); gran.hold(_to(Vector3(-.30, .78, -1.62)), Vector3.BACK); gran.look_to(p.eye()); gran.lean_to(_to(LAP + Vector3(.13, .02, -.02)))
 	shop.on = 1.0; shop.day = 0.0; shop.post = .5; for i in 9: nine.all[i].most = 1.5
 	await wait(2.4); Snd.play("dl_g11", gran.head, 1.0, "World", 1.4); gran.says("dl_g11"); await wait(Snd.length("dl_g11") - .5); Snd.fade(box, -40.0, 1.5, true)
 	_black = 0.0; Snd.play("dl_lids", null, 0.0, "Body"); p.lids(1.0); p.pulse = 0.0; await wait(2.8)
-	gran.says("dl_g12"); Snd.play("dl_g12", gran.head, 1.0, "World", 1.4); await wait(.8); var up := [0.0]; tween(1.7, func(v): p.slide_by(Vector3(0, v - up[0], 0)); up[0] = v, 0.0, .27 * K); gran.lean_to(Vector3.INF); await wait(1.0); Snd.play("dl_clack2", null, -8.0, "Body"); await wait(2.4)
+	gran.says("dl_g12"); Snd.play("dl_g12", gran.head, 1.0, "World", 1.4); await wait(.8); var up := [0.0]; tween(1.7, func(v): p.slide_by(Vector3(0, v - up[0], 0)); up[0] = v, 0.0, .12 * K); gran.lean_to(Vector3.INF); await wait(1.0); Snd.play("dl_clack2", null, -8.0, "Body"); await wait(2.4)
 	for d in nine.all: d.look = p.eye()
 	gran.look_to(p.eye()); await tell("dl_g13", gran, 1.0, 1.4); await wait(.9)
 	# You do not want to. Your mouth does it.
@@ -567,9 +572,9 @@ func _shelf() -> void:
 	if _broken == null: _broken = nine.all[Nine.MOURNING]
 	# You have her place. She has the place of the one that you broke.
 	var rose := nine.all[Nine.ROSE]; var w: Array = Nine.WHO[nine.of(_broken)]; nine.put(rose, w[4], w[5]); _broken.visible = false; var fern := nine.all[Nine.FERN]; fern.position = Vector3(-1.13, 1.34, -.25)
-	_larger(SHELF, Vector3.RIGHT); for h in p.hands: h.wooden(1.0)
+	shop.under.position = Vector3(.05, .86, -.40); shop.below = .30; _larger(SHELF, Vector3.RIGHT); for h in p.hands: h.wooden(1.0)
 	shop.day = .95; shop.post = 0.0; shop.on = 1.0; shop.down = .30; shop.sign_.rotation.y = PI; shop.gram.play(150.0, LOUD + 2.0); _loop("clock", "dl_clock_loop", _to(CLOCK), -17.0, 2.4)
-	gran.be("stand", Vector3(.30, 0, -.50), -.3); gran.look_to(_to(Vector3(.45, 1.5, .5))); gran.rest_hands(true); _helper(); tween(1.6, func(v): _black = v, 1.0, 0.0); await wait(2.6)
+	gran.be("stand", Vector3(.36, 0, -.48), -.30); gran.look_to(_to(Vector3(.12, 1.62, .34))); gran.rest_hands(true); _helper(); tween(1.6, func(v): _black = v, 1.0, 0.0); await wait(2.6)
 	gran.gesture("count", 3); await tell("dl_g3", gran, 2.0, 2.0); await wait(1.0); gran.look_to(_to(SHELF)); await wait(1.4); gran.look_to(Vector3.INF); shop.gram.die(); await wait(7.0)
 	# Somebody next to you has had enough of it.
 	fern.quick = 5.0; fern.look = p.eye(); await wait(2.6); Snd.play("dl_laugh", fern.head_at(), 0.0, "World", .8); await wait(1.7); Snd.play("dl_grab", p.eye() + Vector3(-.2, -.2, 0), 2.0, "World", .5); for h in p.hands: h.buzz(1.0, .2)
@@ -578,7 +583,13 @@ func _shelf() -> void:
 	_black = 1.0; shop.gram.hush(); Snd.play("dl_smash", null, 4.0, "Body"); for h in p.hands: h.buzz(1.0, .5)
 	for l in _loops: Snd.fade(_loops[l], -40.0, .1, true)
 	await wait(3.4)
-func _helper() -> void: pass
+## Somebody new is helping her now.
+var helper := Him.new()
+func _helper() -> void: helper.be("stand", Vector3(.10, 0, .34), PI - .22); helper.stare = false; helper.nod = .06
+func _his(id: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://episodes/no_strings_attached/gran.gdshader")
+	for k: String in ["a", "n", "r"]: m.set_shader_parameter("tex_" + k, load("res://art/%s_%s.png" % [id, k]))
+	return m
 
 # ================================================================ what goes on all the time
 
@@ -602,10 +613,10 @@ func _glints() -> void:
 var _me: Doll
 var _me_mats: Array[ShaderMaterial] = []
 func _reflect() -> void:
-	var g := shop.mirror.global_transform; var n := g.basis.z.normalized(); var o := g.origin; var c := p.cam.global_transform.orthonormalized(); var b := Basis(-c.basis.x, c.basis.y, -c.basis.z) * Basis.from_scale(Vector3.ONE * K); var top := Doll.HEAD.y * _me.size
+	var g := shop.mirror.global_transform; var n := g.basis.z.normalized(); g.origin += n * .0046 * K; var o := g.origin; var c := p.cam.global_transform.orthonormalized(); var b := Basis(-c.basis.x, c.basis.y, -c.basis.z) * Basis.from_scale(Vector3.ONE * K); var top := Doll.HEAD.y * _me.size
 	var t := Transform3D(b, c.origin - b * Vector3(0, top + .02, -.02)); var m := Basis(Vector3(1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z), Vector3(-2 * n.x * n.y, 1 - 2 * n.y * n.y, -2 * n.y * n.z), Vector3(-2 * n.x * n.z, -2 * n.y * n.z, 1 - 2 * n.z * n.z)); var r := Transform3D(m, 2.0 * o.dot(n) * n)
 	_me.global_transform = r * t; _me.visible = true
-	for q in _me_mats: q.set_shader_parameter("glass", g.orthonormalized().affine_inverse()); q.set_shader_parameter("wide", .066 * K); q.set_shader_parameter("lamp", shop.lamp.global_position)
+	for q in _me_mats: q.set_shader_parameter("glass", g.orthonormalized().affine_inverse()); q.set_shader_parameter("wide", .0738 * K); q.set_shader_parameter("lamp", r * shop.lamp.global_position)
 
 # ---------------------------------------------------------------- small things
 
@@ -647,6 +658,9 @@ func _walls() -> void:
 func _build() -> void:
 	var we := WorldEnvironment.new(); env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.13, .105, .095); env.ambient_light_energy = 1.0; we.environment = env; add_child(we)
 	world = Node3D.new(); add_child(world); shop = DollShop.new(); world.add_child(shop); shop.setup(); nine = Nine.new(); world.add_child(nine); nine.setup(); nine.lit(Color(1, .7, .45) * .5); gran = Gran.new(); world.add_child(gran); gran.setup_gran(p); for h in gran.hands: h.shades(false)
+	world.add_child(helper); helper.setup(p, _his, "wes", "res://episodes/no_strings_attached/says.json", Color(.50, .36, .29), ""); for h in helper.hands: h.shades(false)
+	helper.gone()
+	var dark := Mat.plain(Color(.055, .030, .020), .7); Build.box(world, Vector3(-.28, .445, -1.395), Vector3(2.04, .88, .02), dark)                 # the back of the counter, which you only see from her knee
 	# the key goes into her back, between the shoulders
 	var y := nine.penny; var on := BoneAttachment3D.new(); y.s.add_child(on); on.bone_name = "chest"; shop.key.reparent(on, false); var k := 1.0 / y.size; var chest := y.s.get_bone_global_rest(y.s.find_bone("chest")); shop.key.transform = Transform3D(chest.basis.inverse() * Basis(Vector3.UP, PI) * Basis.from_scale(Vector3.ONE * k), chest.affine_inverse() * Vector3(0, .93, -.080)); y.rotation.y = _AWAY
 	for q in [["sign", shop.sign_], ["pull", shop.pull], ["key", shop.key]]: var m: ShaderMaterial = (q[1] as MeshInstance3D).material_override.duplicate(); (q[1] as MeshInstance3D).material_override = m; _marks[q[0]] = m
