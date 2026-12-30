@@ -21,6 +21,7 @@ const POSE := {
 	PROP: {"arm": Vector3(-20, 0, 10), "fore": Vector3(-20, 0, 0), "thigh": Vector3(-78, 14, 0), "shin": Vector3(18, 0, 0), "chest": Vector3(-10, 0, 5)},
 }
 static var _pair: ArrayMesh
+static var _lines := {}                  # how far the mouth is open, thirty times a second: tools/build_doll_says.py
 var size := .4                           # real metres for one of the sculptor's
 var wood := false                        # a dummy: it has a jaw, and knees that bend
 var pose := STAND: set = _take
@@ -81,6 +82,9 @@ static func _balls() -> ArrayMesh:
 func _take(to: int) -> void: pose = to; _from = _now.duplicate(); _k = 0.0
 ## At once, without getting there.
 func snap(to: int) -> void: pose = to; _k = 1.0; _now = _want(); _yaw = _aim().x; _nod = _aim().y; _gaze = Vector2.ZERO; if s != null: _put()
+static func said(id: String) -> Array:
+	if _lines.is_empty(): _lines = JSON.parse_string(FileAccess.get_file_as_string("res://episodes/no_strings_attached/says.json"))
+	return _lines.get(id, [])
 func say(id: String) -> void: _say = id; _said = 0.0
 func hush() -> void: _say = ""
 func head_at() -> Vector3: return s.global_transform * s.get_bone_global_pose(_b["head"]) * (HEAD - NECK)
@@ -111,9 +115,9 @@ func _process(dt: float) -> void:
 	_shut = move_toward(_shut, maxf(maxf(lid, lying), 1.0 if _blink < 0.0 and wood else 0.0), dt * 11.0)
 	var o := jaw
 	if _say != "":
-		var m: String = Mouths.SAID.get(_say, ""); var i := int(_said * Mouths.RATE); _said += dt
-		if i < m.length(): o = maxf(o, 1.0 if (m.unicode_at(i) - 97) / 25.0 > .22 else 0.0)
-		elif i > m.length() + 4: _say = ""
+		var m := said(_say); var i := int(_said * 30.0); _said += dt
+		if i < m.size(): o = maxf(o, 1.0 if float(m[i]) > .22 else 0.0)
+		elif i > m.size() + 4: _say = ""
 	_j = move_toward(_j, o, dt * 16.0); _phase += pace * dt / (.17 * size * 2.5); _put()
 
 func _put() -> void:

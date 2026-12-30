@@ -27,6 +27,7 @@ class Slow:
 		return x
 
 var pose := ""
+var neck := NECK
 var head: Node3D
 var bow := 0.0                                   # bent over from the hips, radians
 var crouch := 0.0                                # how far down on his haunches, metres
@@ -49,6 +50,7 @@ var _b := {}
 var _r := {}                                     # where the joints are to begin with
 var _eyes: Array[Node3D] = []
 var _lids: Array[ShaderMaterial] = []
+var eye_size := 1.0
 var _face: ShaderMaterial
 var _slow := {}
 var _t := 0.0
@@ -162,7 +164,7 @@ func _stand(dt: float) -> Transform3D:
 		_inside[i].visible = head.visible and not _only; _inside[i].layers = hands[i]._mesh.layers; var sx_ := R2 * Vector3(out, 0, 0); sx_ = (sx_ - ax * sx_.dot(ax)).normalized(); _inside[i].transform = Transform3D(Basis(sx_, ax, sx_.cross(ax) * .84), end - ax * .062)
 		_bone("arm_" + k, Transform3D(R1, sh), C); _bone("fore_" + k, Transform3D(R2, el), Transform3D(R1, sh)); _bone("cuff_" + k, Transform3D(Basis(ax, clampf(roll, -1.5, 1.5) * .7) * R2, el), Transform3D(R2, el))
 		hands[i].clasp = fists.get(i, Hand.closed(.24 + .04 * sin(_t * .8 + i), .42 + .05 * sin(_t * .53 + 2.0 * i), .24, REST_THUMB)) if held.has(i) or _mix[i] < .5 else hands[i].clasp; hands[i].pinned = to
-	return C * Transform3D(Basis.IDENTITY, NECK - _r.chest)
+	return C * Transform3D(Basis.IDENTITY, neck - _r.chest)
 ## His elbow is where it was asked to be, unless his wrist would have to bend further than a wrist does: then the whole forearm comes round.
 var _round := [Slow.new(), Slow.new()]
 func _elbow(i: int, sh: Vector3, end: Vector3, pole: Vector3, fwd: Vector3, C: Transform3D, dt: float) -> Vector3:
@@ -215,6 +217,6 @@ func _process(dt: float) -> void:
 	if _blink < .16: shut = sin(clampf(_blink / .16, 0.0, 1.0) * PI)
 	if _blink < 0.0: _blink = randf_range(5.0, 11.0)
 	for m in _lids: m.set_shader_parameter("close", maxf(close, shut)); m.set_shader_parameter("wide", wide)
-	for e in _eyes: var to := (e.get_parent() as Node3D).global_transform.affine_inverse() * _p.eye() - e.position; e.basis = Basis.looking_at(-to, Vector3.UP) if to.z > .02 and absf(to.x) < to.z * 1.2 else Basis.IDENTITY
+	for e in _eyes: var to := (e.get_parent() as Node3D).global_transform.affine_inverse() * _p.eye() - e.position; e.basis = (Basis.looking_at(-to, Vector3.UP) if to.z > .02 and absf(to.x) < to.z * 1.2 else Basis.IDENTITY) * Basis.from_scale(Vector3.ONE * eye_size)
 	for h in hands: h.update(Transform3D.IDENTITY, dt)
 	_now = false
