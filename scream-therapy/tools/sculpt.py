@@ -183,7 +183,7 @@ def save_png(path, a):
 def chunked(f, p, size=400000):
     return np.concatenate([f(p[i:i + size]) for i in range(0, len(p), size)])
 
-def bake(name, shells, size, paint, fine=None, bones=None, sigma=.03, ao_scale=1.0, weights=None, detail=1.0, more={}):
+def bake(name, shells, size, paint, fine=None, bones=None, sigma=.03, ao_scale=1.0, weights=None, detail=1.0, more={}, room={}):
     """shells: list of (id, sdf, v, t, n). fine: extra surface detail that only goes into the normal map.
     paint(p, n, ao, cavity, shell id) returns linear-ish sRGB albedo and roughness."""
     size = min(size, int(os.environ.get('SMALL', size)))
@@ -192,7 +192,7 @@ def bake(name, shells, size, paint, fine=None, bones=None, sigma=.03, ao_scale=1
     for i, s in enumerate(shells):
         t.append(s[3] + off); sid.append(np.full(len(s[2]), i)); off += len(s[2])
     t, sid = np.concatenate(t), np.concatenate(sid)
-    src, t, uv = unwrap(v, t, n, size)
+    src, t, uv = unwrap(v * np.array([room.get(s[0], 1.) for s in shells])[sid][:, None], t, n, size)        # room: how much more of the sheet this part gets than its size would give it
     src, t, uv = np.asarray(src), np.asarray(t).astype(int), np.asarray(uv, float)
     v, n, sid = v[src], n[src], sid[src]
     tg = tangents(v, t, uv, n)
@@ -209,7 +209,7 @@ def bake(name, shells, size, paint, fine=None, bones=None, sigma=.03, ao_scale=1
         k = sh == i
         if not k.any(): continue
         p = P[k]
-        g = (lambda q, f=s[1], j=s[0]: f(q) + fine(q, j)) if fine else s[1]
+        f0 = getattr(s[1], 'face', s[1]); g = (lambda q, f=f0, j=s[0]: f(q) + fine(q, j)) if fine else f0        # a sheet has a face of its own: a thin thing is on both sides of itself
         e = 2.2e-4 * detail
         G[k] = np.stack([chunked(lambda q: g(q + e * np.eye(3)[a]) - g(q - e * np.eye(3)[a]), p) for a in range(3)], -1)
         cav[k] = chunked(lambda q: g(q), p + N[k] * 1.2e-3 * detail) / (1.2e-3 * detail)
