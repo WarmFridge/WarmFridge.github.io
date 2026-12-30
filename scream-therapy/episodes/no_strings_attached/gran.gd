@@ -187,6 +187,9 @@ func go(points: Array, speed := .55) -> float:
 func face_to(at: Vector3) -> float:
 	_facing_at = at; if _sits > 0: return .9
 	var here := _st.ends(); var d := _own(at) - here; return _off_she_goes("face", _st.place(here, atan2(d.x, d.y)))
+func face_you() -> void:
+	if _now: super()
+	else: face_to(_p.eye())
 func _off_she_goes(what: String, sec: float) -> float: _doing = what; _then = Callable(); _wait = .5 if sec == 0.0 else -1.0; return maxf(sec, .5)
 ## Her eyes, and her head after them. INF: wherever she likes.
 func look_to(at: Vector3) -> void: _look = at
@@ -414,7 +417,7 @@ static func _apart(a: Quaternion, b: Quaternion) -> Vector3:
 func _arm(i: int, dt: float) -> void:
 	var k := "l" if i == 0 else "r"; var out := 1.0 if i == 0 else -1.0; var sh := _C * _joints[i]
 	if held.has(i):          # somebody puts it somewhere himself. When that is suddenly somewhere else, it is a new way to go
-		var h: Transform3D = held[i]; if _last[i] == null or h.origin.distance_to((_last[i] as Transform3D).origin) > maxf(.045, 6.0 * dt) or h.basis.z.angle_to((_last[i] as Transform3D).basis.z) > .4: _sent[i] = 0.0; _shape[i] = ""
+		var h: Transform3D = held[i]; if _last[i] == null or h.origin.distance_to((_last[i] as Transform3D).origin) > maxf(.030, 2.6 * dt) or h.basis.z.angle_to((_last[i] as Transform3D).basis.z) > .4: _sent[i] = 0.0; _shape[i] = ""
 		_kind[i] = PUT; _name[i] = "held"; _last[i] = h
 	elif _name[i] == "held": _send(i, _home[i])
 	_want(i, sh)
