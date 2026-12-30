@@ -68,7 +68,7 @@ func _sit(dt: float) -> void:
 		if s < 0.0: man.hand_l = g                       # he sits the other way round
 		else: man.hand_r = g
 	man.curl_l = .30 + .55 * tug; man.curl_r = .30 + .55 * tug
-	var lap := _seat * Vector3(.10 + .03 * sin(_t * .5), .55, -.62); man.look = global_transform * lap.lerp(toward + Vector3(.05 * sin(_t * 1.1), .10 * sin(_t * .8), 0), smoothstep(0.0, .4, wake)); man.lean = .16 - .20 * smoothstep(0.0, .4, wake)
+	var lap := _seat * Vector3(.10 + .03 * sin(_t * .5), .55, -.62); man.look = global_transform * lap.lerp(toward + Vector3(.05 * sin(_t * 1.1), .10 * sin(_t * .8), 0), smoothstep(0.0, .4, wake)); man.lean = lerpf(man.lean, .16 - .20 * smoothstep(0.0, .4, wake), 1.0 - exp(-dt * 8.0))
 
 func _process(dt: float) -> void:
 	_t += dt; _hold -= dt; red = lerpf(red, 1.0 if _hold > 0.0 else 0.0, 1.0 - exp(-dt * (26.0 if _hold > 0.0 else 9.0))); wake = maxf(wake - dt * .28, 0.0) if lit < .05 else maxf(wake - dt * .28, .62); _sit(dt)

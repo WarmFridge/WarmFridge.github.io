@@ -381,7 +381,7 @@ func _drops_and_clip() -> void:
 	doctor.look = p.eye(); hold(drops, doctor, true, Vector3(0, .050, 0), Vector3(.13, .87, .48), Vector3(-.97, 0, .26), func(): return _over(1.0), 1.7); say("y19", doctor)
 	for i in 2:
 		var e := 1.0 if i == 0 else -1.0
-		if i == 1: _over_eye = -1.0
+		if i == 1: tween(.7, func(v): _over_eye = v, 1.0, -1.0)
 		await wait(2.0 if i == 0 else 1.1); Snd.play("e_drop", p.cam, -3.0, "Body"); p.tween_lids(1.0, .25, .10); await wait(.12); tween(.5, func(v): _wet(e, v), 0.0, 1.0); await wait(.2); p.tween_lids(.25, 1.0, .5); await wait(.6)
 	take(drops, doctor, true, Vector3(0, .050, 0), _drops_home, 1.2); Clock.wait(1.25).connect(func(): drop(drops); _free(doctor, true, 1.0); Snd.play("e_steel3", drops, -14.0))
 	tween(9.0, func(v): _wet(1.0, v); _wet(-1.0, v), 1.0, .30); await wait(1.6)
@@ -401,7 +401,7 @@ func _needle() -> void:
 	for i in 5:
 		var x: float = [-.19, -.105, -.025, .055, .150][i]
 		move_hand(doctor, true, _ease(doctor, true, q * Vector3(x, TRAY + .026, .075)), .42); await wait(.44); Snd.play("e_steel%d" % (i % 5), q * Vector3(x, TRAY, 0), -9.0 if i < 4 else -4.0); await wait([.42, .40, .50, .62, .9][i])
-	hold(syringe, doctor, true, Vector3(0, 0, .122), Vector3(0, .80, -.60), Vector3(.96, -.10, -.12), _aim, 1.7); _tip = Vector3(.15, .02, -.27); Snd.play("e_steel2", syringe, -4.0); await wait(1.7); _tip = Vector3(.10, .045, -.24); await say("y50", doctor); await wait(.3)
+	hold(syringe, doctor, true, Vector3(0, 0, .122), Vector3(0, .80, -.60), Vector3(.96, -.10, -.12), _aim, 1.7); _tip = Vector3(.15, .02, -.27); Snd.play("e_steel2", syringe, -4.0); await wait(1.7); _go(Vector3(.10, .045, -.24), .9); await say("y50", doctor); await wait(.3)
 	# The cap comes off, a flick with a fingernail, a bead on the point.
 	move_hand(doctor, false, _ease(doctor, false, _eye(1.0) + _face.basis * Vector3(.128, .018, -.315), Vector3(.5, -.6, -.4)), .9); await wait(1.0); Snd.play("e_flick", syringe, 0.0); _bead_later(); await wait(.35)
 	take(cap, doctor, false, Vector3(0, 0, .012), func(): return syringe.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, -.115)), 1.0, Vector3(.4, -.3, -.8)); await wait(.62); Snd.play("e_cap", syringe, -4.0); await wait(.45); hold(cap, doctor, false, Vector3(0, 0, .012), Vector3(.2, .1, 1), Vector3(.5, -1, 0), func(): return doctor.global_transform * Transform3D(Basis.IDENTITY, Vector3(-.26, .98, .10)), 1.0); Clock.wait(1.05).connect(func(): drop(cap); cap.visible = false; _free(doctor, false))
@@ -427,7 +427,7 @@ func _which() -> void:
 	file.visible = true; hold(file, doctor, false, Vector3(.012, -.148, -.001), Vector3(-.43, .87, -.25), Vector3(-.21, .17, .96), func(): return doctor._head.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(.004, -.02, .205)), .1); doctor.look = doctor.head_at() + Vector3(0, -.10, 1.0)
 	Snd.play("e_click2", p.cam, -2.0, "Body"); tween(.6, func(v): tears.set_shader_parameter("cup", Vector2(v, 0)), 1.0, 0.0); _side = -1.0; await wait(2.2)
 	# He reads it with his nose.
-	tween(4.0, func(v): _scan = v, 0.0, 1.0); var f: Dictionary = _held[file]; f.at = func(): return doctor._head.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(lerpf(-.05, .05, _scan), -.02 + .03 * _scan, .168)); await wait(1.6)
+	tween(4.0, func(v): _scan = v, 0.0, 1.0); var f: Dictionary = _held[file]; f.at = func(): return doctor._head.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(.004, -.02, .205).lerp(Vector3(lerpf(-.05, .05, _scan), -.02 + .03 * _scan, .168), smoothstep(0.0, .16, _scan))); await wait(1.6)
 	await say("y27", doctor); await wait(.5); _turn_file(); await wait(3.2)
 	doctor.look = p.eye(); await say("y28", doctor); await wait(.6)
 	# He puts it away under the stool, behind your knees.

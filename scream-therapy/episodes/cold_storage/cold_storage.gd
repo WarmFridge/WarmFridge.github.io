@@ -325,8 +325,7 @@ func _slide() -> void:
 	Snd.play("bulb_loop", bulb, 2.0, "Steel", .5)
 	walk(harlan, Vector3(.64, 0, -.55), -PI / 2, 2.0); walk(reyes, Vector3(-.64, 0, -.10), PI / 2, 2.6)
 	harlan.look = EYE; reyes.look = EYE
-	await wait(2.0)
-	harlan.lean = .30
+	await wait(1.6); tween(1.1, func(v): harlan.lean = v, harlan.lean, .30); await wait(.4)          # and straightens up as he gets there
 	await say("d10", harlan)
 	p.pulse = 102.0
 	_solids([_on_table, _on_you, _door_frame])

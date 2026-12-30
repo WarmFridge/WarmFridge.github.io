@@ -56,6 +56,8 @@ var _t := randf() * 10.0
 var _blink := 2.0
 var _dart := Vector3.ZERO
 var _elbow := {}                         # which way each elbow points, kept from one moment to the next
+var _round := {}                         # how fast it is going round just now
+var _over_to := {}                       # and the better place it has seen on the other side of a worse one, on its way there
 var _push := {"L": Vector3.ZERO, "R": Vector3.ZERO}                                # how far each hand is held out of the body just now
 var _went := Vector3.INF                   # where they stood a moment ago
 var _speed := 0.0
@@ -248,7 +250,7 @@ func _look_round(dt: float) -> void:
 	var k := minf(_turning * h / far, 1.0); var y := lerp_angle(atan2(a.x, a.z), atan2(b.x, b.z), k); var q := lerpf(asin(clampf(a.y / a.length(), -1, 1)), asin(clampf(b.y / b.length(), -1, 1)), k); _look = o + Vector3(sin(y) * cos(q), sin(q), cos(y) * cos(q)) * lerpf(a.length(), b.length(), k)
 
 ## They are suddenly somewhere else, or somebody else: nothing is on its way any more.
-func fresh() -> void: _rested.clear(); _push = {"L": Vector3.ZERO, "R": Vector3.ZERO}; _hand_was.clear(); _elbow.clear(); going = {"L": Vector3.ZERO, "R": Vector3.ZERO}; _look = Vector3.ZERO; _turning = 0.0; _stride_known = false; _about = 0.0; _turned = 0.0; _glance = 0.0; _stoop = 0.0; _face_to = INF
+func fresh() -> void: _rested.clear(); _push = {"L": Vector3.ZERO, "R": Vector3.ZERO}; _hand_was.clear(); _elbow.clear(); _round.clear(); _over_to.clear(); going = {"L": Vector3.ZERO, "R": Vector3.ZERO}; _look = Vector3.ZERO; _turning = 0.0; _stride_known = false; _about = 0.0; _turned = 0.0; _glance = 0.0; _stoop = 0.0; _face_to = INF
 
 ## The way somebody walks: they turn to where they are going, go there at an even pace, and turn to what they came for as they arrive. A step or two they take sideways. Moves the person; for a tween that runs evenly.
 ## round_by: how far they go out of the straight line on the way, to their right or (below 0) to their left, if there is something in it.
@@ -288,7 +290,7 @@ func _cost(sx: float, s: Vector3, w: Vector3, dir: Vector3, bend: Vector3, up: f
 	return c + 7.0 * maxf(1.0 - Vector2(q.x / .135, (q.z - .015) / .160).length(), 0.0) * float(q.y > .16)      # nor through the neck or the face
 
 func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float, pinch: float, key: float, fine: float, dt := 0.0) -> void:
-	var push := _clear(w, sx); if _elbow.has(k) and dt < .2: push = (_push[k] as Vector3).move_toward(push, 2.2 * dt)      # one that was sent right through is not thrown out at the other side
+	var push := _clear(w, sx); if _elbow.has(k) and dt < .2: push = (_push[k] as Vector3).move_toward(push, minf(.45 + 1.3 * (going[k] as Vector3).length(), 2.2) * dt)      # one that was sent right through is not thrown out at the other side, and one that keeps still does not hop
 	_push[k] = push; var sent := w.origin; w.origin += push; var cl := _child(chest, "chest", "clav" + k, chest.basis)
 	var reach: Vector3 = (w.origin - cl * (_rest["arm" + k] - _rest["clav" + k]))
 	cl.basis = Basis(Vector3.BACK, clampf(reach.y * .45 + .05, -.10, .34) * sx) * Basis(Vector3.UP, clampf(-reach.z * .6, -.38, .2) * sx) * cl.basis
@@ -303,9 +305,15 @@ func _arm(k: String, sx: float, chest: Transform3D, w: Transform3D, curl: float,
 		var u := dir.cross(Vector3.RIGHT if absf(dir.x) < .8 else Vector3.UP).normalized(); var least := INF
 		for i in 36: var t := u.rotated(dir, TAU * i / 36.0); var c := _cost(sx, s, wr, dir, t, a * ca, a * sa, h, chest, over, nudge[k]); if c < least: least = c; bend = t
 	else:
-		was = was - dir * was.dot(dir); was = was.normalized() if was.length() > .05 else dir.cross(Vector3(sx, 0, .2)).normalized(); bend = was; var least := _cost(sx, s, wr, dir, was, a * ca, a * sa, h, chest, over, nudge[k]) - .02; var to := 0.0
-		for d: float in [.06, -.06, .22, -.22, .7, -.7, fposmod(_t * 2.7, 1.0) * TAU - PI]: var c := _cost(sx, s, wr, dir, was.rotated(dir, d), a * ca, a * sa, h, chest, over, nudge[k]); if c < least: least = c; to = d
-		bend = was.rotated(dir, clampf(to * (1.0 - exp(-dt * 12.0)), -5.0 * dt, 5.0 * dt))
+		was = was - dir * was.dot(dir); was = was.normalized() if was.length() > .05 else dir.cross(Vector3(sx, 0, .2)).normalized(); var least := _cost(sx, s, wr, dir, was, a * ca, a * sa, h, chest, over, nudge[k]) - .02; var to := 0.0; var there: Vector3 = _over_to.get(k, Vector3.ZERO); there -= dir * there.dot(dir)
+		if there.length() > .05:          # it does not turn back on the hill in between
+			there = there.normalized(); least = _cost(sx, s, wr, dir, there, a * ca, a * sa, h, chest, over, nudge[k]); var best := there
+			for d: float in [.10, -.10]: var c := _cost(sx, s, wr, dir, there.rotated(dir, d), a * ca, a * sa, h, chest, over, nudge[k]); if c < least: least = c; best = there.rotated(dir, d)
+			to = was.signed_angle_to(best, dir); _over_to[k] = best if absf(to) > .25 else Vector3.ZERO
+		else:
+			for d: float in [.06, -.06, .22, -.22, .7, -.7]: var c := _cost(sx, s, wr, dir, was.rotated(dir, d), a * ca, a * sa, h, chest, over, nudge[k]); if c < least: least = c; to = d
+			var far := fposmod(_t * 2.7, 1.0) * TAU - PI; if absf(far) > .7 and _cost(sx, s, wr, dir, was.rotated(dir, far), a * ca, a * sa, h, chest, over, nudge[k]) < least * .8 - .08: to = far; _over_to[k] = was.rotated(dir, far)
+		var i := minf(dt, .04); var turns: float = _round.get(k, 0.0); turns = clampf(turns + (to * 260.0 - turns * 32.0) * i, -5.0, 5.0); _round[k] = turns; bend = was.rotated(dir, turns * i)
 	_elbow[k] = bend
 	var e: Vector3 = s + dir * a * ca + bend * a * sa; elbow_at[k] = e
 	# a wrist goes so far and no further
