@@ -23,6 +23,7 @@ def bones(jaw=False):
     for s, q in (('L', V(1, 1, 1)), ('R', m)): i = len(b); b += [('thigh' + s, 0, HI * q, KN * q), ('shin' + s, i, KN * q, AN * q), ('foot' + s, i + 1, AN * q, (AN + V(0, -.05, .10)) * q)]
     if jaw: b.append(('jaw', 3, (0, 1.262, .012), (0, 1.205, .080)))
     return [dict(n=n, p=p, a=list(map(float, a)), b=list(map(float, c))) for n, p, a, c in b]
+LACE = set()                                                          # which shells are lace: up there they are cuffs, and go with the arms
 def weigh(rigid, skirt=(), cut=None):
     """rigid: which bone a whole shell belongs to, or a function that says it bone by bone. The skirt goes with the legs, softly."""
     def w(v, b, sid):
@@ -30,7 +31,7 @@ def weigh(rigid, skirt=(), cut=None):
         for s in set(sid.tolist()):
             k = sid == s; r = rigid.get(s)
             if s in skirt:
-                x = v[k]; far = np.where(x[:, 1] < .88, np.hypot(x[:, 0], x[:, 2] / .86) > fold(x, **cut) + .022, True) & (np.abs(x[:, 0]) > .120) & (x[:, 1] > .68); ai, aw = SLEEVE(x, names); low = step(.80, .62, x[:, 1]); side = step(-.055, .055, x[:, 0]); knee = step(.46, .26, x[:, 1]) * .55
+                x = v[k]; far = np.where(x[:, 1] < .88, np.hypot(x[:, 0], x[:, 2] / .86) > fold(x, **cut) + .022, True) & (np.abs(x[:, 0]) > .120) & (x[:, 1] > .68) | (s in LACE) & (np.abs(x[:, 0]) > .120) & (x[:, 1] > .62) & (capsule(abx(x), SH, WR, .085) < 0); ai, aw = SLEEVE(x, names); low = step(.80, .62, x[:, 1]); side = step(-.055, .055, x[:, 0]); knee = step(.46, .26, x[:, 1]) * .55
                 ix[k] = [names.index(n) for n in ('hips', 'thighL', 'thighR', 'chest')]; up = step(.78, .90, x[:, 1]); a = np.stack([1 - low - up * (1 - low), low * side, low * (1 - side), up * (1 - low)], -1); a = a / a.sum(1, keepdims=True); i_ = ix[k]; i_[far] = ai[far]; a[far] = aw[far]; ix[k] = i_; we[k] = a
             elif isinstance(r, str): ix[k] = [names.index(r), 0, 0, 0]; we[k] = [1, 0, 0, 0]
             elif r: ix[k], we[k] = r(v[k], names)
@@ -45,7 +46,7 @@ def limb(chain, soft=.012):
         for i, c in enumerate(chain): ix[:, i] = np.where(L == 0, names.index(c[0] + 'L'), names.index(c[0] + 'R')); we[:, i] = t[:, i]
         return ix, we / we.sum(1, keepdims=True)
     return f
-ARM = limb([('arm', SH), ('fore', EL), ('hand', WR)]); SLEEVE = limb([('arm', SH), ('fore', EL)], .035); LEG = limb([('thigh', HI), ('shin', KN), ('foot', AN)])
+ARM = limb([('arm', SH), ('fore', EL), ('hand', WR)]); SLEEVE = limb([('arm', SH), ('fore', EL)], .035); LEG = limb([('thigh', HI), ('shin', KN), ('foot', AN)]); TREWS = limb([('thigh', HI), ('shin', KN)], .040)
 
 # ---------------------------------------------------------------- heads, about their own middle
 def eyehole(q, wide=1.): a = np.abs(q[..., 0] - EYE[0]); y = q[..., 1] - EYE[1]; return np.where(y > 0, y / (.0165 * wide), -y / .0125) + (a / .0235) ** 2.2 - 1          # below 0: there is a hole
@@ -191,7 +192,7 @@ def shell(i, f, lo, hi, st, n, under=None):
 def inhead(f): return lambda p: f(p - HC)
 ROOM = {0: 2.1, 4: .8, 5: .8}
 def make(name, parts, paint, fine, rigid, skirt_=(), size=1024, more={}, jaw=False, cut=None, room=ROOM):
-    sh = [sheets(q[0], q[1]()) if len(q) == 2 else shell(*q) for q in parts]; print(name, [len(s[3]) for s in sh], flush=True); bake(name, sh, size, paint, fine, bones(jaw), .05, 1.4, weigh(rigid, skirt_, cut), 1.3, more, room)
+    LACE.clear(); LACE.update(q[0] for q in parts if len(q) == 2); sh = [sheets(q[0], q[1]()) if len(q) == 2 else shell(*q) for q in parts]; print(name, [len(s[3]) for s in sh], flush=True); bake(name, sh, size, paint, fine, bones(jaw), .05, 1.4, weigh(rigid, skirt_, cut), 1.3, more, room)
 HEADBOX = ((-.125, 1.140, -.140), (.125, 1.460, .130))
 def shade(A, low=.42): return (low + (1 - low) * A)[:, None]
 def cloth_fine(p, k, hard): return 0 * p[..., 0] if k in hard else (fbm(p * V(60, 30, 60), 3) - .45) * .0016 + weave_(p, 1500) * .00012
@@ -351,13 +352,17 @@ def coat(p):
     q = abx(p); y, z = p[..., 1], p[..., 2]; A, B = np.interp(y, JACK[0], JACK[1]), np.interp(y, JACK[0], JACK[2]); d = (np.sqrt((p[..., 0] / A) ** 2 + (z / B) ** 2) - 1) * np.minimum(A, B) * .92; d = smax(d, y - 1.140, .008); d = smax(d, .600 - y - .5 * np.maximum(q[..., 0] - .10, 0) * 0, .006); d = d + .004 * np.sin(np.arctan2(p[..., 0], z) * 7 + 9 * y) * step(.82, .66, y)
     s_ = np.minimum(smin(ellipsoid(q, SH + V(.006, -.014, 0), (.050, .054, .050)), capsule(q, SH, EL, .046, .042), .02), capsule(q, EL, EL * .22 + WR * .78, .042, .037)); s_ = s_ + .0030 * np.sin(y * 110 + 5 * noise(q * 16)) * step(1.0, .94, y); d = smin(d, s_, .012); open_ = smax(np.abs(p[..., 0]) - .010 - .30 * np.maximum(y - .84, 0), .84 - y, .002); d = smax(d, -np.maximum(open_, .035 - z), .003)
     lap = smax(np.abs(np.abs(p[..., 0]) - .030 - .30 * np.maximum(y - .84, 0)) - (.006 + .085 * clamp((y - .85) / .2, 0, 1) * step(1.13, 1.02, y)), np.maximum(.85 - y, y - 1.120), .003); return np.minimum(d, smax(smax(d - .0060, lap, .003), .03 - z, .002))
-def shirt(p): q = abx(p); d = bodice(p, .004); c = smax(np.abs(np.hypot(p[..., 0], p[..., 2]) - .0540 - .10 * np.maximum(1.150 - p[..., 1], 0)) - .0045, np.abs(p[..., 1] - 1.146) - .020, .003); return np.minimum(np.minimum(d, c), smax(capsule(q, EL * .30 + WR * .70, EL * .10 + WR * .90, .0345, .0335), -capsule(q, EL * .30 + WR * .70, WR * 1.1 - EL * .1, .0290, .0290), .002))
+def shirt(p): q = abx(p); d = smax(bodice(p, .002), .846 - p[..., 1], .003); c = smax(np.abs(np.hypot(p[..., 0], p[..., 2]) - .0540 - .10 * np.maximum(1.150 - p[..., 1], 0)) - .0045, np.abs(p[..., 1] - 1.146) - .020, .003); return np.minimum(np.minimum(d, c), smax(capsule(q, EL * .22 + WR * .78, EL * .08 + WR * .92, .0335, .0345), -capsule(q, EL * .16 + WR * .84, WR * 1.1 - EL * .1, .0270, .0270), .002))
 def bowtie(p): return bow(p, (0, 1.128, .070), .040, .32, 1.)
 def trews(p): q = abx(p); d = ellipsoid(p, (0, .680, 0), (.132, .090, .100)); d = smin(d, capsule(q, HI + V(.004, 0, 0), KN, .066, .055), .02); d = smin(d, capsule(q, KN, AN + V(.002, .020, 0), .055, .054), .012); d = d + .0036 * np.sin(p[..., 1] * 70 + 4 * noise(q * 12)) * (bump(p[..., 1] - KN[1], .05) + bump(p[..., 1] - AN[1] - .05, .035)); return smax(d, AN[1] + .008 - p[..., 1], .004)
-def shoes(p): q = abx(p); o = AN + V(.003, -.044, .056); f = smin(ellipsoid(q, o, (.044, .038, .094)), capsule(q, AN + V(0, .02, 0), AN + V(0, -.04, -.012), .036, .038), .014); f = smax(f, .012 - q[..., 1], .003); s_ = smax(smax(ellipsoid(q, o + V(0, -.02, -.002), (.048, .040, .100)), np.abs(q[..., 1] - .008) - .008, .002), 0 * q[..., 0] - 1, .001); return np.minimum(f, s_)
+def shoes(p):
+    """Laced shoes with a sole and a heel, and a sock that goes up inside the trouser leg: without it his feet hung in the air."""
+    q = abx(p); o = AN + V(.003, -.046, .050); y = q[..., 1]; toe = smin(ellipsoid(q, o, (.043, .034, .092)), ellipsoid(q, o + V(.001, -.002, .036), (.042, .029, .050)), .012); heel = capsule(q, AN + V(0, -.008, -.004), AN + V(0, -.046, -.016), .0365, .0375); f = smax(smin(toe, heel, .020), .013 - y, .003); f = smax(f, -capsule(q, AN + V(0, .012, .000), AN + V(0, .060, -.006), .0315, .0330), .003)
+    foot = np.minimum(np.sqrt(((q[..., 0] - o[0]) / .0470) ** 2 + ((q[..., 2] - o[2] - .002) / .0980) ** 2) - 1, 9.) * .0470; back = length((q - AN - V(0, 0, -.016)) * V(1, 0, 1)) - .0410; f = np.minimum(f, smax(np.minimum(foot, back), np.abs(y - .0115) - .0045, .0015)); f = np.minimum(f, smax(back, np.abs(y - .0050) - .0050, .0015))
+    lace_ = np.stack([capsule(q, o + V(-.013, .0335 - .0045 * k, -.012 + .015 * k), o + V(.013, .0335 - .0045 * k, -.012 + .015 * k), .0026) for k in range(3)]).min(0); return np.minimum(np.minimum(f, lace_), capsule(q, AN + V(0, .125, 0), AN + V(0, -.020, -.002), .0335, .0290) + .0010 * np.sin(np.arctan2(q[..., 2] - AN[2], q[..., 0] - AN[0]) * 18))
 def fists(p): c = WR; q = abx(p); q = (q - c) / 1.22 + c; return arm(q) * 1.22
 def dummy():
-    P = number([(inhead(top_half), (-.135, 1.140, -.140), (.135, 1.470, .140), .0025, 3200, None), (inhead(chin_), (-.045, 1.17, .0), (.045, 1.25, .115), .0018, 700, None), (inhead(quiff), (-.125, 1.20, -.150), (.125, 1.50, .110), .0030, 1500, None), (coat, (-.30, .58, -.13), (.30, 1.16, .13), .0044, 2800, None), (shirt, (-.27, .72, -.10), (.27, 1.18, .12), .0040, 900, None), (bowtie, (-.09, 1.09, .05), (.09, 1.17, .095), .0024, 400, None), (trews, (-.15, .08, -.12), (.15, .78, .12), .0044, 1300, None), (shoes, (-.13, -.002, -.06), (.13, .13, .16), .0036, 700, None), (fists, (-.34, .58, -.03), (.34, .84, .15), .0028, 1400, None)])
+    P = number([(inhead(top_half), (-.135, 1.140, -.140), (.135, 1.470, .140), .0025, 3200, None), (inhead(chin_), (-.045, 1.17, .0), (.045, 1.25, .115), .0018, 700, None), (inhead(quiff), (-.125, 1.20, -.150), (.125, 1.50, .110), .0030, 1500, None), (coat, (-.30, .58, -.13), (.30, 1.16, .13), .0044, 2800, None), (shirt, (-.29, .70, -.10), (.29, 1.18, .12), .0034, 1500, None), (bowtie, (-.09, 1.09, .05), (.09, 1.17, .095), .0024, 400, None), (trews, (-.15, .08, -.12), (.15, .78, .12), .0044, 1300, None), (shoes, (-.13, -.004, -.07), (.13, .25, .17), .0028, 1900, None), (fists, (-.34, .58, -.03), (.34, .84, .15), .0028, 1400, None)])
     def face(L):
         def f(Q, N, A, K):
             p = Q - HC; q = abx(p); t = V(*L['tone']); c = np.outer(.95 + .09 * fbm(p * 22, 3), t); fr = step(.02, .06, p[:, 2]); ch = np.exp(-((q[:, 0] - .052) / .021) ** 2 - ((p[:, 1] + .030) / .019) ** 2) * fr; c = mix(c, [.74, .20, .15], ch * .75); c = mix(c, [.74, .26, .20], np.exp(-(length(p - V(0, -.024, .128)) / .016) ** 2) * .5)
@@ -375,17 +380,17 @@ def dummy():
             t = V(*L['suit']); u, v = Q[:, 0] + Q[:, 2] * .8, Q[:, 1]; c = np.outer(.82 + .35 * fbm(Q * 24, 3) + .12 * noise(Q * 700), t)
             if L['cloth'] == 'check': a_, b_ = np.mod(u / .042, 1), np.mod(v / .042, 1); c = c * (1 - .36 * step(.5, .52, a_) - .36 * step(.5, .52, b_))[:, None]; c = mix(c, L['line'], np.maximum(step(.030, .015, np.abs(a_ - .26)), step(.030, .015, np.abs(b_ - .26))) * .75)
             elif L['cloth'] == 'pin': c = mix(c, L['line'], step(.055, .030, np.abs(np.mod(u / .021, 1) - .5)) * .5)
-            elif L['cloth'] == 'sailor' and part == 'coat': y = np.maximum(np.abs(Q[:, 0]) * .9 + 1.03 - v, 0); c = mix(c, L['line'], (step(.0045, .0030, np.abs(np.abs(y - .012) - .008)) * (v > .98) * (np.abs(Q[:, 0]) < .13) + step(.0045, .003, np.abs(length((abx(Q) - EL * .22 - WR * .78) @ ((WR - EL) / np.linalg.norm(WR - EL))[:, None]) - .014))) * .9)
+            elif L['cloth'] == 'sailor' and part == 'coat': y = np.maximum(np.abs(Q[:, 0]) * .9 + 1.03 - v, 0); c = mix(c, L['line'], (step(.0045, .0030, np.abs(np.abs(y - .012) - .008)) * (v > .98) * (np.abs(Q[:, 0]) < .13) + step(.0045, .003, np.abs(np.abs((abx(Q) - EL * .22 - WR * .78) @ ((WR - EL) / np.linalg.norm(WR - EL)) + .014) - .006)) * (np.abs(Q[:, 0]) > .165)) * .9)
             m = clamp(.8 * (fbm(Q * 7 + 2, 4) - .46) + (1 - A) * .6 - .1, 0, 1); c = mix(c, V(.30, .23, .15), m * .4)
             if part == 'coat':
                 for y in (.700, .765, .830): c = np.where((np.hypot(Q[:, 0] - .004, Q[:, 1] - y) < .0085)[:, None] & (Q[:, 2] > 0)[:, None], V(*L['button']), c)
             return c * shade(A, .32), np.full(len(Q), .93)
         return f
     def tie(L): return lambda Q, N, A, K: (mix(satin(Q, N, A, L['tie'])[0], V(.82, .76, .64), step(.24, .20, np.hypot(np.mod(Q[:, 0] / .016, 1) - .5, np.mod(Q[:, 1] / .016, 1) - .5)) * L.get('dots', 1)), np.full(len(Q), .55))
-    spec = lambda L: [face(L), face(L), wood_hair(L), suit(L, 'coat'), lambda Q, N, A, K: (mix(np.outer(.86 + .2 * fbm(Q * 20, 3), V(.74, .70, .60)), V(.36, .26, .14), clamp(1.2 * (fbm(Q * 9 + 3, 4) - .46), 0, 1) * .7) * shade(A, .4), np.full(len(Q), .9)), tie(L), suit(L, 'trews'), lambda Q, N, A, K: (np.outer(.8 + .6 * fbm(Q * 30, 3), V(*L['shoe'])) * shade(A, .3), .25 + .4 * fbm(Q * 50, 3), np.full(len(Q), .6)), lambda Q, N, A, K: (mix(np.outer(.88 + .2 * fbm(Q * 26, 3), V(*L['tone'])), V(.50, .35, .20), step(.70, .74, fbm(Q * 26 + L['seed'], 4))) * shade(A, .35), .28 + .3 * fbm(Q * 40, 3), np.full(len(Q), .9))]
+    spec = lambda L: [face(L), face(L), wood_hair(L), suit(L, 'coat'), lambda Q, N, A, K: (mix(np.outer(.86 + .2 * fbm(Q * 20, 3), V(.74, .70, .60)), V(.36, .26, .14), clamp(1.2 * (fbm(Q * 9 + 3, 4) - .46), 0, 1) * .7) * shade(A, .4), np.full(len(Q), .9)), tie(L), suit(L, 'trews'), lambda Q, N, A, K: (lambda sk: (np.where(sk[:, None], np.outer(.72 + .4 * noise(Q * V(420, 60, 420)), V(*L.get('sock', (.22, .10, .06)))), np.outer(.8 + .6 * fbm(Q * 30, 3), V(*L['shoe']))) * shade(A, .3), np.where(sk, .95, .25 + .4 * fbm(Q * 50, 3)), np.where(sk, 0., .6)))((length((abx(Q) - AN) * V(1, 0, 1)) < .0362) & (Q[:, 1] > AN[1] - .012)), lambda Q, N, A, K: (mix(np.outer(.88 + .2 * fbm(Q * 26, 3), V(*L['tone'])), V(.50, .35, .20), step(.70, .74, fbm(Q * 26 + L['seed'], 4))) * shade(A, .35), .28 + .3 * fbm(Q * 40, 3), np.full(len(Q), .9))]
     ch = dict(tone=(.80, .545, .405), hair=(.180, .060, .030), lip=(.56, .070, .055), suit=(.330, .215, .110), cloth='check', line=(.55, .16, .07), button=(.09, .05, .03), tie=(.50, .045, .040), shoe=(.060, .034, .020), seed=1.)
     full('doll_dummy', P, spec, {'doll_dummy': ch, 'doll_sailor': {**ch, 'tone': (.84, .60, .47), 'hair': (.560, .360, .130), 'suit': (.050, .075, .150), 'cloth': 'sailor', 'line': (.74, .70, .60), 'button': (.60, .46, .16), 'tie': (.44, .05, .05), 'dots': 0, 'freckles': 1, 'seed': 5., 'shoe': (.03, .028, .03)}, 'doll_gent': {**ch, 'tone': (.76, .545, .440), 'hair': (.42, .41, .39), 'suit': (.052, .048, .050), 'cloth': 'pin', 'line': (.34, .32, .30), 'button': (.03, .03, .03), 'tie': (.055, .050, .055), 'dots': 0, 'creases': 1, 'seed': 9., 'lip': (.42, .10, .085)},
-        'doll_me': {**ch, 'tone': (.86, .62, .49), 'hair': (.105, .062, .038), 'suit': (.215, .235, .265), 'cloth': 'pin', 'line': (.42, .42, .42), 'tie': (.10, .16, .34), 'seed': 30.}}, {0: 'head', 1: 'jaw', 2: 'head', 5: 'chest', 6: LEG, 7: LEG, 8: ARM}, (), True, (0, 1, 7, 8), 1024, (99,), lambda p, k: (fbm((p - HC) * 60, 3) - .5) * .0010, room={0: 2.1, 1: 2.4, 4: .7, 6: .7})
+        'doll_me': {**ch, 'tone': (.86, .62, .49), 'hair': (.105, .062, .038), 'suit': (.215, .235, .265), 'cloth': 'pin', 'line': (.42, .42, .42), 'tie': (.10, .16, .34), 'seed': 30.}}, {0: 'head', 1: 'jaw', 2: 'head', 5: 'chest', 6: TREWS, 7: LEG, 8: ARM}, (), True, (0, 1, 7, 8), 1024, (99,), lambda p, k: (fbm((p - HC) * 60, 3) - .5) * .0010, room={0: 2.1, 1: 2.4, 4: .7, 6: .7})
 
 if __name__ == '__main__':
     for k in sys.argv[1:] or ['rose', 'bonnet', 'curls', 'penny', 'dummy']: globals()[k]()
