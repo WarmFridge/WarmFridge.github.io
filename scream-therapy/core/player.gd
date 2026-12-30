@@ -138,6 +138,7 @@ func _keep_head_out() -> void:
 		if (walls.call(e, FACE + .03) as Vector3) == Vector3.ZERO: _bumped = false
 	_was = cam.global_position
 
+var bump := Callable()                   # (which way you were pushed back) instead of the knock on steel
 func _keep_head_in() -> void:
 	if walls.is_valid(): _keep_head_out()
 	if limits.size == Vector3.ZERO: return
@@ -146,7 +147,8 @@ func _keep_head_in() -> void:
 	var d := q - e
 	if d.length() > 0.001:
 		global_position += d
-		if not _bumped:
+		if not _bumped and bump.is_valid(): bump.call(d)
+		elif not _bumped:
 			Snd.play("knock1", cam.global_position - d.normalized() * 0.12, -9.0, "Steel", 0.3)
 			for h in hands: h.buzz(0.5, 0.06)
 		_bumped = true

@@ -445,20 +445,23 @@ def den():
     wm = (w0 + w1) / 2; ww = w1 - w0
     for x, s in ((w0, -1), (w1, 1)): k.box((x + s * .032, (s0 + s1) / 2, DF + .010), (.066, s1 - s0 + .13, .022), 'trim', .004, 1); k.box((x + s * .006, (s0 + s1) / 2, DF - .06), (.012, s1 - s0, .13), 'trim', .002, 1)
     k.box((wm, s1 + .036, DF + .012), (ww + .16, .072, .026), 'trim', .004, 0); k.box((wm, s1 + .006, DF - .06), (ww, .012, .13), 'trim', .002, 0); k.box((wm, s0 - .012, DF + .020), (ww + .18, .026, .20), 'trim', .006, 0); k.box((wm, s0 - .055, DF + .008), (ww + .12, .060, .016), 'trim', .003, 0)
+    k.pivot['sash'] = V(wm, (s0 + s1) / 2, DF - .085); k._node = 'sash'
     for x in (w0 + .020, w0 + .285, w1 - .285, w1 - .020): k.box((x, (s0 + s1) / 2, DF - .085), (.040, s1 - s0, .045), 'trim', .005, 1)
     for y in (s0 + .020, s1 - .020): k.box((wm, y, DF - .085), (ww, .040, .045), 'trim', .005, 0)
     for a, b in ((w0 + .04, w0 + .265), (w1 - .265, w1 - .04)): k.box(((a + b) / 2, (s0 + s1) / 2, DF - .085), (b - a, .022, .028), 'trim', .003, 0)
-    k._den = .8; k.rod((w0 - .30, s1 + .16, DF + .085), (w1 + .25, s1 + .16, DF + .085), .0125, 'brass', 12)
+    k._node = 'mesh'; k._den = .8; k.rod((w0 - .30, s1 + .16, DF + .085), (w1 + .25, s1 + .16, DF + .085), .0125, 'brass', 12)
     for x in (w0 - .32, w1 + .24):
         with k.at(T(x, s1 + .16, DF + .085)): k.add(*ball(.024, 14, 9), 'brass', 80)
     for a, b, sd in ((w0 - .28, w0 + .04, 1), (w1 - .04, w1 + .22, 2)):
         n, m = 44, 18; P = []
         for j in range(m + 1): t = j / m; y = s1 + .15 - 1.80 * t; pin = np.exp(-((t - .62) / .16) ** 2); P.append([V((a + b) / 2 + ((a - (a + b) / 2) + (b - a) * i / n) * (1 - .42 * pin), y, DF + .085 + (.026 + .012 * t) * np.sin(i / n * tau * 5.5 + .8 * np.sin(t * 3 + sd)) * (1 - .3 * pin)) for i in range(n + 1)])
-        k.grid(P, 'curtain', 70, flip=False); k.grid([[q - V(0, 0, .004) for q in r_] for r_ in P], 'curtain', 70, flip=True)
+        k.pivot[f'cur{sd - 1}'] = V((a + b) / 2, s1 + .16, DF + .085); k._node = f'cur{sd - 1}'; k.grid(P, 'curtain', 70, flip=False); k.grid([[q - V(0, 0, .004) for q in r_] for r_ in P], 'curtain', 70, flip=True)
+    k._node = 'sill'; k.pivot['sill'] = V(wm, s0 + .001, DF + .038)
     with k.at(T(w0 + .42, s0 + .001, DF + .035)):                                                      # a plant that has seen better days, a jar of marbles, a china bird
         k.lathe([(.048, .085), (.055, .088), (.056, .078), (.042, .002), (.040, 0), (.0, 0)], 'clay', 22); k.lathe([(.0, .076), (.049, .078)], 'soil', 18)
         for i in range(13): a = i * 2.4; ln = .10 + .07 * rs.rand(); k.grid([[V(np.cos(a) * ln * t + s * .011 * np.sin(t * np.pi) * -np.sin(a), .078 + .16 * t - .17 * t * t * (1 + .4 * rs.rand() * 0), np.sin(a) * ln * t + s * .011 * np.sin(t * np.pi) * np.cos(a)) for s in (-1, 0, 1)] for t in np.linspace(0, 1, 7)], 'leaf', 80); p = k.parts[-1]; k.parts.append({**p, 't': p['t'][:, ::-1], 'v': p['v'] - V(0, .0006, 0)})
     with k.at(T(w1 - .40, s0 + .001, DF + .040)): k.lathe([(.024, .09), (.030, .092), (.040, .080), (.041, .006), (.037, 0), (0, 0)], 'marble', 20)
+    k._node = 'mesh'
     # ---- the cabinet under the television, with the recorder and the tapes in it
     cx, cz = .02, -2.56
     for x in (-.52, .52): k.box((cx + x, .28, cz), (.024, .56, .47), 'walnut', .003, 1)
@@ -479,10 +482,17 @@ def den():
     # ---- a low table, and what was going on at it
     tx, tz = -.12, -.98; k.loft([[V(tx + x, y, tz + z) for x, z in rrect(1.02 - 2 * o, .50 - 2 * o, .06, 6)][::-1] for y, o in ((.392, .010), (.396, .002), (.414, 0), (.420, .003), (.4215, .010))], 'walnut', (True, True), 40, grain=0); k.box((tx, .372, tz), (.80, .036, .32), 'walnut', .003, 0); [k.rod((tx + sx * .42, 0, tz + sz * .17), (tx + sx * .38, .395, tz + sz * .15), .016, 'walnut', 12, r2=.022) for sx in (-1, 1) for sz in (-1, 1)]
     ty = .4215; k._den = 1.5
-    with k.at(T(tx + .18, ty, tz - .06)): k.lathe([(.074, .062), (.077, .064), (.078, .061), (.060, .020), (.034, .003), (.030, 0), (0, 0)], 'china_b', 28, 50); k.lathe([(.0, .046), (.066, .047)], 'milk', 24); [k.tube([V(np.cos(a) * r_ + .009 * np.cos(q), .049, np.sin(a) * r_ + .009 * np.sin(q)) for q in np.arange(12) / 12 * tau], .0042, 'cereal', 7, closed=True) for a, r_ in ((rs.rand() * tau, rs.rand() ** .5 * .052) for _ in range(26))]; k.tube(curve([V(.03, .050, .02), V(.075, .072, .035), V(.135, .085, .06)], 4), .0035, 'chrome', 6)
-    with k.at(T(tx - .30, ty, tz + .04)): k.lathe([(.037, .092), (.040, .094), (.041, .091), (.040, .006), (.037, 0), (0, 0)], 'mug', 24, 50); k.lathe([(0, .078), (.037, .079)], 'coffee', 20); k.tube(curve([V(.039, .076, 0), V(.066, .070, 0), V(.066, .034, 0), V(.039, .022, 0)], 5), .0055, 'mug', 8)
+    k.pivot['bowl'] = V(tx + .18, ty, tz - .06)
+    with k.node('bowl'), k.at(T(tx + .18, ty, tz - .06)): k.lathe([(0, .0075), (.030, .0085), (.054, .0215), (.064, .040), (.0728, .0590), (.0745, .0628), (.077, .064), (.078, .061), (.060, .020), (.034, .003), (.030, 0), (0, 0)], 'china_b', 36, 50)
+    # what is in it is not part of it: it is going to end up on the table, and some of it on the carpet
+    k.pivot['milk'] = V(tx + .18, ty + .0465, tz - .06); k.pivot['spoon'] = V(tx + .18, ty, tz - .06); k.pivot['ring'] = V(20, 0, 0); k.pivot['coffee'] = V(tx - .30, ty + .0785, tz + .04)
+    with k.node('ring'): k.tube([V(20 + .009 * np.cos(q), 0, .009 * np.sin(q)) for q in np.arange(12) / 12 * tau], .0042, 'cereal', 7, closed=True)
+    with k.at(T(tx + .18, ty, tz - .06)), k.node('milk'): k.lathe([(.0, .046), (.066, .047)], 'milk', 24); [k.tube([V(np.cos(a) * r_ + .009 * np.cos(q), .049, np.sin(a) * r_ + .009 * np.sin(q)) for q in np.arange(12) / 12 * tau], .0042, 'cereal', 7, closed=True) for a, r_ in ((rs.rand() * tau, rs.rand() ** .5 * .052) for _ in range(26))]; k._node = 'spoon'; k.tube(curve([V(.03, .050, .02), V(.075, .072, .035), V(.135, .085, .06)], 4), .0035, 'chrome', 6)
+    k.pivot['mug'] = V(tx - .30, ty, tz + .04)
+    with k.node('mug'), k.at(T(tx - .30, ty, tz + .04)): k.lathe([(0, .0075), (.030, .0082), (.0358, .014), (.0366, .088), (.0375, .0925), (.040, .094), (.041, .091), (.040, .006), (.037, 0), (0, 0)], 'mug', 32, 50); k._node = 'coffee'; k.lathe([(0, .078), (.037, .079)], 'coffee', 20); k._node = 'mug'; k.tube(curve([V(.039, .076, 0), V(.066, .070, 0), V(.066, .034, 0), V(.039, .022, 0)], 5), .0055, 'mug', 8)
     with k.at(T(tx - .06, ty, tz + .10) @ R('y', .16)): pm = k.on('paperw', P_(pic(drawing, 960, 680), .2965, .2095, up_, age=.04, rough=.9, deep=.03)); sheet(k, [[V(x, .0016 + .016 * max(0, abs(x) / .148 + abs(z) / .105 - 1.45) ** 1.5 * (1 if x * z < 0 else .4) + .0014 * np.sin(np.pi * clamp((x + .148) / .297, 0, 1)), z) for z in np.linspace(-.105, .105, 9)] for x in np.linspace(-.1485, .1485, 13)], .0006, pm, 'paperw', 'paperw', 70, out=(0, 1, 0))
-    for i, (x, z, a) in enumerate(((.13, .10, .5), (.17, .13, 1.9), (.11, .155, -.3), (-.23, .15, 1.2), (.04, -.09, 2.4))): c = V(tx + x, ty + .0045, tz + z); d = V(np.cos(a), 0, np.sin(a)); k.tube([c - d * .042, c - d * .0415, c + d * .028, c + d * .0285, c + d * .031, c + d * .044, c + d * .0445], [.0035, .0042, .0042, .0038, .0038, .0016, .0008], f'cr{i}', 10); k.tube([c - d * .036, c + d * .024], .0046, f'crp{i}', 10, False)
+    for i, (x, z, a) in enumerate(((.13, .10, .5), (.17, .13, 1.9), (.11, .155, -.3), (-.23, .15, 1.2), (.04, -.09, 2.4))): c = V(tx + x, ty + .0045, tz + z); d = V(np.cos(a), 0, np.sin(a)); k._node = {0: 'cray0', 2: 'cray1', 3: 'cray2'}.get(i, 'mesh'); k.pivot[k._node] = c if i in (0, 2, 3) else np.zeros(3); k.tube([c - d * .042, c - d * .0415, c + d * .028, c + d * .0285, c + d * .031, c + d * .044, c + d * .0445], [.0035, .0042, .0042, .0038, .0038, .0016, .0008], f'cr{i}', 10); k.tube([c - d * .036, c + d * .024], .0046, f'crp{i}', 10, False)
+    k._node = 'mesh'; k.pivot.pop('mesh', None)
     with k.at(T(tx + .40, ty, tz + .02) @ R('y', -.2)): k.box((0, .004, 0), (.135, .007, .19), k.on('paperw', P_(pic(guide, 400, 560), .1345, .1895, T(0, .0075, 0) @ up_, age=.20, rough=.35, deep=.004)), .0008, 2); sheet(k, [[V(x, .0078 + .018 * max(0, (x + z * .5) - .070) ** .9 * 1.6, z) for z in np.linspace(-.094, .094, 5)] for x in np.linspace(-.066, .0672, 9)], .0005, k.on('paperw', P_(pic(guide, 400, 560), .1345, .1895, T(0, .0085, 0) @ up_, age=.20, rough=.35, deep=.02)), 'paperw', 'paperw', 70, out=(0, 1, 0))
     # ---- the end table by your right arm: a lamp, a photograph
     ex, ez = .98, -.02; k.loft([[V(ex + x, y, ez + z) for x, z in rrect(.46 - 2 * o, .46 - 2 * o, .02, 4)][::-1] for y, o in ((.545, .006), (.550, 0), (.566, 0), (.570, .006))], 'walnut', (True, True), 40, grain=0); [k.box((ex + sx * .19, .27, ez + sz * .19), (.036, .55, .036), 'walnut', .005, 1) for sx in (-1, 1) for sz in (-1, 1)]; k.box((ex, .47, ez), (.38, .13, .38), 'walnut', .004, 0); k.box((ex, .47, ez - .195), (.33, .10, .016), 'walnut', .004, 0)
@@ -490,43 +500,54 @@ def den():
     with k.at(T(*k.pivot['lamp'])): k.tube(curve([V(-.055, .008, -.02), V(-.10, .004, -.05), V(-.13, .003, -.12), V(-.12, .003, -.20), V(-.10, .003, -.262), V(-.10, -.03, -.288), V(-.10, -.30, -.29)], 5), .0028, 'black', 6)
     with k.node('lamp'), k.at(T(*k.pivot['lamp'])): k.lathe([(q[0], q[1]) for q in curve([V(.010, .30, 0), V(.013, .276, 0), V(.030, .262, 0), V(.060, .225, 0), V(.078, .165, 0), V(.070, .095, 0), V(.046, .047, 0)], 4)], 'glaze', 40, 60); k.lathe([(.046, .047), (.0475, .042), (.050, .036), (.058, .024), (.0625, .012), (.0635, .006), (.062, .001), (.058, 0), (0, 0)], 'brass', 40, 40); [k.lathe([(.0098, y + .003), (.0125, y), (.0098, y - .003)], 'brass', 20) for y in (.312, .334)]; k.rod((.012, .325, 0), (.034, .325, 0), .0030, 'brass', 10); k.rod((0, .295, 0), (0, .40, 0), .009, 'brass', 12); k.lathe([(.013, .425), (.022, .405), (.029, .380), (.024, .355), (.014, .340)], 'bulb', 18, 60)
     with k.node('shade'), k.at(T(*k.pivot['lamp'])): a = np.arange(97) / 96 * tau; P = [[V(np.cos(q) * r_ * (1 + .010 * np.cos(q * 24)), y, np.sin(q) * r_ * (1 + .010 * np.cos(q * 24))) for q in a] for y, r_ in ((.50, .095), (.42, .125), (.34, .155), (.262, .185))]; k.grid(P, 'linen', 60, flip=True); k.grid([[q * V(.985, 1, .985) for q in r_] for r_ in P], 'linen', 60); [k.tube([V(np.cos(q) * r_, y, np.sin(q) * r_) for q in a[:-1:2]], .0036, 'piping', 6, closed=True) for y, r_ in ((.50, .096), (.262, .1865))]; [k.tube([V(np.cos(q) * .010, .425, np.sin(q) * .010), V(np.cos(q) * .05, .47, np.sin(q) * .05), V(np.cos(q) * .094, .497, np.sin(q) * .094)], .0014, 'brass', 5) for q in (0, tau / 3, 2 * tau / 3)]
-    with k.at(T(ex - .10, .570, ez - .08) @ R('y', -.5) @ R('x', -.20)): k.trim([(-.055, 0), (-.055, .145), (.055, .145), (.055, 0)][::-1], [(0, -.006), (0, .008), (-.012, .008), (-.014, -.006)], 'brass', True, 30); k.box((0, .0725, -.001), (.108, .143, .003), k.on('paperw', P_(pic(photo, 360, 480), .108, .143, T(0, .0725, .0005), age=.08, rough=.12, deep=.004)), .0003, 1); k.box((0, .055, -.030), (.05, .10, .003), 'dark', .001, 1, R('x', .35))
+    k.pivot['photo'] = V(ex - .10, .570, ez - .08)
+    with k.node('photo'), k.at(T(ex - .10, .570, ez - .08) @ R('y', -.5) @ R('x', -.20)): k.trim([(-.055, 0), (-.055, .145), (.055, .145), (.055, 0)][::-1], [(0, -.006), (0, .008), (-.012, .008), (-.014, -.006)], 'brass', True, 30); k.box((0, .0725, -.001), (.108, .143, .003), k.on('paperw', P_(pic(photo, 360, 480), .108, .143, T(0, .0725, .0005), age=.08, rough=.12, deep=.004)), .0003, 1); k.box((0, .055, -.030), (.05, .10, .003), 'dark', .001, 1, R('x', .35))
     # ---- on the wall: a clock that runs off the mains, a barometer, the view that came with the frame
     k._den = 1.1; k.pivot['second'] = V(-.52, 1.86, DF + .040); k.pivot['needle'] = V(-.52, 1.40, DF + .032)
-    with k.at(T(-.52, 1.86, DF)): k.rod((0, 0, 0), (0, 0, .034), .135, 'cream', 48, .004); k.rod((0, 0, .030), (0, 0, .0355), .120, 'paperw', 48, .0003); decal(k, None, lambda u, v: (u * .2385, v * .2385, .0357) if max(abs(u), abs(v)) < .01 else (lambda s: (u * .2385 * s, v * .2385 * s, .0357))(max(abs(u), abs(v)) / np.hypot(u, v)), k.on('paperw', P_(pic(clock, 1024, 1024), .240, .240, T(0, 0, .0357), age=.05, rough=.4)), (17, 17), 1.5); k.tube([V(np.cos(q) * .1235, np.sin(q) * .1235, .0350) for q in np.arange(48) / 48 * tau], .0050, 'chrome', 8, closed=True); [k.box((np.sin(a) * L * .38, np.cos(a) * L * .38, .037), (w, L, .0014), 'black', .0003, 1, R('z', -a)) for a, L, w in ((tau * (4 + 7 / 60) / 12, .066, .0085), (tau * 7 / 60, .094, .0060))]
+    k.pivot['clock'] = V(-.52, 1.86, DF); k.pivot['baro'] = V(-.52, 1.40, DF)
+    with k.node('clock'), k.at(T(-.52, 1.86, DF)): k.rod((0, 0, 0), (0, 0, .034), .135, 'cream', 48, .004); k.rod((0, 0, .030), (0, 0, .0355), .120, 'paperw', 48, .0003); decal(k, None, lambda u, v: (u * .2385, v * .2385, .0357) if max(abs(u), abs(v)) < .01 else (lambda s: (u * .2385 * s, v * .2385 * s, .0357))(max(abs(u), abs(v)) / np.hypot(u, v)), k.on('paperw', P_(pic(clock, 1024, 1024), .240, .240, T(0, 0, .0357), age=.05, rough=.4)), (17, 17), 1.5); k.tube([V(np.cos(q) * .1235, np.sin(q) * .1235, .0350) for q in np.arange(48) / 48 * tau], .0050, 'chrome', 8, closed=True); [k.box((np.sin(a) * L * .38, np.cos(a) * L * .38, .037), (w, L, .0014), 'black', .0003, 1, R('z', -a)) for a, L, w in ((tau * (4 + 7 / 60) / 12, .066, .0085), (tau * 7 / 60, .094, .0060))]
     with k.node('second'), k.at(T(*k.pivot['second'])): k.box((0, .030, 0), (.0024, .125, .0010), 'red', .0002, 1); k.rod((0, 0, -.002), (0, 0, .0016), .0060, 'red', 12)
-    with k.at(T(-.52, 1.40, DF)): k.lathe([(0, .026), (.082, .026), (.098, .024), (.112, .012), (.114, .0), (0, 0)], 'walnut', 40, 50); k.parts[-1]['v'] = (k.parts[-1]['v'] - V(-.52, 1.40, DF))[:, [0, 2, 1]] * V(1, -1, 1) + V(-.52, 1.40, DF); k.rod((0, 0, .022), (0, 0, .0283), .084, 'dial', 40, .0003); decal(k, None, lambda u, v: (lambda s: (u * .166 * s, v * .166 * s, .0286))(max(abs(u), abs(v)) / max(np.hypot(u, v), 1e-6) if max(abs(u), abs(v)) > .01 else 1.), k.on('dial', P_(pic(baro, 1024, 1024), .168, .168, T(0, 0, .0286), age=.12, rough=.3)), (17, 17), 2.); k.tube([V(np.cos(q) * .086, np.sin(q) * .086, .029) for q in np.arange(40) / 40 * tau], .0042, 'brass', 7, closed=True)
+    with k.node('baro'), k.at(T(-.52, 1.40, DF)): k.lathe([(0, .026), (.082, .026), (.098, .024), (.112, .012), (.114, .0), (0, 0)], 'walnut', 40, 50); k.parts[-1]['v'] = (k.parts[-1]['v'] - V(-.52, 1.40, DF))[:, [0, 2, 1]] * V(1, -1, 1) + V(-.52, 1.40, DF); k.rod((0, 0, .022), (0, 0, .0283), .084, 'dial', 40, .0003); decal(k, None, lambda u, v: (lambda s: (u * .166 * s, v * .166 * s, .0286))(max(abs(u), abs(v)) / max(np.hypot(u, v), 1e-6) if max(abs(u), abs(v)) > .01 else 1.), k.on('dial', P_(pic(baro, 1024, 1024), .168, .168, T(0, 0, .0286), age=.12, rough=.3)), (17, 17), 2.); k.tube([V(np.cos(q) * .086, np.sin(q) * .086, .029) for q in np.arange(40) / 40 * tau], .0042, 'brass', 7, closed=True)
     with k.node('needle'), k.at(T(*k.pivot['needle'])): k.prism([(-.0018, -.030), (.0018, -.030), (.0028, 0), (.0, .070), (-.0028, 0)], .0012, 'black', 0); k.rod((0, 0, -.001), (0, 0, .003), .0055, 'brass', 12)
     k._den = .85
-    def framed(c, w, h, mat, frame='walnut', b=.040, m=None):
-        with k.at(T(*c) @ (m if m is not None else S(1))): k.box((0, 0, .008), (w, h, .006), mat, .0005, 1); k.trim([(-w / 2, -h / 2), (-w / 2, h / 2), (w / 2, h / 2), (w / 2, -h / 2)], [(.004, 0), (.004, .014), (-.004, .020), (-b * .6, .026), (-b, .018), (-b, 0)], frame, True, 35)
-    framed((.12, 1.78, DF), .86, .46, 'view'); framed((DR - .002, 1.62, -1.30), .42, .54, 'ship', 'walnut', .035, R('y', -np.pi / 2)); framed((-2.18, 1.52, DF), .34, .44, 'boat', 'brass', .022)
+    def framed(c, w, h, mat, frame='walnut', b=.040, m=None, name='mesh'):
+        k.pivot[name] = V(c[0], c[1] + h / 2 + b, c[2])
+        with k.node(name), k.at(T(*c) @ (m if m is not None else S(1))): k.box((0, 0, .008), (w, h, .006), mat, .0005, 1); k.trim([(-w / 2, -h / 2), (-w / 2, h / 2), (w / 2, h / 2), (w / 2, -h / 2)], [(.004, 0), (.004, .014), (-.004, .020), (-b * .6, .026), (-b, .018), (-b, 0)], frame, True, 35)
+    framed((.12, 1.78, DF), .86, .46, 'view', name='pic0'); framed((DR - .002, 1.62, -1.30), .42, .54, 'ship', 'walnut', .035, R('y', -np.pi / 2), 'pic1'); framed((-2.18, 1.52, DF), .34, .44, 'boat', 'brass', .022, name='pic2')
     # ---- the bookcase on the right
     bx = DR - .15; k._den = 1.
     for z in (-2.35, -1.45): k.box((bx, .56, z), (.27, 1.12, .022), 'walnut', .003, 1)
     for y in (.06, .40, .74, 1.11): k.box((bx, y, -1.90), (.275, .022, .90), 'walnut', .003, 2)
-    k.box((DR - .010, .56, -1.90), (.008, 1.10, .90), 'dark', 0, 1)
+    k.box((DR - .010, .56, -1.90), (.008, 1.10, .90), 'dark', 0, 1); k.parts[-1]['stay'] = True
     def tome(p, d, h, w, m, tip):
         """A book on its foot: a round back, boards that stand out over the pages."""
         b = min(.008, w * .30); S_ = [(-d / 2 - b * np.cos(a), -w / 2 * np.sin(a)) for a in np.linspace(-HP, HP, 6)] + [(d / 2, -w / 2), (d / 2, -w / 2 + .0022), (-d / 2 + .004, -w / 2 + .0024), (-d / 2 + .004, w / 2 - .0024), (d / 2, w / 2 - .0022), (d / 2, w / 2)]; O = [(x, z) for x, z in S_[:6]] + [(d / 2, -w / 2), (d / 2, w / 2)]
         with k.at(T(*p) @ R('x', tip)): k.loft([[V(x * (1 if y not in (0, h) else .995), y, z * (1 if y not in (0, h) else .94)) for x, z in O][::-1] for y in (0, .0015, h - .0015, h)], m, (False, False), 42, grain=1); k.box((.004, h - .0065, 0), (d - .010, .004, w - .004), 'pages', 0, 0); k.grid([[V(x, h, z) for z in (s_ * w * .47, s_ * (w / 2 - .0026))] for x in (-d / 2 - b * .2, d / 2) for s_ in (1,)], m, 40, grain=1); facing(k.parts[-1], (0, 1, 0)); k.grid([[V(x, h, z) for z in (-w * .47, -w / 2 + .0026)] for x in (-d / 2 - b * .2, d / 2)], m, 40, grain=1); facing(k.parts[-1], (0, 1, 0))
     M['pages'] = textile((.50, .44, .32), .0011, .1, .95, .9)
     for y in (.071, .411, .751):
-        z = -2.33
+        z = -2.33; nth = 0; falls = {.751: {7: 'book0', 15: 'book1'}, .411: {11: 'book2'}}.get(y, {})
         while z < -1.50:
-            w, h = rs.uniform(.018, .048), rs.uniform(.19, .27)
-            if rs.rand() < .90: tome(V(bx - .02 + rs.uniform(-.01, .01), y, z + w / 2), .17, h, w - .0015, 'book_' + 'abcde'[rs.randint(5)], rs.uniform(-.05, .05) * (rs.rand() < .3))
-            z += w
-    with k.at(T(bx, 1.121, -2.12)): k.lathe([(.030, .20), (.034, .20), (.030, .185), (.062, .13), (.070, .08), (.045, .01), (.042, 0), (0, 0)], 'glaze', 26, 50)
+            w, h = rs.uniform(.018, .048), rs.uniform(.19, .27); k._node = falls.get(nth, 'books'); was = len(k.parts); k.pivot[k._node] = V(bx - .02, y, z + w / 2) if nth in falls else np.zeros(3)
+            if nth in falls: rs.rand(); tome(V(bx - .02 + rs.uniform(-.01, .01), y, z + w / 2), .17, h, w - .0015, 'book_' + 'abcde'[rs.randint(5)], rs.uniform(-.05, .05) * (rs.rand() < .3))
+            elif rs.rand() < .90: tome(V(bx - .02 + rs.uniform(-.01, .01), y, z + w / 2), .17, h, w - .0015, 'book_' + 'abcde'[rs.randint(5)], rs.uniform(-.05, .05) * (rs.rand() < .3))
+            for q in k.parts[was:] if min([abs(nth - f) for f in falls] or [9]) == 1 else (): q['stay'] = True          # what stands next to one that will fall out
+            z += w; nth += 1
+    k._node = 'mesh'; k.pivot['vase'] = V(bx, 1.121, -2.12)
+    with k.node('vase'), k.at(T(bx, 1.121, -2.12)): k.lathe([(.030, .20), (.034, .20), (.030, .185), (.062, .13), (.070, .08), (.045, .01), (.042, 0), (0, 0)], 'glaze', 26, 50)
     # ---- through the arch: a kitchen like any other
     k._den = .55
     for z0, z1 in ((-2.58, -1.72), (-.88, .28)):
         zm, zw = (z0 + z1) / 2, z1 - z0; k.box((KL + .30, .46, zm), (.58, .80, zw), 'cream', .004, 1); k.box((KL + .29, .05, zm), (.52, .10, zw), 'dark', .002, 2); k.box((KL + .31, .885, zm), (.63, .038, zw + .02), 'counter', .006, 2); k.box((KL + .16, 1.72, zm), (.32, .62, zw), 'cream', .004, 1)
-        for i in range(2): z = z0 + zw * (i + .5) / 2; [(k.box((KL + xx, y, z), (.018, h, zw / 2 - .02), 'cream', .006, 1), k.rod((KL + xx + .012, y + s * h * .36, z + .08), (KL + xx + .030, y + s * h * .36, z + .08), .012, 'chrome', 10)) for xx, y, h, s in ((.598, .44, .70, 1), (.328, 1.72, .58, -1))]
+        for i in range(2): z = z0 + zw * (i + .5) / 2; [(k.__setattr__('_node', f'cup{i}' if s < 0 and z0 < -2 else 'mesh'), k.pivot.__setitem__(f'cup{i}', V(KL + .322, y, z + (-1 if i == 0 else 1) * (zw / 4 - .01))) if s < 0 and z0 < -2 else 0, k.box((KL + xx, y, z), (.018, h, zw / 2 - .02), 'cream', .006, 1), k.rod((KL + xx + .012, y + s * h * .36, z + .08), (KL + xx + .030, y + s * h * .36, z + .08), .012, 'chrome', 10), k.__setattr__('_node', 'mesh')) for xx, y, h, s in ((.598, .44, .70, 1), (.328, 1.72, .58, -1))]
+    k.box((KL + .3202, 1.72, -2.15), (.003, .575, .80), 'dark', 0, 1); k.parts[-1]['stay'] = True
+    for y in (1.445, 1.735):
+        k.box((KL + .3225, y, -2.15), (.004, .014, .80), 'cream', 0, 2); k.parts[-1]['stay'] = True
+        for q, r_ in ((-2.50, .085), (-2.41, .085), (-2.32, .070), (-2.21, .045), (-2.09, .060), (-1.99, .085), (-1.90, .085), (-1.81, .040)): k.rod((KL + .3215, y + .007 + r_, q), (KL + .3255, y + .007 + r_, q), r_, 'china_b', 20, .001); k.parts[-1]['stay'] = True
     with k.at(T(KL + .30, .905, -.50)): k.box((0, .10, 0), (.17, .19, .27), 'chrome', .03, 2); [k.box((0, .196, s * .035), (.12, .004, .020), 'gap', 0, 2) for s in (-1, 1)]
     with k.at(T(KL + .28, .905, -2.10)): k.lathe([(.0, .175), (.012, .172), (.014, .155), (.06, .145), (.088, .10), (.092, .05), (.085, .0), (0, 0)], 'red', 26, 50); k.tube(curve([V(0, .13, .08), V(0, .24, .05), V(0, .24, -.05), V(0, .13, -.08)], 5), .007, 'black', 8)
     k.pivot['fan'] = V(.0, 2.13, -1.42); k._den = .9
-    with k.at(T(.0, 0, -1.42)): k.lathe([(.075, DH), (.070, DH - .03), (.020, DH - .055), (.013, DH - .06), (.013, 2.24)], 'brass', 24, 50)
+    k.pivot['rod'] = V(0, DH, -1.42)
+    with k.node('rod'), k.at(T(.0, 0, -1.42)): k.lathe([(.075, DH), (.070, DH - .03), (.020, DH - .055), (.013, DH - .06), (.013, 2.24)], 'brass', 24, 50)
     with k.node('fan'), k.at(T(*k.pivot['fan'])):
         k.lathe([(.013, .11), (.09, .095), (.115, .06), (.115, .02), (.095, -.01), (.055, -.030), (.050, -.055), (.02, -.065), (.0, -.066)], 'brass', 30, 45)
         for i in range(5):
@@ -539,7 +560,7 @@ def den():
         couch(k, s_l, s_r)
         [k.rod((x, 0, z), (x, .11, z), .022, 'walnut', 10) for x in (s_l + .10, s_r - .10) for z in (-.26, .40)]; crumple(k, (-1.02, .60, .16), V(.21, .17, .10), 'knit', rs, 30, 18, .10)
     see = [(x, y_, z) for x in (-.25, .0, .25) for y_ in (.95, 1.12, 1.35) for z in (-.35, .0)]
-    k.bake('storm_den', 2048, None, 40, .014, eyes=see, away=.40, walls=shell('den'), loose=('fan', 'lamp', 'shade', 'second', 'needle'))
+    k.bake('storm_den', 2048, None, 40, .014, eyes=see, away=.40, walls=shell('den'), loose=('fan', 'lamp', 'shade', 'second', 'needle', 'mug', 'coffee', 'bowl', 'milk', 'spoon', 'ring', 'cray0', 'cray1', 'cray2', 'photo', 'pic0', 'pic1', 'pic2', 'vase', 'book0', 'book1', 'book2', 'cur0', 'cur1', 'cup0', 'cup1', 'sill', 'rod'))
 
 # ---------------------------------------------------------------- the television. Its origin is under its middle, on what it stands on; it looks to +z. The picture is drawn on a mesh of its own, "screen"
 TW, TH, TZ, PX, PY, PW, PH = .70, .56, .23, -.075, .30, .50, .395                     # how wide, how high, where its front is; the middle of the picture, and its size

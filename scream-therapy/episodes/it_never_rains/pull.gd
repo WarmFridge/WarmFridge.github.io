@@ -14,6 +14,7 @@ var nail := true                          # it is still in the post
 var slip := 0.0                           # how much the cord has given
 var wind := 0.0
 var gone := false
+var water := -1.0                        # the peg is wood: it does not hang down into it, it lies on it
 var at := Vector3.ZERO
 var a := .85                              # how far the door is open
 var _va := 0.0
@@ -74,7 +75,8 @@ func update(dt: float, held_at: Vector3) -> void:
 func place(dt: float) -> void:
 	house.open(a); var tight := on_nail or by != null
 	if not tight:
-		var long := maxf(_whole + slip - _far(a), .05); var goal := RING - Vector3(0, long, 0); _v += ((goal - at) * 30.0 - _v * 2.4 + Vector3(sin(_t * 2.0), 0, cos(_t * 1.4)) * wind * 1.6) * dt; at += _v * dt; var d := at - RING; at = RING + d.normalized() * long
+		var long := maxf(_whole + slip - _far(a), .05); var goal := RING - Vector3(0, long, 0); _v += ((goal - at) * 30.0 - _v * 2.4 + Vector3(sin(_t * 2.0), 0, cos(_t * 1.4)) * wind * 1.6) * dt; at += _v * dt; if at.y < water + .012: at.y = lerpf(at.y, water + .012, 1.0 - exp(-dt * 9.0)); _v.y = 0.0; _v *= exp(-dt * 2.0)
+		var d := at - RING; at = RING + d.normalized() * minf(long, d.length()) if at.y < water + .03 else RING + d.normalized() * long
 	else: _v = Vector3.ZERO
 	var k := _knob(a); _lines[0].set_shader_parameter("a", k); _lines[0].set_shader_parameter("b", RING); _lines[0].set_shader_parameter("sag", .02 if tight else .16); _lines[0].set_shader_parameter("hum", wind if tight else 0.0); _lines[1].set_shader_parameter("a", RING); _lines[1].set_shader_parameter("b", at); _lines[1].set_shader_parameter("hum", wind * .4 if tight else 0.0)
 	if by == null: var up := (RING - at).normalized(); var x := Vector3(1, 0, .2).slide(up).normalized(); peg.global_transform = Transform3D(Basis(x, up, x.cross(up)), at)

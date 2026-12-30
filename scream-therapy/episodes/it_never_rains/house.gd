@@ -11,6 +11,7 @@ const TV := Vector3(.02, .561, -2.56)
 const LAMP := Vector3(1.04, .95, .03)
 const PULL := Vector3(.734, .985, .062)           # the knob on the stairs' side, from the hinges
 const BITS := 14
+const LOOSE := ["sash", "cur0", "cur1", "sill", "bowl", "milk", "spoon", "ring", "mug", "coffee", "cray0", "cray1", "cray2", "photo", "clock", "baro", "pic0", "pic1", "pic2", "books", "book0", "book1", "book2", "vase", "cup0", "cup1", "rod"]      # what is not nailed down up there: see rattle.gd
 const STUFF := {"block": "storm_block", "slab": "storm_slab", "plaster": "storm_wall", "lino": "lino", "carpet": "carpet", "panel": "storm_panel"}
 const TINT := {"block": Vector3(.90, .89, .84), "slab": Vector3.ONE, "plaster": Vector3(1.0, .93, .76), "lino": Vector3(.95, .90, .80), "carpet": Vector3(1.15, 1.0, .62), "panel": Vector3(.92, .86, .78)}
 
@@ -37,7 +38,7 @@ func setup() -> void:
 	_take(c, "case", m, shaft); door = _take(c, "door", m, self); bulb = _mat("storm_cellar"); parts.bulb.material_override = bulb; parts.bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.free()
 	var f := _open("storm_floor"); m = _mat("storm_floor"); for i in BITS: bits.append(_take(f, "f%d" % i, m, self))
 	f.free(); var d := _open("storm_den"); m = _mat("storm_den"); shade = _mat("storm_den")
-	upstairs.append(m); for k in ["mesh", "sofa", "lamp", "shade", "second", "needle", "fan"]: _take(d, k, m if k != "shade" else shade, den, "den" if k == "mesh" else k)
+	upstairs.append(m); for k in ["mesh", "sofa", "lamp", "shade", "second", "needle", "fan"] + LOOSE: _take(d, k, m if k != "shade" else shade, den, "den" if k == "mesh" else k)
 	parts.shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; d.free()
 	var t := _open("storm_tele"); m = _mat("storm_tele"); var tv := Node3D.new(); den.add_child(tv); tv.position = TV; parts.tv = tv; _take(t, "set", m, tv); tube = _shader("tube"); tube.set_shader_parameter("film", load("res://art/storm_film.png")); tube.set_shader_parameter("cards", load("res://art/storm_cards.png")); tube.set_shader_parameter("count", load("res://art/storm_count.png")); _take(t, "screen", tube, tv)
 	for k in ["remote", "radio", "crank"]: _take(t, k, m, self)
@@ -71,7 +72,39 @@ func _walls() -> void:
 			for i in ([0, 2, 1, 0, 3, 2] if flip else [0, 1, 2, 0, 2, 3]):
 				var at: Vector3 = c[i][0]; var l: Vector2 = c[i][1]; var uv := Vector2(at.dot(u.abs()), at.z if flat else -at.y); st.set_normal(n); st.set_uv(uv / float(w[2])); st.set_uv2((Vector2(w[9], w[10]) + l) / span); st.add_vertex(at)
 		st.generate_tangents(); var q := Build.mesh({"cellar": cellar, "shaft": shaft, "den": den}[k[0]], st.commit(), Vector3.ZERO, _mat(STUFF[k[1]], "storm_shade", TINT[k[1]])); q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; q.set_meta("wall", k[1]); if k[0] != "cellar": upstairs.append(q.material_override)
+	_backs(d.walls); _skirt(); _cover()
 func _v(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+## No wall in this house is a sheet of paper. There are boards on the far side of those round the stairs, and under the floor of the living room: once the ceiling hangs, and once the house comes apart, you get to see them.
+func _backs(walls: Array) -> void:
+	for g: String in ["shaft", "den"]:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var lo := Vector3.INF; var hi := -Vector3.INF; var deep := .095 if g == "shaft" else .045; var all := walls.filter(func(w): return w[0] == g)
+		var corners := func(w: Array) -> Array: return [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)].map(func(q): return _v(w[3]) + _v(w[4]) * w[6] * q.x + _v(w[5]) * w[7] * q.y)
+		for w in all: for c: Vector3 in corners.call(w): lo = lo.min(c); hi = hi.max(c)
+		for w: Array in all:
+			var n := _v(w[8]); var c: Array = corners.call(w); for i in 4:
+				var q: Vector3 = c[i]; for a in 3: if absf(n[a]) < .5: if q[a] < lo[a] + .01 and not (a == 1 and g == "shaft"): q[a] -= deep
+				else: if q[a] > hi[a] - .01: q[a] += deep
+				c[i] = q - n * deep
+			_face(st, c, -n)
+		if g == "shaft":                 # and its lower edge
+			for q in [[lo.x - deep, lo.x, lo.z - deep, hi.z + deep], [hi.x, hi.x + deep, lo.z - deep, hi.z + deep], [lo.x, hi.x, hi.z, hi.z + deep]]: _face(st, [Vector3(q[0], lo.y, q[2]), Vector3(q[1], lo.y, q[2]), Vector3(q[1], lo.y, q[3]), Vector3(q[0], lo.y, q[3])], Vector3.DOWN)
+		st.generate_tangents(); Build.mesh(shaft if g == "shaft" else den, st.commit(), Vector3.ZERO, _mat("planks", "", Vector3(.80, .74, .66))).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## One flat side of something made of boards, corners in order, whichever way round.
+func _face(st: SurfaceTool, c: Array, n: Vector3) -> void:
+	var flip: bool = ((c[1] - c[0]) as Vector3).cross(c[3] - c[0]).dot(n) > 0.0; for i in ([0, 2, 1, 0, 3, 2] if flip else [0, 1, 2, 0, 2, 3]): var q: Vector3 = c[i]; st.set_normal(n); st.set_uv((Vector2(q.x, q.z) if absf(n.y) > .5 else Vector2(q.z if absf(n.x) > .5 else q.x, -q.y)) / 1.12); st.add_vertex(q)
+## The rest of the house stands on that floor. Between its boards you do not see out into the night, you see the underside of what is on top of them.
+func _cover() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var y := 2.31; var x0 := -2.40; var x1 := 1.85; var z0 := -3.70; var z1 := 1.50
+	for q in [[x0, -.64, z0, z1], [.34, x1, z0, z1], [-.64, .34, -.48, z1]]: _face(st, [Vector3(q[0], y, q[2]), Vector3(q[1], y, q[2]), Vector3(q[1], y, q[3]), Vector3(q[0], y, q[3])], Vector3.DOWN)
+	for q in [[Vector3(x0, 2.25, z0), Vector3(x0, 2.25, z1), Vector3.RIGHT], [Vector3(x1, 2.25, z0), Vector3(x1, 2.25, z1), Vector3.LEFT], [Vector3(x0, 2.25, z0), Vector3(x1, 2.25, z0), Vector3.BACK], [Vector3(x0, 2.25, z1), Vector3(x1, 2.25, z1), Vector3.FORWARD]]: var up := Vector3(0, y - 2.25, 0); _face(st, [q[0], q[1], (q[1] as Vector3) + up, (q[0] as Vector3) + up], q[2])
+	st.generate_tangents(); parts.cover = Build.mesh(cellar, st.commit(), Vector3.ZERO, _mat("planks", "", Vector3(.50, .45, .38))); parts.cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## Three boards on edge round the hole the stairs come up through, behind the plaster. When the ceiling comes down a hand's breadth they are what you see in the gap.
+func _skirt() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var y0 := 2.075; var y1 := UP
+	for b in [AABB(Vector3(-.646, y0, -3.40), Vector3(.020, y1 - y0, 2.906)), AABB(Vector3(.326, y0, -3.40), Vector3(.020, y1 - y0, 2.906)), AABB(Vector3(-.646, y0, -.494), Vector3(.992, y1 - y0, .020))]:
+		var a: Vector3 = b.position; var e: Vector3 = b.end
+		for q in [[[a, Vector3(a.x, a.y, e.z), Vector3(a.x, e.y, e.z), Vector3(a.x, e.y, a.z)], Vector3.LEFT], [[Vector3(e.x, a.y, a.z), Vector3(e.x, a.y, e.z), e, Vector3(e.x, e.y, a.z)], Vector3.RIGHT], [[a, Vector3(e.x, a.y, a.z), Vector3(e.x, e.y, a.z), Vector3(a.x, e.y, a.z)], Vector3.FORWARD], [[Vector3(a.x, a.y, e.z), Vector3(e.x, a.y, e.z), e, Vector3(a.x, e.y, e.z)], Vector3.BACK], [[a, Vector3(e.x, a.y, a.z), Vector3(e.x, a.y, e.z), Vector3(a.x, a.y, e.z)], Vector3.DOWN]]: _face(st, q[0], q[1])
+	st.generate_tangents(); parts.skirt = Build.mesh(shaft, st.commit(), Vector3.ZERO, _mat("planks", "", Vector3(.62, .56, .48))); parts.skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _outside(id: String, tint := Vector3.ONE) -> ShaderMaterial:
 	var q := _shader("yard"); for k in ["a", "n", "r"]: if ResourceLoader.exists("res://art/%s_%s.png" % [id, k]): q.set_shader_parameter("tex_" + k, load("res://art/%s_%s.png" % [id, k]))

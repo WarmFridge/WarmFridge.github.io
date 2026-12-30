@@ -77,10 +77,10 @@ static func fires() -> Array: return FIRES.slice(0, 10).map(func(f): return Vect
 
 ## From here on they can go.
 func ready_to_go() -> void: visible = true; for n in flat: n.visible = false
-## One side of the basement: the top goes first.
-func go(side: String, sec: float) -> void:
+## One side of the basement: the top goes first. `loose` is how long each piece leans and grinds before it lets go. From half a second on it does not shoot off either: it is stone, and it has to be got moving.
+func go(side: String, sec: float, loose := .30) -> void:
 	var out := Vector3(1, 0, 0) if side == "right" else Vector3(-1, 0, 0) if side == "left" else Vector3(0, 0, -1) if side == "end" else Vector3(0, 0, 1); var i := 0
-	for n in bits[side]: throw(n, sec * i / maxf(bits[side].size(), 1) + .02, .30, out * randf_range(2.0, 6.0) + Vector3(randf() - .5, 1.6, randf() - .5) * 3.0); i += 1
+	for n in bits[side]: throw(n, sec * i / maxf(bits[side].size(), 1) + .02, loose, out * randf_range(2.0, 6.0) + Vector3(randf() - .5, 1.6, randf() - .5) * 3.0); i += 1
 func throw(n: Node3D, after: float, loose: float, v: Vector3) -> void: _air.append({"n": n, "from": n.global_transform, "t": -after, "loose": loose, "v": v, "w": Vector3(randf() - .5, randf() - .5, randf() - .5) * 7.0, "mid": (n as MeshInstance3D).mesh.get_aabb().get_center() if n is MeshInstance3D else Vector3.ZERO, "off": Vector3.ZERO, "turn": Basis.IDENTITY})
 
 func update(dt: float) -> void:
@@ -88,6 +88,11 @@ func update(dt: float) -> void:
 	for i in range(_air.size() - 1, -1, -1):
 		var q: Dictionary = _air[i]; q.t += dt; if q.t < 0.0: continue
 		var f: Transform3D = q.from; var u: float = minf(q.t / q.loose, 1.0); var c: Vector3 = f * (q.mid as Vector3)
-		if u < 1.0: q.turn = Basis((q.w as Vector3).normalized(), .10 * u * u + .012 * sin(q.t * 70.0)); q.off = (q.v as Vector3).normalized() * .10 * u * u
-		else: var at: Vector3 = c + q.off; q.v += (Vector3(-at.z - .9, 0, at.x) * 1.5 + Vector3(0, 11.0, 0)) * dt; q.off += q.v * dt; q.turn = Basis((q.w as Vector3).normalized(), dt * (q.w as Vector3).length()) * q.turn
+		var slow: bool = q.loose >= .5
+		if u < 1.0:
+			var g := u * u * (.6 + .4 * u); q.turn = Basis((q.w as Vector3).normalized(), (.22 if slow else .10) * g + (.004 + .010 * u) * sin(q.t * 70.0) * (.5 + .5 * sin(q.t * 9.0))); q.off = (q.v as Vector3).normalized() * (.20 if slow else .10) * g
+		else:
+			if slow and not q.has("go"): q.go = q.v; q.v = (q.v as Vector3).normalized() * .45
+			var at: Vector3 = c + q.off; var k := smoothstep(0.0, 1.2, q.t - q.loose) if slow else 1.0; q.v += (Vector3(-at.z - .9, 0, at.x) * 1.5 * k + Vector3(0, lerpf(1.0, 11.0, k), 0)) * dt; if slow: q.v += (q.go as Vector3) * dt * 1.1 * k
+			q.off += q.v * dt; q.turn = Basis((q.w as Vector3).normalized(), dt * (q.w as Vector3).length() * lerpf(.10, 1.0, k)) * q.turn
 		q.n.global_transform = Transform3D(q.turn * f.basis, c + q.off - (q.turn * f.basis) * (q.mid as Vector3)); if (q.off as Vector3).length() > 34.0: q.n.visible = false; _air.remove_at(i)

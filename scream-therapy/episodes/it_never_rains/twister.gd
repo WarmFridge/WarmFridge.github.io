@@ -2,6 +2,7 @@ class_name Twister
 extends Node3D
 ## How the house goes, what goes round in it, and the sky that is there afterwards.
 
+signal gave(n: Node3D, at: Vector3, how: float)          # a nail lets go up there. 1: that was the last one, and it is off
 const EDGE := 6                          # this piece of the floor stays, with the television on it
 var house: StormHouse
 var over: ShaderMaterial
@@ -42,11 +43,35 @@ func setup(h: StormHouse) -> void:
 func _circle(mesh: Mesh, mat: Material, wide: float, high: float, size: float, r: RandomNumberGenerator) -> Node3D:
 	var hub := Node3D.new(); add_child(hub); var c := mesh.get_aabb().get_center(); var n := Build.mesh(hub, mesh, -c, mat); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _round.append({"hub": hub, "a": r.randf() * TAU, "r": wide, "y": high, "axis": Vector3(r.randf() - .5, r.randf() - .5, r.randf() - .5).normalized(), "spin": r.randf_range(1.2, 4.0), "size": size, "s": r.randf() * 9.0}); return hub
 
-## One board after the other: it works loose at one end, and then it is gone.
+## All at once: it rattles for a moment, and then it is gone.
 func rip(i: int, loose := .7) -> void:
-	var n := house.bits[i]; var side := Vector3(1 if n.position.x > 0 else -1, 0, .4).normalized(); _up.append({"n": n, "from": n.transform, "t": 0.0, "loose": loose, "axis": side.cross(Vector3.UP), "v": Vector3(side.x * 1.5, 3.0, -1.0), "far": 0.0, "w": Vector3(randf() - .5, randf() - .5, randf() - .5) * 6.0})
-func lift(n: Node3D, loose := .3) -> void: _up.append({"n": n, "from": n.transform, "t": 0.0, "loose": loose, "axis": Vector3(1, 0, .3).normalized(), "v": Vector3(-1.0, 4.0, -2.0), "far": 0.0, "w": Vector3(.6, .3, -.5)})
+	var n := house.bits[i]; var side := Vector3(1 if n.position.x > 0 else -1, 0, .4).normalized(); _up.append({"n": n, "from": n.transform, "t": 0.0, "loose": loose, "axis": side.cross(Vector3.UP), "v": Vector3(side.x * 1.5, 3.0, -1.0), "mid": n.mesh.get_aabb().get_center(), "w": Vector3(randf() - .5, randf() - .5, randf() - .5) * 6.0, "soft": .25})
+func lift(n: Node3D, loose := .3) -> void: _up.append({"n": n, "from": n.transform, "t": 0.0, "loose": loose, "axis": Vector3(1, 0, .3).normalized(), "v": Vector3(-1.0, 4.0, -2.0), "mid": _middle(n), "w": Vector3(.6, .3, -.5), "soft": .25})
+## The way a floor really comes off. It is nailed down along one side. It gets bent up round that side, one nail after the other, for `hold` seconds, then it stands up over `up` more, and only then does it go: slowly at first, because it is heavy.
+func haul(n: Node3D, hinge: Vector3, axis: Vector3, hold: float, up: float, reach := .62, loud := true) -> void:
+	var r := RandomNumberGenerator.new(); r.seed = int(hold * 1000.0 + n.position.x * 37.0 + n.position.z * 91.0); var jerks := []
+	for i in 5: jerks.append(Vector2(hold * (.10 + .90 * pow((i + r.randf_range(.15, .75)) / 5.0, .80)), r.randf_range(.012, .022) * (1.0 + .25 * i)))
+	for i in 3: jerks.append(Vector2(hold + up * (.22 + .24 * i + r.randf_range(0.0, .10)), r.randf_range(.018, .034)))
+	_up.append({"n": n, "from": n.transform, "t": 0.0, "h": hinge, "axis": axis, "hold": hold, "up": up, "reach": reach, "jerks": jerks, "next": 0, "loud": loud, "mid": _middle(n), "s": r.randf() * 9.0, "a": 0.0, "w": Vector3(r.randf() - .5, r.randf() - .5, r.randf() - .5) * 2.6, "soft": 1.7})
+## One piece of the floor over your head.
+func pry(i: int, hold: float, up: float) -> void:
+	var n := house.bits[i]; var b := n.mesh.get_aabb(); var at := n.position; var q: Array = [Vector3(at.x + b.position.x, 2.27, at.z), Vector3(0, 0, 1)] if i < 6 else [Vector3(at.x + b.end.x, 2.27, at.z), Vector3(0, 0, -1)] if i < 12 else [Vector3(at.x, 2.27, at.z + b.end.z), Vector3(1, 0, 0)]
+	haul(n, q[0], q[1], hold, up)
 func gone() -> bool: return _up.is_empty()
+static func _middle(n: Node3D) -> Vector3:
+	if n is MeshInstance3D: return (n as MeshInstance3D).mesh.get_aabb().get_center()
+	var all := AABB(); var any := false; for c in n.get_children(): if c is MeshInstance3D: var b: AABB = c.transform * (c as MeshInstance3D).mesh.get_aabb(); all = all.merge(b) if any else b; any = true
+	return all.get_center()
+## Bent up, so far. The free edge shakes, and every nail lets it jump a little.
+func _pried(q: Dictionary) -> bool:
+	var t: float = q.t; var hold: float = q.hold; var up: float = q.up; var f: Transform3D = q.from; var h: Vector3 = q.h; var a := .03 * clampf(t / hold, 0.0, 1.0); var way := (f * (q.mid as Vector3) - h) * 2.0; way.y = 0.0
+	for i in q.jerks.size():
+		var j: Vector2 = q.jerks[i]; var s := t - j.x; if s < 0.0: break
+		a += j.y * (1.0 - exp(-s * 16.0) * cos(s * 38.0)); if i >= q.next: q.next = i + 1; if q.loud: gave.emit(q.n, h + way * lerpf(1.0, .35, i / 7.0), .25 + .06 * i)
+	var w := clampf((t - hold) / up, 0.0, 1.0); a += float(q.reach) * pow(w, 1.9) + (.0035 + .016 * w) * sin(t * 47.0 + float(q.s)) * smoothstep(0.0, .4, t) * (.6 + .4 * sin(t * 5.3 + float(q.s)))
+	var rise := Vector3(0, .12 * w * w, 0); q.a = a; q.n.transform = Transform3D(Basis.IDENTITY, h + rise) * Transform3D(Basis(q.axis, a), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -h) * f
+	if w < 1.0: return false
+	var c: Vector3 = q.n.transform * (q.mid as Vector3); q.v = (q.axis as Vector3).cross(c - h - rise) * (float(q.reach) * 1.9 / up) + Vector3(0, .24 / up, 0); gave.emit(q.n, c, 1.0); return true
 
 const HANG := [[.10, .02, -.03], [.12, .03, .02], [.10, -.02, .02], [.09, .02, .03], [.16, -.03, -.03], [.15, .02, -.04], [.10, .02, -.02], [.17, .03, .04], [.16, -.03, .03], [.08, .01, .02], [.12, -.02, .02], [.11, .02, .01], [.25, .035, .025], [.17, -.04, .02]]
 var sag := 0.0                           # how far the ceiling has come down on you
@@ -57,19 +82,29 @@ func update(dt: float) -> void:
 	if shudder > 0.0 or sag != _sagged:
 		_sagged = sag; for i in house.bits.size(): if not house.bits[i].has_meta("off"): var b := house.bits[i]; b.position.y = 2.25 - sag * HANG[i][0] + shudder * .007 * maxf(sin(now * (31.0 + i) + i * 2.0), 0.0); b.rotation = Vector3(HANG[i][1], 0, HANG[i][2]) * sag
 		for k in ["beam", "bulb"]: if not house.parts[k].has_meta("off"): house.parts[k].position.y = (1.955 if k == "bulb" else 0.0) - .13 * sag
+		house.parts.skirt.position.y = -.06 * sag
 	for i in range(_up.size() - 1, -1, -1):
-		var q: Dictionary = _up[i]; q.t += dt; q.n.set_meta("off", true); var u: float = clampf(q.t / q.loose, 0.0, 1.0); var f: Transform3D = q.from
-		if u < 1.0: q.n.transform = Transform3D(Basis(q.axis, .22 * u * u + .02 * u * sin(q.t * 60.0)) * f.basis, f.origin + Vector3(0, .16 * u * u + .01 * u * sin(q.t * 47.0), 0))
-		else:
-			var t: float = q.t - q.loose; q.v += Vector3(-q.n.position.z - .9, 0, q.n.position.x) * dt * 5.0 + Vector3(0, 19.0, 0) * dt; q.n.position += q.v * dt; q.n.basis = Basis((q.w as Vector3).normalized(), dt * (q.w as Vector3).length() * minf(t * 2.0, 1.6)) * q.n.basis
-			if q.n.position.y > 22.0: q.n.visible = false; _up.remove_at(i)
+		var q: Dictionary = _up[i]; q.t += dt; q.n.set_meta("off", true)
+		if not q.has("free"):
+			var f: Transform3D = q.from
+			if q.has("hold"):
+				if _pried(q): q.free = 0.0
+			else:
+				var u: float = clampf(q.t / q.loose, 0.0, 1.0); q.n.transform = Transform3D(Basis(q.axis, .22 * u * u + .02 * u * sin(q.t * 60.0)) * f.basis, f.origin + Vector3(0, .16 * u * u + .01 * u * sin(q.t * 47.0), 0)); if u >= 1.0: q.free = 0.0
+			continue
+		# off: it turns round its own middle, and the wind has to get hold of it first
+		q.free += dt; var k := smoothstep(0.0, float(q.soft), float(q.free)); var m: Transform3D = q.n.transform; var c: Vector3 = m * (q.mid as Vector3); q.v += (Vector3(-c.z - .9, 0, c.x) * 5.0 * k + Vector3(0, lerpf(1.2, 19.0, k), 0)) * dt; c += (q.v as Vector3) * dt
+		m.basis = Basis((q.w as Vector3).normalized(), dt * (q.w as Vector3).length() * minf(q.free * 1.4, 1.6)) * m.basis; m.origin = c - m.basis * (q.mid as Vector3); q.n.transform = m
+		if c.y > 22.0: q.n.visible = false; _up.remove_at(i)
 	if not visible: return
 	# far off they are slow. Nearer, they are not
 	var out := beast.w > .5; var hub := Vector3(cos(beast.x), 0, sin(beast.x)) * 32.0; var wide := tan(asin(minf(beast.z * .66 / beast.y, .85))) * 32.0
 	if tall > 0.0: _rubble(dt)
 	for q in (far if tall <= 0.0 else []):
 		q.a += dt * (.34 if out else .30 + .20 * q.k) * minf(turn, 1.0); var b := Basis(q.axis, now * (.5 + q.k) + q.s).scaled(Vector3.ONE * q.size * (1.6 * smoothstep(.25, .7, near) if out else 1.0)); var at := Vector3(cos(q.a) * q.r, q.y, sin(q.a) * q.r)
-		if out: var r: float = wide * (1.02 + .55 * q.k * q.k) * (1.0 + .5 * q.y / 46.0); at = hub + Vector3(cos(q.a) * r, 2.0 + q.y * .42 + sin(now * .5 + q.s) * .8, sin(q.a) * r); if at.length() > hub.length() + wide * .2: b = Basis().scaled(Vector3.ONE * .0001)
+		if out:
+			var r: float = wide * (1.02 + .55 * q.k * q.k) * (1.0 + .5 * q.y / 46.0); at = hub + Vector3(cos(q.a) * r, 2.0 + q.y * .42 + sin(now * .5 + q.s) * .8, sin(q.a) * r)
+			if at.length() > hub.length() + wide * .2: b = Basis().scaled(Vector3.ONE * .0001)
 		elif not _going: b = Basis().scaled(Vector3.ONE * .0001)
 		q.mm.set_instance_transform(q.i, Transform3D(b, at - b * (q.c as Vector3)))
 	for q in _round:
