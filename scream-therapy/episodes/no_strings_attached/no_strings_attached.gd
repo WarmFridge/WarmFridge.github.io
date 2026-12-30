@@ -47,8 +47,7 @@ func _as_if(i: int) -> void:
 	_turned = 1.0; _sign_done = true; shop.sign_.rotation.y = 0.0; shop.down = 1.0; _blind_done = true; _wound = true
 	if i == 2: shop.gram.play(100.0, LOUD)
 	if i > 2: nine.all[Nine.ROSE].wear("doll_rose_broken")
-	if i > 4: shop.on = 0.0; nine.all[Nine.ROSE].visible = false; nine.all[Nine.BLUE].visible = false; nine.all[Nine.MOURNING].visible = false; nine.all[Nine.CHESTER].visible = false
-	if i > 5: for k in [Nine.FERN, Nine.BONNET, Nine.CURLS]: nine.all[k].visible = false
+	if i > 4: shop.on = 0.0; for d in nine.all: d.visible = false
 
 # ================================================================ 1. Closing up
 
@@ -158,6 +157,7 @@ var _winder: Hand
 var _turns := 0.0                                # how far she is wound up, radians
 var _click := 0.0
 var _roll := 0.0
+var _twist := 0.0
 var _key_v: Snd.Voice
 const ALL := 9.4
 func _winds(dt: float) -> void:
@@ -166,7 +166,7 @@ func _winds(dt: float) -> void:
 		for h in p.hands:
 			if h.seen and h.holding() and not _full(h) and h.grip().distance_to(key.global_position) < .125: _winder = h; _roll = _rolled(h); h.clasp = Grasp.fingers("knob"); h.buzz(.35, .05); _busy_since = _now; break
 	if _winder:
-		var h := _winder; var r := _rolled(h); way = absf(wrapf(r - _roll, -PI, PI)) * 1.5 + dt * .9; _roll = r; _busy_since = _now
+		var h := _winder; var r := _rolled(h); _twist = lerpf(_twist, wrapf(r - _roll, -PI, PI) / maxf(dt, .001), 1.0 - exp(-dt * 14.0)); way = (clampf((absf(_twist) - .35) * 1.6, 0.0, 4.6) + .9) * dt; _roll = r; _busy_since = _now
 		if not h.holding() or _wrist(h).distance_to(key.global_position) > .34 or _wound: _free(h); _winder = null
 		else: _hold_at(h, key.global_position - key.global_basis.z * .012)
 	if _by_itself: way = dt * 1.9
@@ -320,16 +320,16 @@ func _dark() -> void:
 	await _street([.05, .55]); blue.visible = false; six.visible = false; Snd.play("dl_run0", Vector3(.9, .1, .3), -1.0, "World", .9); await wait(.5); shop.post = 1.0; await wait(1.9)
 	# Somebody comes in.
 	shop.ring(-1.0); await wait(1.5); _street([.08, .10, .05, .20, .06, 9.0]); var c := nine.all[Nine.CHESTER]; await wait(.6)
-	nine.put(c, DollShop.STOOL + Vector3(0, .0, .02), PI, Doll.SIT_SHY); _shawl.visible = true; c.turned = Vector2(0, .10); c.most = 3.2; c.quick = 3.4; await tell("dl_g9", c); await wait(.5)
-	_lamp(true); await _until(func(): return _off_sight(c.head_at()) < .42, 6.0); await wait(1.7)
+	nine.penny.visible = false; nine.put(c, Vector3(.02, .934, -1.13), PI, Doll.STAND); _shawl.visible = true; c.turned = Vector2(0, .10); c.most = 3.2; c.quick = 3.4; await tell("dl_g9", c); await wait(.5)
+	_lamp(true, .50); await _until(func(): return _off_sight(c.head_at()) < .42, 6.0); await wait(1.7)
 	# Her back does not move. Only the head comes round.
 	c.look = p.eye(); await wait(1.9); await tell("dl_c1", c); await wait(.9); c.turned = Vector2(PI, 0); await tell("dl_g10", c); await wait(.25); _lamp(false); p.pulse = 98.0
 	Snd.play("dl_run_all", Vector3(-.4, .3, .3), 2.0, "World", 1.4); await wait(.3); c.visible = false; _shawl.visible = false; c.most = 1.30; c.quick = 9.0
 	for i in 9: nine.all[i].visible = false
-	await wait(2.6)
+	await wait(2.6); nine.penny.visible = true
 
-func _lamp(on: bool) -> void:
-	Snd.play("lamp_click", shop.shade, -2.0, "World", 1.0); shop.on = 1.0 if on else 0.0
+func _lamp(on: bool, bright := 1.0) -> void:
+	Snd.play("lamp_click", shop.shade, -2.0, "World", 1.0); shop.on = bright if on else 0.0
 ## The light goes, for so long, and comes back for so long, and so on.
 func _flicker(sec: Array) -> void:
 	for i in sec.size(): shop.on = 0.12 if i % 2 == 0 else 1.0; Snd.play("tube_tick", shop.shade, -14.0, "World", .8) if i % 2 == 0 else null; await wait(sec[i])
@@ -343,20 +343,20 @@ func _blinks(sec: float, then: Callable) -> void:
 var _hangs := {}                                 # who holds on to something that moves -> where that is now
 var _found: Array[Doll] = []
 func _seek() -> void:
-	shop.post = 0.0; await wait(.6); await tell("dl_p4"); Snd.play("dl_run1", Vector3(-.5, .1, .5), -3.0, "World", 1.0); await wait(1.0)
+	shop.post = 0.0; shop.below = 1.5; await wait(.6); await tell("dl_p4"); Snd.play("dl_run1", Vector3(-.5, .1, .5), -3.0, "World", 1.0); await wait(1.0)
 	var rose := nine.all[Nine.ROSE]; var fern := nine.all[Nine.FERN]; var bonnet := nine.all[Nine.BONNET]; var curls := nine.all[Nine.CURLS]
 	await _find("dl_p5", rose, func(): nine.put_looking(rose, Vector3(clampf(p.eye().x - .34, -.75, .55), 0, -.70), _under_you(), Doll.CROUCH))
 	Snd.play("dl_run0", Vector3(-.7, .6, .2), -2.0, "World", .9); await wait(.7)
-	await _find("dl_p6", fern, func(): nine.put(fern, Vector3(-1.045, 1.34, clampf(p.eye().z, -.50, .60)), PI * .5, Doll.REACH))
+	await _find("dl_p6", fern, func(): _leans(fern, Vector3(-1.005, 1.345, clampf(p.eye().z - .06, -.50, .60)), PI * .5, .66))
 	Snd.play("dl_clack1", DollShop.LAMP, -4.0, "World", .8); shop.swing = .10; await wait(.8)
 	await _find("dl_p7", bonnet, func():
-		nine.put(bonnet, Vector3(-.17, 1.16, -.88), .15); _hangs[bonnet] = func() -> Vector3: return shop.shade.global_transform * Vector3(-.115, 1.875 - DollShop.TALL, .125))
+		var f := -p.cam.global_basis.z; f.y = 0.0; var at := Vector3(p.eye().x, 2.575, maxf(p.eye().z, -.40)) + f.normalized() * .27; nine.put_looking(bonnet, at + Vector3(0, -.64, 0), _under_you()); _hangs[bonnet] = func() -> Vector3: return at)
 	Snd.play("dl_run2", _behind(.9), -2.0, "World", .9); await wait(.9); _hangs.erase(bonnet)
-	await _find("dl_p8", curls, func(): nine.put_looking(curls, _behind(.47), _under_you(), Doll.REACH)); shop.swing = .03
+	await _find("dl_p8", curls, func(): nine.put_looking(curls, _behind(.47), _under_you(), Doll.REACH); Snd.play("dl_laugh", _behind(.40) + Vector3(0, .8, 0), -9.0, "World", .5)); shop.swing = .12
 	# And now all of them, nearer every time.
 	Snd.play("dl_run_all", _behind(.7), 2.0, "World", 1.2); await wait(1.1)
 	for k in 3:
-		_ring_of([rose, fern, bonnet, curls], [.86, .66, .48][k], .5 + k * .9, [Doll.STAND, Doll.REACH, Doll.REACH][k]); _lamp(true); p.pulse = 108.0; await wait([.55, .50, .62][k]); _lamp(false); Snd.play("dl_run%d" % (k % 3), _behind(.5), -1.0, "World", .9); await wait([.75, .65, .9][k])
+		_all_there([rose, fern, bonnet, curls], k); _lamp(true, .50); p.pulse = 108.0; await wait([.55, .50, .62][k]); _lamp(false); Snd.play("dl_run%d" % (k % 3), _behind(.5), -1.0, "World", .9); await wait([.75, .65, .9][k])
 	for d in [rose, fern, bonnet, curls]: d.visible = false
 	await wait(1.1)
 
@@ -364,13 +364,24 @@ func _under_you() -> Vector3: return Vector3(p.eye().x, 0, p.eye().z)
 func _behind(far: float) -> Vector3: var b := p.cam.global_basis.z; b.y = 0.0; return _on_floor(p.eye() + b.normalized() * far)
 ## The nearest place on the floor where one of them can stand.
 func _on_floor(q: Vector3) -> Vector3: return Vector3(clampf(q.x, -.78, 1.12), 0, clampf(q.z, -.72, .98 if q.x > -.30 else 1.0))
+## In front of your face, wherever you are looking: on the counter, on the shelf, or round your feet. k: 0 far, 1 nearer, 2 nearly on you.
+func _all_there(who: Array, k: int) -> void:
+	var e := p.eye(); var yaw := rad_to_deg(p.cam.global_rotation.y); var bend: float = [0.0, .28, .62][k]; var pose: int = [Doll.STAND, Doll.REACH, Doll.REACH][k]
+	if absf(yaw) < 50.0:
+		for i in 4: var x: float = clampf(e.x, -.40, .20) + [-.40, -.16, .13, .42][i]; _leans(who[i], Vector3(x, .936, [-1.06, -1.00, -.95][k] + .02 * (i % 2)), clampf(e.x - x, -.5, .5), bend)
+	elif yaw >= 50.0 and yaw < 145.0:
+		for i in 4: var z: float = clampf(e.z, -.12, .25) + [-.45, -.15, .15, .45][i]; _leans(who[i], Vector3([-1.10, -1.05, -1.01][k], 1.345, z), PI * .5 - clampf(e.z - z, -.5, .5), bend)
+	else: _ring_of(who, [.86, .66, .48][k], .5 + k * .9, pose); return
+	for d: Doll in who: d.snap(pose); d.look = e
+## Bent far over an edge, further than anything can stand.
+func _leans(d: Doll, at: Vector3, yaw: float, by: float) -> void: nine.put(d, at, yaw, Doll.REACH if by > 0.0 else Doll.STAND); d.rotation.x = by; d.look = p.eye()
 func _ring_of(who: Array, far: float, from_: float, pose: int) -> void:
 	for i in who.size(): var a := from_ + TAU * i / who.size(); nine.put_looking(who[i], _on_floor(p.eye() + Vector3(sin(a), 0, cos(a)) * far * (1.0 + .12 * (i % 2))), _under_you(), pose); who[i].look = p.eye()
 ## Penny says where. Then the light comes on, until you have seen it.
 func _find(line: String, d: Doll, there: Callable) -> void:
 	await tell(line); await wait(.45); for i in _found.size(): var a := 2.4 + 1.5 * i; nine.put_looking(_found[i], _on_floor(p.eye() + Vector3(sin(a), 0, cos(a)) * (1.15 - .13 * _found.size())), _under_you()); _found[i].look = p.eye()
 	there.call(); d.look = p.eye(); await wait(.10); if _hangs.has(d): await wait(.45)
-	_lamp(true); var seen := await _until(func(): return _off_sight(d.head_at()) < .40, 4.6)
+	_lamp(true, .50); var seen := await _until(func(): return _off_sight(d.head_at()) < .40, 4.6)
 	d.look = p.eye(); await wait(1.25 if seen else .3); _lamp(false); d.visible = false; _found.append(d); await wait(.35)
 
 # ================================================================ 6. The boys are in the cupboard
@@ -510,7 +521,7 @@ func _eight() -> void:
 	p.walls = Callable(); p.limits = AABB(); var low := maxf(p.eye().y - .60, .0); var gone_ := [0.0]
 	tween(2.6, func(v): p.slide_by(Vector3(0, gone_[0] - v, 0)); gone_[0] = v, 0.0, low, Tween.TRANS_BOUNCE, Tween.EASE_OUT); for k in 3: await wait(.62); Snd.play("dl_grab", p.eye() + Vector3(randf_range(-.3, .3), -.3, -.2), 1.0, "World", .8); for h in p.hands: h.buzz(.8, .15)
 	# Two small hands, from behind.
-	await wait(.55); var c := nine.all[Nine.CHESTER]; Snd.play("dl_c3", p.eye() + p.cam.global_basis.z * .16, -2.0, "World", .3); _covers = c; c.visible = true; await wait(.75); p.tween_lids(1.0, 0.0, .16); await wait(.2); _black = 1.0; _covers = null; Snd.fade(crowd, -50.0, .5, true); p.breathing = false
+	await wait(.55); var c := nine.all[Nine.CHESTER]; Snd.play("dl_c3", p.eye() + p.cam.global_basis.z * .16, -2.0, "World", .3); _covers = c; c.visible = true; await wait(.75); p.tween_lids(1.0, 0.0, .16); await wait(.2); _black = 1.0; _covers = null; Snd.fade(crowd, -50.0, .5, true); p.breathing = false; for d in nine.all: nine.home(d)
 var _covers: Doll
 
 # ================================================================ 9. On her knee
@@ -646,11 +657,13 @@ func _build() -> void:
 	_china.albedo_color = Color(.80, .66, .58); _china.roughness = .22; _china.cull_mode = BaseMaterial3D.CULL_DISABLED; spare(_china); _hair.albedo_color = Color(.045, .030, .022); _hair.roughness = .8; _hair.cull_mode = BaseMaterial3D.CULL_DISABLED; spare(_hair); var r := RandomNumberGenerator.new(); r.seed = 11
 	for i in 7: _shards.append(_shard(r))
 	_eye_ball = MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = .013; sp.height = .026; sp.radial_segments = 24; sp.rings = 12; _eye_ball.mesh = sp; var em: ShaderMaterial = nine.all[Nine.MOURNING].glass.duplicate(); em.set_shader_parameter("lid", -.6); em.set_shader_parameter("iris", Color(.13, .24, .38)); _eye_ball.material_override = em; _eye_ball.visible = false; add_child(_eye_ball)
-	_shawl = Node3D.new(); add_child(_shawl); _shawl.visible = false
+	_shawl_mat = nine.all[Nine.CHESTER].mat.duplicate(); _shawl = Build.model(nine.all[Nine.CHESTER], "doll_shawl", _shawl_mat); _shawl.scale = Vector3.ONE * nine.all[Nine.CHESTER].size; _shawl.visible = false
+	for t: String in ["a", "n", "r"]: _shawl_mat.set_shader_parameter("tex_" + t, load("res://art/doll_shawl_%s.png" % t))
 	_me = Doll.new(); world.add_child(_me); _me.setup("doll_dummy", "doll_me", Nine.TALL, Color(.13, .24, .38)); _me.clicks = false; _me.visible = false
 	for i in 2: _me_mats.append(ShaderMaterial.new()); _me_mats[i].shader = load("res://episodes/no_strings_attached/reflected.gdshader"); _me_mats[i].set_shader_parameter("eyes", float(i)); _me_mats[i].set_shader_parameter("tex_a", load("res://art/doll_me_a.png")); _me_mats[i].set_shader_parameter("tex_r", load("res://art/doll_dummy_r.png"))
 	_me.body.material_override = _me_mats[0]; for e: MeshInstance3D in _me.s.find_children("*", "MeshInstance3D", true, false): if e != _me.body: e.material_override = _me_mats[1]
 var _shawl: Node3D
+var _shawl_mat: ShaderMaterial
 ## A piece of a head: thin, a little curved, with a broken edge.
 func _shard(r: RandomNumberGenerator) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := r.randi_range(4, 6); var rim: Array[Vector3] = []; var big := r.randf_range(.011, .024); var R := .045; var f := func(q: Vector2) -> Vector3: return Vector3(q.x, sqrt(maxf(R * R - q.length_squared(), 0.0)) - R + .004, q.y)

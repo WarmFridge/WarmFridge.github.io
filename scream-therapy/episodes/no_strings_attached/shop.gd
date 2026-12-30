@@ -27,6 +27,8 @@ const GRAM := Vector3(.95, 0, -2.055)                     # the gramophone, unde
 signal rung
 
 var lamp: OmniLight3D
+var under: OmniLight3D                                    # what the counter throws back up, into their faces
+var below := .55
 var window: OmniLight3D                                   # what comes in from the street, whichever way
 var street: SpotLight3D                                   # and what draws the shadows on the blind
 var door: Node3D
@@ -123,6 +125,7 @@ func _outside() -> void:
 
 func _lights() -> void:
 	lamp = OmniLight3D.new(); add_child(lamp); lamp.omni_range = 5.2; lamp.omni_attenuation = 1.25; lamp.shadow_enabled = true; lamp.shadow_bias = .04; lamp.shadow_normal_bias = 1.0; lamp.light_specular = .6
+	under = Build.soft_light(self, Vector3(.05, .86, -.40), Color(1, .58, .32), 0.0, 2.0)
 	window = OmniLight3D.new(); add_child(window); window.position = Vector3(.98, 1.42, .70); window.omni_range = 4.6; window.omni_attenuation = 1.0; window.light_specular = .35
 	street = SpotLight3D.new(); add_child(street); street.look_at_from_position(Vector3(3.9, 1.95, .86), Vector3(1.3, 1.36, .70)); street.spot_range = 5.0; street.spot_angle = 24.0                                                 # lower than the lamp hangs, so that the shadows stand on the sill
 	street.spot_attenuation = .4; street.spot_angle_attenuation = .3; street.shadow_enabled = true; street.shadow_bias = .02; street.light_cull_mask = 4; street.shadow_blur = 1.6; street.light_color = Color(1, .62, .28)
@@ -130,6 +133,7 @@ func _lights() -> void:
 func _process(dt: float) -> void:
 	_t += dt; shade.rotation = Vector3(sin(_t * 1.9) * swing, 0, cos(_t * 1.63) * swing * .8); lamp.global_position = shade.global_transform * Vector3(0, LAMP.y - TALL - .03, 0); pendulum.rotation.z = sin(_t * PI) * .085
 	lamp.omni_range = 5.2 * large; window.omni_range = 4.6 * large; street.spot_range = 5.0 * large
+	under.omni_range = 2.0 * large; under.light_energy = below * on * large; under.visible = on > .004
 	lamp.light_energy = 2.3 * on * pow(large, 1.25); lamp.light_color = warm; lamp.visible = on > .004; _bulb.set_shader_parameter("hot", 7.0 * on); _hood.set_shader_parameter("hot", 1.7 * on); _jar.set_shader_parameter("lamp", lamp.global_position); _jar.set_shader_parameter("strong", clampf(on, .06, 1.0))
 	street.light_energy = 9.0 * post * pow(large, .4); street.visible = post > .004 and down > .2; var shut := lerpf(1.0, .30, smoothstep(.3, 1.0, down)); window.light_color = Color(1.0, .60, .30).lerp(Color(.95, .62, .52), clampf(day * 2.0 - post, 0.0, 1.0)); window.light_energy = (1.25 * day + .85 * post) * shut * large
 	for q in [_far, _near]: q.set_shader_parameter("day", day); q.set_shader_parameter("lamp", post)
