@@ -11,8 +11,14 @@ uniform vec3 warm = vec3(1.0, 0.70, 0.38);
 uniform vec3 lift = vec3(0.0);           // light from round the corner, for a room that is only seen from another one
 uniform float wet = -9.0;                // everything below this has been under water
 uniform float seep = 0.0;                // how far water has run down it, for the walls of the basement: 0 to 3
+uniform vec4 sway = vec4(0.0);           // a curtain: how far the wind lifts its hem into the room, how much it flaps, how fast, and since when
 varying vec3 where; varying vec3 facing;
-void vertex() { where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; facing = mat3(MODEL_MATRIX) * NORMAL; }
+void vertex() {
+	if (sway.x + sway.y > 0.0) {
+		float h = clamp(-VERTEX.y / 1.81, 0.0, 1.0), f = sway.w * sway.z, w = sin(f - h * 4.2 + VERTEX.x * 7.0) * 0.6 + sin(f * 1.63 - h * 6.9 - VERTEX.x * 11.0 + 1.3) * 0.4;
+		VERTEX.z += h * h * (sway.x * (1.0 + 0.35 * w) + sway.y * w); VERTEX.x += h * h * sway.y * 0.55 * sin(f * 0.81 - h * 3.0 + 2.0); VERTEX.y += h * h * h * sway.x * sway.x * 0.9; NORMAL.y += h * (sway.x * 1.2 + sway.y * cos(f - h * 4.2 + VERTEX.x * 7.0) * 2.0);
+	}
+	where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; facing = mat3(MODEL_MATRIX) * NORMAL; }
 // Water finds a joint, comes down in a thread that wanders, stops at a ledge, and goes on. x: wet, y: water on it now, z: which way the edge of the thread leans
 vec3 thread(float s, float y, float wide, float seed) {
 	float id = floor(s / wide), a = fract(sin((id + seed) * 12.9898) * 43758.5453), b = fract(a * 57.31), f = s - (id + 0.5) * wide - (a - 0.5) * wide * 0.5, way = 0.030 * sin(y * 7.0 + b * 6.3) + 0.012 * sin(y * 19.0 + a * 9.0) + 0.004 * sin(y * 53.0 + b * 20.0);

@@ -58,8 +58,7 @@ func setup(player: Player, a: Dictionary) -> void:
 	if a.has("eye"): p.cam.h_offset = float(a["eye"])    # --eye=.032  what the right eye sees, not what is halfway between the two
 	if a.has("fov"): p.cam.fov = float(a["fov"])    # --fov=60  closer than you would see it
 	if a.has("cam"):
-		var v: PackedStringArray = a["cam"].split(":"); spy = Camera3D.new(); add_child(spy); spy.near = .01; spy.fov = float(v[6])
-		spy.look_at_from_position(Vector3(float(v[0]), float(v[1]), float(v[2])), Vector3(float(v[3]), float(v[4]), float(v[5])), Vector3.FORWARD if a.has("up") else Vector3.UP); spy.make_current()
+		cams = a["cam"].split(","); spy = Camera3D.new(); add_child(spy); spy.near = .01; _spy(Vector3.FORWARD if a.has("up") else Vector3.UP)      # several: one for each picture
 	Engine.time_scale = float(a.get("speed", "1"))
 	process_priority = -10
 	spikes = float(a.get("spikes", "0")) * 1000.0      # --spikes=ms  prints every frame that took longer than this (use it without a screen, or drawing is all you measure)
@@ -112,11 +111,13 @@ func _process(dt: float) -> void:
 	if _wait > 0:
 		_wait -= 1
 		if _wait == 0:
-			get_viewport().get_texture().get_image().save_png("%s/%s_%06.1f.png" % [dir, OS.get_environment("SHOT_NAME"), at[_i]])
-			_i += 1
+			get_viewport().get_texture().get_image().save_png("%s/%s_%07.2f.png" % [dir, OS.get_environment("SHOT_NAME"), at[_i]])
+			_i += 1; if spy: _spy(Vector3.UP)
 			if _i >= at.size(): print("raw %.2f %.2f " % [p.hands[0].raw, p.hands[1].raw], "draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)); get_tree().quit()
 	elif film.is_empty() and _i < at.size() and _t >= at[_i]: _wait = 2
 
+var cams := PackedStringArray()
+func _spy(up: Vector3) -> void: var v := cams[mini(_i, cams.size() - 1)].split(":"); spy.fov = float(v[6]); spy.look_at_from_position(Vector3(float(v[0]), float(v[1]), float(v[2])), Vector3(float(v[3]), float(v[4]), float(v[5])), up); spy.make_current()
 func _rub(dt: float) -> void:
 	if not p.walls.is_valid() or _t < 6.0: return
 	for k in 2:

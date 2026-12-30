@@ -1,5 +1,5 @@
 {
- "about": "The warnings in 'It Never Rains...'. Read by a machine: tools/build_storm_voice.py speaks them with flite, in the voice weather radios used to have. tv: out of the television. radio: out of a small emergency radio.",
+ "about": "The warnings in 'It Never Rains...'. Read by a machine: tools/build_storm_voice.py speaks them with Kokoro (Apache 2.0), flattens the melody and sends them through a small loudspeaker, the way weather radios sound today. tv: out of the television. radio: out of a small emergency radio.",
  "lines": {
   "x1": [
    "tv",
