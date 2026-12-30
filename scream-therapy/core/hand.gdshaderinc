@@ -11,6 +11,7 @@ uniform vec3 front = vec3(0.45, 0.300, 0.250);
 uniform vec3 nails = vec3(0.50, 0.350, 0.310);
 uniform float folds = 0.25;                                                    // how much darker the knuckles are
 uniform vec3 least = vec3(0.0);                                                  // the light there always is, however dark the room: what comes off the walls and your own clothes
+uniform float wood = 0.0;                                                        // 1: carved, and painted to look like skin
 uniform vec3 balance = vec3(1.0);                                              // takes the colour of the water back out, so they stay the hands you came with
 #ifdef HURT
 // The hand that is strapped to the chair. Both maps lie over the back of it (tools/build_blood.py), and everything that goes on under the skin lifts it.
@@ -106,6 +107,17 @@ void fragment() {
 	c = mix(c, skin * mix(vec3(1.05, 0.90, 0.86), vec3(1.0), smoothstep(0.3, 1.2, l)) * pow(clamp(l, 0.10, 1.7), 0.75), alive);
 	c = mix(c, mix(mix(vec3(0.33, 0.27, 0.25), mix(back, front, 0.35), alive), c, 0.12), UV2.y);      // the flat end of the wrist is plain skin
 	float wet = 0.0, tight = 0.0;
+#ifndef HURT
+#ifndef HOLES
+	float carved = 0.0;
+	if (wood > 0.0) {
+		// flat paint, a dark gap at every joint, and where it has been knocked about you see what is under it
+		vec4 worn = texture(tex_w, UV); float gap = smoothstep(0.55, 0.80, t.b), chip = smoothstep(0.70, 0.76, worn.a) * 0.9, vein = 0.5 + 0.5 * sin((UV.x * 1.7 + UV.y) * 260.0 + worn.a * 9.0);
+		vec3 paint = mix(vec3(0.60, 0.36, 0.25), vec3(0.42, 0.17, 0.12), t.g * 0.8) * (0.90 + 0.14 * worn.a), bare = mix(vec3(0.24, 0.125, 0.055), vec3(0.36, 0.205, 0.095), vein); vec3 made = mix(paint, bare, chip); made = mix(made, vec3(0.030, 0.015, 0.009), gap * 0.85);
+		c = mix(c, made, wood); carved = wood;
+	}
+#endif
+#endif
 	if (raw > 0.0 && UV2.y < 0.5) {
 		vec4 w = texture(tex_w, UV);
 		float sore = smoothstep(0.98 - raw * 1.7, 1.30 - raw * 1.5, w.a + 0.12);
@@ -164,5 +176,10 @@ void fragment() {
 	EMISSION = ALBEDO * least * (1.0 + 1.8 * UV2.y) * mix(mix(0.45, 1.0, r.r), 1.0, UV2.y) * (0.70 + 0.30 * dot(NORMAL, VIEW_MATRIX[1].xyz));
 #ifndef WRAP
 	ROUGHNESS = mix(mix(mix(r.g, 0.34, t.g * 0.6), 0.40, tight * 0.7), 0.13, wet);
+#ifndef HURT
+#ifndef HOLES
+	ROUGHNESS = mix(ROUGHNESS, 0.36, carved); NORMAL_MAP_DEPTH *= 1.0 - 0.85 * carved;
+#endif
+#endif
 #endif
 }

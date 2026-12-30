@@ -50,6 +50,7 @@ var post := 0.0                                           # the street lamp
 var day := 1.0
 var swing := .004                                         # how far the lamp over the counter swings
 var warm := Color(1.0, .74, .44)
+var large := 1.0                                          # when everything is larger than life, the light has to go as much further
 var _bulb: ShaderMaterial
 var _hood: ShaderMaterial
 var _far: ShaderMaterial
@@ -128,8 +129,9 @@ func _lights() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt; shade.rotation = Vector3(sin(_t * 1.9) * swing, 0, cos(_t * 1.63) * swing * .8); lamp.global_position = shade.global_transform * Vector3(0, LAMP.y - TALL - .03, 0); pendulum.rotation.z = sin(_t * PI) * .085
-	lamp.light_energy = 2.3 * on; lamp.light_color = warm; lamp.visible = on > .004; _bulb.set_shader_parameter("hot", 7.0 * on); _hood.set_shader_parameter("hot", 1.7 * on); _jar.set_shader_parameter("lamp", lamp.global_position); _jar.set_shader_parameter("strong", clampf(on, .06, 1.0))
-	street.light_energy = 9.0 * post; street.visible = post > .004 and down > .2; var shut := lerpf(1.0, .30, smoothstep(.3, 1.0, down)); window.light_color = Color(1.0, .60, .30).lerp(Color(.95, .62, .52), clampf(day * 2.0 - post, 0.0, 1.0)); window.light_energy = (1.25 * day + .85 * post) * shut
+	lamp.omni_range = 5.2 * large; window.omni_range = 4.6 * large; street.spot_range = 5.0 * large
+	lamp.light_energy = 2.3 * on * pow(large, 1.25); lamp.light_color = warm; lamp.visible = on > .004; _bulb.set_shader_parameter("hot", 7.0 * on); _hood.set_shader_parameter("hot", 1.7 * on); _jar.set_shader_parameter("lamp", lamp.global_position); _jar.set_shader_parameter("strong", clampf(on, .06, 1.0))
+	street.light_energy = 9.0 * post * pow(large, .4); street.visible = post > .004 and down > .2; var shut := lerpf(1.0, .30, smoothstep(.3, 1.0, down)); window.light_color = Color(1.0, .60, .30).lerp(Color(.95, .62, .52), clampf(day * 2.0 - post, 0.0, 1.0)); window.light_energy = (1.25 * day + .85 * post) * shut * large
 	for q in [_far, _near]: q.set_shader_parameter("day", day); q.set_shader_parameter("lamp", post)
 	(_head.material_override as StandardMaterial3D).albedo_color = Color(1, .70, .36) * (.10 + .15 * day + 1.6 * post)
 	if _ring > 0.0: _ring = maxf(_ring - dt * .9, 0.0); bell.rotation.x = sin(_t * 31.0) * .30 * _ring * _ring

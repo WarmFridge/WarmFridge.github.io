@@ -184,6 +184,8 @@ func _fit() -> bool:
 
 func tone(id: String) -> void:
 	var t: Array = TONES[id]; for i in 4: _mat.set_shader_parameter(["back", "front", "nails", "folds"][i], t[i])
+## Carved and painted, like a dummy's. 1 is all of it.
+func wooden(v: float) -> void: _mat.set_shader_parameter("wood", v)
 ## In coloured light, such as under water: how much of each colour to give back.
 func balance(c: Vector3) -> void: _mat.set_shader_parameter("balance", c)
 

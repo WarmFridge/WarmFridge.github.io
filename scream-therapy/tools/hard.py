@@ -175,7 +175,7 @@ class Kit:
         if loose: q3 = np.concatenate([put(x, p['v'])[p['t']] for p in s.parts if p['node'] in loose for x in p['xf']]); own = rtcore_scene.EmbreeScene(); TriangleMesh(own, q3.astype(np.float32))
         parts, was = [], sum(len(p['t']) * len(p['xf']) for p in s.parts)
         for p in s.parts:                                                             # leave out what nobody can see, and split off what is turned away
-            open_, near_ = _seen(own, p, None) if p['node'] in loose else _seen(sc, p, eyes) if p['node'] not in keep and not p.get('stay') else (np.ones(len(p['T']), bool), np.ones(len(p['T']), bool))
+            open_, near_ = (np.ones(len(p['T']), bool), np.ones(len(p['T']), bool)) if p.get('stay') else _seen(own, p, None) if p['node'] in loose else _seen(sc, p, eyes) if p['node'] not in keep else (np.ones(len(p['T']), bool), np.ones(len(p['T']), bool))
             for k, d in ((open_ & near_, 1.), (open_ & ~near_, away)):
                 if not k.any(): continue
                 ix, tt = np.unique(p['T'][k], return_inverse=True); parts.append({**p, 'V': p['V'][ix], 'N': p['N'][ix], 'Q': p['Q'][ix], 'T': tt.reshape(-1, 3), 'den': p['den'] * d})

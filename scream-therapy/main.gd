@@ -25,6 +25,8 @@ const EPISODES := [
 		"lying": false, "first": "Sit down.", "how": "With room to reach out in front of you and to both sides."},
 	{"name": "Ophidiophobia", "skin": "pale", "about": "Don't Let It Rattle You... About eight minutes, sitting on the floor.", "script": "res://episodes/dont_let_it_rattle_you/dont_let_it_rattle_you.gd", "window": "snakes", "sound": "w_snakes_loop",
 		"lying": false, "first": "Sit on the floor or on your bed.", "how": "Legs out in front of you, and lean back against something."},
+	{"name": "Pediophobia", "skin": "pale", "about": "No Strings Attached. About seven minutes, standing up.", "script": "res://episodes/no_strings_attached/no_strings_attached.gd", "window": "dolls", "sound": "w_dark_loop", "soon": true,
+		"lying": false, "stand": true, "first": "Stand up.", "how": "With room to take a step to every side, and to reach out."},
 ]
 
 var p: Player
@@ -64,7 +66,7 @@ func _show_room() -> void:
 	p.lids(1.0); p.glare(0.0); p.beam(Vector3.ZERO, 0.0); p.dark(1.0); p.rearm(); _step = MENU
 	if _first and _logo: await _worn(); var s := Studio.new(); add_child(s); await s.show_to(p)
 	await loading.come(); await Needs.ready(get_tree())
-	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES); room.chosen.connect(_chosen)
+	room = WindowRoom.new(); add_child(room); room.setup(p, EPISODES.filter(func(e): return not e.has("soon"))); room.chosen.connect(_chosen)
 	if Snd.trace: print("ROOM at %d ms" % Time.get_ticks_msec())
 	await Warm.scene(room, p); Needs.drop()
 	await loading.away()
