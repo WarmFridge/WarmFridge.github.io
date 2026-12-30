@@ -145,7 +145,7 @@ func _eve() -> void:
 	camp.cloth("man", Vector4(-.75, -2.75, 1, 1)); camp.outside("fire", 1.0); _loop("sn_night_loop", Vector3(0, 1.0, -4.0), -12.0, 2.0, 4.0); _loop("sn_fire_loop", Camp.FIRE, 1.0, 2.0, 1.6); p.tween_dark(1.0, 0.0, 2.6); await wait(5.0)
 	await _say("s_1", WES, 1.4, 4.0); await _say("s_2", WES, 1.5, 4.0); await _say("s_3", WES, 2.2, 4.0); await _say("s_4", WES, .4, 4.0)
 	var t := 0.0; while lit > .5 and t < 26.0:
-		await get_tree().process_frame; t += get_process_delta_time()
+		await Clock.frame; t += get_process_delta_time()
 		for h in p.hands: if h.seen and h.holding() and minf(h.palm().distance_to(Camp.LANTERN - Vector3(0, .05, 0)), h.grip().distance_to(Camp.LANTERN - Vector3(0, .05, 0))) < .13: Snd.play("sn_click", Camp.LANTERN, 0.0, "World", .6); h.buzz(.5, .05); lit = 0.0; break
 	if lit > .5: for k in 3: lit = .35; Snd.play("sn_click", Camp.LANTERN, -9.0, "World", .6, 1.5); await wait(.08); lit = .9 - .2 * k; await wait(.12 + .1 * k)
 	lit = 0.0; await wait(1.4); await _say("s_5", WES, 2.4, 4.0)
@@ -169,7 +169,7 @@ func _wake() -> void:
 	var a0 := wes.position; wes.quick = 8.0; wes.bow = .40; _hand(Vector3(-.30, .98, -1.76), Vector3(.1, .7, .7), Vector3(-.1, .6, -.7)); tween(.30, func(u: float): wes.position = a0.lerp(_dry(STAND + Vector2(-.04, -.16)), u)); tween(.30, func(u: float): _aim_at = Vector3(.22 + .06 * u, .86 + .10 * u, -1.66 - .14 * u)); await wait(1.05); wes.quick = 3.2; p.pulse = 92.0
 	wes.bow = .66; _calm(.92); _tell("s_8"); await _say("s_8", DOOR, 1.2)
 	wes.held.erase(1); wes.bow = .30; wes.twist = -.55; tween(1.2, func(u: float): _aim_at = Vector3(.28, .96 + .06 * u, -1.80 - .04 * u)); _tell("s_9"); await _say("s_9", DOOR, 1.0)
-	wes.twist = 0.0; var a1 := wes.position; tween(.6, func(u: float): wes.position = a1.lerp(_dry(STAND), u); _aim_at = Vector3(.28 - .06 * u, 1.02 - .16 * u, -1.84 + .18 * u)); wes.bow = .74; wes.crouch = .10; _tell("s_10"); get_tree().create_timer(3.9).timeout.connect(_shows_you); await _say("s_10", DOOR, .7); _calm(.80); _tell("s_11"); await _say("s_11", DOOR, .8)
+	wes.twist = 0.0; var a1 := wes.position; tween(.6, func(u: float): wes.position = a1.lerp(_dry(STAND), u); _aim_at = Vector3(.28 - .06 * u, 1.02 - .16 * u, -1.84 + .18 * u)); wes.bow = .74; wes.crouch = .10; _tell("s_10"); Clock.wait(3.9).connect(_shows_you); await _say("s_10", DOOR, .7); _calm(.80); _tell("s_11"); await _say("s_11", DOOR, .8)
 	# he gets down, and puts it by your feet
 	wes.stare = true; wes.crouch = .56; wes.bow = .80; wes.nod = -.12; _hand(Vector3(-.30, .10, -1.70), Vector3(-.1, -.35, 1.0), Vector3(0, 1.0, .35)); _tell("s_12"); _said = Snd.length("s_12"); Snd.play("s_12", DOOR - Vector3(0, .30, 0), 2.0, "Radio", 1.6); var a := lamp.transform; var b := _rest(); var f0 := _aim_at; var t0 := _aim_to
 	tween(1.6, func(u: float): _aim_at = f0.lerp(SET, u) + Vector3(0, .10 * sin(u * PI), 0); _aim_to = t0.lerp(SET - b.basis.z * 1.2, u)); await wait(1.62); _carried = false; a = lamp.transform; tween(.12, func(u: float): lamp.transform = a.interpolate_with(b, u)); Snd.play("sn_torch_set", SET, 0.0); wes.held.erase(0); wes.fists.erase(0); await wait(.4); wes.held[0] = Him.wrist(true, Vector3(.20, .30, -1.74), Vector3(-.3, -.6, .7), Vector3(.5, .7, .4)); await wait(maxf(Snd.length("s_12") - 1.4, .1))
@@ -223,7 +223,7 @@ func _rattle(sec: float, much := 1.0) -> void:
 func _zip() -> void:
 	_go(.10, 1.0); p.pulse = 96.0; _zipping = true; _idle = 0.0; var hint := 0.0; var t := 0.0
 	while camp.zip > OPEN + .012:
-		await get_tree().process_frame; var dt := get_process_delta_time(); t += dt; hint += dt if _hold == null else -hint
+		await Clock.frame; var dt := get_process_delta_time(); t += dt; hint += dt if _hold == null else -hint
 		if hint > 9.0: hint = 0.0; _nudge()
 		if _idle > 32.0 and _hold == null and _angry <= 0.0: await _by_itself()
 	_zipping = false; if _hold: _hold.clasp = PackedVector3Array(); _hold.pinned = null; _hold = null
@@ -256,7 +256,7 @@ func _zipper(dt: float) -> void:
 	if _angry <= 0.0:
 		if to < camp.zip: _slide_to(maxf(camp.zip - fast * dt, to))
 		if fast > .10: _tense += dt * (fast * 9.0)
-		if _tense > 1.0: _tense = 0.0; _angry = 3.6; _hold.buzz(1.0, .25); Snd.play("sn_hiss%d" % (randi() % 3), rattler.at(), 2.0, "World", .8); _rattle(3.0); p.pulse = 116.0; tween(.12, func(u: float): rattler.lift = Vector3(0, .045 * u, .03 * u)); get_tree().create_timer(2.6).timeout.connect(func(): tween(1.0, func(u: float): rattler.lift = Vector3(0, .045, .03) * (1.0 - u)))
+		if _tense > 1.0: _tense = 0.0; _angry = 3.6; _hold.buzz(1.0, .25); Snd.play("sn_hiss%d" % (randi() % 3), rattler.at(), 2.0, "World", .8); _rattle(3.0); p.pulse = 116.0; tween(.12, func(u: float): rattler.lift = Vector3(0, .045 * u, .03 * u)); Clock.wait(2.6).connect(func(): tween(1.0, func(u: float): rattler.lift = Vector3(0, .045, .03) * (1.0 - u)))
 	else: _hold.buzz(.35 + .2 * sin(_now * 70.0), .03)
 	# the bag gets higher towards you, so your wrist has to come up with it
 	var need := atan2(camp.seam(camp.zip + .11) - camp.seam(camp.zip), .11) + .26; var w := f.basis.z.normalized(); var over := clampf(need - asin(clampf(w.y, -1.0, 1.0)), 0.0, 1.2); var axis := w.cross(Vector3.UP)
@@ -278,10 +278,10 @@ func _out() -> void:
 	# keep the part beside your head beside your head
 	var many := rattler.many; sn.on(rattler, L); var best := INF; for i in range(many - 1, rattler.many): var d := rattler._p(i).distance_to(Vector3(s * .172, .680, .05)); if d < best: best = d; rattler_goes.neck_at = i
 	rattler_goes.neck = true; rattler_goes.neck_base = EYE; _go(.075, 1.4); _loop("sn_ear_loop", Vector3(s * .15, .7, .05), -60.0, .1, .5)
-	while rattler.left() > .02: await get_tree().process_frame; var q: Vector3 = rattler._p(rattler_goes.neck_at) + rattler.held[3]; var past := (rattler.head - rattler_goes.neck_at) * rattler.step; if _loops.has("sn_ear_loop"): _loops["sn_ear_loop"].pos = q; _level("sn_ear_loop", -7.0 if past > -.15 and past < rattler.long() else -50.0); _in_bag = rattler.at(rattler.long()).z < -.32
+	while rattler.left() > .02: await Clock.frame; var q: Vector3 = rattler._p(rattler_goes.neck_at) + rattler.held[3]; var past := (rattler.head - rattler_goes.neck_at) * rattler.step; if _loops.has("sn_ear_loop"): _loops["sn_ear_loop"].pos = q; _level("sn_ear_loop", -7.0 if past > -.15 and past < rattler.long() else -50.0); _in_bag = rattler.at(rattler.long()).z < -.32
 	_in_bag = false; _off("sn_ear_loop", 1.0); _pace = 0.0; p.pulse = 84.0; await wait(1.2); _rattle(1.6, .5); await wait(4.0)
 func _soft(to: float, sec: float) -> void: var a := _near_light; tween(sec, func(u: float): _near_light = lerpf(a, to, u))
-func _until(s: Snakes.Snake, left: float, most: float) -> void: var t := 0.0; while s.left() > left and t < most: await get_tree().process_frame; t += get_process_delta_time()
+func _until(s: Snakes.Snake, left: float, most: float) -> void: var t := 0.0; while s.left() > left and t < most: await Clock.frame; t += get_process_delta_time()
 ## Down the side of the pack you lean on, and in a loop on the floor next to it.
 func _beside_the_pack(s: float) -> PackedVector3Array:
 	var y := rattler.thick() * .95; var L := PackedVector3Array([Vector3(s * .268, .606, .315), Vector3(s * .326, .545, .318), Vector3(s * .354, .440, .315), Vector3(s * .360, .300, .310), Vector3(s * .366, .165, .305), Vector3(s * .385, y + .020, .290)])
@@ -313,7 +313,7 @@ func _den() -> void:
 		await _hanging(); _shades_on = 9
 		for k in 8: _one(k + 14); await wait(.35)
 	await _white(); await wait(9.0)
-func _until_in(g: Den.Goer, z: float, most: float) -> void: var t := 0.0; while g.s.at().z < z and t < most: await get_tree().process_frame; t += get_process_delta_time()
+func _until_in(g: Den.Goer, z: float, most: float) -> void: var t := 0.0; while g.s.at().z < z and t < most: await Clock.frame; t += get_process_delta_time()
 
 ## This one goes round your neck and past your face.
 func _necklace(g: Den.Goer) -> void:
@@ -326,7 +326,7 @@ func _necklace(g: Den.Goer) -> void:
 	g.neck = true; g.neck_base = e; _soft(.75, 5.0); _loop("sn_ear_loop", e, -60.0, .1, .4); var t0 := 0.0; var f0 := many - 1; var f1 := s.many - 1; for i in range(many - 1, s.many): if s._p(i).distance_to(Vector3(-.112, _chest(-.112, -.13, r), -.135)) < .03 and i < g.neck_at: f0 = i
 	for i in range(g.neck_at, s.many): if s._p(i).distance_to(Vector3(-.045, _chest(-.045, -.225, r), -.225)) < .03: f1 = i
 	g.ends = func(): g.free = Vector2i(f0 - 2, f1 + 2); g.state = "roam"; g.way = 2.4; g.aim = Vector2(-.60, -1.0)
-	while (s.head - g.neck_at) * s.step < s.long() + .28 and t0 < 34.0: await get_tree().process_frame; t0 += get_process_delta_time(); var past := (s.head - g.neck_at) * s.step; _level("sn_ear_loop", -4.0 if past > -.24 else -50.0); if _loops.has("sn_ear_loop"): _loops["sn_ear_loop"].pos = s.at(clampf(past, 0.0, s.long())) if past > 0.0 else s.at(); p.pulse = 104.0; var y := clampf((past - .10) / .10, 0.0, 1.0) * clampf((.62 - past) / .12, 0.0, 1.0); y = y * y * (3.0 - 2.0 * y); s.reach = .30; s.lift = Vector3(.012 * sin(_now * 2.0), .170 * y, -.050 * y); s.looks = .75 * y; s.look = (p.eye() + Vector3(0, -.02, 0) - s.at()).normalized(); g.want = lerpf(.15, .055, y)
+	while (s.head - g.neck_at) * s.step < s.long() + .28 and t0 < 34.0: await Clock.frame; t0 += get_process_delta_time(); var past := (s.head - g.neck_at) * s.step; _level("sn_ear_loop", -4.0 if past > -.24 else -50.0); if _loops.has("sn_ear_loop"): _loops["sn_ear_loop"].pos = s.at(clampf(past, 0.0, s.long())) if past > 0.0 else s.at(); p.pulse = 104.0; var y := clampf((past - .10) / .10, 0.0, 1.0) * clampf((.62 - past) / .12, 0.0, 1.0); y = y * y * (3.0 - 2.0 * y); s.reach = .30; s.lift = Vector3(.012 * sin(_now * 2.0), .170 * y, -.050 * y); s.looks = .75 * y; s.look = (p.eye() + Vector3(0, -.02, 0) - s.at()).normalized(); g.want = lerpf(.15, .055, y)
 	s.looks = 0.0; s.lift = Vector3.ZERO; _off("sn_ear_loop", 1.0); _soft(0.0, 5.0)
 
 ## The front of you, from the side it can be climbed from.
@@ -353,7 +353,7 @@ func _hanging() -> void:
 	for i in 60: var a := i * .50 + .55 * sin(i * .19); var x := (.112 + .044 * sin(i * .27 + .9)) * sin(a) + .026 * sin(i * .13 + 2.0); var z := -.36 - i * .0078 - .010 * sin(i * .21 + 1.0) + x * .42 * sin(i * .075 + .6); F.append(Vector3(x, camp.ground(x, z) + r * .9 + .010 * absf(cos(a)), z))
 	sn.on(s, F); var run := s.long() + .62; var h0 := s.head; var fast := 0.0; Snd.play("sn_slide3", Vector3(0, .9, -.4), 3.0, "World", .7, 1.25); var hit := 0
 	while (s.head - h0) * s.step < run:
-		await get_tree().process_frame; var dt := get_process_delta_time(); var past := (s.head - h0) * s.step; fast = minf(fast + dt * 5.5, 2.5) if past < run - .30 else lerpf(.25, 2.5, clampf((run - past) / .30, 0.0, 1.0)); g.want = fast; g.pace = fast
+		await Clock.frame; var dt := get_process_delta_time(); var past := (s.head - h0) * s.step; fast = minf(fast + dt * 5.5, 2.5) if past < run - .30 else lerpf(.25, 2.5, clampf((run - past) / .30, 0.0, 1.0)); g.want = fast; g.pace = fast
 		if hit == 0 and past > .50: hit = 1; Snd.play("sn_drop0", Vector3(0, .35, -.35), 5.0, "World", .8); p.pulse = 118.0; for q in p.hands: q.buzz(.5, .08)
 		elif hit == 1 and past > 1.10: hit = 2; Snd.play("sn_drop2", Vector3(.05, .35, -.45), 3.0, "World", .8)
 		elif hit == 2 and past > run - .15: hit = 3; Snd.play("sn_drop1", Vector3(-.05, .35, -.40), 0.0, "World", .8); for q in p.hands: q.buzz(.3, .06)
@@ -362,7 +362,7 @@ func _hanging() -> void:
 func _bulges(s: Snakes.Snake, g: Den.Goer) -> void:
 	var t := 0.0
 	while t < 60.0:
-		await get_tree().process_frame; var dt := get_process_delta_time(); t += dt; var P: Array[Vector4] = []; var any := false
+		await Clock.frame; var dt := get_process_delta_time(); t += dt; var P: Array[Vector4] = []; var any := false
 		for i in _bulge.size():
 			var q := _bulge[i]; var c := Vector3(q.x, q.y, q.z); var near := INF; var back := 0.0
 			while back < s.long(): near = minf(near, s.at(back).distance_squared_to(c)); back += .05
@@ -420,7 +420,7 @@ func _root() -> void:
 	await wait(4.0); Snd.play("sn_squeeze0", Vector3(-.7, .3, -1.0), 2.0, "World", 1.0); await wait(3.0); p.pulse = 100.0
 	await _until_big(-1.95, 20.0); Snd.play("sn_squeeze3", Vector3(0, .3, -1.8), 2.0, "World", 1.0); await _until(big, .10, 8.0); tween(1.0, func(u: float): _big_pace = .20 * (1.0 - u)); p.pulse = 112.0; await wait(1.0)
 	big.reach = 1.0; tween(2.6, func(u: float): _rise = Vector3(0, .10 * u, 0); _big_look = .50 * u); await wait(3.0); Snd.play("sn_big_hiss", big.at(), 1.0, "World", 1.0); await wait(4.6); tween(1.8, func(u: float): _rise = Vector3(0, .10 * (1.0 - u), 0); _big_look = .50 * (1.0 - u)); await wait(.8)
-func _until_big(z: float, most: float) -> void: var t := 0.0; while (big.at().z < z or big.at().x < -.3) and t < most: await get_tree().process_frame; t += get_process_delta_time()
+func _until_big(z: float, most: float) -> void: var t := 0.0; while (big.at().z < z or big.at().x < -.3) and t < most: await Clock.frame; t += get_process_delta_time()
 
 # ---------------------------------------------------------------- round you, and round you again
 const RING := [Vector3(.02, .315, -1.00), Vector3(.10, .35, -.80), Vector3(.32, .29, -.60), Vector3(.50, .24, -.28), Vector3(.56, .20, .12), Vector3(.46, .19, .52), Vector3(.10, .20, .74), Vector3(-.30, .21, .66), Vector3(-.52, .25, .32), Vector3(-.51, .31, -.06), Vector3(-.36, .37, -.33), Vector3(-.08, .410, -.425), Vector3(.20, .410, -.40), Vector3(.40, .42, -.34), Vector3(.53, .52, -.50), Vector3(.47, .66, -.72), Vector3(.27, .755, -.88), Vector3(.05, .80, -.89), Vector3(-.03, .83, -.74)]
@@ -442,7 +442,7 @@ func _lantern_falls(at_once := false) -> void:
 func _face_you() -> void: var e := p.eye(); sn.on(big, PackedVector3Array([Vector3(e.x * .5 - .015, e.y + .055, -.62), Vector3(e.x * .9, e.y + .040, minf(e.z, .05) - .315)]))
 func _squeeze(i: int) -> void:
 	var a := _tight; tween(1.1, func(u: float): _tight = lerpf(a, (i + 1) / 5.0, u)); Snd.play("sn_squeeze%d" % (i % 4), Vector3(.1, .4, -.3), 3.0, "World", .8); for h in p.hands: h.buzz(.5, .5)
-	if i > 0: get_tree().create_timer(.5).timeout.connect(func(): Snd.play("sn_rib", null, -8.0 + i * 2.0))
+	if i > 0: Clock.wait(.5).connect(func(): Snd.play("sn_rib", null, -8.0 + i * 2.0))
 	var n := _tight; tween(2.0, func(u: float): p.narrow(lerpf(n * .75, (i + 1) / 5.0 * .75, u))); p.pulse = 124.0 + i * 5.0
 
 # ---------------------------------------------------------------- the last thing you see is the inside

@@ -62,7 +62,7 @@ func _glow_for(sec: float) -> void: create_tween().tween_method(func(v): _wax_ma
 ## Something takes the air out of the room. down: how long it goes, hold: how long it stays that way, up: how long it takes to come back.
 func dip(down: float, hold: float, up: float, to := .10, from_where := Vector3(1.4, .2, .4)) -> void:
 	var t := create_tween(); t.tween_method(func(v): low = v, low, to, down).set_trans(Tween.TRANS_SINE); t.parallel().tween_method(func(v): air = from_where * v, 0.0, 1.0, down); await t.finished
-	dipped.emit(); await get_tree().create_timer(hold).timeout
+	dipped.emit(); await Clock.wait(hold)
 	t = create_tween(); t.tween_method(func(v): low = v, to, 1.0, up).set_trans(Tween.TRANS_SINE); t.parallel().tween_method(func(v): air = from_where * v, 1.0, 0.0, up); await t.finished
 
 func put_back() -> void:

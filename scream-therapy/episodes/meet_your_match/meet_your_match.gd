@@ -85,7 +85,7 @@ func _evening() -> void:
 func _ruth() -> void:
 	p.dark(0.0); _ringing = true; _ring(); await _answered(14.0)
 	await say("r_1", handset); await wait(.5); await say("r_2", handset); await wait(1.0); await say("r_3", handset); await wait(.4); await say("r_14", handset); lighter.want = true; lighter.may = true; lighter.wick = candle.tip(); await wait(.3); _keeper(); await _light_the_candle()
-	await wait(1.4); while _saying_16: await get_tree().process_frame
+	await wait(1.4); while _saying_16: await Clock.frame
 	await say("r_4", handset); await wait(.6); await say("r_15", handset); await wait(.4); _hang_up(); await wait(3.6)
 	stir.now("far_pane", DOWN + Vector3(-1, 0, 0), 7.0); p.pulse = 58.0; await wait(3.0); stir.now("far_shuf1", DOWN, 3.0); stir.where = "downstairs"; await wait(2.0)                    # and that is where your heart begins
 var _saying_16 := false
@@ -95,7 +95,7 @@ func _keeper() -> void: _saying_16 = true; await say("r_16", handset); _saying_1
 func _light_the_candle() -> void:
 	var held := 0.0; var t := 0.0
 	while is_inside_tree() and not candle.lit:
-		await get_tree().process_frame; var dt := get_process_delta_time(); t += dt; lighter.wick = candle.tip()
+		await Clock.frame; var dt := get_process_delta_time(); t += dt; lighter.wick = candle.tip()
 		if lighter.fire > .4:
 			held += dt
 			if lighter.tip.distance_to(candle.tip()) < .075 + .11 * smoothstep(1.0, 4.0, held) + (9.0 if held > 8.0 else 0.0): _it_catches()
@@ -199,7 +199,7 @@ func _bends() -> void:
 
 ## 9. There. That is better.
 func _here_let_me() -> void:
-	_bends(); _shadow = false; candle.visible = true; candle.left = .16; lighter.visible = true; _his_candle = true; _his = 1.0; _hush = 0.0; await get_tree().process_frame; await get_tree().process_frame
+	_bends(); _shadow = false; candle.visible = true; candle.left = .16; lighter.visible = true; _his_candle = true; _his = 1.0; _hush = 0.0; await Clock.frame; await Clock.frame
 	lighter.may = true; lighter.fire = 1.0; lighter.flame.flare(); lighter.lid(true); lighter._open = 1.0; candle.light(); candle.low = 1.0; candle._fire = 1.0; Snd.play("there_he_is", candle.flame, 9.0, "World", .8); Snd.play("slam0", null, 1.0, "Body"); for h in p.hands: h.buzz(1.0, .5)
 	p.pulse = 164.0; var at := him.position; var d := (Vector3(p.eye().x, 0, p.eye().z) - at).normalized(); tween(.30, func(v): him.position = at + d * .075 * v, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_OUT); await wait(1.9)
 	tween(1.1, func(v): _his = 1.0 - v); await wait(.45); lighter.snuff(); await wait(1.3); him.says("h_6"); await say("h_6", him.head, 0.0); him.quick = 1.4; him.tilt = .30; _loops.rain.gain = -4.0; await wait(1.5)
@@ -215,7 +215,7 @@ func _here_let_me() -> void:
 func say(id: String, who = null, vol := 3.0, ref := 1.0) -> void: Snd.play(id, who, vol - (4.0 if who is Node3D and who == handset else 0.0), "World", .35 if who is Node3D and who == handset else ref); await wait(maxf(Snd.length(id) - .2, .4))
 func _until(done: Callable, most: float) -> void:
 	var t := 0.0
-	while is_inside_tree() and not done.call() and t < most: await get_tree().process_frame; t += get_process_delta_time()
+	while is_inside_tree() and not done.call() and t < most: await Clock.frame; t += get_process_delta_time()
 ## In his socks. You hear each foot where it comes down.
 var _tread := 4.0
 func _walk(to: Vector3, sec: float, vol: float) -> void:

@@ -100,6 +100,7 @@ func update(origin: Transform3D, dt: float) -> void:
 		return
 	if not clasp.is_empty():
 		var f := frame(real); for i in range(1, BONES): real[i] = f * clasp[i]
+	if not (_shift.is_finite() and is_finite(speed) and _last.is_finite()): _shift = Vector3.ZERO; speed = 0.0; _last = Vector3.ZERO; _touching = Vector3.ZERO; _gliding = 0.0; _slide = 0.0      # one bad number would hold it still for ever
 	var c := (real[0] + real[11]) * 0.5
 	speed = lerpf(speed, (c - _last).length() / maxf(dt, 0.001), 0.4) if _last != Vector3.ZERO else 0.0
 	_last = c

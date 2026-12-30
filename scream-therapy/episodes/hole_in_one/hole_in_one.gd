@@ -136,7 +136,7 @@ func _room_two() -> void:
 	Snd.play("latch", Vector3(.62, 1.0, -2.42), -6.0); move_hand(true, Person.grip(Vector3(.70, 1.02, -2.62), Vector3(-.2, .1, 1), Vector3(0, -1, .2)), .4); await wait(.45)
 	Snd.play("hinge", Vector3(1.28, 1.2, -2.42), -13.0); tween(1.1, _door, 0.0, 1.32); await wait(.65)
 	walk(Vector3(.84, 0, -2.10), .0, 1.5); _gaze = "you"; await wait(.9); say("s1"); await wait(.7)
-	hands_down(.6); tween(1.2, _door, 1.32, 0.0, Tween.TRANS_SINE); get_tree().create_timer(1.15).timeout.connect(func(): Snd.play("door_shut", Vector3(.92, 1.0, -2.45), -15.0); tween(1.0, func(v): hall.light_energy = v, .55, .16))
+	hands_down(.6); tween(1.2, _door, 1.32, 0.0, Tween.TRANS_SINE); Clock.wait(1.15).connect(func(): Snd.play("door_shut", Vector3(.92, 1.0, -2.45), -15.0); tween(1.0, func(v): hall.light_energy = v, .55, .16))
 	turn(-.9, .8); await wait(.8); walk(Vector3(.20, 0, -1.52), -.35, 1.7); await wait(1.75); walk(Vector3(SEAT.x, 0, SEAT.z), 0.0, .9); await wait(1.0)
 	await _sit(); await wait(1.2)
 	_look_to(_at(box)); await say("s2"); await wait(.3)
@@ -181,7 +181,7 @@ func _room_one() -> void:
 		Snd.play("e_buzz", NEXT_DOOR, -4.0 + i)
 		if i == 1: _look_to(NEXT_DOOR)
 		await wait([.9, 1.25, 1.2, 1.2][i])
-	await say("s19"); Snd.play("e_buzz", NEXT_DOOR, 0.0); get_tree().create_timer(1.2).timeout.connect(func(): Snd.play("e_buzz", NEXT_DOOR, 0.0)); _drop_notes(); await wait(.7)
+	await say("s19"); Snd.play("e_buzz", NEXT_DOOR, 0.0); Clock.wait(1.2).connect(func(): Snd.play("e_buzz", NEXT_DOOR, 0.0)); _drop_notes(); await wait(.7)
 	hands_down(.8); await _rise(); _gaze = "you"; await say("s20"); _look_to(_at(tw)); await wait(1.0); _gaze = "you"; await wait(.6)
 	_look_to(Vector3(.92, 1.3, -2.4)); walk(Vector3(.36, 0, -1.70), PI + .0, 1.5); await wait(1.3); walk(Vector3(.90, 0, -2.02), PI, 1.0); await wait(.9)
 	Snd.play("latch", Vector3(.62, 1.0, -2.42), -8.0); tween(.9, _door, 0.0, 1.30); hall.light_energy = .5; await wait(.55); walk(Vector3(.90, 0, -3.35), PI, 1.6); await wait(1.3); tween(1.0, _door, 1.30, 0.0); await wait(.95)
@@ -236,7 +236,7 @@ func _covered() -> void:
 	_glide_off(1.6); hold(roll, false, Vector3(0, .012, 0), Vector3(-.2, -.4, .9), Vector3(.3, -.9, .1), _roll_at, .8); await wait(.9)
 	move_hand(true, _hold_hand(), .8); await wait(.8); hand_held = true; tween(.9, func(v): _raised = v; pell.lean = .13 + 3.6 * v, 0.0, .085); await wait(.9)
 	wrap_mesh.visible = true; _winding = true; var t := tween(9.0, func(v): _round = v, 0.0, 7.4)
-	for i in 6: get_tree().create_timer(.6 + 1.4 * i).timeout.connect(func(): Snd.play("cloth%d" % (i % 3), own, -13.0, "World", .5); own.buzz(.10, .4))
+	for i in 6: Clock.wait(.6 + 1.4 * i).connect(func(): Snd.play("cloth%d" % (i % 3), own, -13.0, "World", .5); own.buzz(.10, .4))
 	_gaze = "hand"; await t.finished; _winding = false; tween(.4, func(v): pell.curl_r = v, .75, .35); tween(.8, func(v): _raised = v; pell.lean = .13 + 3.6 * v, .085, 0.0); await wait(.8); hand_held = false; drop(roll); roll.visible = false; Snd.play("e_tape", own, -8.0); await wait(.9); _gaze = "you"; hands_down(.7); await wait(.8)
 
 ## The first one comes through while she is on the telephone.
@@ -260,7 +260,7 @@ func _how_many() -> void:
 	_scratches(true); await wait(1.0); _gaze = "down"; _scratches(false); await _bare(); await wait(.3)
 	# She pulls the glass over, to look at her own.
 	_on_towel = false; hers_on = true; move_hand(true, _her_hand(), 1.1); _look_to(Vector3(.02, TOP, -.50)); await wait(1.2); move_hand(false, _on_ring(false), .7); await wait(.7); hands_follow_ring = true
-	if glass.on < .5: _ring_on(); get_tree().create_timer(.3).timeout.connect(func(): glass.on = .62)
+	if glass.on < .5: _ring_on(); Clock.wait(.3).connect(func(): glass.on = .62)
 	tween(1.6, func(v): lamp.light_energy = v, lamp.light_energy, lamp.light_energy * .42); glide(Glass.laid(Vector3(.024, TOP + .115, -.392), .46), 1.8); await wait(2.0); _gaze = "glass"; await wait(3.6)
 	her_pits.least = 1.0; her_pits.stir = .8; _gaze = "you"; await say("s33"); her_pits.begin(her_pits.next(), .3); await wait(2.6); for i in 3: her_pits.begin(her_pits.next(), .3); await wait(.35)
 	await wait(.8); p.dark(1.0); Snd.play("switch", SWITCH, -4.0); Snd.stop_all(.4); await wait(2.4)
@@ -271,7 +271,7 @@ func say(id: String, who = null, vol := 3.0) -> void:
 	Snd.play(id, pell._head if who == null else who, vol); await wait(maxf(Snd.length(id) - .25, .4))
 func _until(done: Callable, most: float) -> void:
 	var t := 0.0
-	while not done.call() and t < most: await get_tree().process_frame; t += get_process_delta_time()
+	while not done.call() and t < most: await Clock.frame; t += get_process_delta_time()
 func _at(n: Node3D) -> Vector3: return n.global_position
 func _look_to(v: Vector3) -> void: _gaze = "at"; _gaze_at = v
 func _stand(at: Vector3, yaw: float) -> void: pell.position = at; pell.rotation.y = yaw; pell.rest_later = true; pell._look = Vector3.ZERO; pell.lean = 0.0
@@ -353,7 +353,7 @@ func _over() -> Transform3D: return Glass.laid(OVER + Vector3(0, TOP, 0), TILT)
 func _aside() -> Transform3D: return Glass.laid(Vector3(.34, TOP + .30, -.60), .95, -.5)
 func _on_ring(left: bool) -> Transform3D: var s := 1.0 if left else -1.0; return _grip(left, glass.lay * Vector3(.0885 * s, .012, -.004), Vector3(-.35 * s, -.25, 1.0), Vector3(-.7 * s, -.5, 0))
 func glide(to: Transform3D, sec: float) -> void: var a := glass.lay; tween(sec, func(k): glass.lay = a.interpolate_with(to, k).translated(Vector3(0, .05 * sin(k * PI), 0)))
-func _ring_on() -> void: for q in [[.0, .7], [.07, .15], [.16, 1.0]]: get_tree().create_timer(q[0] + .001).timeout.connect(func(): glass.on = q[1])
+func _ring_on() -> void: for q in [[.0, .7], [.07, .15], [.16, 1.0]]: Clock.wait(q[0] + .001).connect(func(): glass.on = q[1])
 func _glide_off(sec: float) -> void: move_hand(false, _on_ring(false), .5); await wait(.5); hands_follow_ring = true; glide(_aside(), sec); await wait(sec); hands_follow_ring = false
 
 # ---- the plaster, if you would rather not

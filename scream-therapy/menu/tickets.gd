@@ -146,7 +146,7 @@ func _tear(k: int) -> void:
 	var q: Array = _t[k]; var h: Hand = q[5]; var n: Node3D = q[0]; q[4] = 2; Snd.play("paper_rip1", h.grip(), 2.0, "World", .6); h.buzz(.7, .10); _lean_v += Vector2(.0, .5); var by: Vector3 = q[1].get_shader_parameter("pull")
 	n.reparent(room, true); var spot := Vector3((q[6].x - .5) * PAPER.x, -q[6].y * PAPER.y, 0); n.global_position += n.global_basis * by; var held := Transform3D(h.carry().basis.orthonormalized(), h.grip()).affine_inverse(); q[7] = Transform3D(held.basis * n.global_basis.orthonormalized(), Vector3.ZERO); q[7].origin = -(q[7].basis * spot); q[1].set_shader_parameter("curl", .010); _bend(q, Vector3.ZERO)
 	_busy = true; var sku: String = q[3]; var got: int = await Shop.buy(sku)
-	if got == Shop.BOUGHT: await get_tree().create_timer(.5).timeout; _busy = false; lift(); return
+	if got == Shop.BOUGHT: await Clock.wait(.5); _busy = false; lift(); return
 	# nothing has happened, and nothing has been paid: the ticket goes back to where it was
 	if q[5]: q[5].clasp = PackedVector3Array(); q[5] = null
 	q[4] = 0; n.reparent(_sign, true); var a := n.transform; var b := Transform3D(Basis.IDENTITY, Vector3(0, TOPS[k], WOOD.z * .5 + .0012)); await create_tween().tween_method(func(u: float): n.transform = a.interpolate_with(b, u), 0.0, 1.0, .5).set_trans(Tween.TRANS_SINE).finished

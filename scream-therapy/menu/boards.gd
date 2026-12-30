@@ -48,9 +48,9 @@ func off() -> void:
 	_whole.visible = false; _knock = 0.0; for q: Array in _rod: q[0].visible = true
 	set_process(true)
 	for k in [2, 0, 1]:
-		var q: Array = _rod[k]; var first: int = _r.randi() % 2; _let_go(q, first); await get_tree().create_timer(_r.randf_range(.40, .55)).timeout
-		_let_go(q, 1 - first); await get_tree().create_timer(_r.randf_range(.16, .30)).timeout
-	down.emit(); await get_tree().create_timer(2.5).timeout; _done = true
+		var q: Array = _rod[k]; var first: int = _r.randi() % 2; _let_go(q, first); await Clock.wait(_r.randf_range(.40, .55))
+		_let_go(q, 1 - first); await Clock.wait(_r.randf_range(.16, .30))
+	down.emit(); await Clock.wait(2.5); _done = true
 
 func _let_go(q: Array, e: int) -> void:
 	q[6][e] = false; var out := Vector3(_r.randf_range(-.25, .25), _r.randf_range(-.1, .5), _r.randf_range(.75, 1.15)); q[4 + e] = q[2 + e] - out * DT

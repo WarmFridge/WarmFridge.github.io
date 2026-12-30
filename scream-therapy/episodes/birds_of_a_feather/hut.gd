@@ -214,7 +214,7 @@ func bar_home(sec := .10, lifted := false) -> void:
 	if barred: return
 	_lifted = lifted
 	if bar_hand: bar_hand.clasp = PackedVector3Array()
-	barred = true; bar_hand = null; bar_free = false; get_tree().create_timer(maxf(sec - .12, .001)).timeout.connect(func(): Snd.play("bar_in", global_position + SLOT, 5.0, "World", .8)); _bar_was = bar.transform; _drop = 0.0; create_tween().tween_property(self, "_drop", 1.0, sec).set_trans(Tween.TRANS_LINEAR if lifted else Tween.TRANS_QUAD).set_ease(Tween.EASE_IN if sec > .2 else Tween.EASE_IN_OUT)
+	barred = true; bar_hand = null; bar_free = false; Clock.wait(maxf(sec - .12, .001)).connect(func(): Snd.play("bar_in", global_position + SLOT, 5.0, "World", .8)); _bar_was = bar.transform; _drop = 0.0; create_tween().tween_property(self, "_drop", 1.0, sec).set_trans(Tween.TRANS_LINEAR if lifted else Tween.TRANS_QUAD).set_ease(Tween.EASE_IN if sec > .2 else Tween.EASE_IN_OUT)
 func bar_away() -> void:
 	if not barred: return
 	barred = false; bar_out = true; bar_free = false; bar_hand = null; Snd.play("bar_in", bar, 0.0); _fall()

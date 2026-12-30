@@ -130,7 +130,7 @@ func run() -> void:
 	p.wants_out.connect(func(): set_process(false); late.set_process(false))
 	_stand()
 	p.dark(1.0); p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
-	_go = _h; await get_tree().process_frame; await prepare()
+	_go = _h; await Clock.frame; await prepare()
 	var parts := ["bottom", "ride", "top", "bars", "climb", "tip", "snap", "falls"]; var first := maxi(parts.find(from), 0)
 	if first > 0: _skip_to(parts[first])
 	for i in range(first, parts.size()): await call("_" + parts[i])
@@ -279,7 +279,7 @@ func _falls() -> void:
 	weather.strike(); _loops["fall"] = Snd.play("mast_falls", _on_mast(0.0), 11.0, "World", 2.5); _going = true; _lean_v = maxf(_lean_v, .014); p.pulse = 142.0; Snd.fade(_loops["gale"], 34.0, 3.0)
 	var next := 0.0
 	while _lean < .230:
-		await get_tree().process_frame; next -= get_process_delta_time()
+		await Clock.frame; next -= get_process_delta_time()
 		if next < 0.0: next = randf_range(.5, 1.0); _shake = randf_range(.25, .45); _buzz(.8, .2); Snd.play(["lurch", "stay_go", "gate_drop"][randi() % 3], _on_mast(randf_range(-14.0, -3.0)), randf_range(0.0, 5.0), "World", 2.4, randf_range(.7, .95)); weather.debris(2)
 	# Nobody could hold on to this.
 	Snd.play("feet_go", null, 4.0, "Body"); Snd.play("grip_slip", null, 6.0, "Body"); _let_go_all(); _drop_you(); weather.debris(10)
@@ -287,7 +287,7 @@ func _falls() -> void:
 	# You hang on your strap under the mast, upright, and see all of it come: nothing turns your head for you.
 	_loop("rush", "rush_loop", -44.0, .1); var on := true; next = 1.2
 	while on:
-		await get_tree().process_frame; next -= get_process_delta_time(); var fast := _cv.length(); (_loops["rush"] as Snd.Voice).gain = lerpf(14.0, 52.0, clampf(fast / 62.0, 0.0, 1.0)); on = _c.y > 6.0 and _lean < 1.62
+		await Clock.frame; next -= get_process_delta_time(); var fast := _cv.length(); (_loops["rush"] as Snd.Voice).gain = lerpf(14.0, 52.0, clampf(fast / 62.0, 0.0, 1.0)); on = _c.y > 6.0 and _lean < 1.62
 		if next < 0.0: next = randf_range(.7, 1.2); _buzz(clampf(fast / 50.0, .2, 1.0), .25); Snd.play(["strand0", "strand1", "strap_creak1"][randi() % 3], _on_mast(randf_range(-10.0, 0.0)), 5.0, "World", 2.4, randf_range(.6, .9))
 	p.dark(1.0); Snd.stop_all(.03); Snd.play("it_lands", null, 2.0, "Body"); _buzz(1.0, .8); set_process(false); late.set_process(false); _level(Basis.IDENTITY, p.eye())
 
@@ -308,14 +308,14 @@ func _until(f: Callable, most: float) -> bool:
 	var t := 0.0
 	while t < most:
 		if f.call(): return true
-		await get_tree().process_frame; t += get_process_delta_time()
+		await Clock.frame; t += get_process_delta_time()
 	return false
 
 ## Until you are this high. If nothing happens for a while he tells you again, and after that you get there anyway.
 func _climb_to(y: float, patience: float, again := "") -> void:
 	var best := _up; var idle := 0.0; y = minf(y, _high - .03)
 	while _up < y:
-		await get_tree().process_frame; idle += get_process_delta_time()
+		await Clock.frame; idle += get_process_delta_time()
 		if _up > best + .02 and _lead != null: best = _up; idle = 0.0
 		if idle > patience and again != "": var line := again; again = ""; await say(line); idle = patience * .5
 		elif idle > patience and _lead == null: _get_on(); _up_to = minf(_up_to + get_process_delta_time() * (.55 + .5 * sin(_now * 4.2)), _high)

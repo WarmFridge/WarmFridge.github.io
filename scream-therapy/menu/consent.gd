@@ -93,7 +93,7 @@ func _dust() -> void:
 func wake() -> void:
 	for q in [[.45, .06], [.0, .34], [.7, .07], [.15, .09], [1.0, .0]]:
 		if q[0] in [.45, .7]: Snd.play("m_lamp%d" % (0 if q[0] == .45 else 1), _light.global_position, 0.0, "World", 1.6)
-		beam = q[0]; if q[1] > 0.0: await get_tree().create_timer(q[1]).timeout
+		beam = q[0]; if q[1] > 0.0: await Clock.wait(q[1])
 	_quiet = 2.5
 
 ## The stand is solid, for a hand that is not busy with what is on it. The same kind of answer as WindowRoom.solid.
@@ -213,17 +213,17 @@ func _line(a: PackedVector2Array, on: MeshInstance3D = null, moved := Vector2.ZE
 ## The light goes. Somebody writes. When it comes back there is a second name on the form, and it is in your hand.
 func _finish() -> void:
 	_busy = true; if _scratch: Snd.stop(_scratch); _scratch = null
-	await get_tree().create_timer(.5).timeout
-	for q in [[.35, .07], [1.0, .10], [.0, .0]]: room.dim(q[0]); if q[1] > 0.0: await get_tree().create_timer(q[1]).timeout
+	await Clock.wait(.5)
+	for q in [[.35, .07], [1.0, .10], [.0, .0]]: room.dim(q[0]); if q[1] > 0.0: await Clock.wait(q[1])
 	Snd.play("m_lamp0", _light.global_position, -2.0, "World", 1.2)
 	for h: Hand in _has.keys(): if _has[h] == "pen": writer = 0 if h.left else 1; h.buzz(.5, .06); _drop(h)          # somebody takes it out of your hand
-	await get_tree().create_timer(.75).timeout
-	for h: Hand in _has.keys(): h.buzz(.6, .08); _drop(h); Snd.play("board_down", _desk, -3.0, "World", .6); _board.transform = _rest_b; _board.remove_meta("away"); await get_tree().create_timer(.45).timeout          # and the board
+	await Clock.wait(.75)
+	for h: Hand in _has.keys(): h.buzz(.6, .08); _drop(h); Snd.play("board_down", _desk, -3.0, "World", .6); _board.transform = _rest_b; _board.remove_meta("away"); await Clock.wait(.45)          # and the board
 	Snd.play("pen_sign", _board, 3.0, "World", .8)
-	await get_tree().create_timer(2.1).timeout
+	await Clock.wait(2.1)
 	_witness(true); done = true; _busy = false
 	Snd.play("m_lamp1", _light.global_position, -2.0, "World", 1.2); create_tween().tween_method(room.dim, .0, 1.0, .5)
-	await get_tree().create_timer(1.3).timeout
+	await Clock.wait(1.3)
 	signed.emit()
 
 func _witness(_new: bool) -> void:

@@ -194,7 +194,7 @@ func _siege() -> void:
 	farmer.drowse = 0.0
 	farmer.position = HUT + Vector3(1.06, 0, .16); farmer.rotation.y = -2.2; farmer.stand_still(); farmer.fear = .8; farmer.arms = Figure.POINT; farmer.point_with = 1; farmer.reach_for = HUT + Vector3(.1, 1.35, -.8); p.pulse = 130.0; p.breathing = true; flock.mobs.visible = true; flock.mob.set_shader_parameter("amount", 1.0); flock.mob.set_shader_parameter("close", 0.0)
 	_loop("fire", "fire_loop", 0.0, .5, HUT + Vector3(Hut.X0, .3, .14), 1.0); _loop("tin", "tin_loop", -3.0, 1.0, HUT + Vector3(.2, 2.75, .7), 1.4); _loop("mob", "mob_loop", -2.0, .4, HUT + Vector3(0, 1.4, -2.6), 2.2); _loop("idle", "truck_idle_loop", -4.0, .5, truck, 3.0); tween(118.0, func(v): _dusk = v, .50, .66, Tween.TRANS_LINEAR)
-	hut.angle = [1.30, 1.22]; hut.spin = [0.0, 0.0]; hut.push = 0.0; hut.barred = false; Snd.fade(_loops["mob"], 3.0, .1); p.tween_dark(1.0, 0.0, .45); await wait(.5); say("f_s0", 5.0); get_tree().create_timer(2.6).timeout.connect(_at_the_door); var tries := 0; var q := 0.0; var most := 15.0 if p.hands.any(func(h): return h.seen) else 3.6
+	hut.angle = [1.30, 1.22]; hut.spin = [0.0, 0.0]; hut.push = 0.0; hut.barred = false; Snd.fade(_loops["mob"], 3.0, .1); p.tween_dark(1.0, 0.0, .45); await wait(.5); say("f_s0", 5.0); Clock.wait(2.6).connect(_at_the_door); var tries := 0; var q := 0.0; var most := 15.0 if p.hands.any(func(h): return h.seen) else 3.6
 	while q < most and hut.angle.max() > .07:                                       # they can see you as long as it is open
 		await wait(.1); q += .1; if q > 1.4 + 2.6 * tries: tries += 1; _at_face(tries % 3, HUT + Vector3(randf_range(-.6, .6), 2.6, -13.0))
 	if hut.angle.max() > .07: var a0: Array = hut.angle.duplicate(); tween(.55, func(v): for i in 2: hut.angle[i] = lerpf(a0[i], .012, v); hut.spin[i] = 0.0); await wait(.55)
@@ -267,7 +267,7 @@ func _her_turn() -> void:
 	farmer.arms = Figure.EYES; farmer.quick = 10.0; farmer.lean = .26; farmer.hips_by = Vector3(0, -.10, 0); say("f_k6", 7.0); await wait(3.0)
 	# one of them has what it came for
 	for h in hers: h.set_meta("greedy", true)
-	await wait(.5); farmer.arms = Figure.FLAIL; farmer.lean = -.22; farmer.jolt(2.0); farmer.pluck(0); farmer.hurt = .72; hut.bleed(farmer.eye_at(0)); Snd.play("eye0", farmer.skull, 6.0, "World", .8); Snd.play("peck0", farmer.skull, 6.0, "World", .8); _cry("scream1", 2.9); var got := _an_eye(farmer.iris); hers[0].carry = got; hers[0].prey = Callable(); hers[0].go((WINDOW - hers[0].global_position).normalized()); get_tree().create_timer(1.0).timeout.connect(func(): hers[0].carry = null; got.queue_free(); hers[0].off())
+	await wait(.5); farmer.arms = Figure.FLAIL; farmer.lean = -.22; farmer.jolt(2.0); farmer.pluck(0); farmer.hurt = .72; hut.bleed(farmer.eye_at(0)); Snd.play("eye0", farmer.skull, 6.0, "World", .8); Snd.play("peck0", farmer.skull, 6.0, "World", .8); _cry("scream1", 2.9); var got := _an_eye(farmer.iris); hers[0].carry = got; hers[0].prey = Callable(); hers[0].go((WINDOW - hers[0].global_position).normalized()); Clock.wait(1.0).connect(func(): hers[0].carry = null; got.queue_free(); hers[0].off())
 	hut.swing_v += Vector2(3.0, -2.0); await wait(.9); _shift(HUT + Vector3(1.20, 0, -.27), -.30, .8); await wait(.9)
 	# down the door
 	Snd.play("fall0", HUT + Vector3(1.2, .8, -.4), 6.0, "World", 1.0); hut.rattle(); farmer.arms = Figure.WARD; farmer.supple = 3.4; farmer.tip = -.34; farmer.lean = .04; farmer.side = -.06; farmer.hips_by = Vector3(0, -.81, -.02); tween(1.0, func(v): farmer.sat = v); _shift(HUT + Vector3(1.20, 0, -.33), -.34, 1.0); tween(3.0, func(v): farmer.hurt = v, .72, .92); tween(4.0, func(v): flock.small.set_shader_parameter("share", v), .24, .42)
@@ -423,7 +423,7 @@ func _shift(to: Vector3, turn: float, sec: float) -> void:
 
 ## Along these places at one steady pace.
 func _stroll(way: Array, sec: float) -> void:
-	for k in int(sec / 3.4) + 1: get_tree().create_timer(3.4 * k).timeout.connect(func(): if farmer.visible: Snd.play("soil_steps", farmer, 6.0, "World", 3.0))
+	for k in int(sec / 3.4) + 1: Clock.wait(3.4 * k).connect(func(): if farmer.visible: Snd.play("soil_steps", farmer, 6.0, "World", 3.0))
 	var c := Curve3D.new(); for i in way.size(): var a: Vector3 = way[maxi(i - 1, 0)]; var b: Vector3 = way[mini(i + 1, way.size() - 1)]; var d := (b - a) * .16; c.add_point(way[i], -d, d)
 	var L := c.get_baked_length(); tween(sec, func(u: float):
 		var w := u + .035 * (sin(u * PI) * (1.0 - u * 2.0)) * -1.0; var at := c.sample_baked(w * L); var on := c.sample_baked(minf(w * L + .6, L)); farmer.position = at; if at.distance_to(on) > .05: farmer.rotation.y = lerp_angle(farmer.rotation.y, atan2(on.x - at.x, on.z - at.z), .07); _on = farmer.position + farmer.basis.z * 5.0 + Vector3(0, 1.45, 0)
@@ -440,7 +440,7 @@ func _her_face() -> Transform3D: var at := farmer.skull.global_transform * Vecto
 func _go_for_her(k: int, start: Vector3, a: float) -> void:
 	var b := hers[k]; b.size = 1.12; b.hover(start, Vector3(sin(a) * .37, .04 + .07 * k, -cos(a) * .37), 99.0, _her_face); Snd.play("flutter%d" % (k % 2), start, 4.0, "World", 1.0)
 	b.struck = func(_x): farmer.jolt(.8); farmer.hurt = minf(farmer.hurt + .015, 1.0); Snd.play(["peck0", "peck1", "peck2", "cloth_rip0", "cloth_rip1"][randi() % 5], farmer.skull, 3.0, "World", .9); if randf() < .4: hut.bleed(farmer.skull.global_position + farmer.global_basis.z * .1)
-	get_tree().create_timer(1.3 + k * .4).timeout.connect(func(): if b.state == Visitor.HOVER: b.caw("caw%d" % (k + 1), 4.0, .2))
+	Clock.wait(1.3 + k * .4).connect(func(): if b.state == Visitor.HOVER: b.caw("caw%d" % (k + 1), 4.0, .2))
 
 # ---------------------------------------------------------------- the radio
 
@@ -508,7 +508,7 @@ func _slip(n := 1) -> void:
 	for _k in n:
 		var list: Array = flock.kinds["room"]; var i: int = list[randi() % list.size()]; if flock.shown[i] == 1 or flock.on_way[i] == 1: continue
 		flock.slip_in(i, (WINDOW if flock.spots[i][0].x > HUT.x + .3 else HUT + Vector3(0, 1.45, Hut.Z0 - .1)), 2.6)
-	if randf() < .5: get_tree().create_timer(2.6).timeout.connect(func(): Snd.play("claw%d" % (randi() % 4), HUT + Vector3(randf_range(-1.4, 1.2), randf_range(.8, 2.0), randf_range(.3, 2.0)), 1.0))
+	if randf() < .5: Clock.wait(2.6).connect(func(): Snd.play("claw%d" % (randi() % 4), HUT + Vector3(randf_range(-1.4, 1.2), randf_range(.8, 2.0), randf_range(.3, 2.0)), 1.0))
 
 func _came_down(at: Vector3) -> void:
 	if _now < _hush: return
@@ -526,7 +526,7 @@ func _until(f: Callable, most: float) -> bool:
 	var t := 0.0
 	while t < most:
 		if f.call(): return true
-		await get_tree().process_frame; t += get_process_delta_time()
+		await Clock.frame; t += get_process_delta_time()
 	return false
 
 func _loop(key: String, id: String, vol: float, sec: float, at = null, ref := 1.0) -> void: var v := Snd.play(id, at, vol, "World", ref); v.gain = -40.0; Snd.fade(v, 0.0, sec); _loops[key] = v
@@ -560,7 +560,7 @@ func _on_arm(arm: int, u: float) -> Vector3:
 	return Vector3((-1.0 if arm == 0 else 1.0) * lerpf(.20, .72, u), _bar + .036, .160)                # on the crosspiece, right beside your arm
 
 func _creep(arm: int, by: float) -> void:
-	var a: Dictionary = arms[arm]; var from_u: float = a.slide; for k in 2: get_tree().create_timer(.16 * k).timeout.connect(func(): Snd.play("cuff%d" % (randi() % 3), crows[0], -2.0, "World", .5); p.hands[arm].buzz(.25, .05))
+	var a: Dictionary = arms[arm]; var from_u: float = a.slide; for k in 2: Clock.wait(.16 * k).connect(func(): Snd.play("cuff%d" % (randi() % 3), crows[0], -2.0, "World", .5); p.hands[arm].buzz(.25, .05))
 	tween(.36, func(v): a.slide = v, from_u, maxf(from_u - by * .62, .10))
 
 func _at_face(c: int, start := Vector3.INF) -> void:

@@ -68,7 +68,7 @@ func _show_room() -> void:
 	if Snd.trace: print("ROOM at %d ms" % Time.get_ticks_msec())
 	await Warm.scene(room, p); Needs.drop()
 	await loading.away()
-	if _first: await get_tree().create_timer(.4).timeout
+	if _first: await Clock.wait(.4)
 	p.place(Vector3(0, 1.42, 0), Vector3.FORWARD, Vector3.UP); p.rearm(); room.enter(_first); p.tween_dark(1.0, 0.0, .3 if _first else 2.0); _first = false
 
 ## Waits until you have the headset on, but not for ever.
@@ -82,7 +82,7 @@ func _chosen(i: int) -> void:
 	which = i
 	p.tween_dark(0.0, 1.0, .9)
 	Snd.stop_all(1.2)
-	await get_tree().create_timer(1.3).timeout
+	await Clock.wait(1.3)
 	room.queue_free(); room = null; Needs.fetch(_folder(i))
 	note = Node3D.new(); add_child(note)
 	_bare = _empty_handed(); _prompt(EPISODES[which]["first"], EPISODES[which]["how"], PICK_UP if _bare else READY)
@@ -138,7 +138,7 @@ func _ahead() -> Transform3D: return p.cam.global_transform.orthonormalized() * 
 
 func _begin() -> void:
 	p.tween_dark(0.0, 1.0, 1.5)
-	await get_tree().create_timer(1.8).timeout
+	await Clock.wait(1.8)
 	_start("")
 
 func _start(from: String) -> void:
@@ -160,7 +160,7 @@ func _leave() -> void:
 
 ## You have opened a window, and think better of it.
 func _back() -> void:
-	_step = GO; p.tween_dark(p.darkness, 1.0, .35); Needs.fetch("menu"); await get_tree().create_timer(.6).timeout
+	_step = GO; p.tween_dark(p.darkness, 1.0, .35); Needs.fetch("menu"); await Clock.wait(.6)
 	if note: note.queue_free(); note = null
 	for h in p.hands: h.reset()
 	_show_room()
@@ -170,7 +170,7 @@ func _end(sec: float) -> void:
 	var e := episode; episode = null
 	p.tween_dark(p.darkness, 1.0, minf(sec, .35)); p.pulse = 0.0; p.breathing = false
 	Snd.stop_all(sec); Needs.fetch("menu")
-	await get_tree().create_timer(sec + .4).timeout
+	await Clock.wait(sec + .4)
 	for h in p.hands: h.reset()
 	e.queue_free(); Snd.muffle(20000.0)
 	_show_room()

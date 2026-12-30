@@ -89,7 +89,7 @@ func run() -> void:
 	p.lids(1.0); p.pulse = 0.0; p.breathing = false; Snd.muffle(20000.0)
 	_walls(); p.walls = _head_room.out
 	for h in p.hands: h.walls = _hand_room.out
-	for _i in 4: await get_tree().process_frame
+	for _i in 4: await Clock.frame
 	for n in ["hole", "under", "burst", "gap", "fall", "pool", "walls", "bowl", "geyser", "chest", "lampbugs"]: _amount(n, 0.0)
 	await prepare()
 	if from in ["", "ear"]: await _arrive()
@@ -127,7 +127,7 @@ func _in_one_ear() -> void:
 		# Nobody has the phone to their ear, so it comes across the room.
 		_side = 1.0 if handset.global_position.distance_to(_ear_spot(1.0)) < handset.global_position.distance_to(_ear_spot(-1.0)) else -1.0
 		var fly := Node3D.new(); add_child(fly); var o: Vector3 = handset.global_transform * Vector3(0, .082, 0); fly.global_position = o; Snd.play("flutter0", fly, 4.0, "World", .35); var k := 0.0
-		while k < 1.0: k = minf(k + get_process_delta_time() / .9, 1.0); fly.global_position = o.lerp(_ear_spot(_side), k * k); await get_tree().process_frame
+		while k < 1.0: k = minf(k + get_process_delta_time() / .9, 1.0); fly.global_position = o.lerp(_ear_spot(_side), k * k); await Clock.frame
 		fly.queue_free()
 	# In.
 	_ear_at.position = Vector3(.10 * _side, -.01, 0); Snd.play("ear_in", _ear_at, 1.0, "Body", .10); Snd.play("breath_sharp", null, -5.0, "Body"); _buzz_side(_side, .8, 1.6); p.pulse = 104.0; _swim(1.0, 0.0, .5)
@@ -135,7 +135,7 @@ func _in_one_ear() -> void:
 	# Across. She goes on talking, a long way off.
 	Snd.play("n1", handset, -1.0, "World", .13); var sec := Snd.length("ear_across"); Snd.play("ear_across", _ear_at, 1.0, "Body", .10); var t := 0.0; var tick := 0.0
 	while t < sec:
-		await get_tree().process_frame; var dt := get_process_delta_time(); t += dt; var k := clampf(t / sec, 0.0, 1.0); var x := lerpf(1.0, -1.0, smoothstep(.06, .94, k + .025 * sin(t * 7.0))) * _side; _ear_at.position = Vector3(.10 * x, .012 * sin(t * 5.0), .015 * sin(t * 3.1)); tick -= dt
+		await Clock.frame; var dt := get_process_delta_time(); t += dt; var k := clampf(t / sec, 0.0, 1.0); var x := lerpf(1.0, -1.0, smoothstep(.06, .94, k + .025 * sin(t * 7.0))) * _side; _ear_at.position = Vector3(.10 * x, .012 * sin(t * 5.0), .015 * sin(t * 3.1)); tick -= dt
 		if tick <= 0.0: tick = randf_range(.07, .16); _buzz_side(signf(x), .25 + .45 * absf(x), .04)
 		_black = .30 * pow(maxf(sin(t * 5.2), 0.0), 6.0) * (1.0 - absf(x)); p.pulse = 104.0 + 22.0 * (1.0 - absf(x))
 	# And out of the other one.
@@ -163,10 +163,10 @@ func _flies_off(side: float) -> void:
 		var dt := get_process_delta_time(); at = minf(at + dt * (.72 if at < L * .50 else 1.5), L); var q := path.sample_baked(at, true) + Vector3(sin(_now * 31.0), sin(_now * 37.0 + 1.0), sin(_now * 29.0 + 2.0)) * .004; var go := q - was; was = q; fly.global_position = q
 		if go.length() > .0004: fly.global_basis = Basis(fly.global_basis.get_rotation_quaternion().slerp((Basis.looking_at(go.normalized(), Vector3.UP) * Basis(Vector3.RIGHT, .5)).get_rotation_quaternion(), 1.0 - exp(-dt * 14.0)))
 		for w in wings: var s: float = w.get_meta("s"); var a := sin(_now * 210.0) * .9 + .25; w.transform = Transform3D(Basis(Vector3.UP, -.35 * s) * Basis(Vector3.BACK, a * s), Vector3(.003 * s, .004, -.003)) * Transform3D(Basis.from_scale(Vector3(.040, .0008, .016)), Vector3.ZERO); w.position += w.basis.orthonormalized().x * .021 * s
-		await get_tree().process_frame
+		await Clock.frame
 	Snd.stop(v); for w in wings: w.visible = false
 	Snd.play("paper_tick", land, 4.0, "World", 1.0); _flap = 1.0; fly.global_basis = Basis(Vector3.LEFT, Vector3.FORWARD, Vector3.DOWN).inverse(); fly.look_at_from_position(land, land + Vector3(0, -1, 0), Vector3.FORWARD); Snd.play("scuttle0", land, 2.0, "World", 1.0); at = 0.0
-	while at < .5: at += get_process_delta_time(); fly.global_position = land + Vector3(-.03 * at, -.34 * at, .004 + .03 * at); await get_tree().process_frame
+	while at < .5: at += get_process_delta_time(); fly.global_position = land + Vector3(-.03 * at, -.34 * at, .004 + .03 * at); await Clock.frame
 	fly.queue_free()
 
 ## Where an ear is. side: 1 right, -1 left.
@@ -212,7 +212,7 @@ func _hide() -> void:
 	if from == "bath": _black = 0.0; _phone = 2; _tube = 0.0; _tube_to = 0.0; _start("burst", -20.0); _amount("burst", 1.0); _loop("swarm", "swarm_loop", Vector3(.5, .4, .7), -6.0, 1.0); p.place(Vector3(.30, _tall, -.50), Vector3.FORWARD, Vector3.UP); _creep = .3; p.pulse = 110.0; p.breathing = true; _door_free = true
 	Snd.fade(_loops["swarm"], 0.0, .5)
 	if not await _until(func(): return _shut > .93, 5.0):
-		while _shut < .99: _shut = minf(_shut + get_process_delta_time() * 3.2, 1.0); await get_tree().process_frame
+		while _shut < .99: _shut = minf(_shut + get_process_delta_time() * 3.2, 1.0); await Clock.frame
 	_shut = 1.0; _door_free = false; Snd.play("bathdoor_shut", Vector3(.6, 1.0, 0), 2.0, "World", 1.2); _swing_v += Vector2(.9, .4); _buzz(.9, .12)
 	Snd.fade(_loops["swarm"], -15.0, .15); _creep = .06; _start("gap", 0.0); _amount("gap", .22); _hide_kitchen(); p.pulse = 104.0
 	_loop("drip", "neon_loop", LAMP, -22.0, .5)
@@ -433,7 +433,7 @@ func _until(f: Callable, sec: float) -> bool:
 	var end := _now + sec
 	while not f.call():
 		if _now > end: return false
-		await get_tree().process_frame
+		await Clock.frame
 	return true
 
 func _loop(n: String, id: String, at, vol: float, ref := 1.0) -> void:
@@ -486,7 +486,7 @@ var _off_it := false
 var _neon_in := 1.0                       # the sign outside does not reach the bathroom
 func _head_comes_off() -> void:
 	_off_it = true; var n := rose; _shake = 0.0; var v := Vector3(.35, .2, 0); var t := 0.0
-	while t < .62 and is_instance_valid(n): var dt := get_process_delta_time(); t += dt; v.y -= 9.8 * dt; n.global_position += v * dt; n.rotate_object_local(Vector3.RIGHT, 5.0 * dt); await get_tree().process_frame
+	while t < .62 and is_instance_valid(n): var dt := get_process_delta_time(); t += dt; v.y -= 9.8 * dt; n.global_position += v * dt; n.rotate_object_local(Vector3.RIGHT, 5.0 * dt); await Clock.frame
 	Snd.play("head_off", Vector3(-.8, .1, -.7), 0.0)
 
 ## The rest of them would like to come in too.

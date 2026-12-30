@@ -109,6 +109,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > manifest.txt
           grep -q com.oculus.intent.category.VR manifest.txt
           grep -A1 'name.*"android.hardware.vr.headtracking"' manifest.txt | grep -q 'required.*=true'
+          grep -A1 'name.*"com.oculus.vr.focusaware"' manifest.txt | grep -q 'value.*=true'
           if grep -q 'debuggable.*=true' manifest.txt; then echo "This is a debug build."; exit 1; fi
 
       - name: Keep it in a draft release

@@ -61,8 +61,15 @@ func _start_xr() -> void:
 		var rates := o.get_available_display_refresh_rates()
 		if rates.has(72.0): o.display_refresh_rate = 72.0
 		Engine.physics_ticks_per_second = 72)
-	o.session_focussed.connect(func(): awake = true)
+	o.session_focussed.connect(func(): awake = true; rest(false))
+	for s in [o.session_visible, o.session_synchronized, o.session_stopping]: s.connect(func(): if awake: rest(true))
 	o.pose_recentered.connect(func(): place(_eye, _gaze, _crown))
+
+## The headset's own menu is open, or nobody is wearing it: the game stands still, you can still look about, and your hands are gone until you are back.
+func rest(on: bool) -> void:
+	get_tree().paused = on
+	if on: for h in hands: h.visible = false
+	elif _out > 0.0: _out = 0.0
 
 ## Puts your eyes at a point in the scene, looking along gaze with the top of your head towards crown.
 ## Works whether you are really lying down or sitting up.

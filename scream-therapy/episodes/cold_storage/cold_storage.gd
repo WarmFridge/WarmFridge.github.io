@@ -259,7 +259,7 @@ func _tag() -> void:
 	_tag_mode = 3; _fall_from = tag.global_transform; _brush = Vector2.ZERO
 	tween(.62, func(v): _fall = v, 0.0, 1.0, Tween.TRANS_QUAD)
 	tween(.5, func(v): tag_blur(v), 0.0, 1.0)
-	get_tree().create_timer(.10).timeout.connect(func():
+	Clock.wait(.10).connect(func():
 		move_hand(harlan, false, Person.grip(EYE + Vector3(.22, .30, .05), Vector3(-1, -.45, 0), Vector3(-.3, -1, .5)), .28); tween(.2, func(v): harlan.key_r = v, 1.0, 0.0); harlan.curl_r = .22; harlan.look = EYE; reyes.look = EYE)
 	await wait(.46)
 	p.tween_lids(1.0, .0, .10); await wait(.14)
@@ -486,10 +486,10 @@ func _hands_at_rest() -> void:
 
 func walk(who: Person, to: Vector3, yaw: float, sec: float) -> void:
 	tween(sec, who.stroll(to, yaw), 0.0, 1.0, Tween.TRANS_LINEAR)
-	for i in int(sec / .6): get_tree().create_timer(i * .6 + .1).timeout.connect(func(): Snd.play("step%d" % (randi() % 4), who, -7.0))
+	for i in int(sec / .6): Clock.wait(i * .6 + .1).connect(func(): Snd.play("step%d" % (randi() % 4), who, -7.0))
 
 func _walk_off(a: Vector3, b: Vector3, n: int, out: String) -> void:
-	for i in n: get_tree().create_timer(i * .55).timeout.connect(func(): Snd.play("step%d" % (i % 4), a.lerp(b, float(i) / n), 2.0, out))
+	for i in n: Clock.wait(i * .55).connect(func(): Snd.play("step%d" % (i % 4), a.lerp(b, float(i) / n), 2.0, out))
 
 func _pen_to(o: Vector3, sec: float) -> void: await tween(sec, func(v): _pen_off = v, _pen_off, o).finished
 

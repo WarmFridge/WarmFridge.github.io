@@ -28,6 +28,7 @@ var _last_us := 0
 var needs := false                       # --needs  prints every file the scene is made of, for tools/build_needs.py
 var opening := -1                         # --open=number  opens that window as soon as the menu is there, and counts the seconds from then
 var rub := false                         # --rub  head and hands keep running into the walls, and it reports how far any of them ever got in
+var rest: Array = []                     # --rest=every:long  the headset's menu opens that often, for that long. Nothing may happen between REST and BACK
 var cover := -1.0                        # --cover=sec  both hands go up over the eyes at that second, and the cameras lose them on the way
 var _deep := {"hand": 0.0, "head": 0.0, "jump": 0.0}
 var _goals := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -64,6 +65,7 @@ func setup(player: Player, a: Dictionary) -> void:
 	spikes = float(a.get("spikes", "0")) * 1000.0      # --spikes=ms  prints every frame that took longer than this (use it without a screen, or drawing is all you measure)
 	_skip = float(a.get("skipto", "0"))     # run fast up to this second
 	hold = float(a.get("hold", ".6")); opening = int(a.get("open", "-1")); if opening >= 0 or a.has("signed"): Consent.done = true
+	if a.has("rest"): rest = Array(a["rest"].split(":")).map(func(q): return float(q)); rest.append(rest[0])
 	rub = a.has("rub"); cover = float(a.get("cover", "-1"))
 	if cover >= 0.0: p.wants_out.connect(func(): print("OUT %.2f after %.2f s, episode %s" % [_t, _t - cover, "running" if get_parent().episode else "none"]))
 	if a.has("press"):                      # taps the space bar at these seconds
@@ -105,6 +107,7 @@ func _process(dt: float) -> void:
 		h.set_meta("pose", Transform3D(b, to + _off[k])); h.set_meta("hold", w[4] > .5); h.set_meta("curl", lerpf(.25, .95, minf(w[4], 1.0)))
 		if w[4] > 1.5: h.set_meta("hold", false); h.remove_meta("pose")      # 2: closed, and out of the cameras' sight
 	if rub: _rub(dt)
+	if not rest.is_empty() and _t > rest[2]: rest[2] += rest[0]; _rest()
 	if cover >= 0.0: _cover()
 	if _wait > 0:
 		_wait -= 1
@@ -164,3 +167,15 @@ func _tap() -> void:
 	for down in [true, false]:
 		var e := InputEventKey.new(); e.keycode = KEY_SPACE; e.pressed = down; Input.parse_input_event(e)
 		await get_tree().create_timer(hold).timeout
+
+func _rest() -> void:
+	var scene: Node = get_parent().episode if get_parent().episode else get_parent().room; var was := _where(scene); print("REST %.2f" % _t); p.rest(true)
+	var seen := p.hands.any(func(h): return h.visible); await get_tree().create_timer(rest[1]).timeout
+	var on := _where(scene); var moved := 0
+	for k in was: if on.has(k) and not (was[k] as Transform3D).is_equal_approx(on[k]): moved += 1
+	var loud := Snd._live.filter(func(v): return v.player.can_process()).size()
+	print("BACK %.2f moved %d of %d, came %d, sounds going %d, hands %s" % [_t, moved, was.size(), on.size() - was.size(), loud, "SEEN" if seen else "gone"]); p.rest(false)
+func _where(n: Node) -> Dictionary:
+	var d := {}
+	if n: for o in n.find_children("*", "Node3D", true, false): d[o.get_instance_id()] = o.transform
+	return d

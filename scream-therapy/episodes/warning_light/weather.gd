@@ -64,7 +64,7 @@ func thunder(how: int) -> void:
 	_later([4.2, 2.3, .55][how], "thunder%d" % how, [-2.0, 1.0, 4.0][how])
 	_next = _rng.randf_range(6.0, 11.0)
 
-func _later(sec: float, id: String, vol: float) -> void: await get_tree().create_timer(sec).timeout; Snd.play(id, null, vol); (ep.p as Player).hands.map(func(h): h.buzz(.3, .5))
+func _later(sec: float, id: String, vol: float) -> void: await Clock.wait(sec); Snd.play(id, null, vol); (ep.p as Player).hands.map(func(h): h.buzz(.3, .5))
 ## This one hits.
 func strike() -> void:
 	var i := _rng.randi() % 3; _at(i, 210.0); for q in [[0.0, 1.9], [.07, 1.2], [.16, 1.9], [.34, 1.1]]: _coming.append([q[0], q[1], i])

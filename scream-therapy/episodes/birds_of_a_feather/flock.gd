@@ -171,7 +171,7 @@ func _send(at: Vector3, dir: Vector3, t0: float, dur: float, way: float, gull: b
 func rise(i: int, from: Vector3, wait := 0.0, dur := 7.0) -> void:
 	if shown[i] == 0: return
 	var at: Vector3 = spots[i][0]; var d := at - from; d.y = 0.0; d = d.normalized() if d.length() > .3 else Vector3.FORWARD; var a := atan2(d.x, d.z) + _r.randfn(0.0, .55); var g := gulls[i] == 1
-	if wait > 0.0: get_tree().create_timer(wait).timeout.connect(func(): if shown[i] == 1: gone(i); _send(at, Vector3(sin(a), _r.randf_range(.22, .60), cos(a)), now, dur, 1.0, g))
+	if wait > 0.0: Clock.wait(wait).connect(func(): if shown[i] == 1: gone(i); _send(at, Vector3(sin(a), _r.randf_range(.22, .60), cos(a)), now, dur, 1.0, g))
 	else: gone(i); _send(at, Vector3(sin(a), _r.randf_range(.22, .60), cos(a)), now, dur, 1.0, g)
 
 ## Frightens a share of the birds within reach. Returns how many went.

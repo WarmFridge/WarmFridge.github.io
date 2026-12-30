@@ -205,7 +205,7 @@ func _lights() -> void:
 	if from == "lights": _stage(.0); _stand(nurse, Vector3(1.41, 0, -1.27), PI * .5); _stand(doctor, Vector3(-.62, 0, -1.72), .3); p.tween_dark(1.0, 0.0, .5); _raise(); await wait(.1); take(button, nurse, false, Vector3(0, -.01, 0), _by_her, .1, Vector3.LEFT, Vector3.LEFT)
 	doctor.look = Vector3(-.2, 1.2, -.2); nurse.look = p.eye()
 	walk(nurse, Vector3(.42, 0, -.92), -.16, 2.7); await wait(1.85); say("y7", nurse); hold(button, nurse, false, Vector3(0, -.01, 0), Vector3(.25, -.10, 1), Vector3(1, 0, 0), func(): return Transform3D(Basis(Vector3.BACK, .25), p.eye() * Vector3(1, 0, 1) + Vector3(.26, 1.075, -.42)), .9); await wait(.5); _offer = 1; var t := 0.0
-	while _offer == 1 and t < 11.0: await get_tree().process_frame; t += get_process_delta_time()
+	while _offer == 1 and t < 11.0: await Clock.frame; t += get_process_delta_time()
 	# Whoever does not take it has it put into their hand, or beside it.
 	if _offer == 1: var h := _nearest(); _have = h; _offer = 3; walk(nurse, Vector3(.10 if h.left else .49, 0, -.80 if h.left else -.72), -.35, 1.2 if h.left else .9); tween(1.0, func(v): nurse.lean = v, nurse.lean, .40); take(button, nurse, false, Vector3(0, .01, 0), func(): return _in_palm(h), 1.3); await wait(1.4); _give(h)
 	drop(button); _free(nurse, false); tween(1.0, func(v): nurse.lean = v, nurse.lean, 0.0); await wait(maxf(3.6 - t, .6))
@@ -228,12 +228,12 @@ func _draw() -> void:
 	doctor.look = p.eye(); roll(_side_by(Vector3(-.05, LOW, -.98)), .15 * s, 1.6); walk(nurse, _side_by(Vector3(-.60, 0, -1.25)), .30 * -s, 2.2); nurse.look = p.eye(); await wait(1.2)
 	await say("y30", nurse); await wait(.4); walk(nurse, _side_by(Vector3(-.80, 0, -.27)), PI * .5 * -s, 1.7, .38 * -s); nurse.look = _on_arm(Vector3(0, .02, -.06)); say("y31", nurse); await wait(1.4)
 	var t := 0.0; _tied = p.hands[0] if s < 0.0 else p.hands[1]
-	while t < 9.0 and not (_tied.seen and _tied.palm().distance_to(_on_arm(Vector3(0, .03, -.05))) < .13): t += get_process_delta_time(); await get_tree().process_frame
+	while t < 9.0 and not (_tied.seen and _tied.palm().distance_to(_on_arm(Vector3(0, .03, -.05))) < .13): t += get_process_delta_time(); await Clock.frame
 	await wait(maxf(.4 - t, 0.0)); await _strap_down()
 	_light_on(_on_arm(Vector3(.02, 0, -.07)), 1.45, 1.6); Snd.play("strap_creak1", lamp, -6.0, "World", 1.0, .8)
 	# He would rather do it himself. First the band, then his fingertips.
 	roll(_side_by(Vector3(-.38, LOW, -.735)), .10 * -s, 1.7); await wait(.5); doctor.look = Vector3(-.9 * -s, 1.35, .6); say("y32", doctor); nurse.look = _face_of(doctor); await wait(1.2)
-	get_tree().create_timer(2.5).timeout.connect(func(): tween(1.5, func(v): nurse.lean = v, nurse.lean, .34); take(wings, nurse, nl, Vector3(0, .002, .018), _given, 2.0, Vector3.DOWN, Vector3.DOWN))
+	Clock.wait(2.5).connect(func(): tween(1.5, func(v): nurse.lean = v, nurse.lean, .34); take(wings, nurse, nl, Vector3(0, .002, .018), _given, 2.0, Vector3.DOWN, Vector3.DOWN))
 	await _tie_band()
 	var feel := s < 0.0; var stick := not feel                                       # the hand he feels with, and the one he sticks with
 	for i in 3:
@@ -293,7 +293,7 @@ func _snapped() -> void:
 	hold(wings, doctor, stick, Vector3(0, .005, .043), PEN[0], PEN[1], up, 1.0); _poke("pitch", .34, .8); doctor.look = p.eye() + Vector3(.35 * s, .15, 0); nurse.look = _on_arm(Vector3(0, .02, -.05))
 	_send(doctor, feel, _with(doctor, feel, func() -> Vector3: return (up.call() as Transform3D) * Vector3(0, .004, .018), doctor.global_basis * Vector3(s * .5, -.6, -.6)), 1.15); _fine(doctor, feel, .7, 1.0); await wait(1.2); await say("y44", doctor); await wait(.7)
 	# She takes it from him, and hangs it up again.
-	_fine(doctor, feel, 0.0, .3); _free(doctor, feel, 1.0); hold(wings, doctor, stick, Vector3(0, .005, .043), PEN[0], PEN[1], _given, .9); nurse.look = _given().origin; get_tree().create_timer(.35).timeout.connect(func(): var sec := take(wings, nurse, nl, Vector3(0, .002, .018), _hang, 2.1); get_tree().create_timer(sec + .05).timeout.connect(func(): drop(wings); _hung = true; _prick.set_shader_parameter("snap", 0.0); _grime(.38); _dish_over(true)))
+	_fine(doctor, feel, 0.0, .3); _free(doctor, feel, 1.0); hold(wings, doctor, stick, Vector3(0, .005, .043), PEN[0], PEN[1], _given, .9); nurse.look = _given().origin; Clock.wait(.35).connect(func(): var sec := take(wings, nurse, nl, Vector3(0, .002, .018), _hang, 2.1); Clock.wait(sec + .05).connect(func(): drop(wings); _hung = true; _prick.set_shader_parameter("snap", 0.0); _grime(.38); _dish_over(true)))
 	doctor.look = p.eye(); say("y45", doctor); tween(13.0, func(v): _lost = v, .01, 1.0, Tween.TRANS_LINEAR)
 	for i in 3: await wait(1.05); _hurt(.30)
 	# He finds it, by pressing until you jump.
@@ -320,7 +320,7 @@ func _snapped() -> void:
 func _burst() -> void:
 	if from == "burst": await _halfway(); _grime(.38); _lump = 1.0; _bleed(0, .66, .1); _bleed(1, .92, .1); _bruise(.85, .1); _holes = Vector4(1, 1, 1, 0); doctor.lean = .44; nurse.lean = .04
 	var s := _at_arm; var feel := s < 0.0; var stick := not feel; var nl := feel
-	say("y36", doctor); while _held.has(dish): await get_tree().process_frame
+	say("y36", doctor); while _held.has(dish): await Clock.frame
 	_joined = false; var sec := take(wings, nurse, nl, Vector3(0, .002, .018), _given, 1.7); tween(1.2, func(v): nurse.lean = v, nurse.lean, .32); await wait(sec - .7)      # she gives him the other one, and the line stays where it is
 	_stick = {"v": 2, "deep": -.040, "yaw": .16, "pitch": .30, "slide": 0.0}; _in_hand = true; _hold_wings(true, 1.9); await wait(1.1); tween(1.6, func(v): nurse.lean = v, nurse.lean, .04); await wait(.3); _keep_still(.9); nurse.look = _on_arm(Vector3(0, .02, -.06)); await wait(.7)
 	_poke("deep", -.004, .8); await wait(1.0); _poke("deep", .016, .22, Tween.TRANS_QUAD); await wait(.14); _hurt(1.0); Snd.play("e_prick", strap, -3.0, "World", 1.0, 1.25); await wait(.45)
@@ -343,7 +343,7 @@ func _halfway() -> void:
 
 func _lenses() -> void:
 	if from == "lens": _bleeding(.12); _stage(0.0); sit(Vector3(.01, LOW, -.74), 0.0); _stand(nurse, Vector3(1.05, 0, -2.45), -.4); p.tween_dark(1.0, 0.0, .5); _raise(); _give(_nearest())
-	nurse.look = Vector3(.90, 1.4, -3.2); walk(nurse, Vector3(.90, 0, -2.30), -.2, 4.8 if _at_arm < 0.0 else 3.2, 0.0 if from == "lens" else -1.25 if _at_arm < 0.0 else .28); get_tree().create_timer(4.0).timeout.connect(func(): nurse.look = p.eye()); _light_on(Vector3(.02, .9, -.62), 1.1, 2.0); loupes.visible = false; doctor.look = p.eye(); roll(Vector3(-.14, LOW, -1.02), .10, 1.5)
+	nurse.look = Vector3(.90, 1.4, -3.2); walk(nurse, Vector3(.90, 0, -2.30), -.2, 4.8 if _at_arm < 0.0 else 3.2, 0.0 if from == "lens" else -1.25 if _at_arm < 0.0 else .28); Clock.wait(4.0).connect(func(): nurse.look = p.eye()); _light_on(Vector3(.02, .9, -.62), 1.1, 2.0); loupes.visible = false; doctor.look = p.eye(); roll(Vector3(-.14, LOW, -1.02), .10, 1.5)
 	_motor(2.2); tween(2.2, func(v): _swing.mask = v, 1.0, 0.0); await wait(2.5)
 	Snd.play("e_click0", mask, 0.0); await say("y9", doctor); await wait(2.6)
 	# Or with two: everything a little greener, there is a trolley, and he has your notes.
@@ -358,7 +358,7 @@ func _lenses() -> void:
 	await _flip(1, func(): _lay_out(2); trolley.position = Vector3(.64, 0, -.59); drop(file); file.visible = false; sit(Vector3(.02, LOW, -.68), .12); doctor.look = Vector3(-.10, 1.22, .5); loupes.visible = true; _hands_on(doctor, Vector3(.40, .93, -.54), true); _stand(nurse, Vector3(-1.06, 0, -3.02), PI); nurse.look = Vector3(-1.1, 1.4, -5.0); _door(-1.25); hall.light_energy = 1.1)
 	_feel_along(); await say("y12", doctor); await wait(.7); nurse.look = Vector3(-.51, 1.3, -3.2); await say("y40", nurse, 2.0); await wait(1.1); nurse.look = p.eye(); await say("y17", nurse, 2.0)
 	walk(nurse, Vector3(-1.10, 0, -4.2), PI, 1.8); await wait(1.2); tween(1.1, _door, -1.25, 0.0, Tween.TRANS_QUAD, Tween.EASE_IN); await wait(1.05); Snd.play("door_shut", Vector3(-1.1, 1.1, -3.3), -3.0); nurse.visible = false; _alone = true
-	for i in 7: get_tree().create_timer(.5 + i * .58).timeout.connect(func(): Snd.play("step%d" % (i % 4), Vector3(-1.1 - i * .7, .1, -4.2), -9.0 - 1.6 * i))
+	for i in 7: Clock.wait(.5 + i * .58).connect(func(): Snd.play("step%d" % (i % 4), Vector3(-1.1 - i * .7, .1, -4.2), -9.0 - 1.6 * i))
 	await wait(2.4); tween(1.4, func(v): hall.light_energy = v; pane.emission_energy_multiplier = v, .55, 0.0); await wait(1.0)
 	var g := fill.light_color; _motor(2.0); tween(2.0, func(v): _swing.mask = v; fill.light_color = g.lerp(EVENING, v), 0.0, 1.0); await wait(2.1)
 
@@ -372,7 +372,7 @@ func _lean_in() -> void:
 		var way := _rest_at - REST * Vector3(1, 1, -1) - p.eye()
 		if way.length() < .045: break
 		if t > 8.0: _rest_at -= way.limit_length(.035 * get_process_delta_time() * (1.0 + (t - 8.0)))           # if you will not come to it, it comes to you
-		t += get_process_delta_time(); await get_tree().process_frame
+		t += get_process_delta_time(); await Clock.frame
 	_in = true; Snd.play("e_strap", p.cam, -2.0, "Body"); for h in p.hands: h.buzz(.3, .10)
 	p.pulse = 84.0; await wait(1.0); roll(Vector3(.0, LOW, -.62), 0.0, 1.4); _near = true; _gloom(2.6); await wait(1.5)
 
@@ -383,7 +383,7 @@ func _drops_and_clip() -> void:
 		var e := 1.0 if i == 0 else -1.0
 		if i == 1: _over_eye = -1.0
 		await wait(2.0 if i == 0 else 1.1); Snd.play("e_drop", p.cam, -3.0, "Body"); p.tween_lids(1.0, .25, .10); await wait(.12); tween(.5, func(v): _wet(e, v), 0.0, 1.0); await wait(.2); p.tween_lids(.25, 1.0, .5); await wait(.6)
-	take(drops, doctor, true, Vector3(0, .050, 0), _drops_home, 1.2); get_tree().create_timer(1.25).timeout.connect(func(): drop(drops); _free(doctor, true, 1.0); Snd.play("e_steel3", drops, -14.0))
+	take(drops, doctor, true, Vector3(0, .050, 0), _drops_home, 1.2); Clock.wait(1.25).connect(func(): drop(drops); _free(doctor, true, 1.0); Snd.play("e_steel3", drops, -14.0))
 	tween(9.0, func(v): _wet(1.0, v); _wet(-1.0, v), 1.0, .30); await wait(1.6)
 	# From here on you do not blink.
 	Snd.play("e_glove", doctor, -6.0); say("y20", doctor); await wait(2.2)
@@ -404,7 +404,7 @@ func _needle() -> void:
 	hold(syringe, doctor, true, Vector3(0, 0, .122), Vector3(0, .80, -.60), Vector3(.96, -.10, -.12), _aim, 1.7); _tip = Vector3(.15, .02, -.27); Snd.play("e_steel2", syringe, -4.0); await wait(1.7); _tip = Vector3(.10, .045, -.24); await say("y50", doctor); await wait(.3)
 	# The cap comes off, a flick with a fingernail, a bead on the point.
 	move_hand(doctor, false, _ease(doctor, false, _eye(1.0) + _face.basis * Vector3(.128, .018, -.315), Vector3(.5, -.6, -.4)), .9); await wait(1.0); Snd.play("e_flick", syringe, 0.0); _bead_later(); await wait(.35)
-	take(cap, doctor, false, Vector3(0, 0, .012), func(): return syringe.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, -.115)), 1.0, Vector3(.4, -.3, -.8)); await wait(.62); Snd.play("e_cap", syringe, -4.0); await wait(.45); hold(cap, doctor, false, Vector3(0, 0, .012), Vector3(.2, .1, 1), Vector3(.5, -1, 0), func(): return doctor.global_transform * Transform3D(Basis.IDENTITY, Vector3(-.26, .98, .10)), 1.0); get_tree().create_timer(1.05).timeout.connect(func(): drop(cap); cap.visible = false; _free(doctor, false))
+	take(cap, doctor, false, Vector3(0, 0, .012), func(): return syringe.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, -.115)), 1.0, Vector3(.4, -.3, -.8)); await wait(.62); Snd.play("e_cap", syringe, -4.0); await wait(.45); hold(cap, doctor, false, Vector3(0, 0, .012), Vector3(.2, .1, 1), Vector3(.5, -1, 0), func(): return doctor.global_transform * Transform3D(Basis.IDENTITY, Vector3(-.26, .98, .10)), 1.0); Clock.wait(1.05).connect(func(): drop(cap); cap.visible = false; _free(doctor, false))
 	doctor.look = _eye(1.0) + Vector3(-.05, .03, .3); await say("y22", doctor); p.pulse = 104.0; p.breathing = true
 	# One: past the corner of your eye, and into your cheek.
 	tween(6.0, func(v): _back = v, _back, ALONG); _go(Vector3(.045, -.010, -.100), 5.5); tween(5.0, func(v): _shake = v, 1.0, 1.9); await wait(5.7); _go(Vector3(.016, -.044, -.030), 2.2); await wait(2.15)
@@ -448,7 +448,7 @@ func _this_morning() -> void:
 	await wait(1.0); _hands_away(doctor, 1.2); p.pulse = 112.0; await wait(1.3); await say("y52", doctor); await wait(.7); _far = .47; await say("y53", doctor); await wait(.8)
 	beyond.press(.5); Snd.play("e_buzz", Vector3(2.6, 1.5, -.9), -12.0); await wait(.5); await say("y54", doctor); await wait(1.2); tween(.25, func(v): beyond.lit = v, .55, 0.0); Snd.play("switch", Vector3(2.0, 1.5, -.7), -4.0)
 	tween(.5, _lift, 1.0, 0.0); Snd.play("e_click0", doctor._head, 0.0); await wait(.6); await say("y55", doctor); await wait(.3); _near = false
-func _ring(sec: float) -> void: beyond.press(sec); var v = Snd.play("e_buzz", Vector3(2.6, 1.5, -.9), -3.0); for i in int(sec / .16): get_tree().create_timer(.15 * (i + 1)).timeout.connect(func(): Snd.play("e_buzz", Vector3(2.6, 1.5, -.9), -3.0)); v = v
+func _ring(sec: float) -> void: beyond.press(sec); var v = Snd.play("e_buzz", Vector3(2.6, 1.5, -.9), -3.0); for i in int(sec / .16): Clock.wait(.15 * (i + 1)).connect(func(): Snd.play("e_buzz", Vector3(2.6, 1.5, -.9), -3.0)); v = v
 ## The magnifiers go up on his forehead.
 func _lift(v: float) -> void: var h := Vector3(0, .052, .080); loupes.transform = Transform3D(Basis.IDENTITY, h) * Transform3D(Basis(Vector3.RIGHT, -1.25 * v), Vector3(0, .030 * v, .004 * v)) * Transform3D(Basis.IDENTITY, -h)
 
@@ -470,9 +470,9 @@ func _better() -> void:
 		var at := Vector3(-.1, .1, -1.2).lerp(Vector3(-1.05, .1, -2.85), i / 5.0); Snd.play("step%d" % (i % 4), at, -3.0); await wait(.36); if i > 1: Snd.play("pat%d" % (i % 3), at + Vector3(-.35, 1.2, -.2), -8.0)
 		await wait(.36)
 	await wait(.5); await say("y63", Vector3(-1.05, 1.6, -2.85), 10.0); await wait(.7); Snd.play("switch", Vector3(-1.45, 1.2, -3.2), 3.0); await wait(1.0)
-	Snd.play("door_shut", Vector3(-1.1, 1.1, -3.3), 1.0); for i in 7: get_tree().create_timer(.7 + i * .70).timeout.connect(func(): Snd.play("step%d" % (i % 4), Vector3(-1.1 - i * .8, .1, -4.2), -5.0 - 1.8 * i))
+	Snd.play("door_shut", Vector3(-1.1, 1.1, -3.3), 1.0); for i in 7: Clock.wait(.7 + i * .70).connect(func(): Snd.play("step%d" % (i % 4), Vector3(-1.1 - i * .8, .1, -4.2), -5.0 - 1.8 * i))
 	# Only the clock now, and the bag that somebody has to stop when it is full. And whoever is next door.
-	_gone = true; tween(26.0, func(v): p.pulse = v, p.pulse, 42.0); for i in 14: get_tree().create_timer(1.0 + i * 1.75).timeout.connect(func(): Snd.play("e_drip%d" % (i % 3), Vector3(HOOK.x * -_at_arm, .02, HOOK.z), -1.0))
+	_gone = true; tween(26.0, func(v): p.pulse = v, p.pulse, 42.0); for i in 14: Clock.wait(1.0 + i * 1.75).connect(func(): Snd.play("e_drip%d" % (i % 3), Vector3(HOOK.x * -_at_arm, .02, HOOK.z), -1.0))
 	await wait(6.5); _ring(.35); await wait(.8); _ring(.35); await wait(4.6); _ring(.35); await wait(.7); _ring(1.6); await wait(5.4)
 	for k in _loops: Snd.fade(_loops[k], -60.0, 3.0, true)
 	p.breathing = false; await wait(2.4); p.pulse = 0.0; set_process(false); await wait(2.6); p.eyes_back()
@@ -501,7 +501,7 @@ func _wet(e: float, v: float) -> void: var w: Vector2 = tears.get_shader_paramet
 func _milk(i: int, v: float) -> void: var w: Vector2 = tears.get_shader_parameter("milk"); w[i] = v; tears.set_shader_parameter("milk", w)
 func _go_up(v: float) -> void: var by := UP * v - seat.position.y; seat.position.y += by; p.slide_by(Vector3(0, by, 0))
 func _raise() -> void: _go_up(1.0)
-func _motor(sec: float) -> void: var v = Snd.play("e_motor_loop", Vector3(0, .4, .1), -5.0); v.gain = -40.0; Snd.fade(v, 0.0, .15); get_tree().create_timer(sec - .15).timeout.connect(func(): Snd.fade(v, -50.0, .25, true))
+func _motor(sec: float) -> void: var v = Snd.play("e_motor_loop", Vector3(0, .4, .1), -5.0); v.gain = -40.0; Snd.fade(v, 0.0, .15); Clock.wait(sec - .15).connect(func(): Snd.fade(v, -50.0, .25, true))
 func _chart_on(v: float) -> void: chart.set_shader_parameter("on", v); chart_light.light_energy = 1.25 * v
 func _go(to: Vector3, sec: float, how := Tween.TRANS_SINE) -> void:
 	if _going and _going.is_valid(): _going.kill()
@@ -586,7 +586,7 @@ func _hands_on(who: Person, at: Vector3, only_left := false) -> void:
 	who.fresh(); move_hand(who, true, _ease(who, true, at + Vector3(.06, -.02, .03)), .1); if not only_left: move_hand(who, false, _ease(who, false, at + Vector3(-.09, -.03, .04)), .1)
 func _hands_away(who: Person, sec: float) -> void: for left in [true, false]: _free(who, left, sec)
 func _feel_along() -> void:
-	for i in 4: get_tree().create_timer(.3 + i * .75).timeout.connect(func(): move_hand(doctor, true, _ease(doctor, true, Vector3(.46 + .05 * i, .885, -.52 - .006 * i)), .6); Snd.play("e_steel%d" % i, trolley, -13.0))
+	for i in 4: Clock.wait(.3 + i * .75).connect(func(): move_hand(doctor, true, _ease(doctor, true, Vector3(.46 + .05 * i, .885, -.52 - .006 * i)), .6); Snd.play("e_steel%d" % i, trolley, -13.0))
 
 ## A hand sets off for somewhere. to() may move in the meantime: it gets there all the same, and stays with it. The way there does not stop dead and start again if it was moving already.
 func _send(who: Person, left: bool, to: Callable, sec: float, then := Callable(), after := 0.0) -> void:
@@ -698,7 +698,7 @@ var _in_dish := Transform3D.IDENTITY
 func _dish_over(on: bool) -> void:
 	var nl := _at_arm < 0.0
 	if on: tween(1.3, func(v): nurse.lean = v, nurse.lean, .34); hold(dish, nurse, nl, Vector3(.0, .034, .046), Vector3(.45 if nl else -.45, -.50, -.74), Vector3(0, -.82, .56), _dish_here, 2.0); return
-	tween(1.6, func(v): nurse.lean = v, nurse.lean, .04); var sec := take(dish, nurse, nl, Vector3(.0, .034, .046), _dish_home, 1.2); get_tree().create_timer(sec + .03).timeout.connect(func(): drop(dish); _free(nurse, nl); Snd.play("e_steel3", dish, -12.0))
+	tween(1.6, func(v): nurse.lean = v, nurse.lean, .04); var sec := take(dish, nurse, nl, Vector3(.0, .034, .046), _dish_home, 1.2); Clock.wait(sec + .03).connect(func(): drop(dish); _free(nurse, nl); Snd.play("e_steel3", dish, -12.0))
 func _pin_down() -> void:
 	_tied.pinned = _hand_frame(); _tied.clasp = Hand.closed(.10, .16, .10, [Vector3(-.024, -.014, -.028), Vector3(-.046, -.016, -.056), Vector3(-.064, -.016, -.084), Vector3(-.076, -.018, -.106)])
 func _tie() -> void: _pin_down(); _close(1.0); _pull_cloth(1.0); band.visible = true; rubber.visible = false; tween(7.0, func(v): _full = v, _full, 1.0)
@@ -760,7 +760,7 @@ func _spurt(on: bool) -> void:
 	jet_mesh.visible = true; jet.set_shader_parameter("weak", 0.0)
 	if not on: jet.set_shader_parameter("on_to", _now); Snd.fade(_loops.spurt, -50.0, .3, true); _loops.erase("spurt"); return
 	jet.set_shader_parameter("on_from", _now); jet.set_shader_parameter("on_to", 1e6); _loops["spurt"] = Snd.play("e_spurt_loop", strap, 2.0)
-	for i in 9: get_tree().create_timer(.15 + i * .5).timeout.connect(func(): Snd.play("e_splat%d" % (i % 3), doctor, -3.0 - .5 * i); _tied.buzz(.5, .08))
+	for i in 9: Clock.wait(.15 + i * .5).connect(func(): Snd.play("e_splat%d" % (i % 3), doctor, -3.0 - .5 * i); _tied.buzz(.5, .08))
 func _bloody(v: float) -> void:
 	_splash = v; apron.set_shader_parameter("amount", v); for m in sheets: m.set_shader_parameter("amount", v)
 	doctors.set_shader_parameter("spatter", v * .5); doctors.set_shader_parameter("red", v * .75); doctor.stain(v * .7, .06); doctor._skin.set_shader_parameter("spatter", v * .62); mess.visible = v > .01; mess.multimesh.visible_instance_count = int(v * mess.multimesh.instance_count); fallen.visible = v > .1; fallen.multimesh.visible_instance_count = int(v * fallen.multimesh.instance_count)
@@ -886,12 +886,12 @@ func _button(dt: float) -> void:
 			for h in p.hands: if h.squeezing() or h.has_meta("press"): down = true
 			# It is yours, but you need not hold it: whoever has closed the hand round it and opens it again puts it down on the arm of the chair.
 			if _have.seen and _gripping(_have): _gripped += dt
-			elif _gripped > .30 and not down: _let = true; _have.clasp = PackedVector3Array(); _was_at = button.global_transform; tween(.40, func(v): _glide = v, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); get_tree().create_timer(.38).timeout.connect(func(): Snd.play("cuff0", button, -10.0))
+			elif _gripped > .30 and not down: _let = true; _have.clasp = PackedVector3Array(); _was_at = button.global_transform; tween(.40, func(v): _glide = v, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); Clock.wait(.38).connect(func(): Snd.play("cuff0", button, -10.0))
 			else: _gripped = 0.0
 		var g := _in_palm(_have); button.global_transform = g if _glide >= 1.0 else _was_at.interpolate_with(g, _glide)
 		if down and not _pressed:
 			Snd.play("e_button", button, -4.0); Snd.play("e_buzz", Vector3(2.6, 1.5, -.9), -7.0); _have.buzz(.35, .03); _heard = 1.4 if _alone else 0.0; beyond.toward = p.eye()
-			if _gone: get_tree().create_timer(1.1).timeout.connect(func(): _ring(.30))                # he hears you, and that is all that he can do
+			if _gone: Clock.wait(1.1).connect(func(): _ring(.30))                # he hears you, and that is all that he can do
 		if down: beyond.press(.16)
 	_pressed = down; _press = lerpf(_press, 1.0 if down else 0.0, 1.0 - exp(-dt * 30.0)); press.position.y = -.0035 * _press
 	if _gone: _heard = 0.0

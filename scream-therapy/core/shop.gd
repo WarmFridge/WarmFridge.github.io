@@ -46,7 +46,7 @@ func price(sku: String) -> String: return _price.get(sku, ALL_PRICE if sku == AL
 
 ## Returns when it is settled one way or the other.
 func buy(sku: String) -> int:
-	if trial: await get_tree().create_timer(.7).timeout; _have(sku); return BOUGHT
+	if trial: await Clock.wait(.7); _have(sku); return BOUGHT
 	if _store == null: await _wake_store()
 	if _store == null: return NO_ANSWER
 	var m = await _store.iap_launch_checkout_flow_async(sku).completed

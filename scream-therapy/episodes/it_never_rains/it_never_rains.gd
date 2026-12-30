@@ -212,7 +212,7 @@ func _flood() -> void:
 	_rises(.30, 8.5); tween(3.0, func(u: float): flood.chop = lerpf(.30, .55, u)); await wait(2.4); flood.puddle = 99.0; flood.surge = 0.0; tween(3.0, func(u: float): flood.well = .60 * (1.0 - u)); _bolt(.7); await wait(1.5); Snd.play("st_near0", null, -8.0); Snd.play("st_groan3", PANE, 0.0, "World", 2.0); await wait(2.0)
 	slit_pane.visible = false; house.parts.frame.visible = false; Snd.play("st_burst", PANE, 5.0, "World", 2.2); _off("st_fill_loop", .3); flood.jet = 1.0; flood.begin("jet"); tween(1.0, func(u: float): flood.chop = lerpf(.55, 1.0, u)); flood.drop_in("limb", Vector2(.78, -1.75), Vector3(1.72, 1.80, -1.90), 1.45); _shake(.3); _to("st_pour_loop", 3.0, .4); _rises(.62, 9.0); p.pulse = 104.0; await wait(2.8)
 	# the sofa you were sitting on comes down after you, and that is the way out gone
-	_closer(.35, .7); await wait(1.7); jam.visible = true; Snd.play("st_groan2", house.knob(), 3.0, "World", 2.0, .7); tween(1.15, func(u: float): jam.transform = _jammed(u); flood.stairs = lerpf(.9, .55, u), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); for k in 5: get_tree().create_timer(.30 + .17 * k).timeout.connect(func(): Snd.play("st_slam%d" % (randi() % 2), jam, -5.0, "World", 1.8, .7))
+	_closer(.35, .7); await wait(1.7); jam.visible = true; Snd.play("st_groan2", house.knob(), 3.0, "World", 2.0, .7); tween(1.15, func(u: float): jam.transform = _jammed(u); flood.stairs = lerpf(.9, .55, u), 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_IN); for k in 5: Clock.wait(.30 + .17 * k).connect(func(): Snd.play("st_slam%d" % (randi() % 2), jam, -5.0, "World", 1.8, .7))
 	await wait(1.15); Snd.play("st_wall_go", Vector3(-.15, 1.6, -2.0), 1.0, "World", 1.8, .8); Snd.play("st_slam0", jam, 5.0, "World", 1.8, .6); _shake(.7); flood.ring(Vector2(-.15, -1.0), 3.0); await wait(1.6)
 	Snd.play("st_groan2", Vector3(1.1, 1.2, -3.6), 2.0, "World", 2.0); await wait(1.3); Snd.play("st_wall_go", Vector3(1.1, 1.0, -3.6), 4.0, "World", 2.2); _shake(.5); var b: Node3D = house.parts.bulge; tween(.35, func(u: float): b.position.z = .07 * u; b.rotation.x = .03 * u, 0.0, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT); flood.begin("leaks"); tween(.6, func(u: float): flood.leaks = u); flood.drop_in("picture", Vector2(.86, -2.0), Vector3(1.0, 1.55, -3.4), .5); _rises(HIGH, 17.0); await wait(2.6); _closer(.70, .6); p.pulse = 116.0; await wait(4.4)
 	_bolt(1.0); await wait(.8); Snd.play("st_mid2", null, -5.0); await wait(2.2); _closer(1.0, .5); Snd.play("st_rip1", Vector3(.1, 2.0, 0), -2.0, "World", .8, .8); await wait(3.8); _radio_at.on = true; await wait(3.6)
@@ -243,9 +243,9 @@ func _twister() -> void:
 	twist.rip(12, .8); Snd.play("st_rip0", Vector3(-.1, 2.3, .2), 5.0, "World", 1.8); tween(1.5, func(u: float): sky_light = lerpf(.35, .7, u)); await wait(2.0); _bolt(1.2); Snd.play("st_near2", null, -5.0)
 	for k in [7, 4, 13]: twist.rip(k, .5); Snd.play("st_rip%d" % (1 + k % 3), house.bits[k].position, 5.0, "World", 1.8); await wait(.55)
 	await wait(.9); Snd.play("st_house_go", null, 1.0); _to("st_train_loop", -3.0, 1.5); _to("st_scream_loop", -5.0, 1.5); _shake(1.0); _bolt(1.6); var k := 0
-	for q in [8, 1, 10, 3, 5, 9, 0, 2, 11]: get_tree().create_timer(.07 * k).timeout.connect(twist.rip.bind(q, .35)); k += 1
+	for q in [8, 1, 10, 3, 5, 9, 0, 2, 11]: Clock.wait(.07 * k).connect(twist.rip.bind(q, .35)); k += 1
 	twist.lift(house.shaft, .3); twist.lift(jam, .15); twist.lift(house.parts.beam, .3); twist.lift(house.parts.bulb, .2); sky_light = 1.0; _telly_up(); _storm = true; for h in p.hands: h.hurt(true)
-	shards.hurts = 3; get_tree().create_timer(1.6).timeout.connect(shards.set.bind("rate", .75)); dust.set_shader_parameter("up", 1.0); dust.set_shader_parameter("much", 1.0); tween(3.0, func(u: float): flood.suck = u); flood.spray.set_shader_parameter("up", Vector3(0, 6, 0)); _loop("st_horn_loop", twist.car, 3.0, 2.0, 5.0); await wait(2.6)
+	shards.hurts = 3; Clock.wait(1.6).connect(shards.set.bind("rate", .75)); dust.set_shader_parameter("up", 1.0); dust.set_shader_parameter("much", 1.0); tween(3.0, func(u: float): flood.suck = u); flood.spray.set_shader_parameter("up", Vector3(0, 6, 0)); _loop("st_horn_loop", twist.car, 3.0, 2.0, 5.0); await wait(2.6)
 	for id in ["sheet", "carton", "basket", "picture", "ball", "tin"]:
 		for f in flood.floats: if f.node == house.parts["f_" + id]: f.fly = 0.0
 		if id in ["carton", "ball"]: _bolt(randf_range(.8, 1.6)); Snd.play("st_near%d" % (randi() % 3), null, -7.0)
@@ -310,7 +310,7 @@ func _nailed() -> void:
 	var h: Hand = null; for q in p.hands: if q.seen and (_has.get(q, "") == "post" or h == null and not _has.values().has("post")): h = q
 	if h == null: await wait(1.0); return
 	if Snd.trace: print("NAILED ", p.hands.find(h), " ", _has, " eye ", p.eye(), " grip ", p.hands[0].grip(), p.hands[0].holding(), p.hands[0].seen)
-	_pinned_by = h; if _has.get(h, "") == "post": _grip_post[h].stay = true
+	_pinned_by = h; _tug = 0.0; if _has.get(h, "") == "post": _grip_post[h].stay = true; _strain(h, 0.0)
 	stake.visible = true; Snd.play("st_stab", h.palm(), 6.0, "World", .5); h.buzz(1.0, .6); p.hands[1 - p.hands.find(h)].buzz(.5, .2); h.raw = 1.0; _bolt(1.7); p.pulse = 170.0; tween(.05, func(u: float): _stuck = u); tween(2.6, func(u: float): _blood = u, 0.0, 1.0, Tween.TRANS_SINE, Tween.EASE_OUT); await wait(1.9)
 var _stuck := 0.0
 var _blood := 0.0
@@ -336,7 +336,7 @@ func _taken() -> void:
 	var e := p.eye() + Vector3(0, 2.0, 0); var a := e + g * 17.0 + side * 2.6 + Vector3(0, 3.0, 0); tween(.95, func(u: float): hub.global_transform = Transform3D(Basis(Vector3(.3, .9, .2).normalized(), u * 1.6) * from_.basis, from_.origin.lerp(a, u) + Vector3(0, 3.0 * sin(u * PI), 0)))
 	await wait(1.0); var turned := hub.global_basis.orthonormalized(); var horn: Snd.Voice = _loops["st_horn_loop"]; horn.vol = 9.0; var b := e - g * 15.0 + side * 2.2 - Vector3(0, 3.4, 0); var d := (b - a).normalized(); var face := Basis.looking_at(d if twist.ahead < 0.0 else -d, Vector3.UP); var by := false; var t := 0.0
 	while t < 1.0:
-		await get_tree().process_frame; t += get_process_delta_time() / 1.45; var u := clampf(t, 0.0, 1.0); var k := u * (.55 + .45 * u); var at := a.lerp(b, k); hub.global_transform = Transform3D(Basis(d, 2.4 * u) * turned.slerp(face, smoothstep(0.0, .5, u)), at); var near_ := (p.eye() - at).dot(g); _beam = smoothstep(0.0, .4, u) * float(near_ < -1.0)
+		await Clock.frame; t += get_process_delta_time() / 1.45; var u := clampf(t, 0.0, 1.0); var k := u * (.55 + .45 * u); var at := a.lerp(b, k); hub.global_transform = Transform3D(Basis(d, 2.4 * u) * turned.slerp(face, smoothstep(0.0, .5, u)), at); var near_ := (p.eye() - at).dot(g); _beam = smoothstep(0.0, .4, u) * float(near_ < -1.0)
 		if near_ > -3.0 and not by: by = true; horn.player.pitch_scale = .84; Snd.play("gust2", hub, 8.0, "World", 2.0, 1.25); for h in p.hands: h.buzz(.8, .2)
 	_beam = 0.0; p.beam(Vector3.ZERO, 0.0); _off("st_horn_loop", .1); Snd.play("st_smash", b, 0.0, "World", 4.0); hub.visible = false; await wait(1.3)
 	await _swallowed()
@@ -383,7 +383,8 @@ func _drop_you() -> void:
 	var h: Hand = _pinned_by; var side := g.cross(Vector3.UP); p.pulse = 120.0; tween(.35, func(u: float): p.dark(1.0 - u)); _bolt_a = twist.beast.x + .3; await wait(.7); _bolt(1.9, twist.beast.x + .35)
 	# the post goes its own way, and your hand comes off the nail
 	if h != null: Snd.play("st_stab", h.palm(), 3.0, "World", .5, .80); h.buzz(1.0, .4)
-	_holed = _pinned_by; _pinned_by = null; stake.reparent(house.parts.post); for q in p.hands: _grip_post.erase(q); _has.erase(q); q.pinned = null; q.clasp = PackedVector3Array()
+	if _pinned_by: _holed = _pinned_by
+	_pinned_by = null; stake.reparent(house.parts.post); for q in p.hands: _grip_post.erase(q); _has.erase(q); q.pinned = null; q.clasp = PackedVector3Array()
 	var r0 := _rise; var l0 := _lean; tween(3.4, func(u: float): _rise = r0 + (g * 5.0 - side * 1.2) * u + Vector3(0, 1.8 * u - 5.0 * u * u * u, 0); _lean = Basis(side, -1.1 * u) * l0, 0.0, 1.0, Tween.TRANS_LINEAR); await wait(1.0)
 	Snd.play("st_far1", null, -4.0); await wait(.9); _bolt(1.7, twist.beast.x - .2); await wait(.5)
 	await _thrown(g, side)
@@ -393,7 +394,7 @@ func _thrown(g: Vector3, side: Vector3) -> void:
 	var start := p.global_transform; var eye0 := p.eye(); var mine := p.cam.transform.origin; var look := p.cam.global_basis.orthonormalized(); var hit := Vector3(g.x * 5.2 - .3, 0, g.z * 5.2 - 1.0) - side * 1.5; hit.y = breaks.high.call(hit.x, hit.z) + .17; var tall := eye0.y - hit.y; var sec := sqrt(2.0 * tall / 9.8)
 	var q2 := Quaternion((Basis.looking_at(Vector3.DOWN, g) * look.inverse()).orthonormalized()); var t := 0.0; var warned := false; p.pulse = 180.0; _press = 0.0; _off("wind_loop", 1.0); _loops["rush"] = Snd.play("rush_loop", null, 0.0); (_loops["rush"] as Snd.Voice).gain = -40.0; _loop("st_gale_loop", null, -30.0, .05); Snd.play("gust0", null, 0.0, "World", 1.0, 1.2)
 	while true:
-		await get_tree().process_frame; t += get_process_delta_time(); var u := clampf(t / sec, 0.0, 1.0); var q := Quaternion.IDENTITY.slerp(q2, smoothstep(.15, 1.75, t)); var at := eye0.lerp(hit, u); at.y = eye0.y - tall * u * u
+		await Clock.frame; t += get_process_delta_time(); var u := clampf(t / sec, 0.0, 1.0); var q := Quaternion.IDENTITY.slerp(q2, smoothstep(.15, 1.75, t)); var at := eye0.lerp(hit, u); at.y = eye0.y - tall * u * u
 		p.global_basis = Basis(Vector3.UP, .55 * smoothstep(1.2, sec, t)) * Basis(q) * start.basis; p.global_position = at - p.global_basis * mine; if _loops.has("rush"): (_loops["rush"] as Snd.Voice).gain = lerpf(-22.0, 9.0, sqrt(u)); (_loops["st_gale_loop"] as Snd.Voice).gain = lerpf(-30.0, 2.0, u)
 		for h in p.hands: if randf() < .35: h.buzz(.15 + .85 * u, .03)
 		_next -= get_process_delta_time(); if _next < 0.0: _next = randf_range(.35, .75); _bolt(randf_range(.9, 1.6))
@@ -486,7 +487,7 @@ func _hold(dt: float) -> void:
 		elif what == "remote" and _by_trigger and _open_for < .22: _open_for += dt; continue          # held with the trigger alone: a quick let go and squeeze is a press of the button
 		if what != "" and not h.holding() and not (_grip_post.has(h) and _grip_post[h].stay): _drop(h); what = ""
 		_was[h] = shut
-		if _pinned_by == h and not _grip_post.has(h): h.clasp = Hand.closed(.42, .55, .35, [Vector3(-.024, -.014, -.028), Vector3(-.044, -.022, -.050), Vector3(-.060, -.036, -.066), Vector3(-.066, -.050, -.084)])
+		if _pinned_by == h and not (_grip_post.has(h) and h.holding()): h.clasp = Hand.closed(.42, .55, .35, [Vector3(-.024, -.014, -.028), Vector3(-.044, -.022, -.050), Vector3(-.060, -.036, -.066), Vector3(-.066, -.050, -.084)])
 	if not _remote_free:
 		for h in p.hands: if _has.get(h, "") == "remote":
 			Grasp.settle(house.parts.remote, h.carry() * Grasp.hold("remote", h.left), dt); var on := h.squeezing() or h.pinching(); h.clasp = Grasp.fingers("remote_down" if on else "remote"); if on and not _click_was: _click(); h.buzz(.35, .03)
@@ -497,9 +498,33 @@ func _hold(dt: float) -> void:
 		match _has.get(h, ""):
 			"peg":
 				var f := h.frame(h.real); held = f * Grasp.middle(.0142, .0142); var at := pull._within(held); var b := f.basis; h.pinned = Transform3D(b, at - b * Grasp.middle(.0142, .0142)); var c := h.carry().basis.orthonormalized(); house.parts.peg.global_transform = Transform3D(Basis(c.x, c.y, c.z), at)
+			"post" when _grip_post[h].stay: _strain(h, dt)
 			"post": h.pinned = _on_post() * (_grip_post[h].f as Transform3D); if h.seen and h.real[0].distance_to(h.pinned.origin) > .42 and not _grip_post[h].stay and not _storm_grip: _drop(h)
+	for h: Hand in _grip_post: if h.seen and h.pinned != null and _rise != Vector3.ZERO: h._stay_put(); h._pose()          # the post goes up fast: the hand goes with it now, not a picture later
 	pull.update(dt, held)
 	_turn_crank(dt); _splinter()
+
+## Nailed to the post, and still your hand: it gives a little where you pull, it turns on the nail, and the fingers are yours. Whoever means it gets it off.
+var _tug := 0.0
+var _wet := 0.0
+func _strain(h: Hand, dt: float) -> void:
+	var at := _on_post() * (_grip_post[h].f as Transform3D); var mirror := Basis.from_scale(Vector3(-1, 1, 1)) if h.left else Basis.IDENTITY; _nail_in = Transform3D(at.basis * mirror, at.origin)
+	if not h.seen: h.pinned = at; return
+	# What counts is what your own hand has done since it happened, not what the post and the storm do with the two of you.
+	var rig := p.global_transform.orthonormalized(); var own := rig.affine_inverse() * h.frame(h.real); var q: Dictionary = _grip_post[h]; if not q.has("from"): q.from = own
+	var was := q.from as Transform3D; var d := rig.basis * (own.origin - was.origin); var far := d.length(); var give := .032 * (1.0 - exp(-far / .10)); var nail := _nail_in * Vector3(0, .002, -.052)
+	var turn := rig.basis * Basis(Quaternion.IDENTITY.slerp((own.basis * was.basis.inverse()).orthonormalized().get_rotation_quaternion(), .16)) * rig.basis.inverse()
+	h.pinned = Transform3D(turn * at.basis, nail + turn * (at.origin - nail) + (d / far * give if far > .001 else Vector3.ZERO))
+	if h.holding(): h.clasp = Grasp.fingers("post")
+	if far > .05: h.buzz(clampf(far * 2.4, .1, .9), .03)
+	_wet -= dt; if far > .10 and _wet < 0.0: _wet = randf_range(.5, .8); Snd.play("st_stab", nail, -15.0 + 30.0 * minf(far, .3), "World", .5, randf_range(.62, .74))
+	_tug = _tug + dt * (1.6 if far > .30 else 1.0) if far > .17 else maxf(_tug - dt * 2.0, 0.0)
+	if _tug > .85 and _stuck >= 1.0: _off_the_nail(h)
+var _nail_in := Transform3D.IDENTITY
+func _off_the_nail(h: Hand) -> void:
+	if Snd.trace: print("OFF THE NAIL %.1f" % _now)
+	_holed = h; _pinned_by = null; stake.reparent(house.parts.post); _grip_post.erase(h); _has.erase(h); h.pinned = null; h.clasp = PackedVector3Array(); _shut_at[h] = -9.0
+	Snd.play("st_stab", h.palm(), 5.0, "World", .5, .80); h.buzz(1.0, .5); h.raw = 1.0; p.pulse = 178.0
 
 func _post_at() -> Vector3: return _on_post() * Vector3(POST.x, 1.48, POST.z)
 func _on_post() -> Transform3D: var c := Vector3(POST.x, 0, POST.z); return Transform3D(_lean, c + _rise - _lean * c)
@@ -523,7 +548,7 @@ func _splinter() -> void:
 		var big := _blood if h == _pinned_by or h == _holed else 0.0; var f := h.frame()
 		if big > 0.0 or shards.cuts.has(h): h.wound(f, {"bled": Vector3.ONE * big * .11, "holes": Vector4.ZERO, "splash": big * .9, "blue": 0.0, "swell": 0.0, "full": 0.0, "cuts": shards.bleeding(h), "fall": (f.basis.inverse() * Vector3.DOWN).normalized()})
 	if _pinned_by == null: return
-	var c := _pinned_by.carry(); var b := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)); var at := Transform3D(b, Vector3(0, .002, -.052)); at.origin += Vector3(0, .9 * (1.0 - _stuck), 0); at.basis = at.basis * Basis(Vector3(1, 0, 0), .10 + .015 * sin(_now * 31.0)) * Basis(Vector3(0, 0, 1), .35); stake.global_transform = Transform3D(c.basis.orthonormalized(), c.origin) * at
+	var c := _nail_in if _grip_post.has(_pinned_by) else _pinned_by.carry(); var b := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)); var at := Transform3D(b, Vector3(0, .002, -.052)); at.origin += Vector3(0, .9 * (1.0 - _stuck), 0); at.basis = at.basis * Basis(Vector3(1, 0, 0), .10 + .015 * sin(_now * 31.0)) * Basis(Vector3(0, 0, 1), .35); stake.global_transform = Transform3D(c.basis.orthonormalized(), c.origin) * at
 
 # ---------------------------------------------------------------- every frame
 func _process(dt: float) -> void:

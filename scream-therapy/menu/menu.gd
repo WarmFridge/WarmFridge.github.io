@@ -93,7 +93,7 @@ func _solid_for(q: Vector3, near: float, h: Hand) -> Vector3:
 ## One after the other, all round you, the windows come off their catches.
 func _unlock() -> void:
 	var r := range(episodes.size()); r.sort_custom(func(a, b): return _out[ORDER[a]].x < _out[ORDER[b]].x)
-	for i: int in r: if not _nailed.has(i): _click(i); await get_tree().create_timer(_r.randf_range(.24, .40)).timeout
+	for i: int in r: if not _nailed.has(i): _click(i); await Clock.wait(_r.randf_range(.24, .40))
 func _click(i: int) -> void:
 	Snd.play("latch%d" % (_r.randi() % 3), _walls[ORDER[i]].global_transform * Vector3(0, SILL + H * .5, .02), 0.0, "World", 1.6, _r.randf_range(.92, 1.08)); _jolt(i, .016)
 func _jolt(i: int, y: float) -> void: var t := create_tween(); t.tween_method(func(k: float): _set_sash(i, k), 0.0, y, .07); t.tween_method(func(k: float): _set_sash(i, k), y, .0, .16)
@@ -119,10 +119,10 @@ func enter(first: bool) -> void:
 	music.call(3.0); await _until(4.4); await create_tween().tween_method(_day, 0.0, 1.0, 2.2).set_trans(Tween.TRANS_SINE).finished
 	if asked: _unlock()
 func _paper() -> void:
-	await _until(1.0); await _form.wake(); await _form.signed; await get_tree().create_timer(.9).timeout
-	await _floor.go(_form, func(v: float): _form.beam = v, p.hands); await get_tree().create_timer(.5).timeout
+	await _until(1.0); await _form.wake(); await _form.signed; await Clock.wait(.9)
+	await _floor.go(_form, func(v: float): _form.beam = v, p.hands); await Clock.wait(.5)
 	_form.queue_free(); _form = null
-func _until(t: float) -> void: while _t < t: await get_tree().process_frame
+func _until(t: float) -> void: while _t < t: await Clock.frame
 func _far_room() -> Vector3: return Vector3(3.2, .4, 5.4)
 func _day(v: float) -> void:
 	_up = v; _env.ambient_light_energy = v
@@ -169,7 +169,7 @@ func _folder(i: int) -> String: return (episodes[i]["script"] as String).get_bas
 func _freed(which: Array) -> void:
 	var r := range(episodes.size()).filter(func(i): return _nailed.has(i) and _folder(i) in which); r.sort_custom(func(a, b): return _off_by(a) < _off_by(b))
 	for i: int in r:
-		var b: Node3D = _nailed[i]; b.off(); _coming[i] = true; b.down.connect(func(): _nailed.erase(i); _coming.erase(i); _click(i)); await get_tree().create_timer(.75).timeout
+		var b: Node3D = _nailed[i]; b.off(); _coming[i] = true; b.down.connect(func(): _nailed.erase(i); _coming.erase(i); _click(i)); await Clock.wait(.75)
 func _off_by(i: int) -> float: return -_out[ORDER[i]].dot(-p.cam.global_basis.z)
 
 ## An old lamp on a chain. It hangs from a beam, between you and the title, and it swings if you push it.
@@ -359,7 +359,7 @@ func _window(i: int) -> void:
 			_tell.append(func(k: float, t: float):
 				var dt: float = clampf(t - sky.was, 0.0, .1); sky.was = t; if opened: k = 1.0 if _looking == i else 0.0
 				sky.gloom = move_toward(sky.gloom, 1.72 if k > .5 else 0.0, dt * (.42 if k > .5 else .30)); sky.blow += dt * (.006 + .05 * sky.gloom); sky.flash = maxf(sky.flash - dt * (2.2 + 3.0 * float(sky.flash)), 0.0); sky.next -= dt
-				if sky.gloom > 1.05 and sky.next < 0.0 and not opened and _up > .5: sky.next = _r.randf_range(3.2, 6.0); sky.flash = _r.randf_range(.6, 1.0); m.set_shader_parameter("bolt", Vector3(PI * .5 + _r.randf_range(-.30, .30), 1.0, _r.randf() * 40.0)); get_tree().create_timer(_r.randf_range(.5, 1.2)).timeout.connect(func(): Snd.play("m_far%d" % (_r.randi() % 2), n.global_transform * Vector3(0, SILL + .8, -.4), -4.0, "World", 1.8, _r.randf_range(.9, 1.1)))
+				if sky.gloom > 1.05 and sky.next < 0.0 and not opened and _up > .5: sky.next = _r.randf_range(3.2, 6.0); sky.flash = _r.randf_range(.6, 1.0); m.set_shader_parameter("bolt", Vector3(PI * .5 + _r.randf_range(-.30, .30), 1.0, _r.randf() * 40.0)); Clock.wait(_r.randf_range(.5, 1.2)).connect(func(): Snd.play("m_far%d" % (_r.randi() % 2), n.global_transform * Vector3(0, SILL + .8, -.4), -4.0, "World", 1.8, _r.randf_range(.9, 1.1)))
 				var fl: float = sky.flash * (.55 + .45 * signf(sin(t * 67.0))); var b: Vector3 = m.get_shader_parameter("bolt") if m.get_shader_parameter("bolt") != null else Vector3.ZERO; b.y = fl; m.set_shader_parameter("bolt", b); m.set_shader_parameter("flash", fl * .5); m.set_shader_parameter("gloom", sky.gloom); m.set_shader_parameter("blow", sky.blow); m.set_shader_parameter("awake", k)
 				var g: float = sky.gloom; l9.light_color = Color(.80, .90, 1.0).lerp(Color(.70, .92, .50), clampf(g, 0.0, 1.0)).lerp(Color(.62, .74, .80), clampf(g - 1.0, 0.0, 1.0)); l9.light_energy = _up * (lerpf(1.35, .42, clampf(g / 1.7, 0.0, 1.0)) + 5.0 * fl); g9.visible = _up > .5 and g < .7)
 
@@ -440,12 +440,12 @@ func _open(dt: float) -> void:
 	if not on: _ready_at = 0.0
 	if tickets.down or _coming.has(_looking): return
 	if on and not _held and _nailed.has(_looking) and _ready_at == 0.0:                # it is not yours yet
-		_ready_at = 9e9; get_tree().create_timer(.7).timeout.connect(func(): _ready_at = 0.0); var n := _walls[ORDER[_looking]]; Snd.play("boards_rattle%d" % (_r.randi() % 2), n.global_transform * Vector3(0, SILL + .5, 0), 0.0, "World", 1.5, _r.randf_range(.94, 1.06))
+		_ready_at = 9e9; Clock.wait(.7).connect(func(): _ready_at = 0.0); var n := _walls[ORDER[_looking]]; Snd.play("boards_rattle%d" % (_r.randi() % 2), n.global_transform * Vector3(0, SILL + .5, 0), 0.0, "World", 1.5, _r.randf_range(.94, 1.06))
 		_nailed[_looking].rattle(); _jolt(_looking, .010); if h: h.buzz(.45, .10)
-		_trying = true; await get_tree().create_timer(.35).timeout; _trying = false; _away = 0.0; if _nailed.has(_looking): tickets.offer(_folder(_looking), _out[ORDER[_looking]] * _far[ORDER[_looking]] - p.eye())
+		_trying = true; await Clock.wait(.35); _trying = false; _away = 0.0; if _nailed.has(_looking): tickets.offer(_folder(_looking), _out[ORDER[_looking]] * _far[ORDER[_looking]] - p.eye())
 		return
 	if on and not _held and _looking >= episodes.size() and _ready_at == 0.0:          # it is nailed shut
-		_ready_at = 9e9; get_tree().create_timer(.7).timeout.connect(func(): _ready_at = 0.0); Snd.play("shutter%d" % (_looking % 2), _walls[ORDER[_looking]].global_transform * Vector3(0, SILL + .5, 0), -5.0, "World", 1.3, _r.randf_range(.92, 1.08))
+		_ready_at = 9e9; Clock.wait(.7).connect(func(): _ready_at = 0.0); Snd.play("shutter%d" % (_looking % 2), _walls[ORDER[_looking]].global_transform * Vector3(0, SILL + .5, 0), -5.0, "World", 1.3, _r.randf_range(.92, 1.08))
 		if h: h.buzz(.3, .08)
 		return
 	if on and not _held and _looking >= 0 and _looking < episodes.size() and _ready_at == 0.0:
@@ -462,7 +462,7 @@ func _open(dt: float) -> void:
 	if not on and _lift < .36:
 		var v := _looking; _held = false; Snd.stop(_rumble); var from := _lift; _lift = 0.0
 		create_tween().tween_method(func(k): _set_sash(v, k), from, 0.0, .10 + from * .5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		get_tree().create_timer(.08 + from * .5).timeout.connect(func(): Snd.play("sash_drop", _sash[v], -4.0, "World", 1.4))
+		Clock.wait(.08 + from * .5).connect(func(): Snd.play("sash_drop", _sash[v], -4.0, "World", 1.4))
 		return
 	_set_sash(_looking, _lift)
 	if _lift >= .36:
@@ -470,9 +470,9 @@ func _open(dt: float) -> void:
 		create_tween().tween_method(func(k): _set_sash(v, k), _lift, H * .5 - .06, .7).set_trans(Tween.TRANS_SINE)
 		if _sounds.has("w"): Snd.fade(_sounds["w"], 5.0, .8)
 		for q in ["strings", "record"]: if _sounds.has(q): Snd.fade(_sounds[q], -26.0, 1.6)
-		get_tree().create_timer(.25).timeout.connect(func(): _spills[v].go())
-		get_tree().create_timer(.65).timeout.connect(func(): Snd.play("sash_drop", _sash[v], -9.0, "World", 1.4, 1.2))
-		get_tree().create_timer(Spill.LASTS[episodes[v]["window"]]).timeout.connect(func(): chosen.emit(v))
+		Clock.wait(.25).connect(func(): _spills[v].go())
+		Clock.wait(.65).connect(func(): Snd.play("sash_drop", _sash[v], -9.0, "World", 1.4, 1.2))
+		Clock.wait(Spill.LASTS[episodes[v]["window"]]).connect(func(): chosen.emit(v))
 
 func _set_sash(i: int, y: float) -> void: _sash[i].position.y = SILL + .015 + y
 

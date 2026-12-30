@@ -30,8 +30,10 @@ class QuestExport extends EditorExportPlugin:
 	<meta-data android:name="com.oculus.handtracking.version" android:value="V2.0" />
 	<meta-data android:name="com.oculus.handtracking.frequency" android:value="HIGH" />
 """
+	## The first line promises that the game copes with the headset's own menu lying over it: see rest() in core/player.gd.
 	func _get_android_manifest_activity_element_contents(_p: EditorExportPlatform, _d: bool) -> String:
 		return """
+	<meta-data android:name="com.oculus.vr.focusaware" android:value="true" />
 	<intent-filter>
 		<action android:name="android.intent.action.MAIN" />
 		<category android:name="com.oculus.intent.category.VR" />

@@ -219,7 +219,7 @@ func _swamped() -> void:
 		t += get_process_delta_time(); _lift = pow(minf(t / 1.9, 1.0), 1.55); _rattle = .5 + .5 * _lift
 		for h in p.hands: h.buzz(.6 + .4 * absf(sin(t * 19.0)), .05)
 		if _now > next: _slam(n, .8); n += 1; next = _now + [.44, .36, .52][n % 3]
-		await get_tree().process_frame
+		await Clock.frame
 	# The top of it, upside down. Everything lets go of you for a moment.
 	_going = 1.0; _rattle = 0.0; Snd.fade(near, -12.0, .2); Snd.fade(far, -12.0, .2); Snd.play("breath_sharp", null, 2.0, "Body"); t = 0.0
 	while _over < 1.0 and t < 3.0:
@@ -227,7 +227,7 @@ func _swamped() -> void:
 		if was < .55 and t >= .55: Snd.fade(near, 6.0, .6); Snd.fade(far, 4.0, .6); Snd.play("wave_slam", null, 1.0, "Body"); Snd.play("boat_creak2", boat, 6.0, "World", 2.0, .7)
 		if t > .55:
 			for h in p.hands: h.buzz(minf(.2 + .5 * (t - .55), 1.0), .05)
-		await get_tree().process_frame
+		await Clock.frame
 	Snd.play("wave_crash", null, 4.0, "Body"); Snd.play("slam0", null, 5.0, "Body"); Snd.play("hull_crack", null, 2.0, "Body", 1.0, .8); Snd.fade(near, -50.0, .8, true); Snd.fade(far, -50.0, 1.5, true); Snd.fade(_loops["sea"], -60.0, .4, true)
 	for h in p.hands: h.buzz(1.0, .9)
 	tween(.08, func(v): p.glare(v, Color(.70, .86, .88)), 0.0, 1.0, Tween.TRANS_LINEAR)
@@ -545,7 +545,7 @@ func _until(f: Callable, most: float) -> bool:
 	var t := 0.0
 	while t < most:
 		if f.call(): return true
-		await get_tree().process_frame; t += get_process_delta_time()
+		await Clock.frame; t += get_process_delta_time()
 	return false
 
 func _waving() -> bool:
@@ -580,7 +580,7 @@ func _spin(a: float) -> void:
 ## White water: you see something through it now and then.
 func _white() -> void:
 	var t := 0.0
-	while t < 3.4: p.glare(clampf(1.0 - (t - .15) * 4.0, .22 * (1.0 - t / 3.4) * (1.0 + sin(t * 17.0) * sin(t * 7.3 + 1.0)), 1.0), Color(.40, .64, .68)); under.set_shader_parameter("white", (1.0 - t / 3.4) * (.85 + .30 * sin(t * 5.0))); await get_tree().process_frame; t += get_process_delta_time()
+	while t < 3.4: p.glare(clampf(1.0 - (t - .15) * 4.0, .22 * (1.0 - t / 3.4) * (1.0 + sin(t * 17.0) * sin(t * 7.3 + 1.0)), 1.0), Color(.40, .64, .68)); under.set_shader_parameter("white", (1.0 - t / 3.4) * (.85 + .30 * sin(t * 5.0))); await Clock.frame; t += get_process_delta_time()
 	p.glare(0.0); under.set_shader_parameter("white", 0.0)
 
 func _blows() -> void:
@@ -603,7 +603,7 @@ func _open_maw() -> void:
 
 func _call(id: String, loud := 7.0) -> void:
 	var v := Snd.play(id, radio, loud, "World", 1.0); var end := Snd.length(id) + .05; var t := 0.0
-	while t < end: _lamp = .42 + .30 * absf(sin(t * 9.0) * sin(t * 23.0 + 1.0)); await get_tree().process_frame; t += get_process_delta_time()
+	while t < end: _lamp = .42 + .30 * absf(sin(t * 9.0) * sin(t * 23.0 + 1.0)); await Clock.frame; t += get_process_delta_time()
 	_lamp = .40; if v == null: return
 
 func _beats() -> void:                       # its heart, not yours

@@ -32,10 +32,10 @@ func _boards(to: Node3D, r: Rect2, wood: Material) -> void:
 func go(cargo: Node3D, glow: Callable, hands: Array) -> void:
 	var c := HOLE.get_center(); var at := Vector3(c.x, -.1, c.y); var from := cargo.position.y; var put := func(y: float): _lift.position.y = y; cargo.position.y = from + y
 	Snd.play("trap_latch", at, 0.0, "World", 1.4); for h: Hand in hands: h.buzz(.35, .06)
-	await create_tween().tween_method(put, 0.0, -.010, .07).finished; await get_tree().create_timer(.75).timeout
-	Snd.play("trap_down", at, 0.0, "World", 1.4); var sec := 4.7; for i in 14: get_tree().create_timer(.2 + i * .3).timeout.connect(func(): for h: Hand in hands: h.buzz(.05, .12))
+	await create_tween().tween_method(put, 0.0, -.010, .07).finished; await Clock.wait(.75)
+	Snd.play("trap_down", at, 0.0, "World", 1.4); var sec := 4.7; for i in 14: Clock.wait(.2 + i * .3).connect(func(): for h: Hand in hands: h.buzz(.05, .12))
 	var t := create_tween(); t.set_parallel(true); t.tween_method(put, -.010, -DEEP, sec).set_trans(Tween.TRANS_SINE); t.tween_method(func(v: float): glow.call(1.0 - .55 * smoothstep(.0, 1.0, v)), 0.0, 1.0, sec * .42).set_delay(sec * .56)
-	await get_tree().create_timer(sec * .80).timeout; Snd.play("trap_slide", at, -3.0, "World", 1.4)
+	await Clock.wait(sec * .80); Snd.play("trap_slide", at, -3.0, "World", 1.4)
 	var u := create_tween(); u.set_parallel(true); for i in 2: u.tween_property(_leaf[i], "position:x", 0.0, 1.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await u.finished; cargo.visible = false; _lift.visible = false
 	var w := create_tween(); w.set_parallel(true); for i in 2: w.tween_property(_leaf[i], "position:y", 0.0, .07)

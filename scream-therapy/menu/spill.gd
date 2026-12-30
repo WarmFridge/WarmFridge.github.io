@@ -39,7 +39,7 @@ func _process(dt: float) -> void:
 	for b in _blow: b[0].set_shader_parameter("age", age - b[1])
 	for m in _move: m.call(age, dt)
 
-func _wait(sec: float, what: Callable) -> void: get_tree().create_timer(sec).timeout.connect(func(): if is_inside_tree(): what.call())
+func _wait(sec: float, what: Callable) -> void: Clock.wait(sec).connect(func(): if is_inside_tree(): what.call())
 
 func _drops(k: int, n: int, at: float, most: float, tone: Color, strong := 1.0) -> void:
 	var q := QuadMesh.new(); q.size = Vector2.ONE; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = n
