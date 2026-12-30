@@ -53,6 +53,17 @@ class Ease:
 		var e := exp(-quick * dt); var y := _m - to; var k := (_mv + quick * y) * dt; _mv = (_mv - quick * k) * e; _m = to + (y + k) * e
 		y = x - _m; k = (v + quick * y) * dt; v = (v - quick * k) * e; x = _m + (y + k) * e; return x
 
+## The same for a place.
+class Drift:
+	var x := Vector3.ZERO
+	var v := Vector3.ZERO
+	var _m := Vector3.ZERO
+	var _mv := Vector3.ZERO
+	func go(to: Vector3, quick: float, dt: float, now := false) -> Vector3:
+		if now: x = to; _m = to; v = Vector3.ZERO; _mv = Vector3.ZERO; return x
+		var e := exp(-quick * dt); var y := _m - to; var k := (_mv + quick * y) * dt; _mv = (_mv - quick * k) * e; _m = to + (y + k) * e
+		y = x - _m; k = (v + quick * y) * dt; v = (v - quick * k) * e; x = _m + (y + k) * e; return x
+
 ## What is left of the way when a hand has been sent somewhere else. The place it is going to may move: this only fades out what it was away from it,
 ## with the speed it had, so that it never starts or stops with a jerk. A little to one side, because no hand goes in a straight line.
 class Glide:
@@ -245,6 +256,86 @@ class Steps:
 		if tip > BEND: pin = TOE; on_ += Basis(Vector3.RIGHT, BEND) * (TOE - BALL)
 		return Transform3D(R, Vector3(p.x, up, p.y) + B * on_ - R * pin)
 	static func soft_in(u: float) -> float: return u * u * u * (4.0 - 3.0 * u)
+
+## The feet of somebody who is moved about from outside, as quickly as a script likes. One goes in front of the other, and neither slides. A step is as long as people take them who are
+## as quick as that, and unless they run both feet are on the floor in between: a quarter of the time when they stroll, a tenth when they hurry.
+class Pace:
+	var long := .59                              # how long a step is at one metre a second. It grows with the root of the speed
+	var rest: Array[Transform3D] = [Transform3D(Basis(Vector3.UP, .12), Vector3(.094, 0, 0)), Transform3D(Basis(Vector3.UP, -.12), Vector3(-.094, 0, 0))]          # where a foot belongs when they stand, seen from them
+	var soles: Array = [Vector3(0, 0, -.045), Vector3(0, .002, .095), Vector3(0, .024, .150)]          # what they come down on, what they roll over, and what is last on the floor
+	var foot: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]          # in the scene
+	var swing := [-1.0, -1.0]                    # how far it has come through the air, 0 to 1. Below nothing it stands
+	var landed := [false, false]                 # in this very moment
+	var v := Vector3.ZERO                        # how quick they are, over the floor
+	var haste := Vector3.ZERO                    # they are getting quicker, or slower
+	var veer := 0.0                              # how quickly they turn round, to their left
+	var run := 0.0                               # 0 they walk, 1 they run
+	var sunk := 0.0                              # how far the hips are down, because a step needs it
+	var _rise := 0.0
+	var _me := Transform3D.IDENTITY
+	var _was := Vector3.ZERO
+	var _faced := 0.0
+	var _from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var _aim: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]          # where it is going to come down. That changes with how quick they are, but not from one picture to the next
+	var _yaw0 := [0.0, 0.0]                      # which way it pointed when it was lifted
+	var _yaw1 := [0.0, 0.0]                      # and which way it is going to, however far round that is
+	var _lasts := [.4, .4]                       # how long that step takes
+	var _stood := [9.0, 9.0]                     # and since when a foot has been standing
+	var _tip := [0.0, 0.0]                       # how far its heel is up. Below nothing it is the toes
+	var _tip0 := [0.0, 0.0]
+	var _tilts := [0.0, 0.0]                     # and how quickly that changes
+	var _idle := 0.0
+	var _off := [0.0, 0.0]                       # how far a foot is from where it belongs
+	var _round := [0.0, 0.0]
+	var _behind := [0.0, 0.0]
+	var _far := [0.0, 0.0]
+	var _left := [0.0, 0.0]                      # how far they have already gone past it
+	var _need := [0.0, 0.0]
+
+	func feel(dt: float, at: Vector3, faces: float, now := false) -> void:
+		if now: _was = at; _faced = faces; v = Vector3.ZERO; haste = Vector3.ZERO; veer = 0.0
+		var by := at - _was; by.y = 0.0; var v0 := v; v = v.lerp(by / maxf(dt, .001), 1.0 - exp(-dt * 9.0)); haste = haste.lerp((v - v0) / maxf(dt, .001), 1.0 - exp(-dt * 9.0)); _was = at; run = smoothstep(1.75, 2.4, v.length())
+		veer = lerpf(veer, clampf(wrapf(faces - _faced, -PI, PI) / maxf(dt, .001), -2.6, 2.6), 1.0 - exp(-dt * 10.0)); _faced = faces
+	func on(dt: float, me: Transform3D, now := false) -> void:
+		_me = me; landed[0] = false; landed[1] = false; var ahead := me.basis.z.normalized(); var q := v.length(); var far := long * lerpf(.62, 1.0, clampf(v.dot(ahead) / maxf(q, .02), 0.0, 1.0)); var lead := v * minf(far * .5 / sqrt(maxf(q, .02)), .28 / maxf(q, .02))          # sideways and backwards they take smaller ones
+		_idle = 0.0 if now or q > .06 or absf(veer) > .12 else _idle + dt; var settles := smoothstep(.15, .7, _idle)          # they have stopped, and the feet come together
+		for i in 2:
+			var at := beside(i); if now: foot[i] = at; swing[i] = -1.0; _stood[i] = 9.0; _tip[i] = 0.0; continue
+			var f := foot[i]; var d := at.origin - f.origin; var out := 1.0 if i == 0 else -1.0; _behind[i] = d.dot(at.basis.z); _far[i] = Vector2(d.x, d.z).length(); _left[i] = d.dot(v) / maxf(q, .02); d += lead; d.y = 0.0; _off[i] = d.length() * (1.0 if d.dot(at.basis.z) > -.02 else lerpf(.62, 1.0, settles)); _round[i] = f.basis.z.angle_to(at.basis.z)
+			_need[i] = _off[i] + .2 * _round[i] + .03 * signf(out * veer) * minf(absf(veer) * 4.0, 1.0) + .03 * clampf(out * v.dot(at.basis.x) * 8.0, -1.0, 1.0)          # the foot on the side they turn to is the first
+		if now: return
+		var stiff: float = minf(sqrt(.16 / (soles[1].z + .018)), 1.0); var pick := 0 if (_need[0] >= _need[1] and swing[0] < 0.0) or swing[1] >= 0.0 else 1; var o := 1 - pick; var pace := maxf(q + .7 * absf(veer), maxf(_round[pick] * .8, _off[pick] * .9)); var every := far / sqrt(maxf(pace, .05))
+		var both := clampf((lerpf(.30, .10, smoothstep(.3, 1.7, pace)) - .42 * run) * every, -.12, .34); var since: float = _stood[o] if swing[o] < 0.0 else -(1.0 - swing[o]) * _lasts[o]
+		if swing[pick] < 0.0 and (_off[pick] > lerpf(.105, .045, settles) or _round[pick] > lerpf(.42, .18, settles)) and _far[pick] >= .30 * run and since >= (both if _far[pick] < .50 else minf(both, 0.0)):
+			swing[pick] = 0.0; _lasts[pick] = clampf(every - both, .36, .60); _from[pick] = foot[pick].origin; _tip0[pick] = _tip[pick]; _aim[pick] = Vector3.INF; _yaw0[pick] = _faces(foot[pick]); _yaw1[pick] = _yaw0[pick]
+		for i in 2:
+			if swing[i] < 0.0:          # it stands: the toes come down, and later the heel goes up, because the rest of them is somewhere else by then. It turns on its ball if they whirl round
+				var push: float = .25 * smoothstep(.08, .25, _behind[i]) * pow(minf(_stood[1 - i] / maxf(both, .04), 1.0), 2.0) if swing[1 - i] < 0.0 else 0.0; var heel := lerpf(minf(.70 * pow(maxf(_behind[i], 0.0) / .48, 2.6) + push, .95), .84 * smoothstep(.05, .42, _behind[i]), run) * stiff * smoothstep(.05, .30, q)
+				_stood[i] += dt; var was: float = _tip[i]; _tip[i] = move_toward(was, heel, dt * (7.0 if heel > was and was >= 0.0 else 3.0)); _tilts[i] = (_tip[i] - was) / dt; var round_ := wrapf(_faces(beside(i)) - _faces(foot[i]), -PI, PI)
+				if absf(round_) > 1.05: var B := Basis(Vector3.UP, round_ - 1.05 * signf(round_)) * foot[i].basis; foot[i] = Transform3D(B, foot[i] * soles[1] - B * soles[1])
+				continue
+			if pace > .6: _lasts[i] = minf(_lasts[i], clampf(every - both, .36, .60))          # they are in more of a hurry than when they lifted it
+			var rate: float = 1.0 / _lasts[i]; if swing[1 - i] < 0.0 and q > .3: rate = maxf(rate, minf((1.0 - swing[i]) * q / maxf(.52 - _left[1 - i], .04), 3.8) * (1.0 - run))          # nor does the other foot wait until it is out of reach
+			swing[i] += dt * rate; var u: float = minf(swing[i], 1.0); var left: float = (1.0 - u) / rate; var slows := v.dot(haste) / maxf(q, .05); var till := left if slows > -.01 else minf(left, -q / slows); var then := maxf(q + slows * till, 0.0)          # where they will be when it comes down
+			var to := beside(i); var at := to.origin + v / maxf(q, .02) * (q * till + .5 * slows * till * till + minf(far * .5 * sqrt(then), .28)); _aim[i] = at if _aim[i] == Vector3.INF else _aim[i].lerp(at, 1.0 - exp(-dt * 16.0))
+			_yaw1[i] += wrapf(_faces(to) - _yaw1[i], -PI, PI); var k := Moves.curve(FAR, u) - .25 * u * exp(-14.0 * u); var d := _from[i].distance_to(_aim[i]); var most := clampf(.12 + .53 * d, .12, .92) + .08 * run; var toes := clampf(.27 * d - .03, 0.0, .34) * (1.0 - .5 * run)
+			foot[i] = Transform3D(Basis(Vector3.UP, _yaw1[i] + clampf((_yaw0[i] - _yaw1[i]) * (1.0 - k) + clampf(veer * left, -.7, .7) * k, -1.05, 1.05)), _from[i].lerp(_aim[i], k) + Vector3(0, (.016 + .030 * minf(d / .7, 1.0) + .06 * run) * Moves.curve(CLEAR, u), 0))
+			var w := minf(u / .35, 1.0); var w2 := w * w; _tip[i] = most * Moves.curve(HEEL_UP, u) - toes * Moves.curve(TOES_UP, u) + (_tip0[i] - most * HEEL_UP[0]) * (1.0 - w * w2 * (10.0 - 15.0 * w + 6.0 * w2)) + (_tilts[i] * _lasts[i] - .525 * most) * .35 * w * (1.0 - w2 * (6.0 - 8.0 * w + 3.0 * w2)); if swing[i] >= 1.0: swing[i] = -1.0; _stood[i] = 0.0; landed[i] = true
+	func _faces(t: Transform3D) -> float: return atan2(t.basis.z.x, t.basis.z.z)
+	## Where a foot belongs when they stand.
+	func beside(i: int) -> Transform3D: return Transform3D(_me.basis.orthonormalized() * rest[i].basis, _me * rest[i].origin)
+	## And how it is there: it rolls over the ball of the foot, and comes down on its heel.
+	func sole(i: int) -> Transform3D:
+		var t: float = _tip[i]; var pin: Vector3 = soles[1 if t > 0.0 else 0]; var bends := atan2(soles[2].y - soles[1].y, soles[2].z - soles[1].z); var B := Basis(Vector3.RIGHT, minf(t, bends)); var R := Basis(Vector3.RIGHT, t); var o := pin - B * pin; if t > bends: o += B * soles[2] - R * soles[2]
+		return foot[i] * Transform3D(R, o)
+	## How far they have to come down so that both legs reach. h: where a leg begins, a: its ankle, both seen from them; long_: a whole leg. To be asked once for each picture.
+	func sinks(h0: Vector3, a0: Vector3, h1: Vector3, a1: Vector3, long_: float, dt: float, now := false) -> float:
+		var q := v.length(); var low := 0.0; var bob := 0.0; long_ *= 1.0 - .008 * clampf(q * 1.6, 0.0, 1.0); var round_off := lerpf(.006, .016, clampf(q * 2.5, 0.0, 1.0))
+		for i in 2:
+			var h := h0 if i == 0 else h1; var a := a0 if i == 0 else a1; var far := h.z - a.z; var w := 1.0 if swing[i] < 0.0 else 1.0 - smoothstep(0.0, .30, swing[i]) + smoothstep(.65, .95, swing[i])
+			var n := lerpf(-.05, h.y - a.y - sqrt(maxf(long_ * long_ - (h.x - a.x) * (h.x - a.x) - far * far, .04)), w); var e := clampf(.5 + .5 * (n - low) / round_off, 0.0, 1.0); low = lerpf(low, n, e) + round_off * e * (1.0 - e)
+			if swing[i] < 0.0: bob = .055 * run * (1.0 - smoothstep(0.0, .32, absf(far)))
+		low = clampf(low, 0.0, .20) + bob; _rise = 0.0 if low >= sunk or now else move_toward(_rise, (sunk - low) * 16.0, dt * 7.0); sunk = low if low >= sunk or now else maxf(sunk - _rise * dt, low); return sunk          # and on to the leg when they run
 
 ## Where somebody leans on a word: the loud places of what she says (thirty numbers a second), as pairs of a time and how loud.
 static func stresses(mouth: Array) -> PackedVector2Array:
