@@ -87,6 +87,10 @@ RECORDS = """
 ## The gramophone in the menu
 
 "Berceuse" from the opera Jocelyn by Benjamin Godard (1849 to 1895), played by the Venetian Trio (Howard Rattay, Rosario Bourdon, Francis J. Lapitino) for the Victor Talking Machine Company on 23 September 1913. Digitized by the Library of Congress for the National Jukebox, and in the public domain. The copy used here is [loc-jukebox-133778-berceuse](https://archive.org/details/loc-jukebox-133778-berceuse) on the Internet Archive. It has been slowed down and moved to another room.
+
+## The gramophone in the doll shop
+
+"A Broken Doll" by James W. Tate (1875 to 1922) and F. Clifford Harris (1875 to 1949), sung by Nora Bayes for the Victor Talking Machine Company on 24 July 1917, Rosario Bourdon conducting. Digitized by the Library of Congress for the National Jukebox, and in the public domain. The copy used here is [loc-jukebox-186281-the-broken-doll](https://archive.org/details/loc-jukebox-186281-the-broken-doll) on the Internet Archive. Its last line runs down with the spring of the gramophone.
 """
 def credits():
     lock = open(os.path.join(CLIPS, 'lock'), 'w'); fcntl.flock(lock, fcntl.LOCK_EX); p = os.path.join(HERE, 'sound_credits.json'); have = json.load(open(p)) if os.path.exists(p) else {}; job = os.path.basename(sys.argv[0]); have[job] = sorted(set(have.get(job, []) if len(sys.argv) > 1 else []) | set(used), key=int); json.dump(have, open(p, 'w'), indent=1)

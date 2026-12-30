@@ -675,6 +675,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 | [ACRYLIC NAILS TAPPING-St.R.wav](https://freesound.org/s/431535/) | AnnaFalzzzz |
 | [Pressing mic into bedsheets, crackling sponge rumble](https://freesound.org/s/431655/) | scenes |
 | [bird_2.wav](https://freesound.org/s/431748/) | 0b111 |
+| [Noisy LP Start #2](https://freesound.org/s/431775/) | musicvision31 |
 | [June Thunder 180601_1418 (2).wav](https://freesound.org/s/432163/) | toiletrolltube |
 | [Appliance - refrigerator running.wav](https://freesound.org/s/433860/) | jodybruchon |
 | [Cars - truck idling and revving.wav](https://freesound.org/s/433866/) | jodybruchon |
@@ -690,3 +691,7 @@ Every recording below was put in the public domain (CC0) by the person who made 
 ## The gramophone in the menu
 
 "Berceuse" from the opera Jocelyn by Benjamin Godard (1849 to 1895), played by the Venetian Trio (Howard Rattay, Rosario Bourdon, Francis J. Lapitino) for the Victor Talking Machine Company on 23 September 1913. Digitized by the Library of Congress for the National Jukebox, and in the public domain. The copy used here is [loc-jukebox-133778-berceuse](https://archive.org/details/loc-jukebox-133778-berceuse) on the Internet Archive. It has been slowed down and moved to another room.
+
+## The gramophone in the doll shop
+
+"A Broken Doll" by James W. Tate (1875 to 1922) and F. Clifford Harris (1875 to 1949), sung by Nora Bayes for the Victor Talking Machine Company on 24 July 1917, Rosario Bourdon conducting. Digitized by the Library of Congress for the National Jukebox, and in the public domain. The copy used here is [loc-jukebox-186281-the-broken-doll](https://archive.org/details/loc-jukebox-186281-the-broken-doll) on the Internet Archive. Its last line runs down with the spring of the gramophone.

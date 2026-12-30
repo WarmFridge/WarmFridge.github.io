@@ -198,7 +198,7 @@ func _quake() -> void:
 	_dips([[.2, .12], [1.0, .1], [.4, .1], [1.0, .1]]); await wait(1.9)
 	# it lets go, and it takes the power with it. All that is left is what drips from the table
 	tween(3.0, func(u: float): rattle.quake = 1.0 - u, 0.0, 1.0, Tween.TRANS_QUAD, Tween.EASE_OUT); await wait(1.1); await _blackout(); p.pulse = 92.0; await wait(1.4); Snd.play("st_groan3", house.DEN * Vector3(1.6, 2.4, -2.0), -12.0, "World", 2.0); await wait(3.0)
-	Snd.play("st_unlatch", house.knob(), -2.0, "World", 2.0); await wait(.7); Snd.play("hinge", house.knob(), -9.0, "World", 2.0); tween(2.8, func(u: float): _ajar = .20 * u); await wait(4.4)
+	Snd.play("st_unlatch", house.knob(), -2.0, "World", 2.0); await wait(.7); Snd.play("hinge", house.knob(), -9.0, "World", 2.0); tween(2.8, func(u: float): _ajar = .44 * u); await wait(4.4)
 
 func _blackout() -> void:
 	for k in 2: power = .2; torn = 1.0; Snd.play("tube_tick", house.DEN * StormHouse.SCREEN, -4.0); await wait(.09); power = 1.0; torn = .3; await wait(.16 + .2 * k)
@@ -209,12 +209,12 @@ func _warning() -> void:
 	var tv: Vector3 = house.DEN * StormHouse.SCREEN; Snd.play("tube_tick", tv, 0.0); show = 3; torn = .5; picture = .7; _loop("st_static_loop", tv, -8.0, .05); await wait(1.3); _off("st_static_loop", .1); show = 4; torn = .06; picture = 1.0
 	var n := Snd.length("x_alarm"); Snd.play("x_alarm", tv, -1.0, "Radio", 2.0); _leans(.24, n, 1.12, .85); _loop("st_rain_loop", _glass(), -13.0, 7.0, 2.0); _loop("st_gale_loop", _glass(), -19.0, 9.0, 2.0); await wait(n * .55); Snd.play("gust0", _glass(), -7.0, "World", 2.0); await wait(n * .45 + .3); await _say("x1", .7)
 	_loop("st_siren", house.DEN * Vector3(6, 3, -16), -3.0, 1.5, 6.0); _leans(.56, 9.5, 1.42, .95); _to("st_gale_loop", -10.0, 9.0); _to("st_rain_loop", -9.0, 9.0); _later(3.6, func(): rattle.book(1)); _later(4.8, func(): Snd.play("gust0", _glass(), -4.0, "World", 2.0)); _later(8.7, func(): Snd.play("gust1", _glass(), 0.0, "World", 2.0)); _later(9.0, func(): Snd.play("st_groan2", house.DEN * Vector3(.8, 2.4, -1.6), -3.0, "World", 2.0); _puff(house.DEN * Vector3(.8, 2.42, -1.6), .4)); await _say("x2", .35)
-	Snd.play("x_over", tv, -1.0, "Radio", 2.0); _leans(.72, 2.6, 1.6, 1.0); Snd.play("hinge", house.knob(), -4.0, "World", 2.0); tween(2.2, func(u: float): _ajar = lerpf(.20, .62, u)); await wait(Snd.length("x_over") + .25)
+	Snd.play("x_over", tv, -1.0, "Radio", 2.0); _leans(.72, 2.6, 1.6, 1.0); Snd.play("hinge", house.knob(), -4.0, "World", 2.0); tween(2.2, func(u: float): _ajar = lerpf(.44, .98, u)); await wait(Snd.length("x_over") + .25)
 	# it has seen it. And so has the house. What breaks breaks between the sentences, so that every word can be understood
 	show = 5; _said = 8.4; Snd.play("x3", tv, 5.0, "Radio", 2.2); _leans(1.0, 8.4, 2.0, 1.0); tween(8.0, func(u: float): _dusk = u); _to("st_gale_loop", -6.0, 8.0); _to("st_rain_loop", -7.0, 8.0)
 	_later(1.65, func(): rattle.crooked()); _later(2.90, func(): rattle.vase()); _later(5.0, func(): _bolt(.8, _in_window.x + .16)); _later(7.4, func(): Snd.play("gust2", _glass(), 4.0, "World", 2.0)); await wait(1.0); p.pulse = 124.0; await wait(7.2)
 	# and the wind answers
-	_to("st_gale_loop", -1.0, .8); _to("st_rain_loop", -4.0, .8); torn = .5; rattle.dishes(); rattle.book(2); tween(1.4, func(u: float): _ajar = lerpf(.62, .95, u)); await wait(1.0); torn = .15; _puff(house.DEN * Vector3(-.4, 2.42, -1.6), .8); Snd.play("st_joist", house.DEN * Vector3(.4, 2.4, -1.4), 2.0, "World", 2.0); await wait(1.2); torn = .4; await wait(.5)
+	_to("st_gale_loop", -1.0, .8); _to("st_rain_loop", -4.0, .8); torn = .5; rattle.dishes(); rattle.book(2); tween(1.4, func(u: float): _ajar = lerpf(.98, 1.34, u)); await wait(1.0); torn = .15; _puff(house.DEN * Vector3(-.4, 2.42, -1.6), .8); Snd.play("st_joist", house.DEN * Vector3(.4, 2.4, -1.4), 2.0, "World", 2.0); await wait(1.2); torn = .4; await wait(.5)
 	# and then the window comes in
 	_bolt(1.8, _in_window.x - .13); await wait(.13); Snd.play("st_near1", null, 0.0); await wait(.42); Snd.play("st_shatter", _glass(), 7.0, "World", 2.5); _bolt(2.2, _in_window.x + .1); var s := _now; while _now < s + .25: rattle.burst(_flash); await Clock.frame
 	p.dark(1.0); show = 0; rattle.done(); _all_off(.5); await wait(1.5); for k in 5: Snd.play("st_groan%d" % (k % 5), Vector3(-.15, 2.0 - k * .3, -2.8 + k * .4), -22.0, "World", 1.0, 1.5); await wait(.42)

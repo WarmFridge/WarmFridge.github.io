@@ -14,7 +14,7 @@ from things import *
 HP = np.pi / 2
 ROOM = (-1.30, 1.30, -2.35, 1.55); TALL = 2.60; DOOR = (-.86, -.06, 2.08); WINDOW = (.15, 1.25, .66, 2.10); BAY = .42
 SHELF = (-1.30, -1.00, -.95, .85); BOARDS = (.28, .74, 1.34, 1.96); COUNTER = (-1.30, .74, -1.42, -.92, .92); CAB = (-1.28, -.40, 1.13, 1.55, 1.95); BENCH = (-.26, .98, 1.17, 1.53, .46); STOOL = (-.35, -1.86, .60); LAMP = (-.05, 1.86, -1.02)
-SEE = [(x, y, z) for x in (-.6, 0, .7) for y in (1.0, 1.6) for z in (-.6, .1, .7)]
+SEE = [(x, y, z) for x in (-.6, 0, .7) for y in (1.0, 1.6) for z in (-.6, .1, .7)] + [(0, 1.95, .1), (-.6, 1.95, -.5), (.7, 1.95, -.5), (.5, 1.95, .7), (0, .45, .1), (.4, .5, -.4), (-.5, .5, .5), (-1.02, .95, -.3), (-1.02, .95, .35)]      # standing, tall, on the floor, and from the shelf at the end
 def shell():
     """The walls, so that they shade what stands against them."""
     l, r, f, b = ROOM; H = TALL; t = quad((l, 0, f), (r, 0, f), (r, 0, b), (l, 0, b)) + quad((l, H, f), (r, H, f), (r, H, b), (l, H, b)) + quad((l, 0, f), (l, H, f), (l, H, b), (l, 0, b)) + quad((l, 0, f), (r, 0, f), (r, H, f), (l, H, f)) + quad((l, 0, b), (r, 0, b), (r, H, b), (l, H, b))
@@ -63,7 +63,7 @@ def room():
     for a, c, n in (((l, b), (l, SHELF[3] + .02), (1, 0, 0)), ((CAB[1], b), (r, b), (0, 0, -1)), ((r, WINDOW[1] + .06), (r, b), (-1, 0, 0)), ((r, WINDOW[0] - .06), (r, DOOR[1] + .07), (-1, 0, 0)), ((r, f), (r, DOOR[0] - .07), (-1, 0, 0))): dado(k, a, c, n)
     dado(k, (r, WINDOW[0] - .06), (r, WINDOW[1] + .06), (-1, 0, 0), WINDOW[2] - .05)
     for a, c, n in (((l, f), (r, f), (0, 0, 1)), ((r, f), (r, b), (-1, 0, 0)), ((r, b), (l, b), (0, 0, -1)), ((l, b), (l, f), (1, 0, 0))):
-        a, c, n = V(a[0], 0, a[1]), V(c[0], 0, c[1]), V(*n); d = c - a; L = np.linalg.norm(d); u = d / L; k.loft([[a + u * t + V(0, TALL + y, 0) + n * z for y, z in ((-.10, .0), (-.098, .008), (-.070, .014), (-.040, .040), (-.024, .062), (-.012, .068), (.0, .070), (.0, .0))] for t in np.linspace(0, L, 5)], 'cream', (False, False), 40, grain=2)
+        a, c, n = V(a[0], 0, a[1]), V(c[0], 0, c[1]), V(*n); d = c - a; L = np.linalg.norm(d); u = d / L; k.loft([[a + u * t + V(0, TALL + y, 0) + n * z for y, z in ((-.10, .0), (-.098, .008), (-.070, .014), (-.040, .040), (-.024, .062), (-.012, .068), (.0, .070), (.0, .0))] for t in np.linspace(0, L, 5)], 'cream', (False, False), 40, True, grain=2)['stay'] = True
     # ---- the door case, and the frame of the shop window with its deep sill
     for z in DOOR[:2]: s = -1 if z == DOOR[0] else 1; k.box((r - .010, DOOR[2] / 2, z + s * .040), (.030, DOOR[2], .080), 'dado', .006, 1); k.box((r + .06, DOOR[2] / 2, z + s * .004), (.13, DOOR[2], .018), 'dado', .003, 1)
     zc = (DOOR[0] + DOOR[1]) / 2; k.box((r - .012, DOOR[2] + .045, zc), (.034, .090, .98), 'dado', .006, 2); k.box((r + .06, DOOR[2] + .004, zc), (.13, .018, .80), 'dado', .003, 2); k.box((r + .05, .008, zc), (.16, .020, .80), 'oak', .004, 2)
@@ -82,13 +82,16 @@ def room():
         for a in np.arange(4) * HP: c, s = np.cos(a), np.sin(a); k.rod(((c - s) * .125, .20, (s + c) * .125), ((c + s) * .125, .20, (s - c) * .125), .0085, 'oak', 8)
     # ---- behind her: more shelves, with what she mends them with
     with k.at(T(l + .02, 0, f + .25)):
-        W = 1.90; case(k, W, 2.02, .25, (.50, .92, 1.28, 1.64), 'oak', 'pine')
+        W = 1.90; case(k, W, 2.02, .25, (.50, .92, 1.28, 1.64), 'oak', 'pine'); free = {0: 1.40, 1: .48}
         for j, y in enumerate((.92, 1.28, 1.64)):
             x = .10
             while x < W - .10:
                 what = (j * 5 + int(x * 7.3)) % 6; hgt = .30
-                with k.at(T(x, y, -.12) @ R('y', rs.uniform(-.2, .2))):
-                    if what == 0: bw = rs.uniform(.16, .24); k.box((bw / 2, .055, 0), (bw, .11, .18), ('box', 'cream', 'deep')[j], .002, 0); k.box((bw / 2, .108, 0), (bw + .006, .026, .186), ('box', 'cream', 'deep')[j], .002, 0); x += bw + .03
+                if j in free and x > free[j] - .16: x += .012; print('a jar of eyes can stand at', round(l + .02 + x + .045, 3), y); x += .112; free.pop(j)                       # the glass ones are put there by shop.gd
+                turn_ = rs.uniform(-.2, .2); need = {0: .27, 1: .10, 2: .16, 3: .18, 4: .10, 5: .11}[what]
+                if x + need > W - .055: break                                                # nothing sticks out through the side of the case
+                with k.at(T(x + (.02 if turn_ < 0 and what in (0, 3) else 0), y, -.12) @ R('y', turn_ * (.5 if what in (0, 3) else 1))):
+                    if what == 0: bw = rs.uniform(.16, .22); k.box((bw / 2, .055, 0), (bw, .11, .18), ('box', 'cream', 'deep')[j], .002, 0); k.box((bw / 2, .108, 0), (bw + .006, .026, .186), ('box', 'cream', 'deep')[j], .002, 0); x += bw + .03
                     elif what in (1, 4): rr = rs.uniform(.032, .045); hh = rs.uniform(.10, .15); k.lathe([(.0, hh + .018), (rr * .72, hh + .018), (rr * .76, hh + .012), (rr * .76, hh)], 'dull', 18); k.lathe([(rr * .74, hh), (rr * .95, hh - .012), (rr, hh - .024), (rr, .006), (rr * .92, .0), (.0, .0)], ('green', 'china')[what == 4], 18); x += rr * 2 + .035
                     elif what == 2: [k.tube(curve([V(q * .022, .012, .02), V(q * .022, .026, -.01), V(q * .022 + .004, .012, -.05)], 3), .009, 'linen', 7) for q in range(4)]; k.box((.04, .004, 0), (.13, .008, .15), 'pine', .002, 0); x += .16
                     elif what == 3:                                                                       # books of patterns
@@ -167,7 +170,7 @@ def near():
     # ---- on the counter: the till, her work, a pot of glue
     with k.at(T(-.98, COUNTER[4], -1.20) @ R('y', .10)), k.fine(1.7): till(k)
     with k.at(T(-.52, COUNTER[4], -1.24)):
-        k.box((0, .003, 0), (.34, .006, .24), 'felt', .001, 0); k.lathe([(.030, .062), (.026, .064), (.024, .058), (.020, .008), (.0, .006)], 'iron', 16); k.lathe([(.030, .062), (.034, .050), (.034, .004), (.030, .0), (.0, .0)], 'iron', 16); k.rod((.005, .02, .002), (.045, .150, -.02), .0032, 'pine', 7)
+        k.box((0, .003, 0), (.34, .006, .24), 'felt', .001, 0); k.lathe([(.0, .006), (.020, .008), (.024, .058), (.026, .064), (.030, .062)], 'iron', 16); k.lathe([(.030, .062), (.034, .050), (.034, .004), (.030, .0), (.0, .0)], 'iron', 16); k.rod((.005, .02, .002), (.045, .150, -.02), .0032, 'pine', 7)
         with k.at(T(.10, .008, .03) @ R('y', .5)): [k.rod((0, .004, s * .006), (.12, .004, s * .012), .0022, 'iron', 6) for s in (-1, 1)]; [k.tube([V(-.022 + .014 * np.cos(q), .004, s * .017 + .011 * np.sin(q)) for q in np.arange(10) / 10 * tau], .0024, 'iron', 6, closed=True) for s in (-1, 1)]
         for i, (x, z) in enumerate(((-.09, .05), (-.06, .07), (-.105, .085))): k.add(*[q + (V(x, .018, z) if j == 0 else 0) for j, q in enumerate(ball(.0115, 12, 8))], k.mat(eyeball((.10, .20, .36) if i else (.22, .12, .05))), 80, grain=1)
     # ---- the cabinet behind you. Its doors are loose
@@ -228,10 +231,11 @@ def things():
     with k.node('phone'), k.fine(1.4):                                                                                 # it stands on its foot at the origin and is spoken to from +z
         k.lathe([(.0165, .230), (.0140, .226), (.0125, .215), (.0125, .060), (.0165, .052), (.0240, .046), (.0300, .036), (.0480, .030), (.0640, .022), (.0690, .012), (.0690, .002), (.0660, .0), (.0, .0)], 'bake', 32); [k.lathe([(.0128, y + .004), (.0150, y + .002), (.0150, y - .002), (.0128, y - .004)], 'nickel', 20) for y in (.066, .205)]
         with k.at(T(0, .031, .040) @ R('x', .62)): dialplate(k, 'bake', 'gap', 'nickel') if False else k.lathe([(.0, .012), (.012, .012), (.014, .010), (.027, .009), (.029, .007), (.031, .0)], 'nickel', 28); [k.lathe([(.0, .0102), (.0034, .0100), (.0040, .0085)], 'gap', 9) if False else k.rod((.0205 * np.cos(a), .0085, .0205 * np.sin(a)), (.0205 * np.cos(a), .0098, .0205 * np.sin(a)), .0038, 'gap', 10, .0002) for a in np.linspace(.3, 5.4, 10)]
-        with k.at(T(0, .238, .0) @ R('x', HP - .22)): k.rod((0, -.012, 0), (0, .020, 0), .0135, 'bake', 16); k.lathe([(.0360, .062), (.0330, .063), (.0290, .056), (.0170, .034), (.0150, .024)], 'bake', 28); k.lathe([(.0150, .020), (.0200, .026), (.0230, .034), (.0350, .054), (.0375, .060), (.0360, .062)][::-1], 'bake', 28); k.lathe([(.0, .036), (.0190, .037)], 'gap', 20)
-        k.tube(curve([V(-.012, .196, 0), V(-.030, .194, 0), V(-.044, .196, 0)], 4), .0034, 'nickel', 8); [k.tube(curve([V(-.044, .196, 0), V(-.050, .197, s * .010), V(-.058, .200, s * .014), V(-.072, .206, s * .013)], 4), .0026, 'nickel', 7) for s in (-1, 1)]
+        with k.at(T(0, .238, .0) @ R('x', HP - .22)): k.rod((0, -.012, 0), (0, .020, 0), .0135, 'bake', 16); k.lathe([(.0150, .024), (.0170, .034), (.0290, .056), (.0330, .063), (.0360, .062)], 'bake', 28); k.lathe([(.0150, .020), (.0200, .026), (.0230, .034), (.0350, .054), (.0375, .060), (.0360, .062)][::-1], 'bake', 28); k.lathe([(.0, .036), (.0190, .037)], 'gap', 20)
+        k.tube(curve([V(-.012, .196, 0), V(-.027, .1945, 0), V(-.040, .196, 0)], 4), .0036, 'nickel', 8)
+        for s in (-1, 1): k.tube(curve([V(-.038, .196, 0), V(-.043, .1965, s * .009), V(-.052, .1985, s * .0160), V(-.066, .2005, s * .0172), V(-.080, .2040, s * .0170)], 4), .0026, 'nickel', 7); blob(k, (-.0815, .2044, s * .0170), .0043, 'nickel', 10, 7)
     with k.node('ear'), k.fine(1.4):                                                                                    # hangs at the origin with its cup towards +x... the cord comes out of the bottom
-        with k.at(R('z', HP)): k.lathe([(.0, .0335), (.0120, .0335), (.0240, .0320), (.0275, .0275), (.0270, .0210), (.0205, .0130), (.0165, .0040), (.0150, -.0300), (.0135, -.0620), (.0150, -.0660), (.0150, -.0740), (.0110, -.0790), (.0, -.0800)], 'bake', 28); k.rod((0, .0330, 0), (0, .0345, 0), .0060, 'gap', 14, .0003); k.lathe([(.0168, .0045), (.0185, .0025), (.0168, .0005)], 'nickel', 22)
+        with k.at(R('z', HP)): k.lathe([(.0, .0335), (.0120, .0335), (.0240, .0320), (.0275, .0275), (.0270, .0210), (.0205, .0130), (.0165, .0040), (.0150, -.0300), (.0135, -.0610), (.0168, -.0655), (.0168, -.0735), (.0120, -.0790), (.0, -.0800)], 'bake', 28); k.rod((0, .0330, 0), (0, .0345, 0), .0060, 'gap', 14, .0003); k.lathe([(.0168, .0045), (.0185, .0025), (.0168, .0005)], 'nickel', 22)
     with k.node('key'):                                                                                    # goes into her back along -z
         k.rod((0, 0, -.030), (0, 0, .012), .0040, 'bras', 10); P = []
         for a in np.linspace(0, tau, 40, endpoint=False): P.append(V(.0215 * np.cos(a) * (1.0 if abs(np.cos(a)) > .2 else 1), .0105 * np.sin(a) * (.55 + .75 * abs(np.cos(a))), .018))
@@ -255,7 +259,9 @@ def things():
         mats = [k.mat(eyeball(c)) for c in ((.10, .20, .36), (.22, .12, .05), (.12, .24, .14), (.26, .27, .28))]
         for i, c in enumerate(pts): d = V(c[0], 0, c[2]) if i % 3 else rs.normal(size=3); d = d + rs.normal(size=3) * .3 + V(1e-3, 0, 0); m = look((0, 0, 0), d); v, t = ball(.0118, 10, 7); p = k.add(v @ m[:3, :3].T + c, t, mats[i % 4], 80); p['q'] = v
     k.pivot.update({'lamp': V(0, 0, 0)})
-    names = ('phone', 'ear', 'key', 'mirror', 'lamp', 'bulb', 'pull', 'horse', 'drum', 'jar', 'eyes'); k.bake('shop_things', 2048, None, 40, .008, loose=names, keep=('mirror', 'lamp'), eyes=[(0, .5, 2)])
+    names = ('phone', 'ear', 'key', 'mirror', 'lamp', 'bulb', 'pull', 'horse', 'drum', 'jar', 'eyes')
+    for p in k.parts: o = V(names.index(p['node']) * 1.5, 0, 0); p['xf'] = [T(*o) @ x for x in p['xf']]                 # far apart while they are painted, or each would hide and shade the others
+    k.pivot.update({n: V(i * 1.5, 0, 0) for i, n in enumerate(names)}); k.bake('shop_things', 2048, None, 40, .008, loose=names, keep=('mirror', 'lamp'), eyes=[(0, .5, 2)])
 def horse(k):
     """A dapple-grey one on rockers, .42 m long, its head towards +x."""
     with k.at(S(.92)):

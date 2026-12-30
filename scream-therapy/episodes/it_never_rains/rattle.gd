@@ -74,12 +74,12 @@ func update(dt: float) -> void:
 	if not running: return
 	if _since >= 0.0: _since += dt
 	_t += dt; var q := quake; var w := wind; var a := maxf(q, w * .62)
-	var big := .0036 * q + .0022 * w * w; house.den.transform = StormHouse.DEN if big < .00002 else StormHouse.DEN * Transform3D(Basis.from_euler(Vector3(_n(8.3, 0), .5 * _n(6.1, 1), _n(9.7, 2)) * big * .36), Vector3(_n(9.1, 3), .5 * _n(11.3, 4), _n(7.7, 5)) * big)
+	var big := .0085 * q + .0050 * w * w; house.den.transform = StormHouse.DEN if big < .00002 else StormHouse.DEN * Transform3D(Basis.from_euler(Vector3(_n(8.3, 0), .5 * _n(6.1, 1), _n(9.7, 2)) * big * .44), Vector3(_n(9.1, 3), .5 * _n(11.3, 4), _n(7.7, 5)) * big)
 	for n: Node3D in _stand.keys(): _tremble(n, _stand[n], a, dt)
 	for s in _swing: _swings(s, dt)
 	for c in _cup: _claps(c, dt)
 	_bowl(a, dt); var lift := .015 * w + .10 * w * w * w; for m in _curtains: m.set_shader_parameter("sway", Vector4(lift + .004 * q, .003 * q + .012 * w + .05 * w * w * w, 3.0 + 7.0 * w, _t))
-	house.parts.sash.position = Vector3(1.5 + .0012 * a * _n(12.7, 7), 1.4 + .0008 * a * absf(_n(10.9, 8)), -2.985 + .0016 * a * _n(14.1, 9)); house.parts.tv.position = StormHouse.TV + Vector3(_n(9.9, 11), absf(_n(12.3, 12)), _n(8.7, 13)) * .0022 * a
+	house.parts.sash.position = Vector3(1.5 + .0012 * a * _n(12.7, 7), 1.4 + .0008 * a * absf(_n(10.9, 8)), -2.985 + .0016 * a * _n(14.1, 9)); house.parts.tv.position = StormHouse.TV + Vector3(_n(9.9, 11), absf(_n(12.3, 12)), _n(8.7, 13)) * .0040 * a
 	tumble.jolt = Vector3(sin(_t * 31.0) + sin(_t * 47.0 + 1.0), 0, sin(_t * 37.0 + 2.0) + sin(_t * 53.0)) * 1.7 * q; tumble.balls.clear()
 	for h in p.hands: if h.seen: var o := StormHouse.DEN.affine_inverse() * h.palm(); if o.y < 1.0: tumble.balls.append(Vector4(o.x, o.y, o.z, .045))
 	tumble.step(dt); mess.update(dt); _sounds(q, w)
@@ -100,7 +100,7 @@ func _tremble(n: Node3D, s: Dictionary, a: float, dt: float) -> void:
 	var at: Transform3D = s.at; var go: Vector3 = s.walk
 	if go != Vector3.ZERO: at.origin += go * dt * (.35 + 1.3 * absf(_n(1.7, s.s))); at.basis = Basis(Vector3.UP, dt * .5 * _n(.6, s.s)) * at.basis; s.at = at
 	var m: float = a * float(s.k); if m < .004: n.transform = at; return
-	var i: float = s.s; n.transform = Transform3D(Basis.from_euler(Vector3(_n(10.3, i), 1.4 * _n(7.9, i + 1.0), _n(11.7, i + 2.0)) * .014 * m) * at.basis, at.origin + Vector3(_n(9.7, i + 3.0) * .0011, absf(_n(12.1, i + 4.0)) * .0024 * (.5 + .5 * _n(1.3, i)), _n(10.9, i + 5.0) * .0011) * m)
+	var i: float = s.s; n.transform = Transform3D(Basis.from_euler(Vector3(_n(10.3, i), 1.4 * _n(7.9, i + 1.0), _n(11.7, i + 2.0)) * .020 * m) * at.basis, at.origin + Vector3(_n(9.7, i + 3.0) * .0011, absf(_n(12.1, i + 4.0)) * .0024 * (.5 + .5 * _n(1.3, i)), _n(10.9, i + 5.0) * .0011) * m)
 func _swings(s: Dictionary, dt: float) -> void:
 	var b := Basis.IDENTITY; var w: float = s.w; var far: float = quake * s.q + wind * wind * s.g; var c := 1.1
 	for i in s.ax.size(): s.v[i] += (-w * w * (s.a[i] - (s.to if i == 0 else 0.0)) - c * s.v[i] + far * c * w * 1.25 * sin(_t * w * (.96 + .05 * i) + s.s + i * 1.9 + .8 * sin(_t * .7 + s.s))) * dt; s.a[i] += s.v[i] * dt; b = b * Basis(s.ax[i], s.a[i])

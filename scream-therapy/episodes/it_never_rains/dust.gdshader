@@ -18,4 +18,7 @@ void vertex() {
 	else { float q = now * (0.35 + 0.5 * r.y) + s * 17.0, f = fract(q); float g = s * 40.0 + f * 7.0 + floor(q) * 2.4, w = mix(1.5, 0.35, f) * (0.4 + r.x); p = vec3(cos(g) * w, 0.98 + f * f * 6.0, -0.9 + sin(g) * w); size = grain > 0.5 ? 0.010 + 0.012 * r.z : 0.16; a = (grain > 0.5 ? 0.85 : 0.07) * smoothstep(0.0, 0.1, f) * smoothstep(1.0, 0.7, f) * step(s, much); }
 	mat4 inv = inverse(MODELVIEW_MATRIX); float g = s * 50.0 + now * 6.0 * grain; vec2 v = mat2(vec2(cos(g), sin(g)), vec2(-sin(g), cos(g))) * VERTEX.xy; VERTEX = p + (inv[0].xyz * v.x + inv[1].xyz * v.y) * size; NORMAL = normalize(inv[3].xyz - p); uvq = UV * 2.0 - 1.0;
 }
-void fragment() { float r = length(uvq); ALBEDO = mix(vec3(0.46, 0.42, 0.35), vec3(0.20, 0.15, 0.10), grain); ROUGHNESS = 1.0; SPECULAR = 0.0; ALPHA = a * (grain > 0.5 ? 1.0 : exp(-r * r * 3.2) - 0.04); }
+void fragment() {
+	// dust is soft, and a crumb of plaster is a broken bit with a light side: no two edges of it are the same length
+	float r = length(uvq), e = atan(uvq.y, uvq.x), edge = 0.70 + 0.16 * sin(e * 3.0 + 1.0) + 0.11 * sin(e * 5.0 + 2.3); ALBEDO = mix(vec3(0.46, 0.42, 0.35), mix(vec3(0.20, 0.16, 0.12), vec3(0.50, 0.45, 0.37), step(uvq.x * 0.6 + 0.1, uvq.y)), grain); ROUGHNESS = 1.0; SPECULAR = 0.0; ALPHA = a * (grain > 0.5 ? smoothstep(edge, edge - 0.10, r) : exp(-r * r * 3.2) - 0.04);
+}

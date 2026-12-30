@@ -22,6 +22,8 @@ const LONG := 1.42
 const CAB := [-1.28, -.40, 1.13]                          # the cabinet: from, to, its front
 const DOOR_W := .437
 
+const GRAM := Vector3(.95, 0, -2.055)                     # the gramophone, under the clock
+
 signal rung
 
 var lamp: OmniLight3D
@@ -39,6 +41,7 @@ var key: Node3D
 var mirror: Node3D
 var pull: Node3D
 var toys := {}                                            # what stands in the window
+var gram: Gramophone
 var blind: ShaderMaterial
 var mats := {}
 var down := 0.0: set = _blind_to
@@ -81,13 +84,14 @@ func _things() -> void:
 	all.free(); phone = get_node("phone"); ear = get_node("ear"); key = get_node("key"); mirror = get_node("mirror"); pull = get_node("pull"); shade = get_node("lamp"); var bulb := get_node("bulb"); bulb.reparent(shade); bulb.position = Vector3(0, LAMP.y - TALL + .012, 0)
 	shade.position = Vector3(LAMP.x, TALL, LAMP.z); _hood = stuff("shop_things"); shade.material_override = _hood; _bulb = stuff("shop_things"); bulb.material_override = _bulb; bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	phone.transform = Transform3D(Basis(Vector3.UP, .10), PHONE); hang_up(); mirror.visible = false
-	toys = {"horse": get_node("horse"), "drum": get_node("drum")}; toys.horse.transform = Transform3D(Basis(Vector3.UP, PI * .5 + .12), Vector3(1.52, SILL, .98)); toys.drum.transform = Transform3D(Basis(Vector3.UP, .4), Vector3(1.56, SILL, .70))
+	toys = {"horse": get_node("horse"), "drum": get_node("drum")}; toys.horse.transform = Transform3D(Basis(Vector3.UP, PI * .5 + .62).scaled(Vector3.ONE * .75), Vector3(1.52, SILL + .0012, 1.09)); toys.drum.transform = Transform3D(Basis(Vector3.UP, .4).scaled(Vector3.ONE * .71), Vector3(1.55, SILL + .0012, .583))
 	for k in toys: (toys[k] as MeshInstance3D).layers = 1
+	gram = Gramophone.new(); gram.name = "gram"; add_child(gram); gram.setup(stuff("shop_gram")); gram.position = GRAM; gram.rotation.y = -.30
 	var pm := PlaneMesh.new(); pm.size = Vector2(.150, .202); var lm := StandardMaterial3D.new(); lm.albedo_texture = load("res://art/shop_list.png"); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; lm.alpha_scissor_threshold = .5; lm.roughness = .85; lm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var paper := Build.mesh(self, pm, Vector3(.205, TOP + .0022, -.985), lm); paper.rotation.y = -.10; paper.name = "list"; paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# jars full of eyes
 	_jar = ShaderMaterial.new(); _jar.shader = load("res://episodes/no_strings_attached/jar.gdshader"); var gl := CylinderMesh.new(); gl.top_radius = .040; gl.bottom_radius = .041; gl.height = .146; gl.radial_segments = 24; gl.rings = 1; var lid := get_node("jar") as MeshInstance3D; var eyes := get_node("eyes") as MeshInstance3D; var n := 0
-	for at: Vector3 in [Vector3(-.735, TOP, -1.08), Vector3(.12, .92 + .002, -2.20), Vector3(-.80, 1.28 + .002, -2.19)]:
+	for at: Vector3 in [Vector3(-.27, TOP, -1.26), Vector3(.041, .92 + .0015, -2.20), Vector3(-.765, 1.28 + .0015, -2.20)]:
 		var o := Node3D.new(); add_child(o); o.position = at; o.rotation.y = n * 2.1; var x := lid.duplicate() if n else lid; var y := eyes.duplicate() if n else eyes
 		for q in [x, y]:
 			if q.get_parent(): q.reparent(o, false)
@@ -105,7 +109,8 @@ func _things() -> void:
 func _blind_to(v: float) -> void:
 	down = clampf(v, .06, 1.0); if blind == null: return
 	blind.set_shader_parameter("down", down); var y := BLIND.y - LONG * down; get_node("batten").position = Vector3(BLIND.x, y, BLIND.z); pull.position = Vector3(BLIND.x - .012, y - .010, BLIND.z)
-func hang_up() -> void: ear.transform = phone.transform * Transform3D(Basis(Vector3.RIGHT, 0.0), Vector3(-.066, .212, 0)) * Transform3D(Basis(Vector3.BACK, -.10), Vector3.ZERO)
+## The receiver hangs in the fork by its thin end, with the end for your ear below.
+func hang_up() -> void: ear.transform = phone.transform * Transform3D(Basis(Vector3.BACK, PI * .5), Vector3(-.0655, .1386, 0))
 
 func _outside() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(19.0, 9.5); _far = ShaderMaterial.new(); _far.shader = load("res://episodes/no_strings_attached/street.gdshader"); _far.set_shader_parameter("tex", load("res://art/shop_street.png")); var m := Build.mesh(self, q, Vector3(9.8, 3.85, .4), _far); m.rotation.y = -PI * .5; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -118,7 +123,8 @@ func _outside() -> void:
 func _lights() -> void:
 	lamp = OmniLight3D.new(); add_child(lamp); lamp.omni_range = 5.2; lamp.omni_attenuation = 1.25; lamp.shadow_enabled = true; lamp.shadow_bias = .04; lamp.shadow_normal_bias = 1.0; lamp.light_specular = .6
 	window = OmniLight3D.new(); add_child(window); window.position = Vector3(.98, 1.42, .70); window.omni_range = 4.6; window.omni_attenuation = 1.0; window.light_specular = .35
-	street = SpotLight3D.new(); add_child(street); street.look_at_from_position(Vector3(3.9, 1.95, .86), Vector3(1.3, 1.36, .70)); street.spot_range = 5.0; street.spot_angle = 24.0;          # lower than the lamp hangs, so that the shadows stand on the sill street.spot_attenuation = .4; street.spot_angle_attenuation = .3; street.shadow_enabled = true; street.shadow_bias = .02; street.light_cull_mask = 4; street.shadow_blur = 1.6; street.light_color = Color(1, .62, .28)
+	street = SpotLight3D.new(); add_child(street); street.look_at_from_position(Vector3(3.9, 1.95, .86), Vector3(1.3, 1.36, .70)); street.spot_range = 5.0; street.spot_angle = 24.0                                                 # lower than the lamp hangs, so that the shadows stand on the sill
+	street.spot_attenuation = .4; street.spot_angle_attenuation = .3; street.shadow_enabled = true; street.shadow_bias = .02; street.light_cull_mask = 4; street.shadow_blur = 1.6; street.light_color = Color(1, .62, .28)
 
 func _process(dt: float) -> void:
 	_t += dt; shade.rotation = Vector3(sin(_t * 1.9) * swing, 0, cos(_t * 1.63) * swing * .8); lamp.global_position = shade.global_transform * Vector3(0, LAMP.y - TALL - .03, 0); pendulum.rotation.z = sin(_t * PI) * .085

@@ -25,7 +25,7 @@ float pool(vec2 p) {
 	return d;
 }
 float threads(vec2 p) {
-	float go = clamp((t - 0.55) * 1.3, 0.0, 1.0), d = max(-p.y - (0.0085 + 0.0050 * sin(p.x * 61.0) + 0.0035 * sin(p.x * 137.0 + 1.0)) * go, abs(p.x - 0.088) - 0.098 * go);          // the edge itself is wet all along
+	float go = clamp((t - 0.55) * 1.3, 0.0, 1.0), d = max(-p.y - (0.0112 + 0.0050 * sin(p.x * 61.0) + 0.0035 * sin(p.x * 137.0 + 1.0)) * go, abs(p.x - 0.088) - 0.098 * go);          // the edge itself is wet all along
 	for (int i = 0; i < 12; i++) {
 		vec4 b = blobs[i]; if (b.z <= 0.0) continue; float u = t - b.w; if (u <= 0.0) continue; float l = b.y * (1.0 - exp(-u * 1.1)), x = p.x - b.x - 0.004 * sin(p.y * 90.0 + b.x * 60.0), y = -p.y;
 		float a = abs(x) - b.z * (0.45 + 0.75 * smoothstep(0.030, 0.0, y)); d = smin(d, max(a, y - l), 0.006); d = smin(d, length(vec2(x, (y - l) * 0.8)) - b.z * 0.85, 0.006);          // and a drop hangs at the end of it
@@ -44,7 +44,7 @@ float strings(vec2 p) {
 }
 float field(vec2 p) { return kind == 3 ? strings(p) : kind == 1 ? threads(p) : pool(p) + (texture(sea, p * (kind == 2 ? 2.7 : 1.3)).b - 0.5) * (kind == 2 ? 0.030 : 0.012); }
 void fragment() {
-	bool down = kind == 1 || kind == 3; vec2 p = down ? at.xy : at.xz; float d = field(p), px = max(fwidth(d), 1e-4); if (d > px) discard;
+	bool down = kind == 1 || kind == 3; vec2 p = down ? at.xy : at.xz; float d = field(p), px = clamp(fwidth(d), 1e-4, kind == 3 ? 0.0012 : 1.0); if (d > px) discard;          // where one string ends the field jumps: that must not be taken for a soft edge
 	if (kind == 0) { vec2 q = abs(p - table.xy) - table.zw + corner; if (length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - corner > 0.0) discard; }
 	float in_ = smoothstep(px, -px, d); vec3 up = down ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
 	if (kind == 2) {
@@ -52,7 +52,7 @@ void fragment() {
 		float deep = smoothstep(0.004, -0.050, d), tuft = texture(sea, p * 9.0).r; ALBEDO = color * mix(0.75, 1.0, tuft); ALPHA = in_ * mix(0.12, 0.62, deep) * mix(0.55, 1.0, tuft); ROUGHNESS = 0.45; SPECULAR = 0.35; NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 	} else {
 		float e = 0.0015, wide = kind == 3 ? 0.0022 : kind == 1 ? 0.004 : 0.0075, h = clamp(-d / wide, 0.0, 1.0); vec2 g = vec2(field(p + vec2(e, 0.0)) - d, field(p + vec2(0.0, e)) - d) / e; float lean = (1.0 - h) * 1.6; vec2 rip = (texture(sea, p * 3.1 + t * 0.02).rg - 0.5) * 0.09 * h;
-		vec3 n = down ? normalize(vec3(g.x * lean, g.y * lean, 1.0)) : normalize(vec3(g.x * lean + rip.x, 1.0, g.y * lean + rip.y)); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+		vec3 n = down ? normalize(vec3(g.x * lean, g.y * lean + (kind == 1 ? 1.3 : 0.4), 1.0)) : normalize(vec3(g.x * lean + rip.x, 1.0, g.y * lean + rip.y)); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = color * mix(0.80, 1.0, h); ALPHA = in_ * mix(0.70, 0.985, smoothstep(0.0, 0.5, h)); ROUGHNESS = 0.10; SPECULAR = 0.55; EMISSION = color * color * 0.010;
 		if (!down) {
 			vec3 eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz, v = normalize(at - eye), r = reflect(v, n); float f = 0.05 + 0.55 * pow(1.0 - clamp(abs(dot(v, n)), 0.0, 1.0), 3.0);

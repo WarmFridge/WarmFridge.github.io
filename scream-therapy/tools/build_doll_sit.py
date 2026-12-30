@@ -168,6 +168,11 @@ def two(name, parts):
     for i, q in enumerate(bn): ib[i, 3, :3] = -np.asarray(q['a'])
     g = {'asset': {'version': '2.0', 'generator': 'build_doll_sit.py'}, 'scene': 0, 'scenes': [{'nodes': [0, 1]}], 'meshes': [{'name': name, 'primitives': pr}], 'materials': [{'name': f'm{i}'} for i in range(len(pr))], 'skins': [{'joints': list(range(1, len(bn) + 1)), 'skeleton': 1, 'inverseBindMatrices': put(ib.reshape(-1, 16), 5126, 'MAT4')}], 'nodes': nodes}
     g.update(accessors=acc, bufferViews=views, buffers=[{'byteLength': len(buf)}]); js = json.dumps(g, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); buf.extend(b'\0' * (-len(buf) % 4)); open(f'{ART}/{name}.glb', 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(buf)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(buf), b'BIN\0') + bytes(buf))
+def flat(name):
+    """The cloth sags a few millimetres into the board, since only its threads were stopped there and not what lies between them. Whatever is under the top of the board is laid on it, the lower things below the upper ones."""
+    f = f'{ART}/doll_{name}_sit.glb'; b = bytearray(open(f, 'rb').read()); L = struct.unpack('<I', b[12:16])[0]; j = json.loads(bytes(b[20:20 + L])); a = j['accessors'][j['meshes'][0]['primitives'][1]['attributes']['POSITION']]; at = 28 + L + j['bufferViews'][a['bufferView']]['byteOffset']; P = np.frombuffer(b, '<f4', a['count'] * 3, at).reshape(-1, 3).copy(); e = LEGS[name]['edge']; hi = BOARD + .012; k = (P[:, 2] < e + .002) & (P[:, 1] < hi) & (P[:, 1] > BOARD - .060); lo = P[k, 1].min()
+    if lo > BOARD: print(name, 'lies flat already'); return
+    P[k, 1] = BOARD + .0016 + (P[k, 1] - lo) / (hi - lo) * (hi - BOARD - .0016); over = (P[:, 2] >= e + .002) & (P[:, 2] < e + .020) & (P[:, 1] < BOARD) & (P[:, 1] > BOARD - .09); P[over, 2] = e + .004 + (P[over, 2] - e - .002) * .016 / .018; b[at:at + P.nbytes] = P.astype('<f4').tobytes(); a['min'], a['max'] = P.min(0).tolist(), P.max(0).tolist(); js = json.dumps(j, separators=(',', ':')).encode(); js = js + b' ' * (-len(js) % 4); rest_ = bytes(b[20 + L:]); open(f, 'wb').write(struct.pack('<4sII', b'glTF', 2, 20 + len(js) + len(rest_)) + struct.pack('<I4s', len(js), b'JSON') + js + rest_); print(name, k.sum(), 'corners were up to', round((BOARD - lo) * 1000, 1), 'thousandths inside the board')
 if __name__ == '__main__' and '--test' in sys.argv:
     from PIL import Image; import time; pics = []
     for n in [a for a in sys.argv[1:] if a in LEGS]:
@@ -176,5 +181,6 @@ if __name__ == '__main__' and '--test' in sys.argv:
         for eye in ((.25, 1.25, 1.55), (1.35, 1.0, .75), (-1.2, 1.1, .9)): pics.append(look_at(T_, c, eye, (.03, .62, .12), 40))
     W = np.concatenate([np.concatenate(pics[i:i + 3], 1) for i in range(0, len(pics), 3)]); Image.fromarray((W * 255).astype(np.uint8)).save(f'/tmp/claude-0/s/459055747523/scratchpad/sit_{n}.png')
 
+elif __name__ == '__main__' and '--flat' in sys.argv: [flat(n) for n in LEGS]
 elif __name__ == '__main__':
-    for n in [a for a in sys.argv[1:] if a in LEGS] or LEGS: sit(n)
+    for n in [a for a in sys.argv[1:] if a in LEGS] or LEGS: sit(n); flat(n)

@@ -46,13 +46,23 @@ func setup() -> void:
 	var w := _open("storm_wreck"); m = _mat("storm_wreck"); for k in ["tv", "ledge"]: _take(w, k, m, self, "wreck" if k == "tv" else k).visible = false
 	w.free()
 	parts.dome_mat = _mat("storm_tele"); _take(t, "dome", parts.dome_mat, parts.radio).transform = Transform3D.IDENTITY; t.free(); parts.dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parts.fridge = Build.model(den, "motel_fridge", _mat("motel_fridge", "", Vector3(1.0, .98, .92))); parts.fridge.transform = Transform3D(Basis(Vector3.UP, PI * .5), Vector3(-3.92, 0, -1.30)); _yard()
+	parts.fridge = Build.model(den, "motel_fridge", _mat("motel_fridge", "", Vector3(1.0, .98, .92))); parts.fridge.position = Vector3(-2.74, 0, -2.62); _all_round(parts.fridge); _yard()
 
 func _open(id: String) -> Node3D: return load("res://art/%s.glb" % id).instantiate()
 ## Takes one part out of a model, and puts it where it belongs.
 func _take(all: Node3D, id: String, mat: Material, to: Node3D, name_ := "") -> MeshInstance3D:
 	var q: MeshInstance3D = all.find_child(id, true, false); q.get_parent().remove_child(q); q.owner = null; to.add_child(q); q.material_override = mat; parts[name_ if name_ != "" else id] = q; return q
 func _shader(id: String) -> ShaderMaterial: var q := ShaderMaterial.new(); q.shader = load("res://episodes/it_never_rains/%s.gdshader" % id); return q
+## In the motel one side of the fridge stands against the wall, and nobody made it. Here it is seen: it gets the other side once more, the other way round, and the same laid over the top, under what stands there.
+func _all_round(fridge: Node3D) -> void:
+	var of: MeshInstance3D = fridge.find_children("*", "MeshInstance3D", true, false)[0]; var a := of.mesh.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, ix.size(), 3):
+		var t := [ix[i], ix[i + 1], ix[i + 2]]; var n := (v[t[2]] - v[t[0]]).cross(v[t[1]] - v[t[0]]).normalized()
+		if n.z > -.3 or maxf(v[t[0]].z, maxf(v[t[1]].z, v[t[2]].z)) > 1.032: continue
+		for k: int in [t[0], t[2], t[1]]: st.set_normal(Vector3(n.x, n.y, -n.z)); st.set_uv(uv[k]); st.add_vertex(Vector3(v[k].x, v[k].y, 2.588 - v[k].z))
+		if n.z > -.9: continue
+		for k: int in [t[0], t[2], t[1]]: st.set_normal(Vector3.UP); st.set_uv(uv[k]); st.add_vertex(Vector3(v[k].x, 1.5515, 1.572 - (v[k].y - .06) / 1.47 * .545))
+	st.generate_tangents(); var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = of.material_override; of.add_child(m)
 func _mat(id: String, dim := "", tint := Vector3.ONE) -> ShaderMaterial:
 	var q := _shader("storm"); for k in ["a", "n", "r"]: q.set_shader_parameter("tex_" + k, load("res://art/%s_%s.png" % [id, k]))
 	if dim != "": q.set_shader_parameter("shade", load("res://art/%s.png" % dim))

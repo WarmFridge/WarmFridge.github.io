@@ -1,11 +1,24 @@
 #!/usr/bin/env python3
 """Every sound in "No Strings Attached" that is not a voice: porcelain, wood, a key, a bell, a blind, a tune in a box, and a great many very small feet.
-Usage: python3 tools/build_doll_real.py [joints feet shop key fall crowd bench]"""
+Usage: python3 tools/build_doll_real.py [joints feet shop key fall crowd bench record]"""
 import sys
 import numpy as np
 from real import *
 def swell(x, pts): t = np.arange(len(x)) / SR; return x * np.interp(t, *zip(*pts))
 def tap(k, at, by=1., s=.09): return cut(k, at, s, by, a=.001, d=.05)
+
+LAST = 174.2                                                       # where the last line of the song begins: "You'll be sorry some day. You left behind a broken doll."
+DIES = ((0, 1.), (3.2, 1.), (5., .985), (7., .94), (9., .86), (11., .74), (13., .59), (15., .42), (17., .25), (18.6, .11), (19.6, .035), (20.2, 0.))       # how fast the record turns while the spring runs down. The same numbers stand in episodes/no_strings_attached/gramophone.gd
+HOP = (.795, .11)                                                  # a needle landing on a record
+def record():
+    """"A Broken Doll", sung by Nora Bayes, Victor, 1917. First all of it but the last line, then the last line while the gramophone stops."""
+    x = disc('loc-jukebox-186281-the-broken-doll', 'jukebox-186281_the-broken-doll.mp3'); x = clean(x, .30, 1.25); x = hp(x, 200, 2); x = lp(x, 3700, 2); x = x + .45 * bp(x, 640, 1200, 1) + .20 * bp(x, 2100, 2700, 1); x /= loud(x); n = len(x); turn = 60 / 78.26
+    dust = ring(lp(hp(cut(371583, .05, 4.9), 300), 5200), 4.2, .5); y = x + .050 * np.resize(dust, n) / loud(dust)
+    for k in range(int(n / SR / turn)): add(y, cut(117512, .02, .09, .8, a=.001, d=.05, lo=250, hi=3000), k * turn + .1, .10 * (.6 + .8 * R.rand()))                      # one scratch, once in every turn
+    i = int(LAST * SR); a = y[int(.35 * SR):i].copy(); k = int(.03 * SR); a[:k] *= np.linspace(0, 1, k); a[-k:] *= np.linspace(1, 0, k); save('dl_record', a, -9., q=3)
+    # the needle jumps, and then the spring gives out. It gets quieter as well, but the voice stays until it is a groan
+    t = np.arange(int(20.2 * SR)) / SR; v = np.interp(t, *zip(*DIES)); w = np.cumsum(v) / SR; ang = 2 * np.pi * w / turn; v = v * (1 + .035 * (1 - v) * np.sin(ang)); q = i + np.cumsum(v); z = np.interp(q, np.arange(n), y) * np.maximum(v, 0) ** .42; m = int(.02 * SR); z[:m] *= np.linspace(0, 1, m)
+    o = zeros(21.6); hop = lp(hp(cut(431775, *HOP, a=.001, d=.05), 180), 3600); add(o, hop, .0, 1.1); add(o, z, .05); print('song used', round(w[-1], 2), 's'); save('dl_record_dies', o, -6.8, q=4)
 
 def joints():
     # A china joint in a china socket: two saucers touching. The dummies are hollow wood.
@@ -98,5 +111,5 @@ def bench():
     x = zeros(3.); [add(x, tap(214189, .035, rnd(1.3, 1.6), .10), .1 + .14 * i, rnd(.4, 1.)) for i in range(5)]; add(x, swell(hp(cut(204948, 14.62, .8, 1.4, a=.1, d=.3, tidy=True), 1800), ((0, .2), (.3, 1), (.8, 0))), 1.1, .35); add(x, swell(hp(cut(204948, 14.62, .8, 1.3, a=.1, d=.3, tidy=True), 1800), ((0, .2), (.3, 1), (.8, 0))), 1.9, .3); save('dl_brush', x, -9.)
 
 if __name__ == '__main__':
-    for k in sys.argv[1:] or ['joints', 'feet', 'shop', 'key', 'fall', 'crowd', 'bench']: globals()[k]()
+    for k in sys.argv[1:] or ['joints', 'feet', 'shop', 'key', 'fall', 'crowd', 'bench', 'record']: globals()[k]()
     credits()

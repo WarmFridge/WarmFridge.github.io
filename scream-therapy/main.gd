@@ -50,7 +50,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
-	if (args.has("shots") or args.has("film") or args.has("log")) and ResourceLoader.exists("res://core/dev_shots.gd"):                 # developer tool, see README
+	if (args.has("shots") or args.has("film") or args.has("log") or args.has("clip")) and ResourceLoader.exists("res://core/dev_shots.gd"):                 # developer tool, see README
 		var d: Node = load("res://core/dev_shots.gd").new(); add_child(d); d.setup(p, args)
 	which = int(args.get("episode", "0"))
 	if args.has("again"): _first = false

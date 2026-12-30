@@ -30,6 +30,8 @@ var opening := -1                         # --open=number  opens that window as 
 var rub := false                         # --rub  head and hands keep running into the walls, and it reports how far any of them ever got in
 var rest: Array = []                     # --rest=every:long  the headset's menu opens that often, for that long. Nothing may happen between REST and BACK
 var cover := -1.0                        # --cover=sec  both hands go up over the eyes at that second, and the cameras lose them on the way
+var clip := ""                           # --clip=file --clips=2,8.5  writes the whole scene to file_<second>.bin at those seconds, for tools/clip_check.py. Needs no screen
+var clips: Array[float] = []
 var _deep := {"hand": 0.0, "head": 0.0, "jump": 0.0}
 var _goals := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _were := [Vector3.ZERO, Vector3.ZERO]
@@ -54,6 +56,7 @@ func setup(player: Player, a: Dictionary) -> void:
 	for s in a.get("reach", "").split(",", false): reach.append(Array(s.split(":")).map(func(q): return float(q)))
 	for s in a.get("left", "").split(",", false): reach_left.append(Array(s.split(":")).map(func(q): return float(q)))
 	for s in a.get("walk", "").split(",", false): walk.append(Array(s.split(":")).map(func(q): return float(q)))
+	clip = a.get("clip", ""); for s in a.get("clips", "").split(",", false): clips.append(float(s))
 	studio = a.has("studio"); claw = a.has("claw"); needs = a.has("needs"); grip = float(a.get("grip", "-1"))
 	if a.has("eye"): p.cam.h_offset = float(a["eye"])    # --eye=.032  what the right eye sees, not what is halfway between the two
 	if a.has("fov"): p.cam.fov = float(a["fov"])    # --fov=60  closer than you would see it
@@ -106,6 +109,9 @@ func _process(dt: float) -> void:
 		h.set_meta("pose", Transform3D(b, to + _off[k])); h.set_meta("hold", w[4] > .5); h.set_meta("curl", lerpf(.25, .95, minf(w[4], 1.0)))
 		if w[4] > 1.5: h.set_meta("hold", false); h.remove_meta("pose")      # 2: closed, and out of the cameras' sight
 	if rub: _rub(dt)
+	if clips.size() > 0 and _t >= clips[0]:
+		var how: String = "res://dev/clip_dump.gd" if FileAccess.file_exists("res://dev/clip_dump.gd") else "res://tools/clip_dump.gd"; print("CLIP %.2f %d things, eye %.2f,%.2f,%.2f" % [_t, load(how).save(get_tree().root, "%s_%07.2f.bin" % [clip, clips[0]]), p.eye().x, p.eye().y, p.eye().z]); clips.remove_at(0)
+		if clips.is_empty() and at.is_empty(): get_tree().quit()
 	if not rest.is_empty() and _t > rest[2]: rest[2] += rest[0]; _rest()
 	if cover >= 0.0: _cover()
 	if _wait > 0:
