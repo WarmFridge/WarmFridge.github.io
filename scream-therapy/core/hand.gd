@@ -60,6 +60,11 @@ var pinned = null:
 		if (v == null) != (pinned == null): _jump = true
 		pinned = v
 
+## The hand of somebody who is larger than life: pinned has to be as large then.
+var big := 1.0:
+	set(v):
+		if v != big: big = v; global_transform = Transform3D(Basis.from_scale(Vector3(-v if left else v, v, v)), global_position)
+
 var _mesh: MeshInstance3D
 var _bones := PackedVector4Array()      # what the shader bends the skin with, see _pose()
 var _from := 0                           # who told us where the fingers are: 1 the headset, 2 the buttons, 3 nobody
@@ -376,7 +381,7 @@ func _pose() -> void:
 
 ## Turned about where it is in the open hand, and put where it is now.
 func _bone(k: int, b: Basis, at: Vector3) -> void:
-	var o := at - b * REST[k]
+	var o := at / big - b * REST[k]
 	_bones[k * 3] = Vector4(b.x.x, b.y.x, b.z.x, o.x); _bones[k * 3 + 1] = Vector4(b.x.y, b.y.y, b.z.y, o.y); _bones[k * 3 + 2] = Vector4(b.x.z, b.y.z, b.z.z, o.z)
 
 static func _palm(p: PackedVector3Array) -> Basis:

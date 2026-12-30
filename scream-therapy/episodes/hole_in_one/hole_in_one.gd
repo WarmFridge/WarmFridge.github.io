@@ -371,6 +371,7 @@ func _strip_down() -> void:
 var _fluff: Node3D
 var _fluff_on := false                           # it sticks to your hand
 var _tip_now := Vector3.ZERO
+var _tip_v := Vector3.ZERO
 var _tip_to := Callable()
 func _fluff_at() -> Vector2: return _five() + Vector2(.014, -.017)
 func _on_fluff(up: float) -> Vector3: var f := own.frame(); var at := _fluff_at(); return f * Vector3(at.x, _height(at.x, at.y) + .0007, at.y) + Vector3(0, up, -up * .5)
@@ -415,7 +416,8 @@ func _take_notes() -> void:
 	biro.global_transform = Transform3D(Basis(Vector3.UP, PI), pell.global_transform * Vector3(-.10, .95, .25)); var B := _biro_at().basis.inverse(); hold(biro, false, Vector3(0, 0, .036), B * Vector3(.42, -.26, .87), B * Vector3(.74, -.66, .05), _biro_at, .8); _gaze = "notes"
 func _notes_at() -> Transform3D: return Transform3D(Basis(Vector3.UP, PI + .06), Vector3(.0, TOP + .0005, -.665))
 func _biro_at() -> Transform3D:
-	var k := smoothstep(0.0, .3, _scribble); var x := .052 - .10 * fposmod(_now * .16, 1.0); var tip := _notes_at() * Vector3(-x, .0024 + .006 * (1.0 - k), .035 + .020 * floorf(fposmod(_now * .16, 4.0)) + .0022 * sin(_now * 23.0) * k); var tail := Vector3(-.42, .78, -.46).normalized(); var side := Vector3.UP.cross(tail).normalized(); return Transform3D(Basis(side, tail.cross(side), tail), tip + Vector3(.0016 * sin(_now * 17.0) * k, 0, 0))
+	var line := fposmod(_now * .16, 4.0); var row := floorf(line); var u := line - row; var back := smoothstep(.90, 1.0, u); var k := smoothstep(0.0, .3, _scribble) * smoothstep(0.0, .015, u) * (1.0 - smoothstep(.885, .905, u))          # at the end of a line she lifts it and goes back to where the next one starts
+	var x := .052 - .10 * minf(u / .90, 1.0) + .10 * back; var tip := _notes_at() * Vector3(-x, .0024 + .006 * (1.0 - k) + .010 * sin(PI * back), .035 + .020 * lerpf(row, fposmod(row + 1.0, 4.0), back) + .0022 * sin(_now * 23.0) * k); var tail := Vector3(-.42, .78, -.46).normalized(); var side := Vector3.UP.cross(tail).normalized(); return Transform3D(Basis(side, tail.cross(side), tail), tip + Vector3(.0016 * sin(_now * 17.0) * k, 0, 0))
 func _write_for(sec: float) -> void: var v := Snd.play("pen_loop", folder, -10.0, "World", .6); tween(.2, func(k): _scribble = k); await wait(sec); Snd.fade(v, -50.0, .12, true); tween(.2, func(k): _scribble = k, 1.0, 0.0)
 func _drop_notes() -> void: drop(biro); _put(biro, _notes_at() * Transform3D(Basis(Vector3.UP, .9), Vector3(-.03, .0068, .02)), .35); Snd.play("pen_down", folder, -8.0)
 
@@ -468,13 +470,14 @@ func _her_scratching(dt: float) -> void:
 	if not _scr: pell.across.L = move_toward(pell.across.L, 0.0, dt * 2.5); pell.nudge.L = Vector3.ZERO; return
 	_scr_t += dt; var up := pell.hand_r if _held.has(phone) else pell.hand_l
 	if _scr_t < .6: return
+	var near := 1.0 - exp(-dt * 14.0 * smoothstep(.6, 1.0, _scr_t))
 	var b := up.basis.orthonormalized(); var s := 1.0 if _held.has(phone) else -1.0; var on := up.origin + b * Vector3(.055 + .018 * sin(_now * 15.0), .024, 0)             # on the back of the other one
 	var g := _grip(_held.has(phone), on, b * Vector3(-.3, -.35, s), b * Vector3(-.1, -1, -.2 * s)); g.origin += g.basis * Vector3(-.014, 0, 0)
 	if _held.has(phone):                                    # low across the front of her, to the arm that holds the telephone
 		var B := pell.global_basis.orthonormalized(); var at := up.origin.lerp(pell.global_transform * (pell.elbow_at.R as Vector3), .70 + .10 * sin(_now * 15.0)); var f := B * Vector3(-.95, .22, -.22)
 		g = _grip(true, at + B * Vector3(.02, .0, .050), f, B * Vector3(-.25, .0, -1.0)); pell.nudge.L = Vector3(.30, -.72, .62) * 1.2
-		pell.across.L = move_toward(pell.across.L, 1.0, dt * 2.5); pell.hand_l = pell.hand_l.interpolate_with(g, 1.0 - exp(-dt * 14.0)); pell.curl_l = .8
-	else: pell.hand_r = pell.hand_r.interpolate_with(g, 1.0 - exp(-dt * 14.0)); pell.curl_r = .8
+		pell.across.L = move_toward(pell.across.L, 1.0, dt * 2.5); pell.hand_l = pell.hand_l.interpolate_with(g, near); pell.curl_l = .8
+	else: pell.hand_r = pell.hand_r.interpolate_with(g, near); pell.curl_r = .8
 	if fmod(_scr_t, .42) < dt: Snd.play("h_scratch%d" % (randi() % 4), up.origin, -7.0, "World", .7, 1.05)
 
 # ---- her own hand under the glass
@@ -759,7 +762,9 @@ const LAMP_ON := 1.25
 
 func _process(dt: float) -> void:
 	if pell == null: return
-	_now += dt; if _tip_to.is_valid(): _tip_now = _tip_now.lerp(_tip_to.call(), 1.0 - exp(-dt * 6.5))
+	_now += dt
+	if _tip_to.is_valid(): var to: Vector3 = _tip_to.call(); var y := _tip_now - to; var e := exp(-dt * 10.3); var k := (_tip_v + y * 10.3) * dt; _tip_v = (_tip_v - k * 10.3) * e; _tip_now = to + (y + k) * e          # it sets off gently and gets there gently
+	else: _tip_v = Vector3.ZERO
 	if _fluff and not _fluff_on and _tip_to.is_valid() and _open < .5: _fluff.global_transform = Transform3D(tw.global_basis.orthonormalized().scaled(Vector3.ONE * 1.5), tw.global_transform * Vector3(0, 0, -.0006))
 	_lay(dt); _peeling_off(dt); _shy(); _tools(dt); _scratching(dt); _itching(dt); _look(); _carry(); _her_scratching(dt)
 	if hands_follow_ring: pell.hand_r = _on_ring(false)
