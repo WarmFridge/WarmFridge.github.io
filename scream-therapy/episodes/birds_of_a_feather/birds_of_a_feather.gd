@@ -421,12 +421,17 @@ func _cry(id: String, sec: float) -> void: Snd.play(id, _mouth, 7.0, "World", 1.
 func _shift(to: Vector3, turn: float, sec: float) -> void:
 	var t := create_tween().set_parallel(); var y0 := farmer.rotation.y; t.tween_property(farmer, "position", to, sec).set_trans(Tween.TRANS_SINE); t.tween_method(func(v): farmer.rotation.y = lerp_angle(y0, turn, v), 0.0, 1.0, sec * .7)
 
-## Along these places at one steady pace.
+## Along these places at one steady pace. She turns that way first, sets off within two steps, and stops the same way. What you hear are the steps you see.
 func _stroll(way: Array, sec: float) -> void:
-	for k in int(sec / 3.4) + 1: Clock.wait(3.4 * k).connect(func(): if farmer.visible: Snd.play("soil_steps", farmer, 6.0, "World", 3.0))
 	var c := Curve3D.new(); for i in way.size(): var a: Vector3 = way[maxi(i - 1, 0)]; var b: Vector3 = way[mini(i + 1, way.size() - 1)]; var d := (b - a) * .16; c.add_point(way[i], -d, d)
-	var L := c.get_baked_length(); tween(sec, func(u: float):
-		var w := u + .035 * (sin(u * PI) * (1.0 - u * 2.0)) * -1.0; var at := c.sample_baked(w * L); var on := c.sample_baked(minf(w * L + .6, L)); farmer.position = at; if at.distance_to(on) > .05: farmer.rotation.y = lerp_angle(farmer.rotation.y, atan2(on.x - at.x, on.z - at.z), .07); _on = farmer.position + farmer.basis.z * 5.0 + Vector3(0, 1.45, 0)
+	var L := c.get_baked_length(); var was := [0.0, 0.0, 0]; var heard := func(_at: Vector3) -> void:
+		if was[2] % 6 == 0 and farmer.visible: Snd.play("soil_steps", farmer, 6.0, "World", 3.0, clampf(.90 * sqrt(farmer.walks()), .92, 1.12))
+		was[2] += 1
+	farmer.stepped.connect(heard); Clock.wait(sec).connect(func(): farmer.stepped.disconnect(heard)); tween(sec, func(u: float):
+		var t := u * sec; var x := maxf(t - .35, 0.0); var y := sec - t; var s := (x * x / 2.2 if x < 1.1 else x - .55 if y > .9 else sec - 1.35 - y * y / 1.8) / (sec - 1.35); var w := s - .035 * pow(sin(s * PI), 2.0) * (1.0 - s * 2.0); var at := c.sample_baked(w * L); var on := c.sample_baked(minf(w * L + .6, L)); farmer.position = at
+		if at.distance_to(on) > .05: var to := atan2(on.x - at.x, on.z - at.z); was[1] = lerpf(was[1], clampf(wrapf(to - farmer.rotation.y, -PI, PI) * 4.0, -2.4, 2.4), 1.0 - exp(-7.0 * (t - was[0]))); _on = at + Vector3(sin(to) * 5.0, 1.45, cos(to) * 5.0)
+		else: was[1] = 0.0
+		farmer.rotation.y += was[1] * (t - was[0]); was[0] = t
 		if u >= 1.0: _on = null, 0.0, 1.0, Tween.TRANS_LINEAR)
 
 func _at_the_door() -> void:
