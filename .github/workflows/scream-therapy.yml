@@ -65,7 +65,7 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'game' }}
         run: |
           key="$RUNNER_TEMP/game.keystore"
           if [ -n "$KEYSTORE_B64" ]; then
@@ -75,7 +75,7 @@ jobs:
             STORE_PASSWORD="$(openssl rand -hex 16)"; KEY_ALIAS=game
             echo "::add-mask::$STORE_PASSWORD"
             keytool -genkeypair -keystore "$key" -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" -alias game -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Scream Therapy"
-            echo "No permanent key configured: signing with this build's own key."
+            echo "::warning::No permanent key configured: signed with this build's own key, so it cannot update an older version."
           fi
           {
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$key"
@@ -106,7 +106,10 @@ jobs:
           apk=build/scream-therapy.apk
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify "$apk"
           unzip -l "$apk" | grep -q lib/arm64-v8a/libopenxr_loader.so
-          "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q com.oculus.intent.category.VR
+          "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > manifest.txt
+          grep -q com.oculus.intent.category.VR manifest.txt
+          grep -A1 'name.*"android.hardware.vr.headtracking"' manifest.txt | grep -q 'required.*=true'
+          if grep -q 'debuggable.*=true' manifest.txt; then echo "This is a debug build."; exit 1; fi
 
       - name: Keep it in a draft release
         env:
