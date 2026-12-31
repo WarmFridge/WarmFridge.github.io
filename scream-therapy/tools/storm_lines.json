@@ -11,7 +11,7 @@
   ],
   "x3": [
    "tv",
-   "Stay away from windows. Do not go outside to look. If you have a basement, please go to your basement."
+   "Stay away from windows. Do not go outside to look."
   ],
   "x4": [
    "radio",
@@ -23,7 +23,7 @@
   ],
   "x6": [
    "radio",
-   "It has been replaced."
+   "There is now a warning for large hail."
   ],
   "x7": [
    "radio",
@@ -35,19 +35,19 @@
   ],
   "x9": [
    "radio",
-   "It has been replaced."
+   "There is now a tornado warning."
   ],
   "x10": [
    "radio",
-   "Take hold of something that will not move."
+   "Hold on to the iron post. Do not let go."
   ],
   "x11": [
    "radio",
-   "Every warning has been cancelled."
+   "The storm is over. You are safe now."
   ],
   "x12": [
    "tv",
-   "Every warning has been replaced."
+   "The storm is not over."
   ],
   "x14": [
    "radio",
@@ -55,15 +55,15 @@
   ],
   "x15": [
    "radio",
-   "Do not wait until you can see it."
+   "The tornado is coming to your location."
   ],
   "x16": [
    "radio",
-   "The next warning will follow."
+   "There is now a flood warning."
   ],
   "x17": [
    "tv",
-   "Shelter is no longer available at your location."
+   "There is no shelter left at your location."
   ],
   "x18": [
    "tv",
@@ -73,6 +73,9 @@
    "count",
    "Ten. Nine. Eight. Seven. Six. Five. Four. Three. Two. One."
   ],
-    "x20": ["tv", "The warning for your location has ended."]
+  "x20": [
+   "tv",
+   "The warning for your location has ended."
+  ]
  }
 }

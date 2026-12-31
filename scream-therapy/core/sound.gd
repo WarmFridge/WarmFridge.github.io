@@ -64,6 +64,8 @@ func _bus(bus_name: String, to: String, fx: Array) -> int:
 
 ## Holds the whole outside world back a little, for a voice that has to be heard over it.
 func duck(db: float) -> void: AudioServer.set_bus_volume_db(AudioServer.get_bus_index("World"), db)
+## The same for your own heart and breath, while somebody says something you ought to hear.
+func duck_body(db: float) -> void: AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Body"), db)
 
 ## How muffled the outside world is. 20000 is clear, 300 is through steel.
 func muffle(hz: float) -> void: _world.cutoff_hz = hz

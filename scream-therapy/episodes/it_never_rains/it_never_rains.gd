@@ -88,7 +88,7 @@ func run() -> void:
 		if i > order.find(q[0]): continue
 		if Snd.trace: print("PART %s at %.1f" % [q[0], _now])
 		await q[1].call()
-	Snd.muffle(20000.0); Snd.duck(0.0); finished.emit()
+	Snd.muffle(20000.0); Snd.duck(0.0); Snd.duck_body(0.0); finished.emit()
 
 var _begin := func() -> void: pass
 func _exit_tree() -> void: p.cam.far = 60.0
@@ -158,7 +158,7 @@ func _off(id: String, sec := 1.0) -> void:
 func _all_off(sec: float) -> void: for k in _loops.keys(): _off(k, sec)
 ## The machine says something, and everything else holds back a little.
 func _say(id: String, pause := .6) -> void:
-	var tv: bool = id in ["x1", "x2", "x3", "x12", "x17", "x18", "x19", "x20"]; var n := Snd.length(id); _said = n; Snd.play(id, house.DEN * StormHouse.SCREEN if tv and stage == "den" else (house.parts.tv as Node3D) if tv else (house.parts.radio as Node3D), 3.0 if tv else 1.0, "Radio", 2.2 if tv else 1.0); await wait(n + pause)
+	var tv: bool = id in ["x1", "x2", "x3", "x12", "x17", "x18", "x19", "x20"]; var n := Snd.length(id); _said = n; Snd.play(id, house.DEN * StormHouse.SCREEN if tv and stage == "den" else (house.parts.tv as Node3D) if tv else (house.parts.radio as Node3D), (3.0 if tv else 1.0) + (4.0 if id in ["x10", "x15", "x7"] else 0.0), "Radio", 2.2 if tv else 1.0); await wait(n + pause)
 
 # ---------------------------------------------------------------- lightning
 var _bolt_a := 0.0
@@ -211,12 +211,12 @@ func _warning() -> void:
 	_loop("st_siren", house.DEN * Vector3(6, 3, -16), -3.0, 1.5, 6.0); _leans(.56, 9.5, 1.42, .95); _to("st_gale_loop", -10.0, 9.0); _to("st_rain_loop", -9.0, 9.0); _later(3.6, func(): rattle.book(1)); _later(4.8, func(): Snd.play("gust0", _glass(), -4.0, "World", 2.0)); _later(8.7, func(): Snd.play("gust1", _glass(), 0.0, "World", 2.0)); _later(9.0, func(): Snd.play("st_groan2", house.DEN * Vector3(.8, 2.4, -1.6), -3.0, "World", 2.0); _puff(house.DEN * Vector3(.8, 2.42, -1.6), .4)); await _say("x2", .35)
 	Snd.play("x_over", tv, -1.0, "Radio", 2.0); _leans(.72, 2.6, 1.6, 1.0); Snd.play("hinge", house.knob(), -4.0, "World", 2.0); tween(2.2, func(u: float): _ajar = lerpf(.44, .98, u)); await wait(Snd.length("x_over") + .25)
 	# it has seen it. And so has the house. What breaks breaks between the sentences, so that every word can be understood
-	show = 5; _said = 8.4; Snd.play("x3", tv, 5.0, "Radio", 2.2); _leans(1.0, 8.4, 2.0, 1.0); tween(8.0, func(u: float): _dusk = u); _to("st_gale_loop", -6.0, 8.0); _to("st_rain_loop", -7.0, 8.0)
-	_later(1.65, func(): rattle.crooked()); _later(2.90, func(): rattle.vase()); _later(5.0, func(): _bolt(.8, _in_window.x + .16)); _later(7.4, func(): Snd.play("gust2", _glass(), 4.0, "World", 2.0)); await wait(1.0); p.pulse = 124.0; await wait(7.2)
+	show = 5; _said = 4.7; Snd.play("x3", tv, 7.0, "Radio", 2.2); _leans(1.0, 7.4, 2.0, 1.0); tween(7.2, func(u: float): _dusk = u); _to("st_gale_loop", -6.0, 7.2); _to("st_rain_loop", -7.0, 7.2)
+	_later(4.7, func(): rattle.crooked()); _later(5.5, func(): rattle.vase()); _later(6.3, func(): _bolt(.8, _in_window.x + .16)); _later(6.6, func(): Snd.play("gust2", _glass(), 4.0, "World", 2.0)); await wait(1.0); p.pulse = 124.0; await wait(6.4)
 	# and the wind answers
 	_to("st_gale_loop", -1.0, .8); _to("st_rain_loop", -4.0, .8); torn = .5; rattle.dishes(); rattle.book(2); tween(1.4, func(u: float): _ajar = lerpf(.98, 1.34, u)); await wait(1.0); torn = .15; _puff(house.DEN * Vector3(-.4, 2.42, -1.6), .8); Snd.play("st_joist", house.DEN * Vector3(.4, 2.4, -1.4), 2.0, "World", 2.0); await wait(1.2); torn = .4; await wait(.5)
 	# and then the window comes in
-	_bolt(1.8, _in_window.x - .13); await wait(.13); Snd.play("st_near1", null, 0.0); await wait(.42); Snd.play("st_shatter", _glass(), 7.0, "World", 2.5); _bolt(2.2, _in_window.x + .1); var s := _now; while _now < s + .25: rattle.burst(_flash); await Clock.frame
+	_bolt(1.8, _in_window.x - .13); await wait(.13); Snd.play("st_near1", null, 0.0); await wait(.42); Snd.play("st_shatter", _glass(), 7.0, "World", 2.5); _bolt(2.2, _in_window.x + .1); var s := _now; while _now < s + .55: rattle.burst(_flash); await Clock.frame
 	p.dark(1.0); show = 0; rattle.done(); _all_off(.5); await wait(1.5); for k in 5: Snd.play("st_groan%d" % (k % 5), Vector3(-.15, 2.0 - k * .3, -2.8 + k * .4), -22.0, "World", 1.0, 1.5); await wait(.42)
 	_stand()
 ## How hard the wind has hold of the house by then, how dark it is, and how much of it is rain.
@@ -226,20 +226,19 @@ func _later(sec: float, f: Callable) -> void: await wait(sec); if stage == "den"
 # ---------------------------------------------------------------- the basement: thunder
 func _thunder() -> void:
 	_loop("st_howl_loop", house.knob(), -5.0, 1.5, 2.5); _loop("st_rain_loop", PANE, -10.0, 1.5, 1.5); _loop("st_gale_loop", null, -17.0, 2.0); _loop("st_static_loop", house.parts.radio, -22.0, 1.0, 1.0); p.tween_dark(1.0, 0.0, 1.8); pull.wind = .9; await wait(3.0)
-	Snd.play("st_radio_on", house.parts.radio, -3.0); await wait(.7); Snd.play("x_wake", house.parts.radio, 0.0, "Radio"); await wait(Snd.length("x_wake") + .15); await _say("x4", .25); Snd.play("st_radio_on", house.parts.radio, -8.0, "World", 1.0, .8); await wait(1.0); await _say("x14", 3.5)
-	pull.wind = 1.25; Snd.play("gust1", house.knob(), 0.0, "World", 2.5); await wait(7.0)
-	_bolt(.45); await wait(6.0); Snd.play("st_far0", null, -3.0); _shake(.06); await wait(6.5)
-	_bolt(.65); await wait(4.0); Snd.play("st_mid0", null, -4.0); _shake(.12); _jars(.25); await wait(5.5)
-	_bolt(.95); await wait(2.0); Snd.play("st_near0", null, -4.0); _shake(.3); _jars(.6); pull.wind = 1.5; await wait(6.5)
+	Snd.play("st_radio_on", house.parts.radio, -3.0); await wait(.7); Snd.play("x_wake", house.parts.radio, 0.0, "Radio"); await wait(Snd.length("x_wake") + .15); await _say("x4", .25); Snd.play("st_radio_on", house.parts.radio, -8.0, "World", 1.0, .8); await wait(1.0); await _say("x14", 2.2)
+	pull.wind = 1.25; Snd.play("gust1", house.knob(), 0.0, "World", 2.5); await wait(4.0)
+	_bolt(.55); await wait(4.6); Snd.play("st_mid0", null, -5.0); _shake(.10); _jars(.2); await wait(4.6)
+	_bolt(.95); await wait(2.0); Snd.play("st_near0", null, -4.0); _shake(.3); _jars(.6); pull.wind = 1.5; await wait(4.8)
 	# this one never comes
-	_bolt(1.1); tween(3.0, func(u: float): pull.wind = lerpf(1.5, .1, u)); _to("st_howl_loop", -30.0, 3.0); _to("st_rain_loop", -26.0, 4.0); _to("st_gale_loop", -40.0, 3.0); await wait(8.5)
+	_bolt(1.1); tween(3.0, func(u: float): pull.wind = lerpf(1.5, .1, u)); _to("st_howl_loop", -30.0, 3.0); _to("st_rain_loop", -26.0, 4.0); _to("st_gale_loop", -40.0, 3.0); await wait(6.8)
 	_bolt(2.4); Snd.play("st_strike", null, 1.0); Snd.play("st_breaker", Vector3(-1.18, 1.42, -3.5), 4.0, "World", 2.5); sparks.set_shader_parameter("hit", _now); sparks.set_shader_parameter("much", 1.0); _shake(1.0); _jars(1.0); var lid: Node3D = house.parts.lid; tween(.5, func(u: float): lid.rotation.y = lerpf(-.10, -1.9, u), 0.0, 1.0, Tween.TRANS_BOUNCE, Tween.EASE_OUT); bulb = 2.2; pull.wind = 2.4; pull._va += 3.0
-	await wait(.14); bulb = 0.0; _to("st_howl_loop", 0.0, .3); _to("st_rain_loop", -4.0, .5); _to("st_gale_loop", -10.0, .5); await wait(1.4); Snd.play("st_spark0", Vector3(-1.18, 1.42, -3.5), -4.0, "World", 1.5); sparks.set_shader_parameter("hit", _now); sparks.set_shader_parameter("much", .25); await wait(2.6); Snd.play("st_groan0", null, -9.0); await wait(3.2)
-	_bolt(.8); await wait(.5); Snd.play("st_mid1", null, -5.0); tween(6.0, func(u: float): pull.wind = lerpf(2.4, .7, u)); _to("st_rain_loop", -12.0, 6.0); _to("st_gale_loop", -22.0, 6.0); _to("st_howl_loop", -12.0, 6.0); await wait(6.0)
-	await _say("x5", 2.4); await _say("x6", 3.2)
+	await wait(.14); bulb = 0.0; _to("st_howl_loop", 0.0, .3); _to("st_rain_loop", -4.0, .5); _to("st_gale_loop", -10.0, .5); await wait(1.4); Snd.play("st_spark0", Vector3(-1.18, 1.42, -3.5), -4.0, "World", 1.5); sparks.set_shader_parameter("hit", _now); sparks.set_shader_parameter("much", .25); await wait(2.6); Snd.play("st_groan0", null, -9.0); await wait(1.8)
+	_bolt(.8); await wait(.5); Snd.play("st_mid1", null, -5.0); tween(6.0, func(u: float): pull.wind = lerpf(2.4, .7, u)); _to("st_rain_loop", -12.0, 6.0); _to("st_gale_loop", -22.0, 6.0); _to("st_howl_loop", -12.0, 6.0); await wait(3.4)
+	await _say("x5", .8); await _say("x6", .5)
 
 func _hail() -> void:
-	for q in [[1.4, -6.0], [1.0, -5.0], [.5, -3.0], [.8, -4.0], [.3, -2.0], [.35, -3.0], [.2, -1.0], [.2, 0.0]]: Snd.play("st_stone%d" % (randi() % 4), Vector3(randf_range(-1.5, 1.3), 2.6, randf_range(-2.0, 1.0)), 4.0 + q[1], "World", 1.5, randf_range(.6, .8)); await wait(q[0])
+	for q in [[1.0, -4.0], [.8, -4.0], [.5, -3.0], [.8, -4.0], [.3, -2.0], [.35, -3.0], [.2, -1.0], [.2, 0.0]]: Snd.play("st_stone%d" % (randi() % 4), Vector3(randf_range(-1.5, 1.3), 2.6, randf_range(-2.0, 1.0)), 4.0 + q[1], "World", 1.5, randf_range(.6, .8)); await wait(q[0])
 	_loop("st_hail_loop", Vector3(0, 2.9, -.6), 1.0, 4.0, 2.0); await wait(3.6); _bolt(.7); await wait(1.4); Snd.play("st_near2", null, -7.0); _shake(.25); await wait(1.4)
 	# the window: a star in it, a hole, and then one after the other. What comes through does not care what is in its way
 	for id in ["jar1", "jar4", "jar5"]: hail.jars[id] = (house.parts[id] as Node3D).global_position + Vector3(0, .08, 0)
@@ -302,13 +301,13 @@ func _rises(to: float, sec: float, trans := Tween.TRANS_LINEAR, side := Tween.EA
 
 func _still() -> void:
 	_loop("st_still_loop", null, -8.0, 2.0); if from == "still": p.tween_dark(1.0, 0.0, 1.5)
-	await wait(9.0); Snd.play("st_groan1", Vector3(1.0, 2.2, -2.0), -10.0, "World", 2.0); await wait(3.5)
+	await wait(5.2); Snd.play("st_groan1", Vector3(1.0, 2.2, -2.0), -10.0, "World", 2.0); await wait(2.4)
 	# somebody has mended something, somewhere
 	var box := Vector3(-1.18, 1.42, -3.5); Snd.play("st_breaker", box, -8.0, "World", 2.0); power = 1.0; bulb = 1.0; _loop("bulb_loop", house.parts.bulb, -10.0, .1, .8); _loop("st_upstairs_loop", house.DEN * StormHouse.SCREEN, 4.0, .4, 3.0); await wait(3.0)
 	for q in [[.35, .2], [1.0, .9], [.5, .07], [1.0, 2.2]]: bulb = q[0]; if q[0] < 1.0: Snd.play("st_spark%d" % (randi() % 3), box, 0.0, "World", 1.8); sparks.set_shader_parameter("hit", _now); sparks.set_shader_parameter("much", .35)
 	await wait(4.0); Snd.play("st_spark1", box, 3.0, "World", 1.8); sparks.set_shader_parameter("hit", _now); sparks.set_shader_parameter("much", .8); for h in p.hands: if h.palm().y < flood.level + .05: h.buzz(1.0, .35)
 	for k in 5: bulb = .2 if k % 2 == 0 else 1.5; await wait(.07)
-	bulb = 0.0; power = 0.0; _off("bulb_loop", .03); _off("st_upstairs_loop", .05); Snd.play("tube_die", house.parts.bulb, -4.0); await wait(4.5); await _say("x8", 4.5); await _say("x9", 3.0)
+	bulb = 0.0; power = 0.0; _off("bulb_loop", .03); _off("st_upstairs_loop", .05); Snd.play("tube_die", house.parts.bulb, -4.0); await wait(2.6); await _say("x8", .8); await _say("x9", 1.4)
 
 # ---------------------------------------------------------------- the twister
 func _twister() -> void:
@@ -370,7 +369,7 @@ func _telly_up() -> void:
 func _eye() -> void:
 	if from == "eye": p.tween_dark(1.0, 0.0, 1.0)
 	_storm = false; p.pulse = 78.0; tween(3.2, func(u: float): fair = u); tween(4.0, func(u: float): twist.turn = lerpf(1.0, .08, u); flood.suck = 1.0 - u; flood.chop = lerpf(.5, .03, u); flood.shiver = 1.0 - u; _press = .25 * (1.0 - u)); dust.set_shader_parameter("much", 0.0); for k in ["st_train_loop", "st_scream_loop", "st_howl_loop", "ears_loop", "st_horn_loop"]: _off(k, 2.2)
-	await wait(2.0); twist.orbit(false); _loop("st_eye_loop", null, -8.0, 4.0); twist.paper(); await wait(9.0); await _say("x11", 9.0)
+	await wait(2.0); twist.orbit(false); _loop("st_eye_loop", null, -8.0, 4.0); twist.paper(); await wait(5.6); await _say("x11", 4.6)
 
 # ---------------------------------------------------------------- the other side of it
 func _end() -> void:
@@ -464,7 +463,7 @@ func _swallowed() -> void:
 	_past(breaks.town[0], 2.6, 8.8, 15.0, 1.0, .5); Snd.play("st_house_go", breaks.town[0], 7.0, "World", 5.0, .9); await wait(2.2); _bolt(1.9); Snd.play("st_near0", null, 2.0); await wait(.7)
 	# and your own television, still on
 	var tv: Node3D = house.parts.tv; for i in range(breaks._air.size() - 1, -1, -1): if breaks._air[i].n == tv: breaks._air.remove_at(i)
-	show = 20; torn = .35; picture = 1.0; tv.visible = true; _tv_comes(tv); await wait(.9); _said = 5.2; Snd.play("x20", tv, 7.0, "Radio", 2.6); await wait(Snd.length("x20") + .1); var out := Snd.play("x_over", tv, 3.0, "Radio", 2.6); await wait(1.55); torn = 1.0; await wait(.25); Snd.stop(out); show = 0; Snd.play("st_tv_falls", tv, 2.0, "World", 2.0); _bolt(1.6); await wait(.9)
+	show = 20; torn = .35; picture = 1.0; tv.visible = true; _tv_comes(tv); await wait(.9); _said = 5.2; Snd.play("x20", tv, 11.0, "Radio", 2.6); await wait(Snd.length("x20") + .1); var out := Snd.play("x_over", tv, 3.0, "Radio", 2.6); await wait(1.55); torn = 1.0; await wait(.25); Snd.stop(out); show = 0; Snd.play("st_tv_falls", tv, 2.0, "World", 2.0); _bolt(1.6); await wait(.9)
 	# into the cloud
 	for h in p.hands: h.buzz(1.0, 1.0)
 	tween(.5, func(u: float): p.dark(u)); Snd.play("gust2", null, 8.0, "World", 1.0, .9); await wait(1.15)
@@ -714,7 +713,7 @@ func _tube(dt: float) -> void:
 func _ears(dt: float) -> void:
 	_said -= dt; var c := p.cam.global_transform.orthonormalized().affine_inverse(); var on := true
 	for i in 2: var q: Vector3 = c * p.hands[i].palm(); on = on and absf(q.x) > .05 and absf(q.x) < .20 and absf(q.y + .01) < .13 and q.z > -.09 and q.z < .14 and _has.get(p.hands[i], "") == ""
-	_deaf = move_toward(_deaf, 1.0 if on else 0.0, dt * 4.0); _duck = move_toward(_duck, 1.0 if _said > 0.0 else 0.0, dt * 5.0); Snd.muffle(20000.0 * pow(.022, _deaf) * pow(.05, _press)); Snd.duck(-16.0 * _deaf - 7.0 * _press - (17.0 if show == 20 else (9.0 if stage == "den" else 6.0)) * _duck)
+	_deaf = move_toward(_deaf, 1.0 if on else 0.0, dt * 4.0); _duck = move_toward(_duck, 1.0 if _said > 0.0 else 0.0, dt * 5.0); Snd.muffle(20000.0 * pow(.022, _deaf) * pow(.05, _press)); Snd.duck(-16.0 * _deaf - 7.0 * _press - (17.0 if show == 20 else (9.0 if stage == "den" else 8.0)) * _duck); Snd.duck_body(-10.0 * _duck)
 
 ## It pulls at you too. Hold on to the post and it does not get you off the floor.
 func _weight(dt: float) -> void:

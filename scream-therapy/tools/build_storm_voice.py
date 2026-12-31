@@ -75,7 +75,7 @@ def notes(sec, *f):
 def alarm():
     """x_alarm: the whole of it. x_call: the short one at the end. x_over: three little ones, a warning is finished. x_wake: what switches the radio in the basement on."""
     q = lambda s: np.zeros(int(s * SR)); air = lambda x, seed: x + line(len(x), seed, 1.6); three = lambda n, seed, gap: np.concatenate([p for k in range(3) for p in (burst(n, seed), q(gap))][:-1])
-    save('x_alarm', set_(air(np.r_[q(.12), three(42, 5, .86), q(1.0), notes(7.6, 853., 960.), q(.05)], 1), 1.5), .8); save('x_call', set_(air(np.r_[q(.05), three(34, 6, .46), q(.42), notes(2.1, 853., 960.)], 2), 1.7, rest=.30), .8); save('x_over', set_(air(np.r_[q(.05), three(4, 7, .62)], 3), 1.5), .8)
+    save('x_alarm', set_(air(np.r_[q(.12), three(42, 5, .74), q(.8), notes(4.6, 853., 960.), q(.05)], 1), 1.5), .8); save('x_call', set_(air(np.r_[q(.05), three(34, 6, .46), q(.42), notes(2.1, 853., 960.)], 2), 1.7, rest=.30), .8); save('x_over', set_(air(np.r_[q(.05), three(4, 7, .62)], 3), 1.5), .8)
     save('x_wake', through(notes(2.6, 1050.), 'radio', 9), .62)
 if __name__ == '__main__':
     for f in sys.argv[1:] or ('voice', 'alarm'): globals()[f]()
