@@ -396,9 +396,9 @@ def unit(a): return a / np.linalg.norm(a)
 def spoon(k):
     """It stands in the bowl: the handle leans on the rim, and the part you eat with is under the milk until it falls out."""
     k.mats['spoon'] = flat((.56, .55, .52), .30, 0., .35)
-    way = curve([V(.012, .0290, .012), V(.030, .0440, .0185), V(.075, .0695, .0345), V(.135, .0840, .060)], 5); k.tube(way, .0032, 'spoon', 7); d = unit(way[1] - way[0]); side = unit(np.cross(d, V(0, 1, 0))); up = np.cross(side, d); c = way[0] - d * .0195
-    dish = lambda e, deep, up_: [[c + d * .0215 * r_ * np.cos(a) * (1.0 + .10 * np.cos(a)) + side * .0135 * r_ * np.sin(a) + up * (up_ - deep * (1 - r_ ** 2)) for a in np.linspace(0, tau, 21)] for r_ in np.linspace(.02, 1, 7)]
-    k.grid(dish(1, .0052, .0010), 'spoon', 60)['stay'] = True; k.grid(dish(1, .0062, .0002), 'spoon', 60, flip=True)['stay'] = True
+    way = curve([V(.012, .0290, .012), V(.030, .0440, .0185), V(.075, .0695, .0345), V(.135, .0840, .060)], 5); k.tube(way, .0032, 'spoon', 7); d = unit(way[1] - way[0]); side = unit(np.cross(d, V(0, 1, 0))); up = np.cross(side, d); c = way[0] - d * .0225
+    dish = lambda e, deep, up_: [[c + d * .0255 * r_ * np.cos(a) * (1.0 + .10 * np.cos(a)) + side * .0165 * r_ * np.sin(a) + up * (up_ - deep * (1 - r_ ** 2)) for a in np.linspace(0, tau, 21)] for r_ in np.linspace(.02, 1, 7)]
+    k.grid(dish(1, .0072, .0014), 'spoon', 60)['stay'] = True; k.grid(dish(1, .0083, .0005), 'spoon', 60, flip=True)['stay'] = True
 def den():
     k = Shop(); M = k.mats; rs = np.random.RandomState(21); d0, d1, dh = DDOOR; w0, w1, s0, s1 = WIN; k._den = .62
     # ---- the pictures
@@ -1060,17 +1060,17 @@ def adrift():
         rr = lambda o: rrect(.420 - 2 * o, .395 - 2 * o, .060 - o * .5, 5); S0 = [[V(x, y_, z - .004) for x, z in rr(o)][::-1] for y_, o in ((.434, .016), (.438, .004), (.446, .0), (.455, .0), (.4605, .004), (.4615, .012))]; k.loft(S0, 'chair', (True, False), 40, grain=2); ed = rr(.012)[::-1]; k.grid([[V(x * t, .4615 - .0125 * (1 - t ** 3) * (1 + .3 * np.exp(-(x * t / .02) ** 2) * (z > 0) * -1.5), z * t - .004) for x, z in ed] for t in (1, .86, .66, .42, .2, 1e-3)], 'chair', 70, True, True, 2)
         for y_, z, hh, cr in ((.870, -.228, .070, .014), (.752, -.209, .052, .006), (.640, -.193, .050, .005)):
             sheet(k, [[V(x, y_ + (v - .5) * hh + (cr * (1 - (x / .17) ** 2) if v > .5 else -.004 * (1 - (x / .17) ** 2)), z - .026 * (1 - (x / .17) ** 2) - .012 * (v - .5)) for v in (0, .5, 1)][::1] for x in np.linspace(-.171, .171, 9)], .0115, 'chair', None, None, 60, grain=0)
-    # ---- a sheet of iron off a shed
-    hl = [(a, b) for a in (-.66, -.02, .60) for b in np.arange(-.405, .41, .180)]; M['iron_'] = soaked(zinc((.40, .415, .42), rust=.34, holes=hl), 0, .5, .25); M['under'] = soaked(zinc((.255, .26, .26), .8, holes=hl), 0, .6, .25)
-    with k.node('sheet'), k.at(at('sheet')):
-        P = []
-        for i in range(17):
-            u = i / 16; row = []
-            for j in range(41):
-                v = j / 40; z = (v - .5) * .90; x = (u - .5) * 1.5; tr = .055 * noise(V(v * 7, .3, 2.)[None])[0] + .05 * max(0, .16 - v) * 6 * noise(V(v * 31, 5., 1.)[None])[0]; x = x - (tr if i == 16 else 0) + (.030 * noise(V(v * 9, 2., 6.)[None])[0] if i == 0 else 0)
-                y = .118 * np.sin(u * 14 * .35) + .030 * np.sin(u * 14 * 1.3 + v * 4) - .0 + .0095 * np.cos(z / .090 * tau) * (1 - .75 * np.exp(-((u - .42 - .3 * (v - .5)) / .035) ** 2)); c = max(0, (u - .82) / .18) * max(0, (.30 - v) / .30); y += .17 * c ** 1.3; x -= .07 * c; row.append(V(x, y, z))
-            P.append(row[::-1])
-        with k.fine(.62): sheet(k, P, .0014, 'iron_', None, 'under', 80, less=.65, grain=0)
+    # ---- the door off a shed: five boards, two ledges and a brace nailed across them, a hinge that has kept its screws, and one corner broken away
+    holes = tuple((x, z) for x in (-.40, .40) for z in (-.030, .030)); old = dict(tone=(.215, .240, .185), dark=(.105, .115, .085)); M['door_'] = soaked(timber(**old, ring=.0065, grey=.40, crack=.9, knots=3, saw=.5, raw=.055, holes=holes, dents=1.), 0, .5); M['door_r'] = timber((.440, .330, .205), (.290, .200, .110), ring=.004, crack=1., gloss=.92, wear=0); M['ledge_'] = soaked(timber(tone=(.190, .212, .165), dark=(.090, .100, .075), ring=.0060, grey=.35, crack=.8, knots=2, saw=.5, raw=.050, dents=1.), 0, .5)
+    with k.node('sheet'), k.at(at('sheet') @ T(0, .012, 0)):
+        for i in range(5):
+            short = (.0, .0, .0, .055, .30)[i]; L = 1.36 - short; z = (i - 2) * .152
+            with k.at(T(-short / 2, .0004 * (i % 2), z)): board(k, L, .149, .022, 'door_', 'door_r', (.008, .012 if i < 3 else .085), (.06, .10 if i < 3 else .55), 8, 5, 40 + i, .003)
+        for x, L in ((-.40, .72), (.40, .60)):
+            with k.at(T(x, .0225, -.02 if L > .7 else -.075) @ R('y', np.pi / 2)): board(k, L, .105, .021, 'ledge_', 'door_r', (.006, .006), (.05, .05), 7, 5, 60 + int(L * 100), .002)
+        with k.at(T(0, .0225, -.01) @ R('y', .62)): board(k, .70, .092, .0205, 'ledge_', 'door_r', (.012, .012), (.05, .05), 7, 5, 71, .002)
+        for x, z in ((-.42, -.30), (-.38, -.15), (-.42, 0.), (-.38, .15), (-.42, .29), (.42, -.30), (.38, -.15), (.42, .0), (.38, .14)): nail(k, (x, .0345, z), (.06, 1, .04), .004, 0.)
+        k.box((-.56, .0130, -.23), (.20, .004, .034), 'nail', .001, 2); k.rod((-.675, .0150, -.261), (-.675, .0150, -.199), .0075, 'nail', 10); nails(k, [(x, .0152, -.23) for x in (-.63, -.57, -.50)])
     # ---- half a tree
     M['bark'] = soaked(bark((.165, .135, .105), 1.5), 0, .3); M['twig'] = bark((.150, .110, .080), .55, .1); M['heart'] = timber((.560, .430, .265), (.360, .245, .135), ring=.0065, crack=1., knots=0, gloss=.92, wear=0); M['leaves'] = leaves(); M['leaves2'] = leaves((.135, .150, .050), .75)
     with k.node('limb'), k.at(at('limb')), k.fine(.62):
@@ -1096,7 +1096,7 @@ def adrift():
             with k.many(lot), k.fine(1.5): leaf(k, (0, 0, 0), (0, 0, 1), (0, 1, 0), .155, m_, .30, 1.)
     # ---- a letter
     def letter(d, W, H):
-        d.rectangle((0, 0, W, H), fill=(196, 189, 166)); ink = (44, 42, 46); block(d, (W * .10, H * .075), 'HEARTLAND MUTUAL', H * .026, (120, 34, 28), 1.1, anchor='l'); d.line((W * .10, H * .105, W * .90, H * .105), fill=(120, 34, 28), width=5); f = font(H * .0215, 'type')
+        d.rectangle((0, 0, W, H), fill=(196, 189, 166)); ink = (44, 42, 46); block(d, (W * .10, H * .075), 'STEADFAST FARM & HOME', H * .026, (120, 34, 28), 1.1, anchor='l'); d.line((W * .10, H * .105, W * .90, H * .105), fill=(120, 34, 28), width=5); f = font(H * .0215, 'type')
         L = ('Dear Mr. and Mrs. Mercer,', '', 'We have looked into your claim and into', 'your basement. As stated on page 14 of', 'your policy, your home is insured against', 'fire, hail, lightning, falling aircraft', 'and wind.', '', 'It is not insured against water.', '', 'We are sorry for the inconvenience and', 'wish you a dry summer.', '', 'Yours truly,'); [d.text((W * .11, H * (.17 + .040 * i)), t, fill=ink, font=f) for i, t in enumerate(L)]; d.text((W * .14, H * .74), 'R. Dunn', fill=(30, 40, 110), font=font(H * .070, 'hand')); d.text((W * .11, H * .83), 'Claims, third floor', fill=ink, font=f); t_ = Image.new('RGBA', (int(W * .55), int(H * .10)), (0, 0, 0, 0)); u = ImageDraw.Draw(t_); u.rectangle((6, 6, t_.width - 7, t_.height - 7), outline=(150, 28, 24, 210), width=8); block(u, (t_.width / 2, t_.height / 2), 'NOT COVERED', t_.height * .46, (150, 28, 24, 210), 1.15); d._image.alpha_composite(turn(t_, 14), (int(W * .40), int(H * .74)))
     M['paper'] = textile((.385, .370, .320), 9., .55, .9, .5)
     with k.node('page'), k.at(at('page')), k.fine(2.):

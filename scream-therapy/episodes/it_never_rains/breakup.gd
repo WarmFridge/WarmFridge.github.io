@@ -33,7 +33,7 @@ func setup(h: StormHouse) -> void:
 	for key: Array in st:
 		var t: SurfaceTool = st[key]; t.generate_tangents(); var mesh := t.commit(); var c := mesh.get_aabb().get_center(); var hub := Node3D.new(); add_child(hub); hub.position = c; var g := Build.mesh(hub, mesh, -c, m); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bits[key[0]].append(hub)
 	for s in SIDES: bits[s].sort_custom(func(a, b): return a.position.y > b.position.y)
-	for n: MeshInstance3D in house.cellar.get_children(): if n.has_meta("wall") and n.get_meta("wall") == "block": flat.append(n)
+	for n: Node3D in house.cellar.get_children(): if n.has_meta("wall") and n.get_meta("wall") == "block": flat.append(n)
 	_outside(r); _burn(); visible = false
 
 func _block(t: SurfaceTool, o: Vector3, u: Vector3, n: Vector3, u0: float, b: Vector4, w: Array, span: float) -> void:

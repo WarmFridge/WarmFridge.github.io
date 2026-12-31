@@ -128,3 +128,20 @@ func _hits(i: int, q: Vector3, v: Vector3, r: float, eye: Vector3, hands: Array[
 	_state[i] = 2; away = away.normalized(); if _hurt <= 0.0: _hurt = .45; struck.emit(what, q, fast * _s[i] / .03, who)
 	return (v - away * 1.4 * minf(v.dot(away), 0.0)) * .28 + away * .5
 func melt() -> void: visible = false
+func shine(much: float) -> void: (material_override as ShaderMaterial).set_shader_parameter("lit", much); _bits.set_shader_parameter("lit", much)
+## What is left of a jar: the foot of it with an edge like teeth, what was in it, and that running over the board and down.
+func broken(n: MeshInstance3D) -> void:
+	var a := n.mesh.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var no: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var ta: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var box := n.mesh.get_aabb(); var mid := box.get_center(); var wide := box.size.x * .5
+	var edge := func(q: Vector3) -> float: var g := atan2(q.z - mid.z, q.x - mid.x); return box.position.y + box.size.y * (.38 + .13 * sin(g * 2.0 + mid.x * 9.0) + .10 * absf(fposmod(g * 2.2, 2.0) - 1.0))
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, ix.size(), 3):
+		var over := 0; for k in 3: if v[ix[i + k]].y > edge.call(v[ix[i + k]]): over += 1
+		if over == 3: continue
+		for k in 3: var j := ix[i + k]; st.set_normal(no[j]); st.set_uv(uv[j]); st.set_tangent(Plane(ta[j * 4], ta[j * 4 + 1], ta[j * 4 + 2], ta[j * 4 + 3])); st.add_vertex(Vector3(v[j].x, minf(v[j].y, edge.call(v[j])), v[j].z))
+	n.mesh = st.commit(); var wet := StandardMaterial3D.new(); wet.albedo_color = Color(.115, .040, .016); wet.roughness = .07; wet.metallic_specular = .8
+	# the inside of it, and the puddle: neither of them is round
+	var r := RandomNumberGenerator.new(); r.seed = int(mid.x * 1000.0) + 5; var foot := box.position.y + .0014
+	for q in [[wide * .95, box.position.y + box.size.y * .20, .02, 0.0], [wide * 1.75, foot, .30, .35]]:
+		st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var rim := []; for i in 22: var g := TAU * i / 22.0; rim.append(Vector3(mid.x + cos(g) * q[0] * (1.0 + q[2] * (r.randf() - .5)), q[1], mid.z + sin(g) * q[0] * (1.0 + q[2] * (r.randf() - .5)) + q[3] * wide))
+		for i in 22: for k in [Vector3(mid.x, q[1] + .0006, mid.z), rim[i], rim[(i + 1) % 22]]: st.set_normal((Vector3.UP + (k - Vector3(mid.x, q[1], mid.z)) * 4.0).normalized()); st.add_vertex(k)
+		var m := Build.mesh(n, st.commit(), Vector3.ZERO, wet); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

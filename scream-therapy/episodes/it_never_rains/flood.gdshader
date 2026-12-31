@@ -35,7 +35,7 @@ float inside(vec4 q) { return max(max((puddle - q.r) * 55.0, (surge - q.g) * 45.
 float ring(vec2 p) { float s = 0.0; for (int i = 0; i < 4; i++) { float r = length(p - rings[i].xy), t = now - rings[i].w; s += rings[i].z * 0.010 * sin(r * 46.0 - t * 15.0) * exp(-abs(r - t * 0.33) * 9.0) * exp(-t * 1.3); } return s; }
 float top(vec2 p) {
 	float deep = clamp(level / 0.14, 0.0, 1.0), y = wave(p) + ring(p) * mix(0.35, 1.0, deep); for (int i = 0; i < 2; i++) { float r = length(p - pours[i].xy); y += pours[i].w * 0.030 * sin(r * 13.0 - now * 13.0) * exp(-r * 1.7) * mix(0.15, 1.0, deep); }
-	if (suck > 0.0) { float r = length(p - vec2(0.0, -0.9)); y += suck * (0.16 * exp(-r * r * 1.6) + 0.035 * sin(atan(p.y + 0.9, p.x) * 3.0 - now * 7.0 + r * 6.0) * smoothstep(0.0, 0.6, r)); }
+	if (suck > 0.0) { float r = length(p - vec2(0.0, -0.9)); y += suck * clamp(level * 1.6, 0.0, 1.0) * (0.16 * exp(-r * r * 1.6) + 0.035 * sin(atan(p.y + 0.9, p.x) * 3.0 - now * 7.0 + r * 6.0) * smoothstep(0.0, 0.6, r)); }
 	if (well > 0.0) { float r = length(p - SINK); y += well * (0.030 * exp(-r * r / 0.0060) * (1.0 + 0.28 * sin(now * 11.0 + p.x * 40.0) + 0.17 * sin(now * 17.3 - p.y * 55.0)) + 0.0034 * sin(r * 62.0 - now * 15.0) * exp(-r * 7.0)); }
 	if (surge > 0.0 && surge < 1.3) { float k = surge - floor_(p).g; y += 0.046 * exp(-pow(abs((k - 0.035) * 19.0), 2.0)) * smoothstep(1.15, 0.5, surge) + 0.005 * step(0.0, k) * sin(k * 80.0 - now * 6.0) * exp(-k * 9.0); }
 	return y + shiver * 0.0022 * sin(p.x * 60.0) * sin(p.y * 60.0) * sin(now * 70.0);
@@ -64,7 +64,7 @@ void fragment() {
 		scum = smoothstep(0.0, 0.15, k) * smoothstep(1.5, 0.3, k) * smoothstep(0.46, 0.66, run.b * 0.6 + c.g * 0.4) * 0.55 + film * smoothstep(0.66, 0.80, run.b) * 0.25; rim = max(rim, 0.03 * film);
 	}
 	if (gone > 0.0) { float b = min(min(o.x + 2.40, 1.85 - o.x), min(o.y + 3.70, 1.50 - o.y)) - gone * (1.0 - 0.75 * runs.z) * (0.19 + 0.11 * sin(p.x * 2.3 + p.y * 1.7 + 0.4) + 0.07 * sin(p.y * 4.9 - p.x * 3.1 + 1.3) + 0.035 * sin(p.x * 9.7 + p.y * 7.3) + 0.12 * (c.b - 0.5)); if (b < 0.0) discard; rim = b * 0.6; }          // it runs out over the earth
-	vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET, d = normalize(at - eye), r = reflect(d, n); r.y = abs(r.y); float f = 0.03 + 0.97 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
+	vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); vec3 eye = CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * EYE_OFFSET, d = normalize(at - eye), r = reflect(d, n); r.y = abs(r.y); float up_ = 1.0 - max(dot(-d, n), 0.0), sunny_ = clamp(open - 1.0, 0.0, 1.0), f = mix(0.03 + 0.97 * pow(up_, 5.0), 0.15 + 0.85 * pow(up_, 3.0), sunny_ * 0.9);
 	// foam: churned up where it lands, carried outwards from there, in patches that thin out
 	float hit = 0.0, boil = 0.0; for (int i = 0; i < 2; i++) { vec2 q = p - pours[i].xy; float r = length(q), g = atan(q.y, q.x) * 0.31831; boil += pours[i].w * smoothstep(pours[i].z * 2.0, pours[i].z * 0.4, r); hit += pours[i].w * exp(-r * 1.25) * smoothstep(0.36, 0.66, texture(sea, vec2(g, r * 0.75 - now * 0.42)).b * 0.6 + texture(sea, vec2(g * 3.0, r * 1.9 - now * 0.75)).a * 0.4); }
 	if (well > 0.0) boil += well * 0.8 * smoothstep(0.13, 0.03, length(p - SINK));
@@ -73,7 +73,7 @@ void fragment() {
 	float froth = clamp(near + patch_ * (0.10 + 0.55 * chop + 0.4 * suck) + scum + hit * (0.35 + 0.9 * smoothstep(0.35, 0.65, grain)) + boil * (0.45 + 0.6 * grain) + smoothstep(0.030, 0.004, rim) * (0.20 + 0.5 * c.g) * (0.35 + chop), 0.0, 1.0);
 	if (runs.z > 0.0) { vec2 way = abs(runs.x) > abs(runs.y) ? vec2(sign(runs.x), 0.0) : vec2(0.0, sign(runs.y)); float along = dot(o, way), over = dot(o, way.yx); float st = texture(sea, vec2(over * 1.7, along * 0.45 - now * 0.95)).b * 0.6 + texture(sea, vec2(over * 4.1 + 0.3, along * 0.9 - now * 1.7)).a * 0.4; froth = clamp(froth + runs.z * (0.10 + 1.25 * smoothstep(0.40, 0.64, st)), 0.0, 1.0); }          // white streaks, the way it runs
 	float t = (-3.44 - at.z) / min(r.z, -0.001); vec3 q = at + r * t; float lit = step(0.0, t) * smoothstep(-0.60, -0.50, q.x) * smoothstep(0.30, 0.20, q.x) * smoothstep(2.40, 2.52, q.y) * smoothstep(4.46, 4.34, q.y);
-	vec3 u = open > 0.0 ? mix(sky(r), mix(vec3(0.27, 0.29, 0.31), above, smoothstep(0.45, 0.97, r.y)), step(1.5, open)) : vec3(0.0); float thick = smoothstep(0.002, 0.045, depth); vec3 body = mud * (0.7 + 0.6 * a.b); if (depth < 1.0) body = mix(texture(slab, p * 0.5).rgb * vec3(0.74, 0.65, 0.53), body, thick);
+	vec3 u = open > 0.0 ? mix(sky(r), mix(vec3(0.27, 0.29, 0.31), above, smoothstep(0.45, 0.97, r.y)), smoothstep(0.1, 0.9, sunny_)) : vec3(0.0); float thick = smoothstep(0.002, 0.045, depth); vec3 body = mud * (0.7 + 0.6 * mix(a.b, 0.5, sunny_)) * mix(vec3(1.0), vec3(0.50, 0.62, 0.72), sunny_); if (depth < 1.0) body = mix(texture(slab, p * 0.5).rgb * vec3(0.74, 0.65, 0.53), body, thick);
 	ALBEDO = mix(body, vec3(0.40, 0.36, 0.28), froth * 0.75); ROUGHNESS = mix(mix(0.055, 0.7, froth), 0.42, damp); SPECULAR = 0.5; METALLIC = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); EMISSION = (door * lit + u * min(open, 1.0)) * f * (1.0 - froth) + mud * u * 0.35 + ALBEDO * 0.17 * thick + vec3(0.40, 0.36, 0.28) * froth * (0.10 + 0.30 * min(hit, 1.0) + 0.45 * min(boil, 1.0)) * lamp;
 }

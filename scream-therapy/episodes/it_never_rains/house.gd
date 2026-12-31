@@ -35,6 +35,9 @@ func setup() -> void:
 	den.transform = DEN; den.add_child(yard); _walls()
 	var c := _open("storm_cellar"); var m := _mat("storm_cellar")
 	for k in ["mesh", "stairs", "post", "props", "well", "laundry", "bench", "box", "shelf", "heater", "behind", "beam", "nail", "bulge", "frame", "lid", "bulb", "note", "peg"] + range(8).map(func(i): return "jar%d" % i): _take(c, k, m, cellar)
+	# the nail and the peg are what you are looking for in there: worn bright, and not as dark as the post they are in
+	for k in ["nail", "peg"]: parts[k].material_override = _mat("storm_cellar", "", Vector3(2.3, 2.15, 1.9))
+	for k in ["box", "lid"]: parts[k].position.x -= .40                          # out from behind the hand rail
 	_take(c, "case", m, shaft); door = _take(c, "door", m, self); bulb = _mat("storm_cellar"); parts.bulb.material_override = bulb; parts.bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.free()
 	var f := _open("storm_floor"); m = _mat("storm_floor"); for i in BITS: bits.append(_take(f, "f%d" % i, m, self))
 	f.free(); var d := _open("storm_den"); m = _mat("storm_den"); shade = _mat("storm_den")
@@ -46,7 +49,7 @@ func setup() -> void:
 	var w := _open("storm_wreck"); m = _mat("storm_wreck"); for k in ["tv", "ledge"]: _take(w, k, m, self, "wreck" if k == "tv" else k).visible = false
 	w.free()
 	parts.dome_mat = _mat("storm_tele"); _take(t, "dome", parts.dome_mat, parts.radio).transform = Transform3D.IDENTITY; t.free(); parts.dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parts.fridge = Build.model(den, "motel_fridge", _mat("motel_fridge", "", Vector3(1.0, .98, .92))); parts.fridge.position = Vector3(-2.74, 0, -2.62); _all_round(parts.fridge); _yard()
+	parts.fridge = Build.model(den, "motel_fridge", _mat("motel_fridge", "", Vector3(1.0, .98, .92))); parts.fridge.position = Vector3(-2.74, 0, -2.62); _all_round(parts.fridge); _yard(); _hole(); _loft()
 
 func _open(id: String) -> Node3D: return load("res://art/%s.glb" % id).instantiate()
 ## Takes one part out of a model, and puts it where it belongs.
@@ -108,13 +111,40 @@ func _cover() -> void:
 	for q in [[x0, -.64, z0, z1], [.34, x1, z0, z1], [-.64, .34, -.48, z1]]: _face(st, [Vector3(q[0], y, q[2]), Vector3(q[1], y, q[2]), Vector3(q[1], y, q[3]), Vector3(q[0], y, q[3])], Vector3.DOWN)
 	for q in [[Vector3(x0, 2.25, z0), Vector3(x0, 2.25, z1), Vector3.RIGHT], [Vector3(x1, 2.25, z0), Vector3(x1, 2.25, z1), Vector3.LEFT], [Vector3(x0, 2.25, z0), Vector3(x1, 2.25, z0), Vector3.BACK], [Vector3(x0, 2.25, z1), Vector3(x1, 2.25, z1), Vector3.FORWARD]]: var up := Vector3(0, y - 2.25, 0); _face(st, [q[0], q[1], (q[1] as Vector3) + up, (q[0] as Vector3) + up], q[2])
 	st.generate_tangents(); parts.cover = Build.mesh(cellar, st.commit(), Vector3.ZERO, _mat("planks", "", Vector3(.50, .45, .38))); parts.cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## Behind the wall that gives way there is earth, and the thickness of the wall. Without them you would look out through the crack beside it.
+const HOLE := [.50, 1.76, 2.06, -3.70]           # from, to, how high, and where the wall is: BULGE in the tool
+func _hole() -> void:
+	var x0: float = HOLE[0]; var x1: float = HOLE[1]; var y: float = HOLE[2]; var z: float = HOLE[3]; var d := .34; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_face(st, [Vector3(x0 - .3, -.1, z - d), Vector3(x1 + .3, -.1, z - d), Vector3(x1 + .3, y + .3, z - d), Vector3(x0 - .3, y + .3, z - d)], Vector3.BACK); st.generate_tangents()
+	var all := Node3D.new(); cellar.add_child(all); parts.hole = all; Build.mesh(all, st.commit(), Vector3.ZERO, _mat("storm_slab", "", Vector3(.34, .24, .15)))
+	st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_face(st, [Vector3(x0, 0, z), Vector3(x0, 0, z - d), Vector3(x0, y, z - d), Vector3(x0, y, z)], Vector3.RIGHT); _face(st, [Vector3(x1, 0, z), Vector3(x1, 0, z - d), Vector3(x1, y, z - d), Vector3(x1, y, z)], Vector3.LEFT); _face(st, [Vector3(x0, y, z), Vector3(x0, y, z - d), Vector3(x1, y, z - d), Vector3(x1, y, z)], Vector3.DOWN)
+	st.generate_tangents(); Build.mesh(all, st.commit(), Vector3.ZERO, _mat("storm_block", "", Vector3(.62, .58, .50)))
+	# and the piece itself is as thick as a wall
+	st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var t := .19
+	_face(st, [Vector3(x0, 0, z), Vector3(x0, 0, z - t), Vector3(x0, y, z - t), Vector3(x0, y, z)], Vector3.LEFT); _face(st, [Vector3(x1, 0, z), Vector3(x1, 0, z - t), Vector3(x1, y, z - t), Vector3(x1, y, z)], Vector3.RIGHT); _face(st, [Vector3(x0, y, z), Vector3(x0, y, z - t), Vector3(x1, y, z - t), Vector3(x1, y, z)], Vector3.UP)
+	st.generate_tangents(); Build.mesh(parts.bulge, st.commit(), Vector3.ZERO, _mat("storm_block", "", Vector3(.62, .58, .50)))
+	for i in 3: var b := Build.box(cellar, Vector3(0, -5, 0), Vector3(.39, .19, .19), _mat("storm_block", "", Vector3(.80, .78, .72))); parts["block%d" % i] = b
+## The room on top of you. You only ever see it from below, through what has been torn out of its floor, and not for long.
+const FAN := Vector3(-.25, 4.58, -1.35)
+func _loft() -> void:
+	var a := Vector3(-2.35, 2.47, -3.65); var b := Vector3(1.80, 4.90, 1.45); var all := Node3D.new(); add_child(all); parts.loft = all; all.visible = false
+	for side in 5:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		if side == 0: _face(st, [Vector3(a.x, b.y, a.z), Vector3(b.x, b.y, a.z), b, Vector3(a.x, b.y, b.z)], Vector3.DOWN)
+		elif side < 3: var x := a.x if side == 1 else b.x; _face(st, [Vector3(x, a.y, a.z), Vector3(x, a.y, b.z), Vector3(x, b.y, b.z), Vector3(x, b.y, a.z)], Vector3.RIGHT if side == 1 else Vector3.LEFT)
+		else: var z := a.z if side == 3 else b.z; _face(st, [Vector3(a.x, a.y, z), Vector3(b.x, a.y, z), Vector3(b.x, b.y, z), Vector3(a.x, b.y, z)], Vector3.BACK if side == 3 else Vector3.FORWARD)
+		st.generate_tangents(); var m := _mat("storm_wall" if side == 0 else "storm_panel", "", TINT.plaster if side == 0 else TINT.panel); upstairs.append(m); Build.mesh(all, st.commit(), Vector3.ZERO, m).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var d := _open("storm_den"); var m := _mat("storm_den"); upstairs.append(m); var hub := Node3D.new(); all.add_child(hub); hub.position = FAN + Vector3(0, .32, 0); parts.loft_fan = hub
+	for k in [["rod", Vector3.ZERO], ["fan", Vector3(0, -.32, 0)], ["pic0", Vector3(.2, -.45, -2.60) - FAN + Vector3(0, 4.40, 0)]]: var q: MeshInstance3D = d.find_child(k[0], true, false); var n := Build.mesh(hub if k[0] != "pic0" else all, q.mesh, k[1] if k[0] != "pic0" else Vector3(.55, 4.42, a.z + .004), m); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if k[0] == "fan": parts.loft_blades = n
+	d.free()
 ## Three boards on edge round the hole the stairs come up through, behind the plaster. When the ceiling comes down a hand's breadth they are what you see in the gap.
 func _skirt() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var y0 := 2.075; var y1 := UP
 	for b in [AABB(Vector3(-.646, y0, -3.40), Vector3(.020, y1 - y0, 2.906)), AABB(Vector3(.326, y0, -3.40), Vector3(.020, y1 - y0, 2.906)), AABB(Vector3(-.646, y0, -.494), Vector3(.992, y1 - y0, .020))]:
 		var a: Vector3 = b.position; var e: Vector3 = b.end
 		for q in [[[a, Vector3(a.x, a.y, e.z), Vector3(a.x, e.y, e.z), Vector3(a.x, e.y, a.z)], Vector3.LEFT], [[Vector3(e.x, a.y, a.z), Vector3(e.x, a.y, e.z), e, Vector3(e.x, e.y, a.z)], Vector3.RIGHT], [[a, Vector3(e.x, a.y, a.z), Vector3(e.x, e.y, a.z), Vector3(a.x, e.y, a.z)], Vector3.FORWARD], [[Vector3(a.x, a.y, e.z), Vector3(e.x, a.y, e.z), e, Vector3(a.x, e.y, e.z)], Vector3.BACK], [[a, Vector3(e.x, a.y, a.z), Vector3(e.x, a.y, e.z), Vector3(a.x, a.y, e.z)], Vector3.DOWN]]: _face(st, q[0], q[1])
-	st.generate_tangents(); parts.skirt = Build.mesh(shaft, st.commit(), Vector3.ZERO, _mat("planks", "", Vector3(.62, .56, .48))); parts.skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	st.generate_tangents(); parts.skirt = Build.mesh(shaft, st.commit(), Vector3.ZERO, _mat("planks", "", Vector3(.50, .40, .30))); parts.skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _outside(id: String, tint := Vector3.ONE) -> ShaderMaterial:
 	var q := _shader("yard"); for k in ["a", "n", "r"]: if ResourceLoader.exists("res://art/%s_%s.png" % [id, k]): q.set_shader_parameter("tex_" + k, load("res://art/%s_%s.png" % [id, k]))

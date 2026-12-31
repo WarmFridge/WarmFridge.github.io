@@ -13,16 +13,23 @@ vec3 under(vec3 d, float light) {
 	float h = a * 0.52 + b * 0.32 + c * 0.16, near_ = max(dot(normalize(d.xz + 1e-4), vec2(cos(bolt.x), sin(bolt.x))), 0.0); vec3 col = mix(vec3(0.010, 0.013, 0.013), vec3(0.150, 0.160, 0.128), smoothstep(0.34, 0.70, h)) * light;
 	return col + bolt.y * vec3(0.55, 0.62, 0.80) * (0.05 + 1.5 * h * h * h) * (0.18 + 1.2 * near_ * near_ * near_ * near_);
 }
+vec3 dust_of(float k) { return mix(vec3(0.026, 0.020, 0.014), vec3(0.165, 0.128, 0.086), smoothstep(0.30, 0.72, k)); }
 // What hangs down from it. Alpha is where it is
 vec4 one(vec4 it, float way_round, vec3 d, float light) {
-	float el = (alt > 0.0 ? d.y : max(d.y, 0.0)) / max(length(d.xz), 1e-3), y = el * it.y + alt, a = toward(atan(d.z, d.x), it.x); if (y > 1.25 || y < 0.0) return vec4(0.0);
+	float el = (alt > 0.0 ? d.y : max(d.y, 0.0)) / max(length(d.xz), 1e-3), y = el * it.y + alt, a = toward(atan(d.z, d.x), it.x); if (y > 1.25 || y < -0.03) return vec4(0.0);
 	float rough = textureLod(cloud, vec2(sign(a) * 0.23 + way_round * 0.016, y * 1.7 - way_round * 0.05), 0.0).r + 0.4 * textureLod(cloud, vec2(sign(a) * 0.41 + way_round * 0.05, y * 6.0), 0.0).r - 0.7, foot = max(1.0 - y / 0.20, 0.0);
-	float wide = it.z * (0.56 + 0.26 * y + 1.9 * pow(max(y - 0.52, 0.0), 2.0)) * (1.0 + 1.1 * foot * foot), hw = asin(min(wide / it.y, 0.99)), x = a / hw + sign(a) * rough * mix(0.16, 0.42, foot); if (abs(x) > 1.0) return vec4(0.0);
+	float wide = it.z * (0.56 + 0.26 * y + 1.9 * pow(max(y - 0.52, 0.0), 2.0)) * (1.0 + 1.1 * foot * foot), hw = asin(min(wide / it.y, 0.99)), x = a / hw + sign(a) * rough * mix(0.16, 0.42, foot), low = smoothstep(0.26, 0.02, y); if (abs(x) > 1.0 && (low <= 0.0 || abs(a) > hw * 3.0)) return vec4(0.0);
 	float s = asin(clamp(x, -1.0, 1.0)) * 0.3183099, big = textureLod(cloud, vec2(s + way_round * 0.085 + y * 0.35, y * 0.75 - s * 0.45), 0.0).r, fine = textureLod(cloud, vec2(s * 3.0 + way_round * 0.27, y * 3.4 - s * 1.7), 0.0).r, h = big * 0.62 + fine * 0.38, rim = 1.0 - abs(x);
 	vec3 col = mix(vec3(0.004, 0.005, 0.006), vec3(0.078, 0.080, 0.064), smoothstep(0.30, 0.74, h)) * light * (0.45 + 0.55 * smoothstep(0.5, -0.5, s)); col = mix(col, mix(vec3(0.030, 0.021, 0.013), vec3(0.150, 0.112, 0.072), fine) * light, smoothstep(0.0, 0.7, foot) * 0.85);
 	col += bolt.y * vec3(0.40, 0.46, 0.62) * smoothstep(0.45, 0.8, h) * 0.22 * exp(-4.0 * pow(abs(toward(it.x + a, bolt.x)), 2.0));
 	float id = floor(way_round * 0.7), t = fract(way_round * 0.7), on = step(0.45, hash1(id)) * exp(-t * 7.0) * (0.6 + 0.4 * sin(t * 90.0)); vec2 q = vec2(a / hw - (hash1(id + 3.0) - 0.5) * 1.6, (y - 0.02) * 2.2); col += on * vec3(0.30, 0.95, 0.85) * (exp(-dot(q, q) * 26.0) * 0.9 + exp(-dot(q, q) * 5.0) * 0.16) * it.w;
-	return vec4(col, smoothstep(0.0, 0.10, rim) * smoothstep(1.22, 0.90, y));
+	// it does not end like a boot: the last of it is lost in what it throws up, a wide low ring of earth that turns with it
+	float body = step(abs(x), 1.0) * smoothstep(0.0, 0.10, rim) * smoothstep(1.22, 0.90, y) * smoothstep(-0.01, 0.10, y + rough * 0.12);
+	if (low > 0.0) {
+		float ax = abs(a) / hw, d0 = textureLod(cloud, vec2(a / hw * 0.11 - way_round * 0.13, y * 1.9 + way_round * 0.02), 0.0).r, d1 = textureLod(cloud, vec2(a / hw * 0.37 - way_round * 0.31, y * 5.3 - way_round * 0.05), 0.0).r, k = d0 * 0.62 + d1 * 0.38;
+		float cloud_ = smoothstep(2.7, 0.9, ax + (d0 - 0.5) * 1.6 + y * 5.0) * smoothstep(0.24, 0.05, y + (k - 0.5) * 0.22); col = mix(col, dust_of(k) * light, cloud_ * mix(0.92, 0.75, body)); body = max(body, cloud_ * 0.93);
+	}
+	return vec4(col, body);
 }
 vec4 funnel(vec3 d, float light) { return one(beast, spin, d, light); }
 // It has not come alone. The others are further off, and thinner, and one of them is a rope that has almost let go
@@ -41,7 +48,7 @@ vec3 burning(vec3 d) {
 }
 // A bolt, and the cloud round it
 vec3 strike_of(vec3 hot, vec3 d) {
-	if (hot.y < 0.01) return vec3(0.0);
+	hot.y = max(hot.y - 0.10, 0.0) * 1.15; if (hot.y < 0.01) return vec3(0.0);          // it goes out, it does not fade like a lamp
 	float el = d.y / length(d.xz); if (el < 0.0 || el > 1.6) return vec3(0.0);
 	float way = (textureLod(cloud, vec2(hot.z * 0.37, el * 0.55), 0.0).r - 0.5) * 0.60 + (textureLod(cloud, vec2(hot.z * 0.71, el * 2.7), 0.0).r - 0.5) * 0.16 + (textureLod(cloud, vec2(hot.z * 0.13, el * 9.0), 0.0).r - 0.5) * 0.045, a = abs(toward(atan(d.z, d.x), hot.x) - way);
 	return hot.y * vec3(0.80, 0.88, 1.0) * (smoothstep(0.0075, 0.0015, a) * 3.0 + exp(-a * 26.0) * 0.30 + exp(-a * 5.0) * 0.07) * smoothstep(1.6, 0.9, el);

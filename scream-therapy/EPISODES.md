@@ -40,7 +40,7 @@ Finished so far: numbers 1, 2, 4, 6, 7, 8, 9, 10, 11 and 13. Next is 5.
 **13, storms.** Cartoons on a sunny afternoon, a power cut, and a machine on the television that says to go to the basement. Then thunder, hail, a flood and a twister, and a calm in the middle, and nobody will say which is next. Everything in order in [its story](episodes/it_never_rains/STORY.md). What sets this fear off, from what is written about it, and what became of it:
 
 - It starts before the storm. People dread the forecast, watch weather reports and check the sky over and over. So it starts with a television, a window and a remote control, and later there is a radio you have to wind yourself.
-- Not knowing is the worst of it. Being unable to bear uncertainty predicts fear of storms. So thunder never comes when you have worked out that it will, and every warning is only ever "replaced".
+- Not knowing is the worst of it. Being unable to bear uncertainty predicts fear of storms. So thunder never comes when you have worked out that it will, and after every warning there is only ever the next one.
 - Thunder and lightning are the core of it, and it is worse alone. Nobody is there. Even the voice is a machine.
 - People hide under the bed, in a cupboard, in the bathroom, and cover their ears. So covering your ears really makes it quieter, and the place you were told to hide in is the one that fills with water.
 - Helplessness and a pounding heart are what people report most. In a hurricane: the roar, the walls being hit, water rising indoors, and the calm eye that is not the end.

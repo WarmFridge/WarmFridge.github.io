@@ -51,7 +51,7 @@ func _quiet(m: GeometryInstance3D) -> GeometryInstance3D: m.cast_shadow = Geomet
 
 func setup(h: StormHouse) -> void:
 	house = h; var sea := load("res://art/sea.png"); top = _shader("flood"); top.set_shader_parameter("sea", sea); top.set_shader_parameter("cloud", load("res://art/cloud.png")); house.skies.append(top); top.set_shader_parameter("flow", load("res://art/storm_flow.res")); top.set_shader_parameter("slab", load("res://art/storm_slab_a.png")); _solid = load("res://art/storm_solid.res")
-	for n: MeshInstance3D in house.cellar.get_children(): if n.has_meta("wall") and n.get_meta("wall") == "block": _walls.append(n.material_override)
+	for n: Node3D in house.cellar.get_children(): if n.has_meta("wall") and n.get_meta("wall") == "block": _walls.append(n.material_override)
 	plane = _quiet(Build.mesh(self, _sheet(), Vector3.ZERO, top)); _sink = _quiet(Build.mesh(plane, _dish(.30, 14, 36), Vector3.ZERO, top))
 	_down = _shader("fall"); _quiet(Build.mesh(self, _cascade(), Vector3.ZERO, _down)); _jet = _shader("jet"); _quiet(Build.mesh(self, _tubes([[Vector3(1.90, 1.80, -1.90), .43, .17, 1.0]], 26, 30), Vector3.ZERO, _jet)); _jet.set_shader_parameter("hard", 3.0)
 	_leak = _shader("jet"); _leak.set_shader_parameter("aim", Vector3(0, 0, 1)); _leak.set_shader_parameter("hard", 2.1); var w := StormHouse.WALL + .03
@@ -234,6 +234,8 @@ func _drift(dt: float, held: Array, foot: Vector2, hands: Array[Hand]) -> void:
 		for k in 2:
 			var palm: Vector3 = _palm[k]; if palm.y > level + .16 or palm.y < level - .30 or hands[k].pinned != null: continue
 			var c := Vector2(palm.x, palm.z); var s := _side(f, c); if s.z < .055: var way := -Vector2(s.x, s.y); var g := _against(f, c - q, way, .055 - s.z, _palm_v[k], _firm); all += way * g.x; round_ += g.y; by = k; hit = maxf(hit, g.z); if s.z < .02: f.out = (f.out as Vector2) + way * (.02 - s.z)
+		# the post and the cord on it are thin enough to be inside something without touching any side of it
+		if level < 2.0: var s := _side(f, POLE); if s.z < .12: var way := -Vector2(s.x, s.y); var g := _against(f, POLE + way * s.z - q, way, .12 - s.z, Vector2.ZERO, _firm * .6); all += way * g.x; round_ += g.y; if s.z < .09: f.out = (f.out as Vector2) + way * (.09 - s.z)
 		if _you.x < 50.0: var s := _side(f, _you); if s.z < body: var way := -Vector2(s.x, s.y); var g := _against(f, _you + way * s.z - q, way, body - s.z, _you_v, _firm * .6); all += way * g.x; round_ += g.y; by = 2; hit = maxf(hit, g.z); if s.z < body - .03: f.out = (f.out as Vector2) + way * (body - .03 - s.z)
 		v += ((flow - v) * 1.1 + all.limit_length(30.0)) * dt; spin += ((v.x * .22 + sin(now * .3 + i) * .10 - spin) * 1.0 + clampf(round_, -40.0, 40.0)) * dt
 		v = v.limit_length(1.6 if burst == Vector4.ZERO else 3.4); spin = clampf(spin, -2.5, 2.5); q += v * dt + (f.out as Vector2) * minf(dt * 12.0, .5); f.at = q; f.v = v; f.spin = spin; f.yaw += spin * dt
@@ -245,6 +247,7 @@ func _drift(dt: float, held: Array, foot: Vector2, hands: Array[Hand]) -> void:
 		# how it lies: on the water under all of it, not under its middle, and as heavy as it is
 		var e := maxf(.10, maxf(f.half.x, f.half.y) * .7); var a := height(q + Vector2(e, 0)); var b := height(q - Vector2(e, 0)); var c := height(q + Vector2(0, e)); var d := height(q - Vector2(0, e)); var heavy_ := 1.0 - exp(-dt * lerpf(7.0, 3.0, clampf(e / .5, 0.0, 1.0)))
 		f.tilt = (f.tilt as Vector2).lerp(Vector2(a - b, c - d) / (2.0 * e) * .8 + Vector2(sin(now * 1.3 + i), cos(now * 1.1 + i)) * .025, heavy_); f.y = lerpf(f.y, (a + b + c + d) * .25 - float(f.get("draft", 0.0)) + .006 * sin(now * 1.7 + i), 1.0 - exp(-dt * 9.0)); f.see = (f.see as Vector2).lerp(q, 1.0 - exp(-dt * 16.0)); f.see_yaw = lerpf(f.see_yaw, f.yaw, 1.0 - exp(-dt * 12.0)); _lay(f, f.y)
+const POLE := Vector2(-.40, -.44)
 var _bump := 0.0
 var _tick := 0
 var _soft := SOFT

@@ -26,13 +26,15 @@ void fragment() {
 	float s = now - t; if (t > front || much < 0.01 || wp.y < level - 0.03) discard;
 	if (many) {
 		// a thin one: a glass rod first, then it ties itself off into drops
-		float w = texture(sea, vec2(seed, s * 3.1)).b * 0.6 + texture(sea, vec2(seed + 0.4, s * 9.0)).a * 0.4, gone = smoothstep(0.14, 0.52, t) * 0.62, body = smoothstep(gone - 0.03, gone + 0.05, w); if (body < 0.02) discard;
+		float w = texture(sea, vec2(seed, s * 3.1)).b * 0.6 + texture(sea, vec2(seed + 0.4, s * 9.0)).a * 0.4, gone = 0.12 + smoothstep(0.06, 0.40, t) * 0.56, body = smoothstep(gone - 0.03, gone + 0.05, w); if (body < 0.02) discard;
 		vec3 n = normalize(NORMAL), v = normalize(-VERTEX); float face = clamp(dot(n, v), 0.0, 1.0), wob = texture(sea, vec2(g * 0.5 + seed, s * 6.0)).g - 0.5; NORMAL = normalize(n + (VIEW_MATRIX * vec4(al, 0.0)).xyz * wob * 1.3);
-		ALBEDO = mix(vec3(0.13, 0.105, 0.070), vec3(0.34, 0.32, 0.27), pow(1.0 - face, 2.0)); ROUGHNESS = 0.05; SPECULAR = 0.8; EMISSION = ALBEDO * (bright + 0.20); ALPHA = body * mix(0.92, 0.55, face);
+		float edge = pow(1.0 - face, 1.6), glint = smoothstep(0.55, 0.85, texture(sea, vec2(seed + 0.2, s * 5.0)).b); ALBEDO = mix(vec3(0.10, 0.085, 0.060), vec3(0.52, 0.52, 0.48), edge * 0.8 + glint * 0.3); ROUGHNESS = 0.04; SPECULAR = 0.9; EMISSION = ALBEDO * (bright + 0.10); ALPHA = body * clamp(0.16 + 0.75 * edge + 0.35 * glint, 0.0, 0.95);
 	} else { float h = lump(g, s, seed), fine = texture(sea, vec2(g * 9.0 + seed, s * 5.0)).g, grain = texture(sea, vec2(g * 22.0, s * 11.0)).b;
-	float hole = h * 0.65 + fine * 0.35 - (0.02 + 0.36 * smoothstep(0.30, 0.72, t)) * mix(1.5, 0.80, much), da = lump(g + 0.02, s, seed) - lump(g - 0.02, s, seed), ds = lump(g, s - 0.02, seed) - lump(g, s + 0.02, seed);
-	vec3 sxv = (VIEW_MATRIX * vec4(sx, 0.0)).xyz, alv = (VIEW_MATRIX * vec4(al, 0.0)).xyz; NORMAL = normalize(NORMAL - cross(alv, NORMAL) * (da * 2.6 + (fine - 0.5) * 0.4) - alv * (ds * 2.0 + (grain - 0.5) * 0.3));
-	float foam = clamp((0.45 + 1.5 * t) * smoothstep(0.30, 0.60, h * 0.45 + fine * 0.55) * (0.55 + 0.7 * smoothstep(0.35, 0.65, grain)) + 0.25 * exp(-t * 30.0), 0.0, 1.0);
-	vec3 v = normalize(-VERTEX); float face = clamp(dot(normalize(NORMAL), v), 0.0, 1.0); ALBEDO = mix(vec3(0.165, 0.125, 0.076) * (0.6 + 0.9 * h), vec3(0.42, 0.385, 0.31), foam * 0.85); ROUGHNESS = mix(0.16, 0.9, foam); SPECULAR = 0.45; EMISSION = ALBEDO * (bright + 0.16 + 0.12 * h); ALPHA = smoothstep(0.0, 0.16, hole) * smoothstep(0.0, 0.12 + 0.45 * t, face) * mix(0.96, 0.80, t);
+	float hole = h * 0.65 + fine * 0.35 - (0.02 + 0.30 * smoothstep(0.34, 0.74, t)) * mix(1.5, 0.80, much), da = lump(g + 0.03, s, seed) - lump(g - 0.03, s, seed), ds = lump(g, s - 0.03, seed) - lump(g, s + 0.03, seed);
+	float thread_ = texture(sea, vec2(g * 3.0 + seed, s * 0.30)).b * 0.6 + texture(sea, vec2(g * 8.0 + seed * 3.0, s * 0.70)).b * 0.4;          // it is drawn out along the way it falls
+	vec3 sxv = (VIEW_MATRIX * vec4(sx, 0.0)).xyz, alv = (VIEW_MATRIX * vec4(al, 0.0)).xyz; NORMAL = normalize(NORMAL - cross(alv, NORMAL) * (da * 0.45 + (thread_ - 0.5) * 0.25) - alv * ds * 0.35);
+	vec3 v = normalize(-VERTEX); float face = clamp(dot(normalize(NORMAL), v), 0.0, 1.0), rim = pow(1.0 - face, 2.0);
+	float foam = clamp(smoothstep(0.46, 0.78, thread_ * 0.75 + fine * 0.25) * (0.20 + 0.9 * t) + rim * (0.35 + 0.8 * t) * (0.5 + 0.5 * grain) + smoothstep(0.38, 0.72, t) * (0.35 + 0.6 * grain), 0.0, 1.0);
+	ALBEDO = mix(vec3(0.150, 0.138, 0.108), vec3(0.46, 0.45, 0.40), foam); ROUGHNESS = mix(0.22, 0.85, foam); SPECULAR = 0.35; EMISSION = ALBEDO * (bright + 0.10); ALPHA = smoothstep(0.0, 0.10, hole) * smoothstep(0.0, 0.10 + 0.40 * t, face) * mix(mix(0.66, 0.50, t), 0.92, foam);
 	}
 }
