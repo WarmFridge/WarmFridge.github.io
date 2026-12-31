@@ -174,7 +174,7 @@ def near():
         with k.at(T(.10, .008, .03) @ R('y', .5)): [k.rod((0, .004, s * .006), (.12, .004, s * .012), .0022, 'iron', 6) for s in (-1, 1)]; [k.tube([V(-.022 + .014 * np.cos(q), .004, s * .017 + .011 * np.sin(q)) for q in np.arange(10) / 10 * tau], .0024, 'iron', 6, closed=True) for s in (-1, 1)]
         for i, (x, z) in enumerate(((-.09, .05), (-.06, .07), (-.105, .085))): k.add(*[q + (V(x, .018, z) if j == 0 else 0) for j, q in enumerate(ball(.0115, 12, 8))], k.mat(eyeball((.10, .20, .36) if i else (.22, .12, .05))), 80, grain=1)
     # ---- the cabinet behind you. Its doors are loose
-    x0, x1, za, zb, h = CAB; w = x1 - x0; xm = (x0 + x1) / 2; d = zb - za
+    x0, x1, za, zb, h = CAB; w = x1 - x0; xm = (x0 + x1) / 2; d = zb - za; n0 = len(k.parts)
     for x in (x0 + .012, x1 - .012): k.box((x, h / 2, (za + zb) / 2), (.024, h, d), 'deep', .003, 1)
     k.box((xm, h - .012, (za + zb) / 2), (w, .024, d), 'deep', .003, 0); k.box((xm, .11, (za + zb) / 2), (w - .04, .022, d - .01), 'deep', .003, 0); k.box((xm, .05, za + .02), (w - .02, .10, .022), 'deep', .003, 0); k.box((xm, h / 2, zb - .010), (w - .04, h - .04, .010), 'pine', 0, 1); k.loft([[V(xm + sx * (w / 2 + o), h + y, z) for sx, z in ((-1, zb), (1, zb), (1, za - o), (-1, za - o))][::-1] for y, o in ((-.02, .0), (.0, .004), (.014, .022), (.034, .036), (.050, .038), (.056, .030))], 'deep', (True, True), 30, grain=0)
     k.rod((x0 + .02, 1.70, zb - .20), (x1 - .02, 1.70, zb - .20), .011, 'dull', 10)
@@ -182,6 +182,7 @@ def near():
         P = []
         for a in range(15): t = a / 14; y = 1.64 - (0 if t < .08 else (t - .08)) * .62; ww = .05 + .11 * min(t * 5, 1) + .04 * t; P.append([V(x + ww * np.sin(q) * 1.0, y - .05 * abs(np.sin(q)) * (t < .5), zb - .20 + (.030 + .030 * t) * np.cos(q) * (1 + .18 * np.sin(q * 5 + i) * t)) for q in np.arange(24) / 24 * tau])
         k.loft(P, m, (True, True), 60); k.tube(curve([V(x, 1.655, zb - .20), V(x, 1.700, zb - .20), V(x + .012, 1.722, zb - .20), V(x, 1.734, zb - .20)], 4), .0020, 'iron', 6)
+    for q in k.parts[n0:]: q['stay'] = True                                                                # you do look into it, when the doors give way
     x0, x1, za, zb, h = CAB; w = x1 - x0
     for s, name in ((-1, 'cab_l'), (1, 'cab_r')):
         dw = w / 2 - .003

@@ -421,7 +421,7 @@ func _doors(dt: float) -> void:
 			_next_shove[i] = randf_range(.75, 1.5); _shove[i] = randf_range(.7, 1.15); Snd.play("dl_push%d" % (randi() % 3), Vector3(-.84 - .2 * s, 1.0, 1.13), -3.0 if helped else -6.0, "World", 1.0, randf_range(.92, 1.08))
 			if helped: for h in p.hands: if h.seen and h.palm().z > .75: h.buzz(.65, .10)
 		_shove[i] = maxf(float(_shove[i]) - dt * 2.4, 0.0); var way: float = (float(_shove[i]) * 1.5 - .16 if _pushes < 2.0 else 5.0) if _pushes > 0.0 else -3.0
-		var cap := minf(most, .22 + _loose * .055 if _pushes < 2.0 else 1.25); _door[i] = clampf(float(_door[i]) + way * dt, 0.0, maxf(cap, 0.0)); shop.cab[i].rotation.y = float(_door[i]) * s; if float(_door[i]) > .10 or not helped: shut = false
+		var cap := minf(most, .22 + _loose * .055 if _pushes < 2.0 else 1.25 if i == 1 else .72); _door[i] = clampf(float(_door[i]) + way * dt, 0.0, maxf(cap, 0.0)); shop.cab[i].rotation.y = float(_door[i]) * s; if float(_door[i]) > .10 or not helped: shut = false
 		var d := nine.all[Nine.SAILOR + i]                                         # and small fingers come round the edge
 		if d.visible and _pushes > 0.0 and _pushes < 2.0:
 			var e := Vector3(float(HINGE[i]) + s * (DollShop.DOOR_W + .010) * cos(float(_door[i])), 0, 1.13 - sin(float(_door[i])) * (DollShop.DOOR_W + .010) + .02); var g: float = smoothstep(.09, .20, float(_door[i])); var hand := Vector3(e.x, .62, e.z + .05)

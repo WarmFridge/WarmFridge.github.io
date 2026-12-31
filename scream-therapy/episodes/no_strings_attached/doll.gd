@@ -714,7 +714,14 @@ func _put() -> void:
 	_seen_h = here; _still = false
 	s.set_bone_pose_rotation(_b.hips, H.basis.get_rotation_quaternion() * Quaternion.from_euler(Vector3(sh.x, 0, sh.z))); s.set_bone_pose_position(_b.hips, H.origin); for i in 15: s.set_bone_pose_rotation(_ix[i], _f[i])
 	if _b.has("jaw"): s.set_bone_pose_rotation(_b["jaw"], Quaternion(Vector3.RIGHT, .34 * _j))
-	glass.set_shader_parameter("gaze", _gaze); glass.set_shader_parameter("lid", _shut)
+	glass.set_shader_parameter("gaze", _gaze); glass.set_shader_parameter("lid", _shut); if not wood: _cloth(here, _dt)
+## Her skirt, when she lies on the floor: how flat it is by now.
+var _flatter := 0.0
+func _cloth(here: Transform3D, dt: float) -> void:
+	var up := here.basis.y.normalized(); var floor_ := position.y + (_low * size if _act == "fall" else 0.0); var to := smoothstep(.55, .20, absf(up.y)) * smoothstep(.50, .26, (here.origin.y - floor_) / size) if _act in FLOORED else 0.0
+	if to == 0.0 and _flatter == 0.0: return
+	_flatter = move_toward(_flatter, to, dt * (3.4 if to > _flatter else 6.0)); var g: Transform3D = (get_parent() as Node3D).global_transform; var big := g.basis.get_scale().x
+	mat.set_shader_parameter("lies", Vector4((g * Vector3(here.origin.x, floor_, here.origin.z)).y, _flatter, size * big, HIPS - ((OUT[_id] as Array)[0][1] as Vector2).y)); mat.set_shader_parameter("hips", g * here.origin); mat.set_shader_parameter("spine", (g.basis * up).normalized())
 const FLOORED := ["fall", "down", "up", "fold", "unfold"]
 var _grip0: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## 1 for an arm that hangs, -1 for one that is held up.
